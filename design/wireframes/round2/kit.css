@@ -481,44 +481,8 @@ body.t200 {
 /* Search screen: a standard title bar sits above the search field, so the field bar keeps its own rule. */
 .topbar + .topbar.has-search { border-top: 0; }
 
-/* ==================================================================================================
-   deprecated: strip
-   The HouseholdStrip, its small cards, the household title bar and the "Children" sub-header are
-   removed from the product (product owner ruling, 6 Dec 2026; P1). Do not use these in any screen.
-   The rules stay only so screens not yet redrawn (A1 to A4, old A9, C1, C2, C4, E1) still render.
-   Delete this whole block when FS-02, FS-03, FS-04, FS-08 and FS-09 have landed (at FS-14).
-   ================================================================================================== */
-/* deprecated: strip */ .sub-head { font-size: var(--fs-sec); font-weight: 700; padding: 8px 12px 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-/* deprecated: strip */ .house .house-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ink); min-height: var(--target-sm); }
-/* deprecated: strip */ .house .house-title h3 { font-size: var(--fs-body); font-weight: 700; }
-/* deprecated: strip */ .strip {
-  display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
-  padding: 4px 4px 10px; scrollbar-width: none;
-}
-/* deprecated: strip */ .strip::-webkit-scrollbar { display: none; }
-/* deprecated: strip */ .mini {
-  flex: none; width: 112px; min-height: 136px; padding: 8px 2px;
-  border: 1px solid var(--ink); border-radius: var(--radius); background: var(--paper);
-  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
-  position: relative; text-decoration: none;
-}
-/* deprecated: strip */ .mini .avatar { margin-bottom: 4px; }
-/* deprecated: strip */ .m-name { font-size: var(--fs-body); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; max-width: 100%; }
-/* deprecated: strip */ .m-call, .m-rel { font-size: var(--fs-sec); line-height: 1.25; }
-/* deprecated: strip */ .strip.scrolls .mini { width: 136px; }
-/* deprecated: strip */ .mini.see-all { justify-content: center; font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; border-style: dashed; border-width: 2px; }
-/* deprecated: strip */ .strip.reflow, .t200 .strip { display: block; overflow: visible; padding: 0; }
-/* deprecated: strip */ .strip.reflow .mini, .t200 .strip .mini {
-  width: auto; min-height: var(--target); flex-direction: row; align-items: center; text-align: left; gap: 12px;
-  padding: 10px 12px; border: 0; border-top: 1px solid var(--grey-line); border-radius: 0; flex-wrap: nowrap;
-}
-/* deprecated: strip */ .strip.reflow .mini .avatar, .t200 .strip .mini .avatar { width: 56px; height: 56px; font-size: 20px; margin: 0; }
-/* deprecated: strip */ .strip.reflow .mini .m-text, .t200 .strip .mini .m-text { flex: 1; min-width: 0; }
-/* deprecated: strip */ .mini .m-text { display: contents; }
-/* deprecated: strip */ .strip.reflow .mini .m-text, .t200 .strip .mini .m-text { display: block; }
-/* deprecated: strip */ .strip.reflow .m-text > span, .t200 .strip .m-text > span { display: block; }
-/* deprecated: strip */ .strip.reflow .mini.see-all, .t200 .strip .mini.see-all { border: 0; border-top: 1px solid var(--grey-line); justify-content: flex-start; }
-/* deprecated: strip */ .mini.tapped { outline-offset: 1px; }
-/* deprecated: strip */ .mini.tapped .tap { top: 3px; right: 3px; }
-/* deprecated: strip */ .t200 .house .house-title { flex-wrap: wrap; }
-/* end of deprecated: strip */
+/* FS-14: compact "Add photo" under the centre-block avatar (from FS-04), so every centre block
+   matches and A5 keeps both sons above the tab bar. The link keeps its 48 hit area through ::after. */
+.f-call b { white-space: nowrap; }
+.f-photo-add { min-height: 0; line-height: 22px; margin: -8px 0 0; padding: 0; }
+.f-photo-add::after { content: ""; position: absolute; inset: -13px -4px; }
