@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=375">
+<meta name="screen:title" content="D3 Already in the family?">
+<meta name="screen:caption" content="Shown while typing the name. A different Chikku, so tap No, add a new person (tap 3)">
+<title>D3 Already in the family?</title>
+<link rel="stylesheet" href="../kit.css">
+<style>
+.photo-add .avatar.lg { width: 64px; height: 64px; }
+.photo-add { margin-top: 8px; margin-bottom: 0; }
+.field { margin-top: 10px; margin-bottom: 10px; }
+.body { padding-bottom: 12px; }
+.input .unit { font-size: var(--fs-sec); margin-left: 8px; }
+.req { font-weight: 400; }
+.dup { border: 2px solid var(--ink); border-radius: var(--radius); margin: 10px 0 0; padding: 10px 12px 12px; }
+.dup h3 { font-size: var(--fs-body); font-weight: 700; margin: 0; }
+.dup p { font-size: var(--fs-sec); }
+.dup .person { border: 0; border-top: 1px solid var(--grey-line); border-bottom: 1px solid var(--grey-line); border-radius: 0; padding: 10px 0; margin: 8px 0 10px; min-height: 0; }
+.dup .btn + .btn { margin-top: 14px; }
+</style>
+</head>
+<body class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
+<header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Annu Chechi's son</h1></header>
+
+<main class="body">
+  <div class="photo-add"><span class="avatar lg placeholder" aria-hidden="true"></span><a class="btn secondary small" style="width:auto"><span class="ico ico-camera"></span>Add photo</a></div>
+  <div class="field" id="name"><label>Called name <span class="req">(needed)</span></label><div class="input is-focus">Chikku</div>
+    <div class="dup" role="status">
+      <h3>Already in the family?</h3>
+      <p>We found one person with this name.</p>
+      <div class="person">
+        <span class="avatar" aria-hidden="true">C</span>
+        <div class="p-text">
+          <div class="p-name">Chikku</div>
+          <div class="p-call">You call him <b>Chikku</b></div>
+          <div class="p-rel"><span>Kuttan's son, age 2</span></div>
+        </div>
+      </div>
+      <a class="btn secondary small">Yes, this is him</a>
+      <a class="btn secondary small tapped">No, add a new person<span class="tap">3</span></a>
+    </div>
+  </div>
+  <div class="field"><label>Full name <span class="opt">(if you know it)</span></label><div class="input is-empty"></div></div>
+  <div class="field"><span class="f-label">How old is he? <span class="opt">(if you know it)</span></span>
+    <div class="toggle" role="radiogroup"><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Age</span><span class="opt-btn" role="radio" aria-checked="false">Date of birth</span></div>
+    <div class="input is-empty"></div><div class="hint">A rough age is fine.</div>
+  </div>
+  <div class="field"><span class="f-label">Is he with us?</span>
+    <div class="toggle" role="radiogroup"><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Alive</span><span class="opt-btn" role="radio" aria-checked="false">In memory</span></div>
+  </div>
+  <div class="field" id="call"><span class="f-label">You will call him</span><div class="input">Chikku <a class="change">Change</a></div></div>
+</main>
+<div class="foot"><a class="btn primary">Save</a></div>
+<nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
+
+</body>
+</html>

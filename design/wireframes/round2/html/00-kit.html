@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=375">
+<meta name="screen:title" content="00 Kit sheet">
+<meta name="screen:caption" content="Every component, labelled">
+<meta name="screen:height" content="8600">
+<title>00 Kit sheet</title>
+<link rel="stylesheet" href="../kit.css">
+</head>
+<body class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
+<header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Achachan's family</h1></header>
+<nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb">Appachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Achachan</span></nav>
+<main class="body">
+  <div class="kit-label">1. Frame</div>
+  <p class="kit-note">Status bar, top bar (.topbar), breadcrumb (.crumbs), scroll area (.body), optional sticky foot (.foot), bottom nav (.nav). All are direct children of body.screen. Breadcrumb variants:</p>
+<div style="margin:0 -8px"><nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb">Appachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Achachan</span></nav><nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb more" aria-label="How you got here">&hellip;</a><span class="sep">&rsaquo;</span><a class="crumb">Achachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Annu Chechi</span></nav></div>
+  <div class="kit-label">2. PersonCard (.person)</div>
+  <p class="kit-note">Fixed order: photo, called name, You call, relationship to me. Whole card is one target.</p>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">J</span>
+    <div class="p-text">
+      <div class="p-name">Josekutty</div>
+      <div class="p-call">You call him <b>Achachan</b></div>
+      <div class="p-rel"><span>Dad's eldest brother</span></div>
+    </div>
+  </div>
+  <p class="kit-note">In memory: tag on the relationship line. Photo is never greyed.</p>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">I</span>
+    <div class="p-text">
+      <div class="p-name">Ittoop</div>
+      <div class="p-call">You call him <b>Appachan</b></div>
+      <div class="p-rel"><span>Dad's father</span> <span class="tag">In memory</span></div>
+    </div>
+  </div>
+  <p class="kit-note">Placeholder (.is-placeholder): dashed avatar, inline action.</p>
+  <div class="person is-placeholder" role="button">
+    <span class="avatar placeholder" aria-hidden="true"></span>
+    <div class="p-text">
+      <div class="p-name">Name not added</div>
+      <div class="p-call">You call her <b>Ammachi</b></div>
+      <div class="p-rel"><span>Dad's mother</span> <span class="tag">In memory</span></div>
+      <a class="p-action">Add her name</a>
+    </div>
+  </div>
+  <p class="kit-note">Not sure (.p-call.unsure): never guess a term.</p>
+  <div class="person" role="button">
+    <span class="avatar">G</span>
+    <div class="p-text">
+      <div class="p-name">Georgekutty</div>
+      <div class="p-call unsure">Achachan or Kochachan? <a>Add birth order</a></div>
+      <div class="p-rel"><span>Dad's brother</span></div>
+    </div>
+  </div>
+  <p class="kit-note">New (.is-new): 3px border and NEW tag.</p>
+  <div class="person is-new" role="button">
+    <span class="avatar" aria-hidden="true">C</span>
+    <div class="p-text">
+      <div class="p-name">Chikku</div>
+      <div class="p-call">You call him <b>Chikku</b></div>
+      <div class="p-rel"><span>Annu Chechi's younger son, age 5</span></div>
+      <span class="tag new">New</span>
+    </div>
+  </div>
+  <div class="kit-label">3. FocusCard (.focus)</div>
+  <p class="kit-note">Inverse, full bleed, top of a re-centred view. One action only.</p>
+  <section class="focus">
+    <div class="f-top">
+      <span class="avatar lg" aria-hidden="true">L</span>
+      <div class="f-text">
+        <div class="f-name">Lissy</div>
+        <div class="f-call">You call her <b>Valiyamma</b></div>
+        <div class="f-rel">Achachan's wife</div>
+        <div class="f-legal">Full name: Lissy Jose</div>
+      </div>
+    </div>
+    <div class="f-tags"><span class="tag wrap">Married in, from the Chiramel family</span></div>
+    <a class="btn secondary">View details</a>
+  </section>
+  <div class="kit-label">4. Section headers (.sec-head)</div>
+  <div class="sec-head"><h2>Her children</h2></div>
+  <div class="sec-head"><h2>Dad's side</h2><a class="link">See all (6)</a></div>
+  <div class="sec-head is-collapsed"><h2>Her birth family (Chiramel), 2 people</h2><a class="link">Show <span class="ico sm ico-down"></span></a></div>
+  <div class="sec-head is-collapsed"><h2>Her birth family (Chiramel), 2 people</h2><a class="link">Hide <span class="ico sm ico-up"></span></a></div>
+  <div class="kit-label">5. Household card on Home (.house)</div>
+  <p class="kit-note">Title, couple as full rows, children in a HouseholdStrip.</p>
+  <section class="house">
+    <div class="house-title"><h3>Achachan's family</h3><a class="link">See all (7)</a></div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">J</span>
+    <div class="p-text">
+      <div class="p-name">Josekutty</div>
+      <div class="p-call">You call him <b>Achachan</b></div>
+      <div class="p-rel"><span>Dad's eldest brother</span></div>
+    </div>
+  </div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">L</span>
+    <div class="p-text">
+      <div class="p-name">Lissy</div>
+      <div class="p-call">You call her <b>Valiyamma</b></div>
+      <div class="p-rel"><span>Achachan's wife</span></div>
+    </div>
+  </div>
+    <div class="sub-head">Children</div>
+    <div class="strip" role="list">
+      <a class="mini"><span class="avatar md" aria-hidden="true">A</span><span class="m-text"><span class="m-name">Annu</span><span class="m-call">Annu Chechi</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">A</span><span class="m-text"><span class="m-name">Appu</span><span class="m-call">Appu Chettan</span></span></a>
+    </div>
+  </section>
+  <div class="kit-label">6. Household card on a re-centred view</div>
+  <p class="kit-note">Head row, then a strip of the spouse and children. Mini card: name, what you call them if different, short role.</p>
+  <section class="house">
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
+    <div class="p-text">
+      <div class="p-name">Annu</div>
+      <div class="p-call">You call her <b>Annu Chechi</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
+    </div>
+  </div>
+    <div class="sub-head">Annu Chechi's family</div>
+    <div class="strip" role="list">
+      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Bibin</span><span class="m-call">Bibin Chettan</span><span class="m-rel">husband</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">K</span><span class="m-text"><span class="m-name">Kunjoottan</span><span class="m-rel">son, age 8</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">C</span><span class="m-text"><span class="m-name">Chikku</span><span class="m-rel">son, age 5</span></span></a>
+    </div>
+  </section>
+  <div class="kit-label">7. HouseholdStrip with peek and See all (.strip, .mini)</div>
+  <p class="kit-note">Up to 3 people fit with no scrolling. At 4 or more add .scrolls: the next card peeks. Cap of 6, then a See all card. The header link repeats See all.</p>
+  <section class="house">
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">M</span>
+    <div class="p-text">
+      <div class="p-name">Mathaikutty</div>
+      <div class="p-call">You call him <b>Valiyachan</b></div>
+      <div class="p-rel"><span>Appachan's brother</span></div>
+    </div>
+  </div>
+    <div class="sub-head">Valiyachan's family <a class="link">See all (8)</a></div>
+    <div class="strip scrolls" role="list">
+      <a class="mini"><span class="avatar md" aria-hidden="true">R</span><span class="m-text"><span class="m-name">Rosamma</span><span class="m-call">Valiyammachi</span><span class="m-rel">wife</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Baby</span><span class="m-rel">son</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">S</span><span class="m-text"><span class="m-name">Saly</span><span class="m-rel">daughter</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">T</span><span class="m-text"><span class="m-name">Tomy</span><span class="m-rel">son</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">J</span><span class="m-text"><span class="m-name">Jessy</span><span class="m-rel">daughter</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Biju</span><span class="m-rel">son</span></span></a>
+      <a class="mini see-all">See all (8)</a>
+    </div>
+  </section>
+  <div class="kit-label">8. Strip reflowed (.strip.reflow)</div>
+  <p class="kit-note">At 150% text and above, and for screen readers, the strip is a plain vertical list.</p>
+  <section class="house">
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
+    <div class="p-text">
+      <div class="p-name">Annu</div>
+      <div class="p-call">You call her <b>Annu Chechi</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
+    </div>
+  </div>
+    <div class="sub-head">Annu Chechi's family</div>
+    <div class="strip reflow" role="list">
+      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Bibin</span><span class="m-call">Bibin Chettan</span><span class="m-rel">husband</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">K</span><span class="m-text"><span class="m-name">Kunjoottan</span><span class="m-rel">son, age 8</span></span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">C</span><span class="m-text"><span class="m-name">Chikku</span><span class="m-rel">son, age 5</span></span></a>
+    </div>
+  </section>
+  <div class="kit-label">9. Search</div>
+  <p class="kit-note">Search button on Home (.search-btn):</p>
+  <a class="search-btn"><span class="ico ico-search"></span>Search by name or relation</a>
+  <p class="kit-note">Search field with Speak (.search-field, .speak). Goes in .topbar.has-search:</p>
+  <div class="search-field"><span class="ico ico-search"></span><span class="q caret">annu</span><a class="speak"><span class="ico ico-mic"></span>Speak</a></div>
+  <p class="kit-note">Group header (.group-head) and result row (.result). The matched line shows only for a legal-name match.</p>
+  <div class="group-head">Names</div>
+  <a class="result">
+    <span class="avatar">A</span>
+    <div class="p-text">
+      <div class="p-name">Annu</div>
+      <div class="p-call">You call her <b>Annu Chechi</b></div>
+      <div class="p-rel"><span>Your cousin. Achachan's daughter</span></div>
+      <div class="p-match">matched: <b>Ann Mary</b> Jose</div>
+    </div>
+  </a>
+  <p class="cant-find" style="padding:16px 0">Can't find them? <a>Add a person</a></p>
+  <div class="kit-label">10. Section card for Details (.sect-card)</div>
+  <p class="kit-note">Simple-style. EDIT on a set row, + ADD on an empty row.</p>
+  <section class="sect-card">
+    <div class="sect-title"><h3>Names</h3></div>
+    <div class="row"><div class="r-text"><div class="r-label">Called name</div><div class="r-value">Kunjoottan</div></div><a class="act">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Full name</div><div class="r-value">Aaron Bibin</div></div><a class="act">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Birthday</div><div class="r-value is-empty">Not added</div></div><a class="act">+ Add</a></div>
+  </section>
+  <p class="kit-note">Path list (.steps) for "How you are related":</p>
+  <section class="sect-card">
+    <div class="sect-title"><h3>How you are related</h3></div>
+    <ol class="steps">
+      <li><span class="n">1</span><span>Your father, <a>Appa</a></span></li>
+      <li><span class="n">2</span><span>his brother, <a>Achachan</a></span></li>
+    </ol>
+  </section>
+  <div class="kit-label">11. Buttons</div>
+  <p class="kit-note">One .btn.primary per screen. 56 high.</p>
+  <a class="btn primary">Save</a>
+<div style="height:8px"></div>
+  <a class="btn secondary">Add to Annu Chechi's family</a>
+<div style="height:8px"></div>
+  <a class="btn text">Text button</a>
+  <a class="danger-link">Remove this person</a>
+  <div class="kit-inv"><a class="btn secondary" style="background:#000;color:#fff;border-color:#fff">View details (on FocusCard)</a></div>
+  <div class="kit-label">12. Tags (.tag)</div>
+  <p style="margin:0 8px;line-height:2"><span class="tag">In memory</span> &nbsp; <span class="tag">Married in, from the Chiramel family</span> &nbsp; <span class="tag new">New</span></p>
+  <div class="kit-label">13. Avatars (.avatar)</div>
+  <p class="kit-note">Initials on grey, or dashed silhouette for a missing photo. Sizes: 56, .md 64, .lg 88.</p>
+  <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 8px"><span class="avatar" aria-hidden="true">A</span><span class="avatar md" aria-hidden="true">A</span><span class="avatar lg" aria-hidden="true">A</span><span class="avatar placeholder" aria-hidden="true"></span><span class="avatar md placeholder" aria-hidden="true"></span></p>
+  <div class="kit-label">14. Form fields (.field, .input)</div>
+  <div class="photo-add"><span class="avatar lg placeholder"></span><a class="btn secondary small" style="width:auto"><span class="ico ico-camera"></span>Add photo</a></div>
+  <div class="field"><label>Called name</label><div class="input is-focus">Chikku</div><div class="hint">The name the family uses.</div></div>
+  <div class="field"><label>Full name <span class="opt">(optional)</span></label><div class="input is-empty"></div></div>
+  <div class="field has-error"><label>Called name</label><div class="input"></div><div class="error"><span class="ico ico-warn"></span><span>Please enter the name the family uses.</span></div></div>
+  <div class="field"><span class="f-label">You will call him</span><div class="input">Chikku <a class="change">Change</a></div></div>
+  <p class="kit-note">Two-option toggles (.toggle). Selected is inverse with a tick.</p>
+  <div class="field"><span class="f-label">How old is he?</span>
+    <div class="toggle"><span class="opt-btn on"><span class="ico sm ico-check"></span>Age</span><span class="opt-btn">Date of birth</span></div>
+    <div class="input">5</div>
+  </div>
+  <div class="field"><span class="f-label">Is he with us?</span>
+    <div class="toggle"><span class="opt-btn on"><span class="ico sm ico-check"></span>Alive</span><span class="opt-btn">In memory</span></div>
+  </div>
+  <div class="kit-label">15. Bottom sheet and scrim (.scrim, .sheet)</div>
+  <p class="kit-note">Both are direct children of body.screen, after the nav. Shown here in a stage box.</p>
+  <div class="kit-stage">
+    <div style="padding:16px">  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
+    <div class="p-text">
+      <div class="p-name">Annu</div>
+      <div class="p-call">You call her <b>Annu Chechi</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
+    </div>
+  </div>  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">B</span>
+    <div class="p-text">
+      <div class="p-name">Bibin</div>
+      <div class="p-call">You call him <b>Bibin Chettan</b></div>
+      <div class="p-rel"><span>Annu Chechi's husband</span></div>
+    </div>
+  </div></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="sheet-head"><h2>Add to Annu Chechi's family</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
+      <a class="sheet-row"><span class="ico ico-person"></span><span class="s-text">Son</span></a>
+      <a class="sheet-row"><span class="ico ico-person"></span><span class="s-text">Daughter</span></a>
+      <a class="sheet-row is-current"><span class="ico ico-person"></span><span class="s-text">Current row<span class="s-sub">You are here</span></span></a>
+    </div>
+  </div>
+  <div class="kit-label">16. Lines</div>
+  <p class="kit-note">Persistent status (.note), empty state (.empty), sync (.sync-line), inline error (.error).</p>
+  <div class="note"><span class="ico ico-check"></span><span>Added Chikku to Annu Chechi's family.</span></div>
+  <div class="empty">No one from his birth family has been added.<a class="btn secondary small">Add to Bibin Chettan's family</a></div>
+  <div class="error"><span class="ico ico-warn"></span><span>This date is in the future. Please check it.</span></div>
+  <p class="sync-line">Updated 2 days ago. 3 changes waiting to send.</p>
+  <div class="kit-label">17. Tap marker (.tapped + .tap)</div>
+  <p class="kit-note">Annotation only, never UI. A numbered black disc and a 3px dashed outline on the element the user taps.</p>
+<div style="height:10px"></div>
+  <div class="person tapped" role="button">
+    <span class="avatar" aria-hidden="true">I</span>
+    <div class="p-text">
+      <div class="p-name">Ittoop</div>
+      <div class="p-call">You call him <b>Appachan</b></div>
+      <div class="p-rel"><span>Dad's father</span> <span class="tag">In memory</span></div>
+    </div><span class="tap">1</span>
+  </div>
+<div style="height:10px"></div>
+  <section class="house">
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
+    <div class="p-text">
+      <div class="p-name">Annu</div>
+      <div class="p-call">You call her <b>Annu Chechi</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
+    </div>
+  </div>
+    <div class="sub-head">Annu Chechi's family</div>
+    <div class="strip" role="list">
+      <a class="mini tapped"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Bibin</span><span class="m-call">Bibin Chettan</span><span class="m-rel">husband</span></span><span class="tap">2</span></a>
+      <a class="mini"><span class="avatar md" aria-hidden="true">K</span><span class="m-text"><span class="m-name">Kunjoottan</span><span class="m-rel">son, age 8</span></span></a>
+    </div>
+  </section>
+  <div class="kit-inv"><a class="btn secondary tapped" style="background:#000;color:#fff;border-color:#fff">View details<span class="tap" style="background:#fff;color:#000;border-color:#000;box-shadow:0 0 0 2px #fff">3</span></a></div>
+</main>
+
+<nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
+
+</body>
+</html>

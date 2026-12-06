@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=375">
+<meta name="screen:title" content="D2 Add her son, filled">
+<meta name="screen:caption" content="Only the called name is needed. Tap Save (tap 2)">
+<title>D2 Add her son, filled</title>
+<link rel="stylesheet" href="../kit.css">
+<style>
+.photo-add .avatar.lg { width: 64px; height: 64px; }
+.photo-add { margin-top: 8px; margin-bottom: 0; }
+.field { margin-top: 10px; margin-bottom: 10px; }
+.body { padding-bottom: 12px; }
+.input .unit { font-size: var(--fs-sec); margin-left: 8px; }
+.req { font-weight: 400; }
+.dup { border: 2px solid var(--ink); border-radius: var(--radius); margin: 10px 0 0; padding: 10px 12px 12px; }
+.dup h3 { font-size: var(--fs-body); font-weight: 700; margin: 0; }
+.dup p { font-size: var(--fs-sec); }
+.dup .person { border: 0; border-top: 1px solid var(--grey-line); border-bottom: 1px solid var(--grey-line); border-radius: 0; padding: 10px 0; margin: 8px 0 10px; min-height: 0; }
+.dup .btn + .btn { margin-top: 14px; }
+</style>
+</head>
+<body class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
+<header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Annu Chechi's son</h1></header>
+
+<main class="body">
+  <div class="photo-add"><span class="avatar lg placeholder" aria-hidden="true"></span><a class="btn secondary small" style="width:auto"><span class="ico ico-camera"></span>Add photo</a></div>
+  <div class="field"><label>Called name <span class="req">(needed)</span></label><div class="input">Chikku</div><div class="hint">The name the family uses.</div></div>
+  <div class="field"><label>Full name <span class="opt">(if you know it)</span></label><div class="input">Ethan Bibin</div></div>
+  <div class="field"><span class="f-label">How old is he? <span class="opt">(if you know it)</span></span>
+    <div class="toggle" role="radiogroup"><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Age</span><span class="opt-btn" role="radio" aria-checked="false">Date of birth</span></div>
+    <div class="input">5 <span class="unit">years old</span></div>
+  </div>
+  <div class="field"><span class="f-label">Is he with us?</span>
+    <div class="toggle" role="radiogroup"><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Alive</span><span class="opt-btn" role="radio" aria-checked="false">In memory</span></div>
+  </div>
+  <div class="field" id="call"><span class="f-label">You will call him</span><div class="input">Chikku <a class="change">Change</a></div></div>
+</main>
+<div class="foot"><a class="btn primary tapped">Save<span class="tap">2</span></a></div>
+<nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
+
+</body>
+</html>
