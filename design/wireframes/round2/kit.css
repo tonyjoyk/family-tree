@@ -422,3 +422,18 @@ body.t200 {
 .result .d-what b { font-weight: 700; }
 /* Invisible scroll anchor for the renderer. Not UI. */
 .scroll-anchor { position: relative; height: 0; top: 124px; }
+
+/* review fixes */
+/* Text floor (D19): sentence-case tags and the Speak label go up to 16. Only caps tags (NEW) stay at 14. */
+.tag:not(.new) { font-size: var(--fs-sec); }
+.speak { font-size: var(--fs-sec); }
+/* Touch targets: inline links get a 48dp hit area without moving the layout. */
+.link, .sec-head .link, .sheet-head .close, .change, .cant-find a, .steps li a, .p-call a {
+  padding-top: 14px; padding-bottom: 14px; margin-top: -14px; margin-bottom: -14px;
+}
+.crumb { padding: 13px 0; }
+/* The ... crumb keeps its 36dp box; an invisible pad makes the hit area 48 x 48. */
+.crumb.more { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 48px; padding: 6px 10px; }
+.crumb.more::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+/* Search screen: a standard title bar sits above the search field, so the field bar keeps its own rule. */
+.topbar + .topbar.has-search { border-top: 0; }
