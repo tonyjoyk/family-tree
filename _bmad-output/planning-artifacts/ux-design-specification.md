@@ -27,7 +27,7 @@ sources:
 4. States and edge cases
 5. Component and visual deltas (B&W kit tokens)
 6. Microcopy and accessibility (UI principles checklist)
-7. Mockups and visual references (per-screen spec, 38 screens)
+7. Mockups and visual references (per-screen spec, 42 screens plus the kit sheet)
 8. System impact and deferred
 9. Open questions
 
@@ -56,7 +56,9 @@ sources:
 
 Three screen types sit under My family: **Home**, **re-centred view** ("Annu Chechi's family") and **Details**.
 
-**Viewer control (P5).** Home and Dates carry the viewer's avatar (32) and called name, underlined, on the right of the top bar. It reads "Using the app as Tony. Change." to a screen reader. If the name does not fit beside the title, the control moves to its own row under the title. It is never cut and never avatar-only. It opens flow F, the sheet "Who is using the app?" (F1). Home has a second door at the foot, above the sync line: "Using the app as Tony. **Change**".
+**Viewer control (P5).** Home and Dates carry the viewer's avatar (32) and called name, underlined, on the right of the top bar. It reads "Using the app as Tony. Change." to a screen reader. If the name does not fit beside the title, the control moves to its own row under the title. It is never cut and never avatar-only. It opens flow F, the sheet "Who is using the app?" (F1).
+
+**Shared phone and viewer control (FS-16, fixes U2).** On a shared phone the app opens on 'Who is using the app?' (F1). The viewer control under the title reads 'Using as Tony · Change'. The line at the foot of Home is removed; the control under the title is the one door.
 
 ### 2.2 Information hierarchy
 
@@ -91,6 +93,10 @@ Three screen types sit under My family: **Home**, **re-centred view** ("Annu Che
 
 The "You call" line stays even when it equals the name. An absent line would read as "not known".
 
+**In-law labels (FS-16, fixes N1).** For a viewer who married in, a relative of their spouse with no confirmed word for the viewer is labelled with what the spouse calls them: 'Annu calls him Appa'. Never show a guessed first name as the word to use. Spouse and children keep 'You call'. The word list needs an elder's sign-off (TQ2).
+
+**Scroll rule (FS-16, fixes N2).** Scrolled views follow one rule (Material 3 collapsing top app bar): the title bar and trail stay, the centre block scrolls away. No pinned name line.
+
 The FocusCard takes no more than 40% of the screen height at default text size.
 
 **Details.** Identity header (FocusCard without the button), then section cards in this order.
@@ -115,7 +121,7 @@ Sticky primary button: **Show his family**.
 |---|---|
 | Page title | "Annu Chechi's family". Home: "My family". Details: the called name |
 | Trail (P6) | The first crumb is "My family" with a house icon, underlined, 48 high. It goes Home. Up to two people after it show in full: "My family > Appachan > Achachan". Three or more collapse to "My family > 2 more > Annu Chechi" |
-| "2 more" | Words, underlined. It opens "How you got here" (A8). At large text the trail collapses as soon as it does not fit one line. It never wraps and never scrolls |
+| "2 more" | Words, underlined. It opens "How you got here" (A8). At large text the trail collapses as soon as it does not fit one line. It never wraps at normal text size; see the P6 amendment for large text, and it never scrolls |
 | Current crumb | Bold, no underline, not a link |
 | History | The trail is real history. Reached from Home, Valiyamma's view reads "My family > Valiyamma" |
 | Back | Top bar and system Back go one step back in the trail |
@@ -124,7 +130,7 @@ Sticky primary button: **Show his family**.
 | From Search or Dates | New trail: My family > Annu Chechi |
 | Details | Pushed above the current view. No trail. Back returns to the view |
 
-**P6 amendment: trail and chrome at large text (FS-17, fixes N3).** This replaces "it never wraps" for large text only. When the phone's text size is large (drawn at 200%), the chrome scales with the content and is never the smallest text on the screen: trail, Back and the viewer control at 1.75x (16 to 28), the page title at 1.6x (22 to 36), tab labels at 1.5x (16 to 24, the largest size at which three tabs fit side by side), buttons and inputs at 2x. Every target stays 48 or taller. The trail collapses to two crumbs on two lines: line 1 is the home crumb (house icon and "My family", underlined, goes Home); line 2 is the current name, bold, which wraps if it is long. Middle crumbs and "2 more" are not shown at large text; Back walks those steps. Nothing in the trail is ever clipped. Back sits on its own row above the title. The viewer control reads "Using as Mariakutty" with "Change" underlined on the line below. Bottom sheets open as a full page that scrolls, with Close at the top left. Form rows stack one thing per row. Drawn on A9 and G1 to G4; the rules are in the "200% text" block of kit.css.
+**P6 amendment: trail and chrome at large text (FS-17, fixes N3).** This replaces "it never wraps" for large text only. When the phone's text size is large (drawn at 200%), the chrome scales with the content and is never the smallest text on the screen: trail, Back and the viewer control at 1.75x (16 to 28), the page title at 1.6x (22 to 36), tab labels at 1.5x (16 to 24, the largest size at which three tabs fit side by side), buttons and inputs at 2x. Every target stays 48 or taller. The trail collapses to two crumbs on two lines: line 1 is the home crumb (house icon and "My family", underlined, goes Home); line 2 is the current name, bold, which wraps if it is long. Middle crumbs and "2 more" are not shown at large text; Back walks those steps. Nothing in the trail is ever clipped. Back sits on its own row above the title. The viewer control reads "Using as Mariakutty" with "Change" underlined on the line below. Bottom sheets open as a full page that scrolls, with Close at the top left. Form rows stack one thing per row. Drawn on A9 and G1 to G4; the rules are in the "200% text" block of kit.css. At 200% text the title bar and trail scroll away with the page; the bottom tab bar stays fixed as the way home. Back walks one step at a time; the collapsed '2 more' crumb is not shown at large text.
 | Sideways | Nothing in the product scrolls sideways |
 
 **No jump chips, no UNDO toast, no sticky "Back to me" bar** (D8). The bar returns only if elder-test check T2 fails.
@@ -341,7 +347,7 @@ Font: Noto Sans, weights 400 and 700 only. Line height 1.4. No italics. Frame: 3
 | Trail | `.crumbs` | `.crumb`, `.crumb.current`, `.crumb.home` with `.ico-home`, `.crumb.more` (words, "2 more"), `.sep` |
 | Section header | `.sec-head` (`.is-collapsed`) | `h2` plus `.link` |
 | Household card | `.house` | Rows, then `.house-more` as the last row |
-| Viewer control | `.viewer`, `.viewer-line` | Top bar, and the foot of Home (P5) |
+| Viewer control | `.viewer.own-row` (`.viewer-line` is deprecated) | Under the title: "Using as Tony · Change" (P5) |
 | Search | `.search-btn`, `.search-field`, `.speak`, `.group-head`, `.result`, `.cant-find` | `.r-legal`, `.r-legal.is-match`, `.suggest` |
 | Section card | `.sect-card` | `.sect-title`, `.row`, `.r-label`, `.r-value`, `.act`, `.steps` |
 | Sheet | `.scrim`, `.sheet` | `.sheet-head`, `.sheet-row`, `.close` |
@@ -391,7 +397,7 @@ Every wireframe is checked against this list before it goes on the board.
 **Motor and layout**
 - [ ] Fitts: targets 56, links 48, whole card tappable.
 - [ ] One primary (filled) button per screen.
-- [ ] Nothing essential only in a top corner. The viewer control has a second door at the foot of Home.
+- [ ] Nothing essential only in a top corner. The viewer control under the title reads "Using as Tony · Change" and opens F1.
 - [ ] Hick: at most 7 choices in a sheet.
 - [ ] No gesture-only action: no long-press, swipe-to-reveal or double tap.
 - [ ] Nothing scrolls sideways.
@@ -414,7 +420,7 @@ Every wireframe is checked against this list before it goes on the board.
 
 ## 7. Mockups and visual references: per-screen spec
 
-Files: `design/wireframes/round2/html/<ID>-<slug>.html`, rendered to `png/`. 38 screens. Each block lists purpose, content top to bottom, and the onward action. Every re-centred view uses the button "View or edit details" and shows "Add photo" under an avatar with no photo.
+Files: `design/wireframes/round2/html/<ID>-<slug>.html`, rendered to `png/`. 42 screens plus the kit sheet. Each block lists purpose, content top to bottom, and the onward action. Every re-centred view uses the button "View or edit details" and shows "Add photo" under an avatar with no photo.
 
 ### Flow A: deep traversal
 
@@ -565,6 +571,24 @@ Files: `design/wireframes/round2/html/<ID>-<slug>.html`, rendered to `png/`. 38 
 **F1 Who is using the app?** `F1-who-is-using.html`
 - Content: sheet over A1. Title "Who is using the app?" Line: "The app shows the family from this person's side." Rows (at most 7): Tony ("Using the app now", bold), Mini (Minimol Antony), Tinu, Mariakutty (a past user of this phone). Each row has an avatar, the called name (bold) and the full name. No "You call" line. Last row: "Someone else. Search for your name." Tap marker on Mariakutty.
 - Onward: after a choice, Home with the saved line "Now showing Mariakutty's family."
+
+### Flow G: large text (200%)
+
+**G1 Annu Chechi's family at 200%.** `G1-annu-chechi-family-200.html`
+- Purpose: show the two-line trail and scaled chrome on a re-centred view.
+- Content: `body.t200`. Trail on two lines: "My family", then "Annu Chechi". Tap "My family" to go home.
+
+**G2 Dates at 200%.** `G2-dates-200.html`
+- Purpose: show the next date on its row at large text.
+- Content: first row "12 January, in 5 weeks", Joymon. No fine print.
+
+**G3 Who is using the app at 200%.** `G3-who-is-using-200.html`
+- Purpose: the shared-phone question at large text.
+- Content: full-page sheet, Close at the top left. Rows Tony, Mini, Tinu (Tina Joy), Mariakutty. Tap Mariakutty; Home opens from her side (A9).
+
+**G4 Add form at 200%.** `G4-add-form-200.html`
+- Purpose: a form at large text.
+- Content: one thing per row. One field is needed: the name the family uses. Then Save.
 
 ---
 

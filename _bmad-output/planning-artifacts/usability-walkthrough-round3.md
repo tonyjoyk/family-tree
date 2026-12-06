@@ -308,3 +308,17 @@ She is on A5, three people deep.
 4. **N2.** Pick one scrolled state and redraw A11, C2 and D5 to match.
 
 TQ1 (Malayalam script) is Tony's decision and the audit already places it before the elder test. The minors (N4 to N10) can ride with the next pass; N4 and N8 are the two most likely to show up with elders.
+
+## Fix round 3 (FS-16, FS-17, FS-18), 6 Dec 2026
+
+| Issue | Fix | Screens |
+|---|---|---|
+| N1 | In-law cards say "Annu calls him X". Annu's words (Appa, Amma, Appachan, Kochachan, Ammayi) are inferred from relationship and need an elder's sign-off (TQ2) | A10, A11, kit |
+| U2 | Worded viewer control "Using as Tony · Change"; F1 opens on a shared phone | A1, A2, A10, E3, F1, A9, G2, G3 |
+| N2 | One collapsing-bar rule; pinned line removed | A11, D5 |
+| N3 | Chrome scales at 200%, two-line trail, new G1 to G4, A9 updated | A9, G1, G2, G3, G4 |
+| N4 | Camera badge; avatar and words are one target | kit; many screens |
+| N8 | "12 January, in 5 weeks" on the row | E3, G2 |
+| N10 | Gallery first for a person in memory | D8 |
+
+Status: fixed, pending spot re-walk.

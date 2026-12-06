@@ -56,7 +56,7 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 - **Goal:** Check when the next ormma (death anniversary) is, and whose it is.
 - **Success:** She finds "12 January, Joymon (Appa)" and understands it is next.
 - **Target:** 1 tap from Home. No reading of fine print.
-- **Screens:** E3, E2.
+- **Screens:** E3, E2, G2 (the same at 200% text).
 
 ### S4. New son-in-law learns the family
 - **Updates:** Round 1 S4, "New daughter-in-law". It is now Bibin, so it also tests the married-in views from the other side.
@@ -100,7 +100,7 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
   - Only one field typed.
   - No error she can't recover from.
   - No duplicate created.
-- **Screens:** D1, D2, D3, D4, D5.
+- **Screens:** D1, D2, D3, D4, D5, G4 (the form at 200% text).
 
 ### S9. Fix a wrong age (new)
 - **Persona:** Tony.
@@ -114,7 +114,7 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 - **Goal:** After tapping through 3 people, get back to her own family.
 - **Success:** She returns Home without guessing.
 - **Target:** 1 tap, using a visible, labelled control.
-- **Screens:** A9, A5, A8, the nav. Tests the D8 bet that the sticky "Back to me" bar can go.
+- **Screens:** A9, A5, A8, the nav, G1, G3. A9 and G1 to G4 are the 200% set. Tests the D8 bet that the sticky "Back to me" bar can go.
 
 ### S11. Married-in relative's own family (new)
 - **Persona:** Tony.
