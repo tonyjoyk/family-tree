@@ -58,3 +58,11 @@ On the Free plan, the Miro MCP allows 100 tool calls a day. The upload stopped o
 - **Flow A callout:** "Answer in 2 taps (A2 → A4 → A5) or Tony's 3-tap route A1 → A3 → A4 → A5".
 - **Start here:** links to the R2 frames.
 - **Read back:** check for overlaps.
+
+## Paused: FS-19 polish (ask Tony before restarting)
+Tony paused this on 6 Dec so he can check the screens in Miro himself. **Ask Tony whether to restart it.** It was a Fable agent, and it had not changed any files when it stopped. It covers these spot re-walk issues, all logged in `usability-walkthrough-round3.md`:
+- R2: redraw G1 from Mariakutty's side, as Mini's family at 200%.
+- R3: the first screenful at 200% should show a relative.
+- R4: change "For a new baby, type 0" to "Leave age empty".
+- R5: the "years old" suffix should be lighter.
+- R6: the G3 heading size.
