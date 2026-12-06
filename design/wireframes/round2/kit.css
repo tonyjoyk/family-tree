@@ -2,7 +2,9 @@
 /* Kokkad family app. Round 2 black and white wireframe kit.
    Rules: #000, #fff and two greys only (--grey-fill for photo placeholders, --grey-line for dividers).
    State is shown by weight, border, inverse fill, underline and labelled icons. Never by colour.
-   Class names are stable. Flows B to E must reuse them. See html/00-kit.html for every component. */
+   One card layout: a person is always a full .person card. Nothing scrolls sideways.
+   Class names are stable and follow the class contract in ux-audit-round2.md.
+   See html/00-kit.html for every component. */
 
 :root {
   --ink: #000;
@@ -14,8 +16,8 @@
   --fs-display: 28px;     /* called name on FocusCard and Details */
   --fs-name: 22px;        /* called name on PersonCard, page title */
   --fs-lg: 20px;          /* "You call her" on FocusCard, button labels */
-  --fs-body: 18px;        /* "You call her" on cards, inputs, mini-card names, section headers */
-  --fs-sec: 16px;         /* relationship line, legal name, helper text */
+  --fs-body: 18px;        /* "You call her" on cards, inputs, section headers, "See ... family" row */
+  --fs-sec: 16px;         /* relationship line, family hint line, full name, helper text */
   --fs-tag: 14px;         /* caps tags and caps text buttons only */
 
   --pad: 16px;            /* bar and card-content padding */
@@ -71,16 +73,33 @@ body.screen {
 .topbar .top-action { flex: none; font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; }
 .topbar.has-search { padding: 8px var(--pad); gap: 8px; }
 
+/* Trail (P6). First crumb is the labelled home control: .crumb.home with .ico-home and the words "My family".
+   A long trail collapses to: home, .crumb.more ("2 more", words), current. One line, never wraps, never scrolls.
+   It clips sideways only, so a tap marker on a crumb can sit on the bar's top edge. */
 .crumbs {
   flex: none; min-height: var(--target-sm); padding: 0 var(--pad);
   display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
   border-bottom: 1px solid var(--ink);
-  font-size: var(--fs-sec); white-space: nowrap; overflow: hidden;
+  font-size: var(--fs-sec); white-space: nowrap; overflow-x: clip; overflow-y: visible;
 }
-.crumb { text-decoration: underline; padding: 12px 0; }
+.crumb { text-decoration: underline; padding: 13px 0; }
 .crumb.current { font-weight: 700; text-decoration: none; }
-.crumb.more { font-weight: 700; padding: 6px 10px; border: 1px solid var(--ink); border-radius: var(--radius); text-decoration: none; }
+.crumb.home { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.crumb.home .ico { width: 18px; height: 18px; }
+.crumb.more { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-sm); }
 .crumbs .sep { font-weight: 700; }
+
+/* Viewer control (P5): whose app this is. In .topbar on Home and Dates, after the h1.
+   <a class="viewer" aria-label="Using the app as Tony. Change."><span class="avatar" aria-hidden="true">T</span>Tony</a>
+   Never cut, never avatar-only. If it does not fit beside the title, add .own-row: it drops under the title. */
+.viewer {
+  flex: none; display: inline-block; min-height: var(--target-sm); line-height: var(--target-sm);
+  font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; white-space: nowrap; position: relative;
+}
+.viewer .avatar { display: inline-grid; vertical-align: middle; margin-right: 6px; width: 32px; height: 32px; font-size: 16px; }
+.topbar:has(.viewer.own-row) { flex-wrap: wrap; row-gap: 0; }
+.topbar:has(.viewer.own-row) h1 { flex-basis: 60%; }
+.viewer.own-row { flex-basis: 100%; }
 
 .body {
   flex: 1 1 auto; min-height: 0;
@@ -127,6 +146,7 @@ body.screen {
 .ico-gallery  { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M3 16l5-5 4 4 3-3 6 6'/%3E%3C/svg%3E"); }
 .ico-person   { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='8.500' r='4.500'/%3E%3Cpath d='M3 22c0-5.500 4-8 9-8s9 2.500 9 8z'/%3E%3C/svg%3E"); }
 .ico-close    { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+.ico-home     { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8M5.500 9.500V21h13V9.500M10 21v-6h4v6'/%3E%3C/svg%3E"); }
 
 /* ---------- Avatars (no external images) ---------- */
 .avatar {
@@ -143,6 +163,15 @@ body.screen {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='8.500' r='4.500'/%3E%3Cpath d='M3 22c0-5.500 4-8 9-8s9 2.500 9 8z'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='8.500' r='4.500'/%3E%3Cpath d='M3 22c0-5.500 4-8 9-8s9 2.500 9 8z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+.avatar.sm { width: 32px; height: 32px; font-size: 16px; }
+/* Stand-in for a real photo (D11 only): hatched fill, no initial. */
+.avatar.has-photo {
+  color: transparent; font-size: 0; border-width: 2px;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 4px, var(--ink) 4px 5px),
+    repeating-linear-gradient(-45deg, transparent 0 4px, var(--ink) 4px 5px),
+    var(--paper);
+}
 
 /* ---------- Tags ---------- */
 .tag {
@@ -153,7 +182,9 @@ body.screen {
 .tag.wrap { white-space: normal; }
 
 /* ---------- PersonCard ----------
-   Order is fixed: photo, called name, "You call him X", relationship to me (+ In memory tag). */
+   Order is fixed: photo, called name, "You call him X", relationship to me (+ In memory tag),
+   then the family hint line (.p-fam) when the person has a spouse or child who is not on this view.
+   The whole card is one target. No link inside a card. Four lines at most. */
 .person {
   display: flex; gap: 12px; align-items: flex-start;
   min-height: 88px; padding: 12px;
@@ -167,12 +198,14 @@ body.screen {
 .p-call.unsure { font-weight: 400; }
 .p-call.unsure a { font-weight: 700; text-decoration: underline; display: inline-block; }
 .p-rel { font-size: var(--fs-sec); line-height: 1.4; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
-.p-match { font-size: var(--fs-sec); }
+/* Family hint line (P2): "Her family: husband, 2 sons". Plain text, last on the card. Not a target. No icon. */
+.p-fam { font-size: var(--fs-sec); font-weight: 400; line-height: 1.4; margin-top: 4px; overflow-wrap: break-word; }
+/* deprecated (P11): link inside a placeholder card. Kept until FS-02, FS-04 and FS-08 land. */
 .p-action { display: inline-flex; align-items: center; min-height: var(--target-sm); font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; }
 .person.is-new { border-width: 3px; padding: 10px; }
 .person.is-placeholder .p-name { font-weight: 400; }
 
-/* ---------- FocusCard (inverse, full bleed) ---------- */
+/* ---------- FocusCard, the centre block (inverse, full bleed) ---------- */
 .focus {
   background: var(--ink); color: var(--paper);
   margin: 0 calc(-1 * var(--edge)) 2px; padding: 12px var(--pad) 14px;
@@ -189,6 +222,17 @@ body.screen {
 .f-legal { font-size: var(--fs-sec); line-height: 1.4; margin-top: 2px; }
 .f-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .focus .btn { margin-top: 10px; }
+/* "Add photo" under an empty avatar (P7). Put it in .f-top, straight after the avatar:
+   <span class="avatar lg">J</span><a class="f-photo-add">Add photo</a><div class="f-text">...
+   48 hit area. Leave it out when the person has a photo. */
+.f-top:has(> .f-photo-add) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.f-top:has(> .f-photo-add) > .avatar { grid-column: 1; grid-row: 1; justify-self: center; }
+.f-top:has(> .f-photo-add) > .f-text { grid-column: 2; grid-row: 1 / span 2; }
+.f-photo-add {
+  grid-column: 1; grid-row: 2; justify-self: center;
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--target-sm);
+  margin: -6px 0 -12px; padding: 0 6px; font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; white-space: nowrap; position: relative;
+}
 
 /* ---------- Section header ---------- */
 .sec-head {
@@ -201,48 +245,19 @@ body.screen {
   display: inline-flex; align-items: center; gap: 4px;
 }
 .sec-head.is-collapsed { border: 1px solid var(--ink); border-radius: var(--radius); padding: 8px 12px; min-height: var(--target); margin-top: 12px; }
-.sub-head { font-size: var(--fs-sec); font-weight: 700; padding: 8px 12px 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
-/* ---------- Household card ----------
-   One border around the head row(s) and the HouseholdStrip. */
+/* ---------- Household card on Home (P3) ----------
+   One border. Rows: the blood relative, the spouse, as full .person rows.
+   Last row: .house-more, "See Achachan's family, 7 people". No title bar, no children, no hint line. */
 .house { border: 1px solid var(--ink); border-radius: var(--radius); margin-bottom: 12px; background: var(--paper); }
-.house .house-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ink); min-height: var(--target-sm); }
-.house .house-title h3 { font-size: var(--fs-body); font-weight: 700; }
 .house .person { border: 0; border-radius: 0; margin: 0; border-bottom: 1px solid var(--grey-line); }
 .house .person:last-child { border-bottom: 0; }
-
-/* ---------- HouseholdStrip ----------
-   The only horizontal scroller in the product. One household, max 6 mini cards, then See all. */
-.strip {
-  display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
-  padding: 4px 4px 10px; scrollbar-width: none;
+.house-more {
+  display: flex; align-items: center; width: 100%; min-height: var(--target); padding: 6px 12px;
+  border-top: 1px solid var(--ink); margin-top: -1px; position: relative; background: var(--paper);
+  border-radius: 0 0 var(--radius) var(--radius);
+  font-size: var(--fs-body); font-weight: 700; line-height: 1.3; text-decoration: underline;
 }
-.strip::-webkit-scrollbar { display: none; }
-.mini {
-  flex: none; width: 112px; min-height: 136px; padding: 8px 2px;
-  border: 1px solid var(--ink); border-radius: var(--radius); background: var(--paper);
-  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
-  position: relative; text-decoration: none;
-}
-.mini .avatar { margin-bottom: 4px; }
-.m-name { font-size: var(--fs-body); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; max-width: 100%; }
-.m-call, .m-rel { font-size: var(--fs-sec); line-height: 1.25; }
-/* 4 or more people: add .scrolls. Cards widen so the third is cut at about 45%, a clear peek. */
-.strip.scrolls .mini { width: 136px; }
-.mini.see-all { justify-content: center; font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; border-style: dashed; border-width: 2px; }
-
-/* Reflow: at 150% text and above the strip becomes a vertical list. Add .reflow, or use body.t200. */
-.strip.reflow, .t200 .strip { display: block; overflow: visible; padding: 0; }
-.strip.reflow .mini, .t200 .strip .mini {
-  width: auto; min-height: var(--target); flex-direction: row; align-items: center; text-align: left; gap: 12px;
-  padding: 10px 12px; border: 0; border-top: 1px solid var(--grey-line); border-radius: 0; flex-wrap: nowrap;
-}
-.strip.reflow .mini .avatar, .t200 .strip .mini .avatar { width: 56px; height: 56px; font-size: 20px; margin: 0; }
-.strip.reflow .mini .m-text, .t200 .strip .mini .m-text { flex: 1; min-width: 0; }
-.mini .m-text { display: contents; }
-.strip.reflow .mini .m-text, .t200 .strip .mini .m-text { display: block; }
-.strip.reflow .m-text > span, .t200 .strip .m-text > span { display: block; }
-.strip.reflow .mini.see-all, .t200 .strip .mini.see-all { border: 0; border-top: 1px solid var(--grey-line); justify-content: flex-start; }
 
 /* ---------- Search ---------- */
 .search-btn {
@@ -268,6 +283,15 @@ body.screen {
 .result .p-text { flex: 1; min-width: 0; }
 .cant-find { font-size: var(--fs-body); text-align: center; }
 .cant-find a { font-weight: 700; text-decoration: underline; }
+/* "Full name: Riya Thomas" on every result that has one (P8). Regular weight.
+   .is-match: the full name is what matched. The row sits under the group header FULL NAME and the line is bold. */
+.r-legal { font-size: var(--fs-sec); font-weight: 400; line-height: 1.4; overflow-wrap: break-word; }
+.r-legal.is-match { font-weight: 700; }
+/* Phrase suggestion row (P8): plain rows under the field while typing. A tap fills the field. No chips. */
+.suggest {
+  display: flex; align-items: center; gap: 12px; min-height: var(--target); padding: 6px 8px;
+  border-bottom: 1px solid var(--grey-line); font-size: var(--fs-body); text-decoration: none; position: relative;
+}
 
 /* ---------- Simple-style section card (Details) ---------- */
 .sect-card { border: 1px solid var(--ink); border-radius: var(--radius); margin: 12px 0; background: var(--paper); }
@@ -315,6 +339,11 @@ body.screen {
 .error { display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-sec); font-weight: 700; margin-top: 6px; }
 .error .ico { width: 20px; height: 20px; margin-top: 1px; }
 .change { font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; margin-left: 8px; }
+/* A fact stated as a sentence, with a Change link (P10): "He is with us. Change". Use in a .field or on its own. */
+.stated { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: var(--target-sm); font-size: var(--fs-body); }
+.body > .stated, .sheet > .stated { margin: 12px 8px; }
+.sheet > .stated { margin-left: 0; margin-right: 0; }
+.stated a, .stated .change { font-size: var(--fs-body); font-weight: 700; text-decoration: underline; margin-left: 0; }
 
 /* Two-option toggle: Age | Date of birth, Alive | In memory. Selected = inverse fill + check. */
 .toggle { display: flex; border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; margin-top: 6px; }
@@ -353,30 +382,44 @@ body.screen {
 
 /* ---------- Lines: inline status, empty state, sync ---------- */
 .note { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sec); font-weight: 700; padding: 10px 12px; margin: 12px 0 4px; border: 2px solid var(--ink); border-radius: var(--radius); }
+/* Saved line (P9): ticked, bordered, first thing on the screen the user returns to. Stays until they leave.
+   <p class="note saved">Photo added to Joymon.</p>  The tick is drawn for you (or put your own .ico first). */
+.note.saved { font-size: var(--fs-body); line-height: 1.35; align-items: flex-start; }
+.note.saved:not(:has(.ico))::before {
+  content: ""; flex: none; width: 24px; height: 24px; background: var(--ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .empty { font-size: var(--fs-sec); padding: 12px; border: 1px dashed var(--ink); border-radius: var(--radius); margin-bottom: var(--gap); }
 .empty .btn { margin-top: 10px; }
+/* Second door to the viewer sheet (P5), foot of Home, above the sync line: "Using the app as Tony. Change". */
+.viewer-line { font-size: var(--fs-sec); text-align: center; padding: 20px 0 0; }
+.viewer-line a { font-weight: 700; text-decoration: underline; display: inline-block; }
 .sync-line { font-size: var(--fs-sec); text-align: center; padding: 20px 0 4px; }
+.viewer-line + .sync-line { padding-top: 6px; }
 
 /* ---------- Tap marker (annotation, not UI) ----------
-   Put class="tapped" on the tapped element and <span class="tap">1</span> inside it. */
-.tapped { position: relative; outline: 3px dashed var(--ink); outline-offset: 2px; }
+   Put class="tapped" on the tapped element and <span class="tap">1</span> inside it.
+   One position on every screen (P14): the disc sits on the top right corner of the dashed outline,
+   centred on the top line, its right edge on the outline's right edge. Every target is 48 or taller,
+   so the disc never covers its words. Do not reposition it in a screen file. */
+.tapped { position: relative; --tap-o: 2px; outline: 3px dashed var(--ink); outline-offset: var(--tap-o); }
 .tap {
-  position: absolute; top: -15px; right: -5px; z-index: 6;
+  position: absolute; top: calc(-17.5px - var(--tap-o, 2px)); right: calc(-3px - var(--tap-o, 2px)); z-index: 6;
   width: 32px; height: 32px; border-radius: 50%;
   background: var(--ink); color: var(--paper);
   border: 2px solid var(--paper); box-shadow: 0 0 0 2px var(--ink);
   display: grid; place-items: center;
-  font-size: 17px; font-weight: 700; line-height: 1; text-decoration: none; font-style: normal;
+  font-size: 17px; font-weight: 700; line-height: 1; letter-spacing: 0; text-decoration: none; font-style: normal;
 }
-.mini.tapped { outline-offset: 1px; }
-.crumb.tapped, .nav-item.tapped { outline-offset: 2px; }
-.mini.tapped .tap { top: 3px; right: 3px; }
-.crumb.tapped { margin-right: 38px; }
-.crumb.tapped .tap { top: 1px; right: -38px; }
-.focus .tapped { outline-color: var(--paper); }
-.focus .tap { background: var(--paper); color: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
-.sheet-row.tapped { outline-offset: -2px; }
-.sheet-row.tapped .tap { top: 50%; right: 8px; margin-top: -16px; }
+/* Rows that sit inside a bordered box keep the outline inside the box. */
+.house-more.tapped, .suggest.tapped, .house .person.tapped { --tap-o: -3px; }
+/* Small word links get a little more air. */
+.act.tapped { --tap-o: 4px; }
+/* Crumbs: the outline stays inside the 48 bar, with room on the right so the disc is clear of the word. */
+.crumb.tapped { --tap-o: -5px; padding-left: 12px; padding-right: 40px; margin-left: -4px; margin-right: 2px; }
+.focus .tapped, .kit-inv .tapped { outline-color: var(--paper); }
+.focus .tap, .kit-inv .tap { background: var(--paper); color: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
 
 /* ---------- 200% text (A9). Content doubles. Bars cap at about 130%, as the platforms do. ---------- */
 body.t200 {
@@ -388,8 +431,12 @@ body.t200 {
 .t200 .statusbar { font-size: 14px; }
 .t200 .focus .f-top { flex-direction: column; }
 .t200 .sec-head { flex-wrap: wrap; }
-.t200 .house .house-title { flex-wrap: wrap; }
 .t200 .tag { white-space: normal; }
+.t200 .viewer { font-size: 20px; }
+.t200 .f-top:has(> .f-photo-add) { display: flex; }
+.t200 .f-photo-add { align-self: flex-start; margin: 0; }
+.t200 .house-more { padding: 12px; }
+
 
 /* ---------- Kit sheet helpers (00-kit.html only) ---------- */
 .kit-label {
@@ -428,12 +475,50 @@ body.t200 {
 .tag:not(.new) { font-size: var(--fs-sec); }
 .speak { font-size: var(--fs-sec); }
 /* Touch targets: inline links get a 48dp hit area without moving the layout. */
-.link, .sec-head .link, .sheet-head .close, .change, .cant-find a, .steps li a, .p-call a {
+.link, .sec-head .link, .sheet-head .close, .change, .cant-find a, .steps li a, .p-call a, .viewer-line a, .stated a {
   padding-top: 14px; padding-bottom: 14px; margin-top: -14px; margin-bottom: -14px;
 }
-.crumb { padding: 13px 0; }
-/* The ... crumb keeps its 36dp box; an invisible pad makes the hit area 48 x 48. */
-.crumb.more { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 48px; padding: 6px 10px; }
-.crumb.more::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
 /* Search screen: a standard title bar sits above the search field, so the field bar keeps its own rule. */
 .topbar + .topbar.has-search { border-top: 0; }
+
+/* ==================================================================================================
+   deprecated: strip
+   The HouseholdStrip, its small cards, the household title bar and the "Children" sub-header are
+   removed from the product (product owner ruling, 6 Dec 2026; P1). Do not use these in any screen.
+   The rules stay only so screens not yet redrawn (A1 to A4, old A9, C1, C2, C4, E1) still render.
+   Delete this whole block when FS-02, FS-03, FS-04, FS-08 and FS-09 have landed (at FS-14).
+   ================================================================================================== */
+/* deprecated: strip */ .sub-head { font-size: var(--fs-sec); font-weight: 700; padding: 8px 12px 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* deprecated: strip */ .house .house-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ink); min-height: var(--target-sm); }
+/* deprecated: strip */ .house .house-title h3 { font-size: var(--fs-body); font-weight: 700; }
+/* deprecated: strip */ .strip {
+  display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+  padding: 4px 4px 10px; scrollbar-width: none;
+}
+/* deprecated: strip */ .strip::-webkit-scrollbar { display: none; }
+/* deprecated: strip */ .mini {
+  flex: none; width: 112px; min-height: 136px; padding: 8px 2px;
+  border: 1px solid var(--ink); border-radius: var(--radius); background: var(--paper);
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
+  position: relative; text-decoration: none;
+}
+/* deprecated: strip */ .mini .avatar { margin-bottom: 4px; }
+/* deprecated: strip */ .m-name { font-size: var(--fs-body); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; max-width: 100%; }
+/* deprecated: strip */ .m-call, .m-rel { font-size: var(--fs-sec); line-height: 1.25; }
+/* deprecated: strip */ .strip.scrolls .mini { width: 136px; }
+/* deprecated: strip */ .mini.see-all { justify-content: center; font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; border-style: dashed; border-width: 2px; }
+/* deprecated: strip */ .strip.reflow, .t200 .strip { display: block; overflow: visible; padding: 0; }
+/* deprecated: strip */ .strip.reflow .mini, .t200 .strip .mini {
+  width: auto; min-height: var(--target); flex-direction: row; align-items: center; text-align: left; gap: 12px;
+  padding: 10px 12px; border: 0; border-top: 1px solid var(--grey-line); border-radius: 0; flex-wrap: nowrap;
+}
+/* deprecated: strip */ .strip.reflow .mini .avatar, .t200 .strip .mini .avatar { width: 56px; height: 56px; font-size: 20px; margin: 0; }
+/* deprecated: strip */ .strip.reflow .mini .m-text, .t200 .strip .mini .m-text { flex: 1; min-width: 0; }
+/* deprecated: strip */ .mini .m-text { display: contents; }
+/* deprecated: strip */ .strip.reflow .mini .m-text, .t200 .strip .mini .m-text { display: block; }
+/* deprecated: strip */ .strip.reflow .m-text > span, .t200 .strip .m-text > span { display: block; }
+/* deprecated: strip */ .strip.reflow .mini.see-all, .t200 .strip .mini.see-all { border: 0; border-top: 1px solid var(--grey-line); justify-content: flex-start; }
+/* deprecated: strip */ .mini.tapped { outline-offset: 1px; }
+/* deprecated: strip */ .mini.tapped .tap { top: 3px; right: 3px; }
+/* deprecated: strip */ .t200 .house .house-title { flex-wrap: wrap; }
+/* end of deprecated: strip */

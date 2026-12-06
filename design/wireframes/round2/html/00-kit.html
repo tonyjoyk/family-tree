@@ -4,21 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=375">
 <meta name="screen:title" content="00 Kit sheet">
-<meta name="screen:caption" content="Every component, labelled">
-<meta name="screen:height" content="8600">
+<meta name="screen:caption" content="Every component, labelled. One card layout. Nothing scrolls sideways.">
+<meta name="screen:height" content="13860">
 <title>00 Kit sheet</title>
 <link rel="stylesheet" href="../kit.css">
 </head>
 <body class="screen">
 <div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
 <header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Achachan's family</h1></header>
-<nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb">Appachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Achachan</span></nav>
+<nav class="crumbs" aria-label="How you got here"><a class="crumb home"><span class="ico ico-home" aria-hidden="true"></span>My family</a><span class="sep">&rsaquo;</span><a class="crumb">Appachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Achachan</span></nav>
 <main class="body">
   <div class="kit-label">1. Frame</div>
-  <p class="kit-note">Status bar, top bar (.topbar), breadcrumb (.crumbs), scroll area (.body), optional sticky foot (.foot), bottom nav (.nav). All are direct children of body.screen. Breadcrumb variants:</p>
-<div style="margin:0 -8px"><nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb">Appachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Achachan</span></nav><nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb more" aria-label="How you got here">&hellip;</a><span class="sep">&rsaquo;</span><a class="crumb">Achachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Annu Chechi</span></nav></div>
+  <p class="kit-note">Status bar, top bar (.topbar), trail (.crumbs), scroll area (.body), optional fixed foot (.foot), bottom nav (.nav). All are direct children of body.screen.</p>
+  <p class="kit-note"><b>Trail.</b> The first crumb is the way home: .crumb.home with .ico-home and the words "My family". Up to two people after it, show all:</p>
+  <div style="margin:0 -8px 12px;border-top:1px solid #000"><nav class="crumbs" aria-label="How you got here"><a class="crumb home"><span class="ico ico-home" aria-hidden="true"></span>My family</a><span class="sep">&rsaquo;</span><a class="crumb">Appachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Achachan</span></nav></div>
+  <p class="kit-note">Three or more: home, .crumb.more in words ("2 more", opens "How you got here"), then the current person. One line. It never wraps and never scrolls.</p>
+  <div style="margin:0 -8px 12px;border-top:1px solid #000"><nav class="crumbs" aria-label="How you got here"><a class="crumb home"><span class="ico ico-home" aria-hidden="true"></span>My family</a><span class="sep">&rsaquo;</span><a class="crumb more" aria-label="2 more steps. How you got here">2 more</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Annu Chechi</span></nav></div>
+  <p class="kit-note"><b>Viewer control (.viewer).</b> Whose app this is. Top bar of Home and Dates, after the title. Avatar and called name, always both, never cut.</p>
+  <div style="margin:0 -8px 12px;border-top:1px solid #000"><header class="topbar"><h1>My family</h1><a class="viewer" aria-label="Using the app as Tony. Change."><span class="avatar" aria-hidden="true">T</span>Tony</a></header></div>
+  <p class="kit-note">A long title wraps beside it:</p>
+  <div style="margin:0 -8px 12px;border-top:1px solid #000"><header class="topbar"><h1>Birthdays and Ormma days</h1><a class="viewer" aria-label="Using the app as Tony. Change."><span class="avatar" aria-hidden="true">T</span>Tony</a></header></div>
+  <p class="kit-note">If the name does not fit beside the title, add .own-row and it drops under the title:</p>
+  <div style="margin:0 -8px 12px;border-top:1px solid #000"><header class="topbar"><h1>Birthdays and Ormma days</h1><a class="viewer own-row" aria-label="Using the app as Mariakutty. Change."><span class="avatar" aria-hidden="true">M</span>Mariakutty</a></header></div>
+
   <div class="kit-label">2. PersonCard (.person)</div>
-  <p class="kit-note">Fixed order: photo, called name, You call, relationship to me. Whole card is one target.</p>
+  <p class="kit-note">The only card layout. Fixed order: photo, called name, You call, relationship to me. The whole card is one target. A tap re-centres on that person.</p>
   <div class="person" role="button">
     <span class="avatar" aria-hidden="true">J</span>
     <div class="p-text">
@@ -27,7 +37,35 @@
       <div class="p-rel"><span>Dad's eldest brother</span></div>
     </div>
   </div>
-  <p class="kit-note">In memory: tag on the relationship line. Photo is never greyed.</p>
+  <p class="kit-note"><b>Family hint line (.p-fam).</b> Last line, plain text, not a target. Only on re-centred views and birth-family lists, and only when the person has a husband, wife or child who is not on this view. Never on Home, Search, Dates or Details.</p>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
+    <div class="p-text">
+      <div class="p-name">Annu</div>
+      <div class="p-call">You call her <b>Annu Chechi</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
+      <div class="p-fam">Her family: husband, 2 sons</div>
+    </div>
+  </div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
+    <div class="p-text">
+      <div class="p-name">Appu</div>
+      <div class="p-call">You call him <b>Appu Chettan</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
+    </div>
+  </div>
+  <p class="kit-note">Wording: "His family:" or "Her family:", then wife or husband, then the children. "2 sons", "2 daughters", "2 children" when mixed, "1 son". Husband or wife only: "Her family: husband".</p>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">K</span>
+    <div class="p-text">
+      <div class="p-name">Kunjumol</div>
+      <div class="p-call">You call her <b>Ammayi</b></div>
+      <div class="p-rel"><span>Dad's younger sister</span></div>
+      <div class="p-fam">Her family: husband, 2 children</div>
+    </div>
+  </div>
+  <p class="kit-note">In memory: tag on the relationship line. The photo is never greyed.</p>
   <div class="person" role="button">
     <span class="avatar" aria-hidden="true">I</span>
     <div class="p-text">
@@ -36,19 +74,18 @@
       <div class="p-rel"><span>Dad's father</span> <span class="tag">In memory</span></div>
     </div>
   </div>
-  <p class="kit-note">Placeholder (.is-placeholder): dashed avatar, inline action.</p>
+  <p class="kit-note">Placeholder (.is-placeholder): dashed avatar, name in regular weight. No link inside the card. One target. It opens her view, where the button is "Add her name".</p>
   <div class="person is-placeholder" role="button">
     <span class="avatar placeholder" aria-hidden="true"></span>
     <div class="p-text">
       <div class="p-name">Name not added</div>
       <div class="p-call">You call her <b>Ammachi</b></div>
       <div class="p-rel"><span>Dad's mother</span> <span class="tag">In memory</span></div>
-      <a class="p-action">Add her name</a>
     </div>
   </div>
-  <p class="kit-note">Not sure (.p-call.unsure): never guess a term.</p>
+  <p class="kit-note">Not sure (.p-call.unsure): never guess a family word.</p>
   <div class="person" role="button">
-    <span class="avatar">G</span>
+    <span class="avatar" aria-hidden="true">G</span>
     <div class="p-text">
       <div class="p-name">Georgekutty</div>
       <div class="p-call unsure">Achachan or Kochachan? <a>Add birth order</a></div>
@@ -65,8 +102,19 @@
       <span class="tag new">New</span>
     </div>
   </div>
-  <div class="kit-label">3. FocusCard (.focus)</div>
-  <p class="kit-note">Inverse, full bleed, top of a re-centred view. One action only.</p>
+  <p class="kit-note">When the viewer has no family word for someone, the You call line uses the called name and the relationship is anchored on a person they know:</p>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">J</span>
+    <div class="p-text">
+      <div class="p-name">Joymon</div>
+      <div class="p-call">You call him <b>Joymon</b></div>
+      <div class="p-rel"><span>Annu's father's younger brother</span> <span class="tag">In memory</span></div>
+      <div class="p-fam">His family: wife, 2 children</div>
+    </div>
+  </div>
+
+  <div class="kit-label">3. Centre block (.focus)</div>
+  <p class="kit-note">Inverse, full bleed, top of a re-centred view. One button: "View or edit details". A tap on the avatar or the name also opens Details. The You call line stays even when it equals the name.</p>
   <section class="focus">
     <div class="f-top">
       <span class="avatar lg" aria-hidden="true">L</span>
@@ -78,17 +126,56 @@
       </div>
     </div>
     <div class="f-tags"><span class="tag wrap">Married in, from the Chiramel family</span></div>
-    <a class="btn secondary">View details</a>
+    <a class="btn secondary">View or edit details</a>
   </section>
+  <p class="kit-note" style="margin-top:12px"><b>Add photo (.f-photo-add).</b> Shown when the person has no photo. It sits in .f-top straight after the avatar and opens the photo sheet.</p>
+  <section class="focus">
+    <div class="f-top">
+      <span class="avatar lg" aria-hidden="true">J</span>
+      <a class="f-photo-add">Add photo</a>
+      <div class="f-text">
+        <div class="f-name">Joymon</div>
+        <div class="f-call">You call him <b>Appa</b></div>
+        <div class="f-rel"><span>Your father</span> <span class="tag">In memory</span></div>
+        <div class="f-legal">Full name: Joy Ittoop</div>
+      </div>
+    </div>
+    <a class="btn secondary">View or edit details</a>
+  </section>
+  <p class="kit-note" style="margin-top:12px">With a photo (.avatar.has-photo, D11 only): the link is gone.</p>
+  <section class="focus">
+    <div class="f-top">
+      <span class="avatar lg has-photo" role="img" aria-label="Photo of Joymon"></span>
+      <div class="f-text">
+        <div class="f-name">Joymon</div>
+        <div class="f-call">You call him <b>Appa</b></div>
+        <div class="f-rel"><span>Your father</span> <span class="tag">In memory</span></div>
+      </div>
+    </div>
+    <a class="btn secondary">View or edit details</a>
+  </section>
+  <p class="kit-note" style="margin-top:12px">Placeholder person (.focus.is-placeholder): the one filled button is "Add her name".</p>
+  <section class="focus is-placeholder">
+    <div class="f-top">
+      <span class="avatar lg placeholder" aria-hidden="true"></span>
+      <div class="f-text">
+        <div class="f-name">Name not added</div>
+        <div class="f-call">You call her <b>Ammachi</b></div>
+        <div class="f-rel"><span>Dad's mother</span> <span class="tag">In memory</span></div>
+      </div>
+    </div>
+    <a class="btn secondary">Add her name</a>
+  </section>
+
   <div class="kit-label">4. Section headers (.sec-head)</div>
   <div class="sec-head"><h2>Her children</h2></div>
-  <div class="sec-head"><h2>Dad's side</h2><a class="link">See all (6)</a></div>
+  <div class="sec-head"><h2>Next, in 5 weeks</h2></div>
   <div class="sec-head is-collapsed"><h2>Her birth family (Chiramel), 2 people</h2><a class="link">Show <span class="ico sm ico-down"></span></a></div>
   <div class="sec-head is-collapsed"><h2>Her birth family (Chiramel), 2 people</h2><a class="link">Hide <span class="ico sm ico-up"></span></a></div>
+
   <div class="kit-label">5. Household card on Home (.house)</div>
-  <p class="kit-note">Title, couple as full rows, children in a HouseholdStrip.</p>
+  <p class="kit-note">No title bar. Rows: the blood relative, then the husband or wife, as full cards. Last row (.house-more): "See Achachan's family, 7 people". The count is the whole branch. No children and no hint line on Home.</p>
   <section class="house">
-    <div class="house-title"><h3>Achachan's family</h3><a class="link">See all (7)</a></div>
   <div class="person" role="button">
     <span class="avatar" aria-hidden="true">J</span>
     <div class="p-text">
@@ -105,104 +192,99 @@
       <div class="p-rel"><span>Achachan's wife</span></div>
     </div>
   </div>
-    <div class="sub-head">Children</div>
-    <div class="strip" role="list">
-      <a class="mini"><span class="avatar md" aria-hidden="true">A</span><span class="m-text"><span class="m-name">Annu</span><span class="m-call">Annu Chechi</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">A</span><span class="m-text"><span class="m-name">Appu</span><span class="m-call">Appu Chettan</span></span></a>
-    </div>
+    <a class="house-more">See Achachan's family, 7 people</a>
   </section>
-  <div class="kit-label">6. Household card on a re-centred view</div>
-  <p class="kit-note">Head row, then a strip of the spouse and children. Mini card: name, what you call them if different, short role.</p>
+  <p class="kit-note">When the viewer has no family word for the person, the row uses the called name:</p>
   <section class="house">
   <div class="person" role="button">
-    <span class="avatar" aria-hidden="true">A</span>
+    <span class="avatar" aria-hidden="true">J</span>
     <div class="p-text">
-      <div class="p-name">Annu</div>
-      <div class="p-call">You call her <b>Annu Chechi</b></div>
-      <div class="p-rel"><span>Your cousin</span></div>
+      <div class="p-name">Josekutty</div>
+      <div class="p-call">You call him <b>Josekutty</b></div>
+      <div class="p-rel"><span>Annu's father</span></div>
     </div>
   </div>
-    <div class="sub-head">Annu Chechi's family</div>
-    <div class="strip" role="list">
-      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Bibin</span><span class="m-call">Bibin Chettan</span><span class="m-rel">husband</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">K</span><span class="m-text"><span class="m-name">Kunjoottan</span><span class="m-rel">son, age 8</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">C</span><span class="m-text"><span class="m-name">Chikku</span><span class="m-rel">son, age 5</span></span></a>
-    </div>
-  </section>
-  <div class="kit-label">7. HouseholdStrip with peek and See all (.strip, .mini)</div>
-  <p class="kit-note">Up to 3 people fit with no scrolling. At 4 or more add .scrolls: the next card peeks. Cap of 6, then a See all card. The header link repeats See all.</p>
-  <section class="house">
   <div class="person" role="button">
-    <span class="avatar" aria-hidden="true">M</span>
+    <span class="avatar" aria-hidden="true">L</span>
     <div class="p-text">
-      <div class="p-name">Mathaikutty</div>
-      <div class="p-call">You call him <b>Valiyachan</b></div>
-      <div class="p-rel"><span>Appachan's brother</span></div>
+      <div class="p-name">Lissy</div>
+      <div class="p-call">You call her <b>Lissy</b></div>
+      <div class="p-rel"><span>Annu's mother</span></div>
     </div>
   </div>
-    <div class="sub-head">Valiyachan's family <a class="link">See all (8)</a></div>
-    <div class="strip scrolls" role="list">
-      <a class="mini"><span class="avatar md" aria-hidden="true">R</span><span class="m-text"><span class="m-name">Rosamma</span><span class="m-call">Valiyammachi</span><span class="m-rel">wife</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Baby</span><span class="m-rel">son</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">S</span><span class="m-text"><span class="m-name">Saly</span><span class="m-rel">daughter</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">T</span><span class="m-text"><span class="m-name">Tomy</span><span class="m-rel">son</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">J</span><span class="m-text"><span class="m-name">Jessy</span><span class="m-rel">daughter</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Biju</span><span class="m-rel">son</span></span></a>
-      <a class="mini see-all">See all (8)</a>
-    </div>
+    <a class="house-more">See Josekutty's family, 7 people</a>
   </section>
-  <div class="kit-label">8. Strip reflowed (.strip.reflow)</div>
-  <p class="kit-note">At 150% text and above, and for screen readers, the strip is a plain vertical list.</p>
-  <section class="house">
-  <div class="person" role="button">
-    <span class="avatar" aria-hidden="true">A</span>
-    <div class="p-text">
-      <div class="p-name">Annu</div>
-      <div class="p-call">You call her <b>Annu Chechi</b></div>
-      <div class="p-rel"><span>Your cousin</span></div>
+
+  <div class="kit-label">6. Who is using the app? (F1)</div>
+  <p class="kit-note">Opened by the viewer control. Rows are .sheet-row with an avatar: called name in bold, full name under it. No You call line. The current viewer's row is .is-current. At most 7 people, then "Someone else".</p>
+  <div class="kit-stage" style="height:600px">
+    <div style="margin:0 0 0"><header class="topbar"><h1>My family</h1><a class="viewer" aria-label="Using the app as Tony. Change."><span class="avatar" aria-hidden="true">T</span>Tony</a></header></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="sheet-head"><h2>Who is using the app?</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
+      <p class="sheet-sub">The app shows the family from this person's side.</p>
+      <a class="sheet-row is-current"><span class="avatar" aria-hidden="true">T</span><span class="s-text">Tony<span class="s-sub">Using the app now</span></span></a>
+      <a class="sheet-row"><span class="avatar" aria-hidden="true">T</span><span class="s-text"><b>Tinu</b><span class="s-sub">Tinu Joy</span></span></a>
+      <a class="sheet-row"><span class="avatar" aria-hidden="true">M</span><span class="s-text"><b>Mariakutty</b><span class="s-sub">Mariam Varkey</span></span></a>
+      <a class="sheet-row"><span class="ico ico-search"></span><span class="s-text">Someone else<span class="s-sub">Search for your name</span></span></a>
     </div>
   </div>
-    <div class="sub-head">Annu Chechi's family</div>
-    <div class="strip reflow" role="list">
-      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Bibin</span><span class="m-call">Bibin Chettan</span><span class="m-rel">husband</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">K</span><span class="m-text"><span class="m-name">Kunjoottan</span><span class="m-rel">son, age 8</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">C</span><span class="m-text"><span class="m-name">Chikku</span><span class="m-rel">son, age 5</span></span></a>
-    </div>
-  </section>
-  <div class="kit-label">9. Search</div>
+  <p class="kit-note" style="margin-top:12px">After a choice, Home opens with a saved line (section 14): "Now showing Mariakutty's family." The second door is the line at the foot of Home (.viewer-line, section 14).</p>
+
+  <div class="kit-label">7. Search</div>
   <p class="kit-note">Search button on Home (.search-btn):</p>
   <a class="search-btn"><span class="ico ico-search"></span>Search by name or relation</a>
-  <p class="kit-note">Search field with Speak (.search-field, .speak). Goes in .topbar.has-search:</p>
-  <div class="search-field"><span class="ico ico-search"></span><span class="q caret">annu</span><a class="speak"><span class="ico ico-mic"></span>Speak</a></div>
-  <p class="kit-note">Group header (.group-head) and result row (.result). The matched line shows only for a legal-name match.</p>
+  <p class="kit-note" style="margin-top:12px">Search field with Speak (.search-field, .speak). Goes in .topbar.has-search:</p>
+  <div class="search-field"><span class="ico ico-search"></span><span class="q caret">chinnu</span><a class="speak"><span class="ico ico-mic"></span>Speak</a></div>
+  <p class="kit-note" style="margin-top:12px">Group header (.group-head) and result row (.result). Every result with a recorded full name shows it on one line (.r-legal), regular weight:</p>
   <div class="group-head">Names</div>
   <a class="result">
-    <span class="avatar">A</span>
+    <span class="avatar" aria-hidden="true">C</span>
+    <div class="p-text">
+      <div class="p-name">Chinnu</div>
+      <div class="p-call">You call her <b>Chinnu Chechi</b></div>
+      <div class="p-rel"><span>Your cousin. Ammayi's daughter</span></div>
+      <div class="r-legal">Full name: Riya Thomas</div>
+    </div>
+  </a>
+  <p class="kit-note" style="margin-top:12px">When the full name is what matched: group header FULL NAME, and the line is bold (.r-legal.is-match).</p>
+  <div class="group-head">Full name</div>
+  <a class="result">
+    <span class="avatar" aria-hidden="true">A</span>
     <div class="p-text">
       <div class="p-name">Annu</div>
       <div class="p-call">You call her <b>Annu Chechi</b></div>
       <div class="p-rel"><span>Your cousin. Achachan's daughter</span></div>
-      <div class="p-match">matched: <b>Ann Mary</b> Jose</div>
+      <div class="r-legal is-match">Full name: Ann Mary Jose</div>
     </div>
   </a>
-  <p class="cant-find" style="padding:16px 0">Can't find them? <a>Add a person</a></p>
-  <div class="kit-label">10. Section card for Details (.sect-card)</div>
-  <p class="kit-note">Simple-style. EDIT on a set row, + ADD on an empty row.</p>
+  <p class="kit-note" style="margin-top:12px"><b>Phrase suggestions (.suggest).</b> Plain rows under the field while a phrase is typed. A tap fills the field.</p>
+  <div class="search-field"><span class="ico ico-search"></span><span class="q caret">dad's b</span><a class="speak"><span class="ico ico-mic"></span>Speak</a></div>
+  <a class="suggest">Dad's brother</a>
+  <a class="suggest">Dad's elder brother</a>
+  <p class="try-line">Try a name, a full name, a word like <b>Ammayi</b>, or a phrase like <b>dad's sister</b>.</p>
+  <p class="cant-find" style="padding:8px 0 16px">Can't find them? <a>Add a person</a></p>
+
+  <div class="kit-label">8. Section card for Details (.sect-card)</div>
+  <p class="kit-note">EDIT on a set row, + ADD on an empty row. Each link carries a full hidden name for screen readers, such as "Edit full name".</p>
   <section class="sect-card">
     <div class="sect-title"><h3>Names</h3></div>
-    <div class="row"><div class="r-text"><div class="r-label">Called name</div><div class="r-value">Kunjoottan</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">Full name</div><div class="r-value">Aaron Bibin</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">Birthday</div><div class="r-value is-empty">Not added</div></div><a class="act">+ Add</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Name the family uses</div><div class="r-value">Kunjoottan</div></div><a class="act" aria-label="Edit the name the family uses">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Full name</div><div class="r-value">Aaron Bibin</div></div><a class="act" aria-label="Edit full name">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Age or birthday</div><div class="r-value is-empty">Not added</div></div><a class="act" aria-label="Add age or birthday">+ Add</a></div>
   </section>
-  <p class="kit-note">Path list (.steps) for "How you are related":</p>
+  <p class="kit-note">Path list (.steps) for "How you are related". When the card line is anchored on another person, one more row says what that person calls him:</p>
   <section class="sect-card">
     <div class="sect-title"><h3>How you are related</h3></div>
     <ol class="steps">
-      <li><span class="n">1</span><span>Your father, <a>Appa</a></span></li>
-      <li><span class="n">2</span><span>his brother, <a>Achachan</a></span></li>
+      <li><span class="n">1</span><span>Your wife, <a>Annu</a></span></li>
+      <li><span class="n">2</span><span>her father, <a>Josekutty</a></span></li>
+      <li><span class="n">3</span><span>his brother, <b>Kunjumon</b></span></li>
     </ol>
+    <div class="row" style="border-top:1px solid #000"><div class="r-text"><div class="r-label">Annu calls him</div><div class="r-value">Kochachan</div></div></div>
   </section>
-  <div class="kit-label">11. Buttons</div>
+
+  <div class="kit-label">9. Buttons</div>
   <p class="kit-note">One .btn.primary per screen. 56 high.</p>
   <a class="btn primary">Save</a>
 <div style="height:8px"></div>
@@ -210,28 +292,36 @@
 <div style="height:8px"></div>
   <a class="btn text">Text button</a>
   <a class="danger-link">Remove this person</a>
-  <div class="kit-inv"><a class="btn secondary" style="background:#000;color:#fff;border-color:#fff">View details (on FocusCard)</a></div>
-  <div class="kit-label">12. Tags (.tag)</div>
+  <div class="kit-inv"><a class="btn secondary" style="background:#000;color:#fff;border-color:#fff">View or edit details</a></div>
+
+  <div class="kit-label">10. Tags (.tag)</div>
   <p style="margin:0 8px;line-height:2"><span class="tag">In memory</span> &nbsp; <span class="tag">Married in, from the Chiramel family</span> &nbsp; <span class="tag new">New</span></p>
-  <div class="kit-label">13. Avatars (.avatar)</div>
-  <p class="kit-note">Initials on grey, or dashed silhouette for a missing photo. Sizes: 56, .md 64, .lg 88.</p>
-  <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 8px"><span class="avatar" aria-hidden="true">A</span><span class="avatar md" aria-hidden="true">A</span><span class="avatar lg" aria-hidden="true">A</span><span class="avatar placeholder" aria-hidden="true"></span><span class="avatar md placeholder" aria-hidden="true"></span></p>
-  <div class="kit-label">14. Form fields (.field, .input)</div>
+
+  <div class="kit-label">11. Avatars (.avatar)</div>
+  <p class="kit-note">Initial on grey, dashed outline for a person with no name yet, hatched fill for a real photo (.has-photo, D11 only). Sizes: .sm 32, 56, .md 64, .lg 88.</p>
+  <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 8px"><span class="avatar sm" aria-hidden="true">A</span><span class="avatar" aria-hidden="true">A</span><span class="avatar md" aria-hidden="true">A</span><span class="avatar lg" aria-hidden="true">A</span><span class="avatar placeholder" aria-hidden="true"></span><span class="avatar has-photo" aria-hidden="true"></span><span class="avatar lg has-photo" aria-hidden="true"></span></p>
+
+  <div class="kit-label">12. Form fields (.field, .input)</div>
   <div class="photo-add"><span class="avatar lg placeholder"></span><a class="btn secondary small" style="width:auto"><span class="ico ico-camera"></span>Add photo</a></div>
-  <div class="field"><label>Called name</label><div class="input is-focus">Chikku</div><div class="hint">The name the family uses.</div></div>
+  <div class="field"><label>Name the family uses <span class="opt">(needed)</span></label><div class="input is-focus">Chikku</div></div>
   <div class="field"><label>Full name <span class="opt">(optional)</span></label><div class="input is-empty"></div></div>
-  <div class="field has-error"><label>Called name</label><div class="input"></div><div class="error"><span class="ico ico-warn"></span><span>Please enter the name the family uses.</span></div></div>
+  <div class="field has-error"><label>Name the family uses <span class="opt">(needed)</span></label><div class="input"></div><div class="error"><span class="ico ico-warn"></span><span>Please enter the name the family uses.</span></div></div>
   <div class="field"><span class="f-label">You will call him</span><div class="input">Chikku <a class="change">Change</a></div></div>
-  <p class="kit-note">Two-option toggles (.toggle). Selected is inverse with a tick.</p>
+  <p class="kit-note">Two-option toggle (.toggle). Selected is inverse with a tick.</p>
   <div class="field"><span class="f-label">How old is he?</span>
     <div class="toggle"><span class="opt-btn on"><span class="ico sm ico-check"></span>Age</span><span class="opt-btn">Date of birth</span></div>
     <div class="input">5</div>
+    <div class="hint">A rough age is fine. For a new baby, type 0.</div>
   </div>
+  <p class="kit-note"><b>Stated fact (.stated).</b> For a son or daughter the form does not ask. It says one sentence, with a Change link:</p>
+  <div class="field"><p class="stated">He is with us. <a>Change</a></p></div>
+  <p class="kit-note">Other relationships keep the toggle:</p>
   <div class="field"><span class="f-label">Is he with us?</span>
     <div class="toggle"><span class="opt-btn on"><span class="ico sm ico-check"></span>Alive</span><span class="opt-btn">In memory</span></div>
   </div>
-  <div class="kit-label">15. Bottom sheet and scrim (.scrim, .sheet)</div>
-  <p class="kit-note">Both are direct children of body.screen, after the nav. Shown here in a stage box.</p>
+
+  <div class="kit-label">13. Bottom sheet and scrim (.scrim, .sheet)</div>
+  <p class="kit-note">Both are direct children of body.screen, after the nav. Shown here in a stage box. Rows have words only, two lines. A sheet that removes something has no Close: its two buttons are the only ways out.</p>
   <div class="kit-stage">
     <div style="padding:16px">  <div class="person" role="button">
     <span class="avatar" aria-hidden="true">A</span>
@@ -239,32 +329,64 @@
       <div class="p-name">Annu</div>
       <div class="p-call">You call her <b>Annu Chechi</b></div>
       <div class="p-rel"><span>Your cousin</span></div>
+      <div class="p-fam">Her family: husband, 2 sons</div>
     </div>
-  </div>  <div class="person" role="button">
-    <span class="avatar" aria-hidden="true">B</span>
+  </div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
     <div class="p-text">
-      <div class="p-name">Bibin</div>
-      <div class="p-call">You call him <b>Bibin Chettan</b></div>
-      <div class="p-rel"><span>Annu Chechi's husband</span></div>
+      <div class="p-name">Appu</div>
+      <div class="p-call">You call him <b>Appu Chettan</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
     </div>
-  </div></div>
+  </div>
+</div>
     <div class="scrim"></div>
     <div class="sheet">
       <div class="sheet-head"><h2>Add to Annu Chechi's family</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
-      <a class="sheet-row"><span class="ico ico-person"></span><span class="s-text">Son</span></a>
-      <a class="sheet-row"><span class="ico ico-person"></span><span class="s-text">Daughter</span></a>
-      <a class="sheet-row is-current"><span class="ico ico-person"></span><span class="s-text">Current row<span class="s-sub">You are here</span></span></a>
+      <a class="sheet-row"><span class="s-text">Son<span class="s-sub">Her son</span></span></a>
+      <a class="sheet-row"><span class="s-text">Daughter<span class="s-sub">Her daughter</span></span></a>
+      <a class="sheet-row"><span class="s-text">Husband<span class="s-sub">Her husband</span></span></a>
     </div>
   </div>
-  <div class="kit-label">16. Lines</div>
-  <p class="kit-note">Persistent status (.note), empty state (.empty), sync (.sync-line), inline error (.error).</p>
+  <p class="kit-note" style="margin-top:12px"><b>One-fact sheet, text.</b> One question, one field, Save. Opened by "Add her name" on a placeholder's view.</p>
+  <div class="kit-stage" style="height:560px">
+    <div style="padding:16px">  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">A</span>
+    <div class="p-text">
+      <div class="p-name">Appu</div>
+      <div class="p-call">You call him <b>Appu Chettan</b></div>
+      <div class="p-rel"><span>Your cousin</span></div>
+    </div>
+  </div>
+</div>
+    <div class="scrim"></div>
+    <div class="sheet" style="bottom:224px">
+      <div class="sheet-head"><h2>What is her name?</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
+      <div class="field"><label>Name the family uses</label><div class="input is-focus">Rosamma</div></div>
+      <a class="btn primary">Save</a>
+    </div>
+    <div class="kbd" style="position:absolute;left:0;right:0;bottom:0;z-index:12">Keyboard</div>
+  </div>
+
+  <div class="kit-label">14. Lines</div>
+  <p class="kit-note"><b>Saved line (.note.saved).</b> After every save: first thing on the screen the user returns to. It stays until they leave. No toast, no timer. The changed row or card also shows the new value.</p>
+  <p class="note saved">Saved. Chikku's birthday is 14 August 2021.</p>
+  <p class="note saved">Photo added to Joymon.</p>
+  <p class="note saved">Saved. Her name is Rosamma.</p>
+  <p class="note saved">Now showing Mariakutty's family.</p>
+  <p class="kit-note" style="margin-top:12px">Plain status line (.note), empty state (.empty), inline error (.error):</p>
   <div class="note"><span class="ico ico-check"></span><span>Added Chikku to Annu Chechi's family.</span></div>
-  <div class="empty">No one from his birth family has been added.<a class="btn secondary small">Add to Bibin Chettan's family</a></div>
-  <div class="error"><span class="ico ico-warn"></span><span>This date is in the future. Please check it.</span></div>
+  <div class="empty" style="margin-top:8px">No one from his birth family has been added.<a class="btn secondary small">Add his birth family</a></div>
+  <div class="empty">No one from your own family has been added.<a class="btn secondary small">Add my family</a></div>
+  <div class="error" style="margin:8px"><span class="ico ico-warn"></span><span>This date is in the future. Please check it.</span></div>
+  <p class="kit-note" style="margin-top:12px">Foot of Home: the second door to "Who is using the app?" (.viewer-line), then the sync line (.sync-line).</p>
+  <p class="viewer-line">Using the app as Tony. <a>Change</a></p>
   <p class="sync-line">Updated 2 days ago. 3 changes waiting to send.</p>
-  <div class="kit-label">17. Tap marker (.tapped + .tap)</div>
-  <p class="kit-note">Annotation only, never UI. A numbered black disc and a 3px dashed outline on the element the user taps.</p>
-<div style="height:10px"></div>
+
+  <div class="kit-label">15. Tap marker (.tapped + .tap)</div>
+  <p class="kit-note">Annotation only, never UI. A 3px dashed outline on the element the user taps, and a numbered disc on the outline's top right corner. The same position on every screen. Leave 20 clear above a tapped element.</p>
+<div style="height:14px"></div>
   <div class="person tapped" role="button">
     <span class="avatar" aria-hidden="true">I</span>
     <div class="p-text">
@@ -273,23 +395,45 @@
       <div class="p-rel"><span>Dad's father</span> <span class="tag">In memory</span></div>
     </div><span class="tap">1</span>
   </div>
-<div style="height:10px"></div>
+<div style="height:14px"></div>
   <section class="house">
   <div class="person" role="button">
-    <span class="avatar" aria-hidden="true">A</span>
+    <span class="avatar" aria-hidden="true">J</span>
     <div class="p-text">
-      <div class="p-name">Annu</div>
-      <div class="p-call">You call her <b>Annu Chechi</b></div>
-      <div class="p-rel"><span>Your cousin</span></div>
+      <div class="p-name">Josekutty</div>
+      <div class="p-call">You call him <b>Achachan</b></div>
+      <div class="p-rel"><span>Dad's eldest brother</span></div>
     </div>
   </div>
-    <div class="sub-head">Annu Chechi's family</div>
-    <div class="strip" role="list">
-      <a class="mini tapped"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Bibin</span><span class="m-call">Bibin Chettan</span><span class="m-rel">husband</span></span><span class="tap">2</span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">K</span><span class="m-text"><span class="m-name">Kunjoottan</span><span class="m-rel">son, age 8</span></span></a>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">L</span>
+    <div class="p-text">
+      <div class="p-name">Lissy</div>
+      <div class="p-call">You call her <b>Valiyamma</b></div>
+      <div class="p-rel"><span>Achachan's wife</span></div>
     </div>
+  </div>
+    <a class="house-more tapped">See Achachan's family, 7 people<span class="tap">2</span></a>
   </section>
-  <div class="kit-inv"><a class="btn secondary tapped" style="background:#000;color:#fff;border-color:#fff">View details<span class="tap" style="background:#fff;color:#000;border-color:#000;box-shadow:0 0 0 2px #fff">3</span></a></div>
+  <div style="margin:0 -8px 12px;border-top:1px solid #000;padding-top:14px"><nav class="crumbs" style="border-top:1px solid #000" aria-label="How you got here"><a class="crumb home tapped"><span class="ico ico-home" aria-hidden="true"></span>My family<span class="tap">3</span></a><span class="sep">&rsaquo;</span><a class="crumb more">3 more</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Kunjoottan</span></nav></div>
+  <div style="margin:0 -8px 12px;padding-top:14px"><nav class="crumbs" style="border-top:1px solid #000" aria-label="How you got here"><a class="crumb home"><span class="ico ico-home" aria-hidden="true"></span>My family</a><span class="sep">&rsaquo;</span><a class="crumb more tapped">3 more<span class="tap">4</span></a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Kunjoottan</span></nav></div>
+  <section class="sect-card">
+    <div class="row"><div class="r-text"><div class="r-label">Age or birthday</div><div class="r-value">5 years old</div></div><a class="act tapped" aria-label="Edit age or birthday">Edit<span class="tap">5</span></a></div>
+  </section>
+  <div class="kit-stage" style="height:230px;margin-bottom:12px">
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="sheet-head"><h2>Photo of Joymon</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
+      <a class="sheet-row tapped"><span class="ico ico-camera"></span><span class="s-text">Take photo<span class="s-sub">Use the camera now</span></span><span class="tap">6</span></a>
+      <a class="sheet-row"><span class="ico ico-gallery"></span><span class="s-text">Choose from gallery<span class="s-sub">Pick a photo on this phone</span></span></a>
+    </div>
+  </div>
+  <div class="kit-inv" style="padding-top:26px">
+    <section class="focus" style="margin:0;padding:0">
+      <div class="f-top"><span class="avatar lg" aria-hidden="true">J</span><a class="f-photo-add tapped">Add photo<span class="tap">7</span></a><div class="f-text"><div class="f-name">Joymon</div><div class="f-call">You call him <b>Appa</b></div><div class="f-rel">Your father</div></div></div>
+      <a class="btn secondary tapped" style="margin-top:30px">View or edit details<span class="tap">8</span></a>
+    </section>
+  </div>
 </main>
 
 <nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
