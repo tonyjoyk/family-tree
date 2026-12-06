@@ -322,3 +322,56 @@ TQ1 (Malayalam script) is Tony's decision and the audit already places it before
 | N10 | Gallery first for a person in memory | D8 |
 
 Status: fixed, pending spot re-walk.
+
+## Spot re-walk after fix round 3
+
+Independent re-walk of S2, S3, S4 and S10, plus G4 against S8, on the rendered screens only. 6 Dec 2026.
+
+### Results
+
+| Scenario | Persona | Screens | Target | Result | Note |
+|---|---|---|---|---|---|
+| S2 What do I call him? | Ponnu | A1, A2, B1 to B3 | On the first card, 0 extra taps | **Pass** | A2: "Josekutty / You call him **Achachan** / Dad's eldest brother". B1 repeats it under Recent |
+| S3 Ormma coming up | Mariakutty, 200% | E3, G2 | 1 tap from Home, no fine print | **Pass** | G2: "Next", then "12 January / in 5 weeks / Ormma: Joymon", all at body size or larger |
+| S4 Son-in-law learns the family | Bibin | A10, A11 | Never lost; labels need no Malayalam | **Pass** | Every in-law card pairs "Annu calls him Kochachan" with "Annu's father's younger brother" |
+| S10 Get back home | Mariakutty, 200% | A9, G1, A8, G3 | 1 tap, visible labelled control | **Pass with friction** | G1: house icon and "My family" on its own line, 1 tap. Friction is in the props, below |
+| S8 form only | Mariakutty, 200% | G4 | 3 screens, 1 field typed | **Pass** after the fix below | Was 2 fields typed on the drawn frame |
+
+### Issue status
+
+| ID | Status | Evidence on screen |
+|---|---|---|
+| N1 | **Resolved** | A10, A11: "Annu calls him Appa / Kochachan", "Annu calls her Amma / Ammayi". No first name is offered as the word for an elder. The words still need an elder's sign-off (TQ2) |
+| N2 | **Resolved** | A11 and D5 scrolled: title and trail only, no pinned line |
+| N3 | **Resolved** | A9, G1 to G4: Back, trail, viewer line, tabs and buttons all scale. Trail is two lines and nothing clips. D7 is still not drawn at 200% (minor) |
+| N4 | **Resolved** | Camera badge on the empty avatar with "Add photo" under it (G1, A8, D8) |
+| N8 | **Resolved** | E3: "12 January, in 5 weeks" on the row. G2: "in 5 weeks" on its own line at body size |
+| N10 | **Resolved** | D8: "Choose from gallery" is first for Joymon |
+| U2 | **Resolved** | "Using as Tony · Change" under the title on A1, A2, A10, E3; "Using as Mariakutty / Change" on A9, G2. F1 and G3 say "This phone is shared. Tap your name." |
+
+### Issues found
+
+| ID | Severity | Issue | Screens | Suggested fix |
+|---|---|---|---|---|
+| R1 | **Major, fixed** | The 200% add form showed a second typed field ("0 years old") and a girl "Ammu", against S8's baby boy and "1 field typed" | G4 | See fixes |
+| R2 | Minor | G1 is drawn from Tony's side ("You call her Annu Chechi", "Dad's eldest brother"), but Mariakutty walks it. A9, G2 and G3 are from her side | G1 | Redraw G1 as a view in her line (Tony or Unni), or have the facilitator say whose phone it is |
+| R3 | Minor | At 200% the first screenful of a person view is all title, trail and name block. No relative shows without a scroll | G1 | Collapse the name block to name and "You call" at large text, as large-title bars do |
+| R4 | Minor | The hint "For a new baby, type 0" still invites a second typed field for a newborn | G4, D2, D4 | "You can leave this empty", or offer "New baby" as a tap |
+| R5 | Minor | In the empty age field, "years old" is full-size black and reads as a typed value | G4 | Set the unit as placeholder weight when the field is empty |
+| R6 | Minor | G3's heading is smaller than the body text below it and runs into it | G3 | Give the heading a rule or space below; keep "This phone is shared." as the lead |
+| R7 | Minor | "Mini's father-in-law" names Ittoop through a third person | G2 | Accept, or use "Joymon's father" |
+| N5 | Minor, open | Joymon's card on A11 is five lines | A11 | As before |
+| N7 | Minor, open | A8 first row is "Me / Tony", not "My family"; rows lead with the family word | A8 | As before |
+| U19 | Minor, open | Two grey "M" circles on F1 and G3 | F1, G3 | Real photos remove it |
+
+No critical issue. No sideways scan on any screen walked.
+
+### Fix made
+
+| Issue | Fix | Screen |
+|---|---|---|
+| R1 | G4 now matches S8: title "Unni's son", one typed field ("Kannan", a placeholder name not in the data table), age left empty, "He is with us", "You will call him Kannan". Caption updated. Kit untouched. Grayscale check: 43 screens, 0 with colour | G4 |
+
+### Verdict
+
+**Ready for the elder test**, once TQ1 and TQ2 are settled; R2 is the one prop worth redrawing first, since Mariakutty will read G1 from Tony's side.

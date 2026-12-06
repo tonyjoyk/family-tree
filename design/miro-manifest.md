@@ -1,0 +1,60 @@
+# Miro hand-off: Round 2 chapter
+
+Board: https://miro.com/app/board/uXjVEGfATO4=/
+
+On the Free plan, the Miro MCP allows 100 tool calls a day. The upload stopped on 6 Dec 2026 when it reached that limit.
+
+## How a screen is placed
+1. Call `image_get_upload_url` with `miro_url=<board>?moveToWidget=<frameId>`, x, y and width 443. The x/y values are the image centre, measured from the frame's top-left corner.
+2. `curl -X PUT -H 'Content-Type: image/png' --data-binary @design/wireframes/round2/png/<file> '<upload_url>'`
+3. Call `image_create(image_token=…)`. A token expires 10 minutes after it is issued.
+
+**Layout rule:**
+- The screen at index i (from 0) is centred at x = 285.5 + i × 533.
+- y = 240 + (display height ÷ 2).
+- Display height = the framed PNG pixel height ÷ 2.
+
+## Frames
+| Frame | Id | Board position (top-left) | Size |
+|---|---|---|---|
+| R2 Kickoff decisions | 3458764692609298952 | 0, 11360 | 2600 × 1960 (text updated 6 Dec) |
+| R2 Information hierarchy | 3458764692609298953 | 2760, 11360 | 1700 × 1960 |
+| R2 Questions for Tony | 3458764692609298954 | 4620, 11360 | 1400 × 1960 (TQ1 to TQ6 and T1 to T4 added 6 Dec) |
+| R2 Flow A Deep path | 3458764692609418045 | 0, 13560 | 4300 × 1990 |
+| R2 Other viewers | 3458764692612145115 | 4460, 13560 | 2170 × 1990 |
+| R2 Flow B Search | 3458764692609418046 | 0, 15750 | 3240 × 1890 |
+| R2 Flow C Married in | 3458764692609418047 | 3400, 15750 | 2710 × 1890 |
+| R2 Flow D Add and edit | 3458764692609418048 | 0, 17840 | 5900 × 1990 |
+| R2 Flow E States | 3458764692609418049 | 0, 20030 | 2170 × 2660 |
+| R2 Component kit | 3458764692609418050 | 2330, 20030 | 3240 × 2660 (widen to about 3780 for 7 slices) |
+| R2 Large text (200%) | to create | 6270, 20030 (proposed) | about 2710 × 3600 (A9 plus G1 to G4) |
+| Start here (Round 1) | 3458764692585799566 | | add links to the R2 frames |
+
+## Placed
+| Screen | Image id |
+|---|---|
+| A1 | 3458764692626073770 |
+| A3 | 3458764692626073837 |
+| A4 | 3458764692626115179 |
+| A5 | 3458764692626115213 |
+| A6 | 3458764692626115260 |
+| A7 | 3458764692626115347 |
+| A8 | 3458764692626115403 |
+| C1 | 3458764692626209582 |
+| C2 | 3458764692626209673 |
+| C3 | 3458764692626209755 |
+| C4 | 3458764692626209829 |
+| C5 | 3458764692626209909 |
+
+## Still to place
+- **Flow A frame:** A2, at index 1.
+- **Other viewers frame:** A10, A11 and F1 at index 0 to 2. Update the subtitle to say A9 moved to the Large text frame.
+- **B frame:** B1 to B6.
+- **D frame:** D1 to D11. D2 and D4 may have changed in FS-19, so use the current PNGs.
+- **E frame:** E1 to E4.
+- **New "R2 Large text (200%)" frame:** A9 and G1 to G4.
+- **Kit frame:** slice `png/00-kit.png` into 7 parts of about 2170 display px.
+- **Connectors:** a `line` with data-start and data-end on consecutive image ids and an arrow at the end, in frames A, B, C and D.
+- **Flow A callout:** "Answer in 2 taps (A2 → A4 → A5) or Tony's 3-tap route A1 → A3 → A4 → A5".
+- **Start here:** links to the R2 frames.
+- **Read back:** check for overlaps.
