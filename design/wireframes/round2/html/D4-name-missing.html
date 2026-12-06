@@ -14,11 +14,6 @@
 .body { padding-bottom: 12px; }
 .input .unit { font-size: var(--fs-sec); margin-left: 8px; }
 .req { font-weight: 400; }
-.dup { border: 2px solid var(--ink); border-radius: var(--radius); margin: 10px 0 0; padding: 10px 12px 12px; }
-.dup h3 { font-size: var(--fs-body); font-weight: 700; margin: 0; }
-.dup p { font-size: var(--fs-sec); }
-.dup .person { border: 0; border-top: 1px solid var(--grey-line); border-bottom: 1px solid var(--grey-line); border-radius: 0; padding: 10px 0; margin: 8px 0 10px; min-height: 0; }
-.dup .btn + .btn { margin-top: 14px; }
 </style>
 </head>
 <body class="screen">
@@ -27,16 +22,13 @@
 
 <main class="body">
   <div class="photo-add"><span class="avatar lg placeholder" aria-hidden="true"></span><a class="btn secondary small" style="width:auto"><span class="ico ico-camera"></span>Add photo</a></div>
-  <div class="field has-error" id="name"><label>Called name <span class="req">(needed)</span></label><div class="input is-focus" aria-invalid="true"></div><div class="error" role="alert"><span class="ico ico-warn"></span><span>Please enter the name the family uses.</span></div></div>
+  <div class="field has-error" id="name"><label>Name the family uses <span class="req">(needed)</span></label><div class="input is-focus" aria-invalid="true"></div><div class="error" role="alert"><span class="ico ico-warn"></span><span>Please enter the name the family uses.</span></div></div>
   <div class="field"><label>Full name <span class="opt">(if you know it)</span></label><div class="input">Ethan Bibin</div></div>
   <div class="field"><span class="f-label">How old is he? <span class="opt">(if you know it)</span></span>
     <div class="toggle" role="radiogroup"><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Age</span><span class="opt-btn" role="radio" aria-checked="false">Date of birth</span></div>
-    <div class="input">5 <span class="unit">years old</span></div>
+    <div class="input">5 <span class="unit">years old</span></div><div class="hint">A rough age is fine. For a new baby, type 0.</div>
   </div>
-  <div class="field"><span class="f-label">Is he with us?</span>
-    <div class="toggle" role="radiogroup"><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Alive</span><span class="opt-btn" role="radio" aria-checked="false">In memory</span></div>
-  </div>
-  <div class="field" id="call"><span class="f-label">You will call him</span><div class="input is-empty"></div></div>
+  <div class="field"><p class="stated">He is with us. <a>Change</a></p></div>
 </main>
 <div class="foot"><a class="btn primary">Save</a></div>
 

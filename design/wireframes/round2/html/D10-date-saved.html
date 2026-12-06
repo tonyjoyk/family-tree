@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=375">
+<meta name="screen:title" content="D10 Date of birth saved">
+<meta name="screen:caption" content="After Save. The saved line stays until Tony leaves. The row shows the new value in place">
+<meta name="scroll-to" content="#at-dates">
+<title>D10 Date of birth saved</title>
+<link rel="stylesheet" href="../kit.css">
+<style>
+/* This screen only. Grayscale. */
+/* The saved line sits under the top bar and does not scroll away,
+   so it is on screen together with the changed row. It stays until the user leaves Details. */
+.note.saved.pinned { flex: none; margin: 8px var(--edge); }
+</style>
+</head>
+<body class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
+<header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Chikku</h1></header>
+<p class="note saved pinned" role="status">Saved. Chikku's birthday is 14 August 2021.</p>
+<main class="body">
+  <section class="focus">
+    <div class="f-top">
+      <span class="avatar lg" aria-hidden="true">C</span>
+      <div class="f-text">
+        <div class="f-name">Chikku</div>
+        <div class="f-call">You call him <b>Chikku</b></div>
+        <div class="f-rel">Annu Chechi's younger son, age 5</div>
+      </div>
+    </div>
+  </section>
+  <section class="sect-card">
+    <div class="sect-title"><h3>Names</h3></div>
+    <div class="row"><div class="r-text"><div class="r-label">Name the family uses</div><div class="r-value">Chikku</div></div><a class="act" aria-label="Edit the name the family uses">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Full name</div><div class="r-value">Ethan Bibin</div></div><a class="act" aria-label="Edit full name">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">You call him</div><div class="r-value">Chikku (by his name)</div></div><a class="act" aria-label="Edit what you call him">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Photo</div><div class="r-value is-empty">Not added</div></div><a class="act" aria-label="Add photo">+ Add</a></div>
+  </section>
+  <section class="sect-card">
+    <div class="sect-title"><h3>How you are related</h3></div>
+    <ol class="steps">
+      <li><span class="n">1</span><span>Your father, <a>Appa</a></span></li>
+      <li><span class="n">2</span><span>his eldest brother, <a>Achachan</a></span></li>
+      <li><span class="n">3</span><span>his daughter, <a>Annu Chechi</a></span></li>
+      <li><span class="n">4</span><span>her younger son, <b>Chikku</b></span></li>
+    </ol>
+  </section>
+  <div class="scroll-anchor" id="at-dates"></div>
+  <section class="sect-card" id="dates">
+    <div class="sect-title"><h3>Dates</h3></div>
+    <div class="row"><div class="r-text"><div class="r-label">Age or birthday</div><div class="r-value">5 years old. Born 14 August 2021</div></div><a class="act" aria-label="Edit age or birthday">Edit</a></div>
+  </section>
+  <section class="sect-card">
+    <div class="sect-title"><h3>Family</h3></div>
+    <div class="row"><div class="r-text"><div class="r-label">Born into</div><div class="r-value">The Puthenpurakkal family</div></div><a class="act" aria-label="Edit the family he was born into">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Parents</div><div class="r-value">Bibin and Annu</div></div></div>
+  </section>
+  <a class="danger-link">Remove this person</a>
+</main>
+<div class="foot"><a class="btn primary">Show his family</a></div>
+<nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
+</body>
+</html>
