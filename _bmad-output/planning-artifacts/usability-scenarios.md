@@ -10,6 +10,8 @@ These scenarios drive the cognitive walkthrough of the Round 2 wireframes and, l
 
 Scenarios 1 to 6 are reused from the Round 1 board ("Personas and scenarios") and updated for the Round 2 design. Scenarios 7 to 12 are new: they cover flows that Round 2 added, or gaps the kickoff exposed.
 
+**Screen IDs updated 6 Dec 2026** to the 38-screen set in `ux-audit-round2.md`. The strip is removed, so the shortest route to S1 is A2 then A4.
+
 **Product-owner feedback that applies to every scenario (6 Dec 2026):**
 - The horizontal household strip (the "carousel" of mini cards under a person's name) adds cognitive overload.
 - Remove it. If users want to see a person's family, they tap through to that person.
@@ -38,7 +40,7 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
   - Answer readable within 4 taps along Tony's route, or 2 taps via the shortest route.
   - Under 30 seconds.
   - Never unsure where he is.
-- **Screens:** A1, A3, A4, A5, A6 or A7.
+- **Screens:** A1, A3, A4, A5, A6 or A7. (Shortcut: A2, A4.)
 
 ### S2. "What do I call him?"
 - **Updates:** Round 1 S2.
@@ -62,7 +64,7 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 - **Goal:** Before Christmas lunch, learn who Annu's father's siblings are and what Annu calls them.
 - **Success:** He can name Annu's aunts and uncles and see how each relates to Annu.
 - **Target:** browse freely, never lost, and understand labels without knowing Malayalam kinship terms.
-- **Screens:** C5, A4, A3. Labels are viewer-relative (D10, D11).
+- **Screens:** A10, A11. Labels are viewer-relative (D10, D11).
 
 ### S5. Grandmother adds a photo
 - **Updates:** Round 1 S5.
@@ -71,7 +73,7 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 - **Success:** The photo is saved, and she sees it on his card.
 - **Fixed after walkthrough:** the earlier draft said "her late husband", but Varkeychan is alive in the data.
 - **Target:** 3 steps, no typing, no hidden controls.
-- **Screens:** E2, D6, D8.
+- **Screens:** D8, D11.
 
 ### S6. Nickname search
 - **Updates:** Round 1 S6.
@@ -79,14 +81,14 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 - **Goal:** Type "Chinnu" and find Riya Thomas.
 - **Success:** The first result shows Chinnu (the called name leads, with the legal name Riya Thomas as the matched line), plus face and "You call her".
 - **Target:** one search, first result.
-- **Screens:** B1, B2 (pattern).
+- **Screens:** B1, B5.
 
 ### S7. Name on the wedding card (new)
 - **Persona:** Tony.
 - **Goal:** The invitation says "Ann Mary Jose". Tony wants to know who that is to him.
 - **Success:** Search by legal name finds Annu Chechi. The result shows the matched legal name.
 - **Target:** one search.
-- **Screens:** B2 ("matched: legal name" rule).
+- **Screens:** B6 (the "Full name:" line, bold when it matched).
 
 ### S8. Grandmother adds a great-grandchild (new)
 - **Persona:** Mariakutty.
@@ -105,14 +107,14 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 - **Goal:** Chikku's age is wrong. Change it to his date of birth.
 - **Success:** The new value shows. Tony never sees a form with every field.
 - **Target:** Details, then EDIT, then a one-fact sheet, then Save. That is 3 taps plus typing.
-- **Screens:** D6, D7.
+- **Screens:** D6, D7, D10.
 
 ### S10. Where am I, how do I get back (new)
 - **Persona:** Mariakutty.
 - **Goal:** After tapping through 3 people, get back to her own family.
 - **Success:** She returns Home without guessing.
 - **Target:** 1 tap, using a visible, labelled control.
-- **Screens:** A5, A8, the nav. Tests the D8 bet that the sticky "Back to me" bar can go.
+- **Screens:** A9, A5, A8, the nav. Tests the D8 bet that the sticky "Back to me" bar can go.
 
 ### S11. Married-in relative's own family (new)
 - **Persona:** Tony.
@@ -126,7 +128,7 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 - **Goal:** Ponnu sees "Name not added" for Dad's mother and wants to know what that means and whether she can fix it.
 - **Success:** She understands the name is missing, not that the person is unknown or hidden. She can add the name if she knows it.
 - **Target:** no confusion, 1 tap to "Add her name".
-- **Screens:** E1, A1.
+- **Screens:** E1, E4, A1.
 
 ## How to walk through (method)
 

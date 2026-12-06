@@ -23,7 +23,9 @@ The set is sound and close to ready. The card hierarchy (name, then what you cal
 |---|---|---|---|---|
 | Critical | 1 | 0 | 1 | 0 |
 | Major | 9 | 8 | 1 | 0 |
-| Minor | 11 | 5 | 0 | 6 |
+| Minor | 11 | 5 | 0 | 6 (outcomes set, see issues 16 to 21) |
+
+Outcomes for issues 16 to 21 were set on 6 Dec 2026 from `ux-audit-round2.md`. Where an outcome says "by plan", the change is a fix slice that may not be drawn yet.
 
 Status values: **fixed** (changed in the HTML or kit.css and confirmed in the re-rendered PNG), **open** (not fixed yet), **superseded: strips removed**.
 
@@ -46,12 +48,12 @@ Status values: **fixed** (changed in the HTML or kit.css and confirmed in the re
 | 13 | A1, A2 | minor | Home ended with a collapsed row, Further family, 0 people, Show. A section with nobody in it should not ask to be opened. | Removed the row from both Home screens. Rule to add to the spec: hide Further family when empty. | fixed |
 | 14 | E3 | minor | Birthday: Tinu (Tinu) repeats the name where the term equals the name. | Now Birthday: Tinu. | fixed |
 | 15 | C5, C1 | minor | After the tag size fix, C5's Add button touched the tab bar and C1 overflowed by 16dp. | Raised the render heights. | fixed |
-| 16 | A7, D6, E2 | minor | The Details header drops the Full name line and the married-in tag, which the spec says it keeps (FocusCard without the button). | None. The Names card directly below carries the full name. | open: low value, costs height |
-| 17 | C5 | minor | The button inside the empty birth-family box reads Add to Bibin Chettan's family, the same words as the general end-of-view button. Add his birth family would say what it does. | None. | open: the kit and spec use this label; change both together |
-| 18 | C5 | minor | You call him / Bibin Chettan wraps on the FocusCard at default size, while shorter terms fit on one line. Nothing is cut. | None. | open: wrapping is the correct behaviour |
-| 19 | B2 | minor | No screen shows the ruling on legal names (matched: Ann Mary Jose). It is only in the kit sheet. | None. | open: needs a new search state, e.g. a query of ann mary |
-| 20 | A6, C3, D1, D6, D8 | minor | Tap markers are not placed the same way everywhere. On crumbs the disc sits beside the crumb and crowds the separator; in sheets it sits inside the row; on D6 it sits left of the link. They are annotations and never read as UI. | None. | open: polish, over a minute each |
-| 21 | D9 | minor | The remove confirmation has no Close link while the other four sheets do, and the rule under its title sits tight against the text. Keep Chikku is the safe exit, so the task is not blocked. | None. | open: decide once whether confirmations may be dismissed |
+| 16 | A7, D6, E2 | minor | The Details header drops the Full name line and the married-in tag, which the spec says it keeps (FocusCard without the button). | None. The Names card directly below carries the full name. | won't fix on screens: the Names card and the Family card carry both. The spec follows the screens (FS-11) |
+| 17 | C5 | minor | The button inside the empty birth-family box reads Add to Bibin Chettan's family, the same words as the general end-of-view button. Add his birth family would say what it does. | None. | fixed by plan: the button reads "Add his birth family" (P10, FS-09, FS-01, FS-11) |
+| 18 | C5 | minor | You call him / Bibin Chettan wraps on the FocusCard at default size, while shorter terms fit on one line. Nothing is cut. | None. | won't fix: wrapping is correct, names never truncate. The spec adds that the word wraps as a unit (FS-11) |
+| 19 | B2 | minor | No screen shows the ruling on legal names (matched: Ann Mary Jose). It is only in the kit sheet. | None. | fixed by plan: new screen B6 shows the legal-name match (P8, FS-05) |
+| 20 | A6, C3, D1, D6, D8 | minor | Tap markers are not placed the same way everywhere. On crumbs the disc sits beside the crumb and crowds the separator; in sheets it sits inside the row; on D6 it sits left of the link. They are annotations and never read as UI. | None. | fixed by plan: one tap-marker position, top right corner of the outline (P14, FS-01 and each screen slice) |
+| 21 | D9 | minor | The remove confirmation has no Close link while the other four sheets do, and the rule under its title sits tight against the text. Keep Chikku is the safe exit, so the task is not blocked. | None. | fixed by rule: a remove confirmation has no Close, and 12dp is added under the title rule (P14, FS-07) |
 
 ### Checked and found sound
 

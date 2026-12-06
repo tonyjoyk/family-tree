@@ -1,3 +1,4 @@
+import sys; sys.exit("Stale since 6 Dec 2026. The HTML files are the source. Do not run.")
 from gen import *
 
 C = lambda term, pro='him': f'You call {pro} <b>{term}</b>'

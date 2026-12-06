@@ -1,3 +1,4 @@
+import sys; sys.exit("Stale since 6 Dec 2026. The HTML files are the source. Do not run.")
 import pathlib
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'html'
 

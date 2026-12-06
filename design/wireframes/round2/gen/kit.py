@@ -1,3 +1,4 @@
+import sys; sys.exit("Stale since 6 Dec 2026. The HTML files are the source. Do not run.")
 from gen import *
 L = lambda s: f'  <div class="kit-label">{s}</div>'
 N = lambda s: f'  <p class="kit-note">{s}</p>'

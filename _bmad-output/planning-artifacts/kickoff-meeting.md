@@ -25,6 +25,8 @@ updated: "2026-12-06"
 ## Status
 Accepted by the team on 6 Dec 2026, pending Tony's review on the Miro board. A changed decision gets a new record.
 
+**Update, 6 Dec 2026.** Tony removed the HouseholdStrip. Decisions D3, D4 and D5 are superseded, and others are amended. The status list under the decisions table points to [decision-record-round2-usability.md](decision-record-round2-usability.md). The original text stays below as history.
+
 ## Context
 - Tony chose Concept A ("Circles of closeness") in Round 1.
 - He asked for six things:
@@ -50,19 +52,19 @@ Accepted by the team on 6 Dec 2026, pending Tony's review on the Miro board. A c
 
 | # | We will ... | Why | Owner |
 |---|---|---|---|
-| D1 | **Keep Concept A.** Tapping a person always re-centres the list on them. Details sit one tap further, behind "View details". | Same tap, same result, every time. Tony chose it. | John |
+| D1 | *[Amended 6 Dec 2026, see decision-record-round2-usability.md.]* **Keep Concept A.** Tapping a person always re-centres the list on them. Details sit one tap further, behind "View details". | Same tap, same result, every time. Tony chose it. | John |
 | D2 | **Order every PersonCard: photo, called name, "You call him X", relationship to me.** Legal name and dates move to the FocusCard and Details. | The card leads with the answer, not with what the section header already says. (Sally 1.1) | Sally |
-| D3 | **Show one level beyond every view.** Under each married child or sibling, a HouseholdStrip shows their spouse and children. | Tony's literal 4-step path still works, but the son's name is readable after 2 taps (Me > Appachan > Achachan). | Sally, Winston |
-| D4 | **Use horizontal scroll in one component only: the HouseholdStrip.** It appears in exactly two places: (a) the children row inside a household card on Home, and (b) the household under a married child or sibling on a re-centred view. | Tony asked for side-scroll only where you want to see one family unit at a glance. Everything else stays vertical. | Sally |
-| D5 | **Strip rules:** one household per strip; mini cards at least 104dp wide; peek of the next card; cap of 6, then "See all (n)", which opens the head's vertical view. At 150% text and above the strip reflows to a vertical list. Screen readers read it as a plain list. | Discoverable, has a vertical escape, passes WCAG 1.4.10 Reflow. Winston confirms it is cheap if the strip is short and non-virtualised. | Sally, Winston |
-| D6 | **Order Home: Search button, My household, Grandparents, Dad's side (household cards), Mom's side (household cards), Further family.** The "Aunts & uncles" and "Cousins" rings merge into household cards. | People think in households ("Achachan's family"). Splitting Ammayi from her children was a Round 1 flaw. | Sally |
-| D7 | **Make the breadcrumb a history trail, using what you call people:** "Me > Appachan > Achachan > Annu Chechi". Never scroll it sideways. Collapse the middle into a "How you got here" sheet. Back steps one back. The "Me" crumb and the "My family" tab both go home. | Tony asked to see how he got there. Kinship words match how he thinks. | Sally |
-| D8 | **Drop the jump chips, the UNDO toast and the sticky "Back to me" bar.** | Chips are a horizontal scroller. The toast duplicates Back and is timed (WCAG 2.2.1). The bar is a third route home that costs 56dp on every screen. **Mary's condition:** the first elder test checks that people find their way home. If they don't, the bar comes back. | John, Mary |
+| D3 | *[Superseded 6 Dec 2026, see decision-record-round2-usability.md.]* **Show one level beyond every view.** Under each married child or sibling, a HouseholdStrip shows their spouse and children. | Tony's literal 4-step path still works, but the son's name is readable after 2 taps (Me > Appachan > Achachan). | Sally, Winston |
+| D4 | *[Superseded 6 Dec 2026, see decision-record-round2-usability.md.]* **Use horizontal scroll in one component only: the HouseholdStrip.** It appears in exactly two places: (a) the children row inside a household card on Home, and (b) the household under a married child or sibling on a re-centred view. | Tony asked for side-scroll only where you want to see one family unit at a glance. Everything else stays vertical. | Sally |
+| D5 | *[Superseded 6 Dec 2026, see decision-record-round2-usability.md.]* **Strip rules:** one household per strip; mini cards at least 104dp wide; peek of the next card; cap of 6, then "See all (n)", which opens the head's vertical view. At 150% text and above the strip reflows to a vertical list. Screen readers read it as a plain list. | Discoverable, has a vertical escape, passes WCAG 1.4.10 Reflow. Winston confirms it is cheap if the strip is short and non-virtualised. | Sally, Winston |
+| D6 | *[Amended 6 Dec 2026, see decision-record-round2-usability.md.]* **Order Home: Search button, My household, Grandparents, Dad's side (household cards), Mom's side (household cards), Further family.** The "Aunts & uncles" and "Cousins" rings merge into household cards. | People think in households ("Achachan's family"). Splitting Ammayi from her children was a Round 1 flaw. | Sally |
+| D7 | *[Amended 6 Dec 2026, see decision-record-round2-usability.md.]* **Make the breadcrumb a history trail, using what you call people:** "Me > Appachan > Achachan > Annu Chechi". Never scroll it sideways. Collapse the middle into a "How you got here" sheet. Back steps one back. The "Me" crumb and the "My family" tab both go home. | Tony asked to see how he got there. Kinship words match how he thinks. | Sally |
+| D8 | *[Stands, test is now T2 6 Dec 2026, see decision-record-round2-usability.md.]* **Drop the jump chips, the UNDO toast and the sticky "Back to me" bar.** | Chips are a horizontal scroller. The toast duplicates Back and is timed (WCAG 2.2.1). The bar is a third route home that costs 56dp on every screen. **Mary's condition:** the first elder test checks that people find their way home. If they don't, the bar comes back. | John, Mary |
 | D9 | **Put the microphone only inside the Search field**, labelled "Speak". v1 uses the phone's own dictation. Malayalam voice comes later. | Voice belongs in search (Google, WhatsApp). Offline Malayalam recognition is unproven (Winston, R1). | Winston |
-| D10 | **Treat "married in" as relative to the viewer, worked out at runtime, never stored.** A married-in spouse gets a normal full card ("Achachan's wife"). The tag "Married in, from the Chiramel family" shows on their FocusCard and Details only. Their birth family is a collapsed last section on their own view. It never appears on Home. Tony's mother is never tagged for Tony. | A married-in person is family, not a second-class card. Home length stays stable. Winston's model stores a House (family name) per person. | Sally, Winston |
+| D10 | *[Amended 6 Dec 2026, see decision-record-round2-usability.md.]* **Treat "married in" as relative to the viewer, worked out at runtime, never stored.** A married-in spouse gets a normal full card ("Achachan's wife"). The tag "Married in, from the Chiramel family" shows on their FocusCard and Details only. Their birth family is a collapsed last section on their own view. It never appears on Home. Tony's mother is never tagged for Tony. | A married-in person is family, not a second-class card. Home length stays stable. Winston's model stores a House (family name) per person. | Sally, Winston |
 | D11 | **Name in-laws with a possessive chain through the nearest person I have a word for**, at most two links: "Annu Chechi's husband", "Valiyamma's brother". Beyond that: "From Valiyamma's family (Chiramel)". | Recognition over recall. Nobody says "co-brother-in-law". | Sally, Winston |
-| D12 | **Add starts from a slot or from search.** Entry points: (a) the "Add to Annu Chechi's family" button at the end of a re-centred view; (b) "Can't find? Add a person" at the foot of Search; (c) inline "Add her name" on a placeholder. The flow: relationship bottom sheet, then one form, then back to the list with a "New" tag. Only the called name is required. Use "Age or Date of birth" (from Simple). Check for duplicates while typing. | Simple's search-before-create prevents duplicates. Adding from a slot keeps the graph connected (Winston). Three steps suit an 80-year-old. | Sally |
-| D13 | **Edit lives only in Details**, as Simple-style section cards with EDIT and + ADD links. Each opens a one-fact bottom sheet. Remove is a text link at the bottom with a confirmation that names the person. | One place to change things. No long-press, no hidden edit. | Sally |
+| D12 | *[Amended 6 Dec 2026, see decision-record-round2-usability.md.]* **Add starts from a slot or from search.** Entry points: (a) the "Add to Annu Chechi's family" button at the end of a re-centred view; (b) "Can't find? Add a person" at the foot of Search; (c) inline "Add her name" on a placeholder. The flow: relationship bottom sheet, then one form, then back to the list with a "New" tag. Only the called name is required. Use "Age or Date of birth" (from Simple). Check for duplicates while typing. | Simple's search-before-create prevents duplicates. Adding from a slot keeps the graph connected (Winston). Three steps suit an 80-year-old. | Sally |
+| D13 | *[Amended 6 Dec 2026, see decision-record-round2-usability.md.]* **Edit lives only in Details**, as Simple-style section cards with EDIT and + ADD links. Each opens a one-fact bottom sheet. Remove is a text link at the bottom with a confirmation that names the person. | One place to change things. No long-press, no hidden edit. | Sally |
 | D14 | **Drop the gender field when the relationship implies it** (Son, Daughter, Husband). | One less question. Gender is still stored. | Sally, Winston |
 | D15 | **Show "not sure" rather than guess.** When birth order is unknown, the term line reads "Achachan or Kochachan? Add birth order". | A wrong term said out loud costs trust (Winston, risk 3). | Winston |
 | D16 | **Data model:** Person, ParentOf (with birth rank), Union (spouses, with dates for divorce and remarriage), House (family name). Everything else is computed per viewer and cached as an offline search index. | Single source of truth. 3,000 people fit in memory. | Winston |
@@ -70,11 +72,27 @@ Accepted by the team on 6 Dec 2026, pending Tony's review on the Miro board. A c
 | D18 | **Proposed stack:** React Native + Expo + TypeScript, SQLite + PowerSync on the phone, Supabase Postgres on the server, one TypeScript kinship engine everywhere. Flutter is the equal alternative if the team writes Dart. | Native accessibility semantics. One kinship engine. Depends on Tony's answer to Q1. | Winston |
 | D19 | **Keep the wireframes strictly black and white.** State is shown by weight, border, inverse fill, underline and labelled icons. Use Simple's type scale one step larger: 28 / 22 / 20 / 18 / 16, nothing below 16 except caps tags. Targets are at least 56dp. Never truncate a name. | Tony asked for B&W. If it works photocopied, the state design is right. | Sally |
 
+### Status of decisions after the 6 Dec 2026 ruling
+The table above keeps its original text. This list gives the current status of each decision that changed. See [decision-record-round2-usability.md](decision-record-round2-usability.md) for the replacement text.
+
+- **D1:** amended. On the centre block, a tap on the avatar or name opens Details. The button reads "View or edit details".
+- **D3:** superseded. A view shows only its own people. A card with a family behind it carries one hint line, such as "Her family: husband, 2 sons".
+- **D4:** superseded. Nothing in the product scrolls sideways.
+- **D5:** superseded. Deleted. The hint-line rules replace it.
+- **D6:** amended. Home follows one rule for any viewer. A household card is the blood relative, the spouse, and a row "See Achachan's family, 7 people". The viewer control opens "Who is using the app?".
+- **D7:** amended. The first crumb is "My family" with a house icon. A long trail reads "My family > 2 more > current". The trail is real history.
+- **D8:** stands. The test wording becomes T2.
+- **D10:** amended. A married-in viewer's Home shows the spouse's family second and their own birth family last.
+- **D12:** amended. Entry (c) is the "Add her name" button on a placeholder's own view. The duplicate check runs when the user leaves the name field.
+- **D13:** amended. One shortcut: "Add photo" under an empty avatar. Every save ends with a saved line that stays.
+- **Ruling, legal name:** amended. Every result shows "Full name: ..." when one is recorded. It is bold under FULL NAME when it matched.
+- **Ruling, Mary vs. Sally on the strip:** closed by Tony on 6 Dec 2026. The strip is removed.
+
 ### Where the room did not agree
 - **John vs. Sally on legal name.**
   - John: guest lists and invitations use legal names, so the name must be findable.
-  - Ruling: legal name stays off list cards. When a search matches on legal name, the result shows it, e.g. "matched: Ann Mary Jose".
-- **Mary vs. Sally on the horizontal strip.**
+  - Ruling: legal name stays off list cards. When a search matches on legal name, the result shows it, e.g. "matched: Ann Mary Jose". *(Amended 6 Dec 2026: every result shows "Full name: ..." when one is recorded, bold under FULL NAME when it matched.)*
+- **Mary vs. Sally on the horizontal strip.** *(Closed by Tony, 6 Dec 2026: the strip is removed. See the status list above.)*
   - Mary is sceptical. Simple has no horizontal scroll at all.
   - Ruling: the strip ships in wireframes, flagged for the first elder test (R13). If over-65s miss the fourth child, it becomes vertical.
 - **Winston vs. Sally on relationship lines.**
@@ -83,7 +101,7 @@ Accepted by the team on 6 Dec 2026, pending Tony's review on the Miro board. A c
 
 ## Options considered (short)
 - **Keep the Round 1 sticky "Back to me" bar.** Rejected for now; it comes back if testing shows the need (D8).
-- **Fully vertical, like Simple.** This is the fallback if the strip fails testing (D4).
+- **Fully vertical, like Simple.** This was the fallback if the strip failed testing (D4). Tony chose it on 6 Dec 2026 without waiting for the test.
 - **A zoomable tree canvas.** Rejected: high accessibility and layout cost (Winston 7).
 - **AI-first search.** Rejected: it fails offline and can be confidently wrong (D17).
 
@@ -97,7 +115,8 @@ Accepted by the team on 6 Dec 2026, pending Tony's review on the Miro board. A c
   - CSV import for the first load.
 - **Deferred:** Malayalam voice, Malayalam script UI, Call/phone numbers, step and adoptive relations in the UI (the model supports them), merge-duplicates UI, multi-family tenancy.
 
-## Wireframe inventory (30 screens)
+## Wireframe inventory (30 screens at kickoff; 38 after 6 Dec 2026)
+The list below is the kickoff set. The current set has 38 screens: A9 is now Home at 200% text, and A10, A11, B5, B6, D10, D11, E4 and F1 are new. See [decision-record-round2-usability.md](decision-record-round2-usability.md) and `ux-design-specification.md` section 7.
 - **Flow A, deep traversal (priority):**
   - A1 Home top
   - A2 Home scrolled to Dad's side
@@ -136,14 +155,14 @@ Accepted by the team on 6 Dec 2026, pending Tony's review on the Miro board. A c
 
 ## Consequences
 - **Easier:**
-  - The deep path is 2 taps.
+  - The deep path is 2 taps. *(Superseded: it is now 3 taps with no scroll.)*
   - Home stays short.
   - The married-in display is consistent.
   - There is one edit location and one search screen.
 - **Harder:**
   - Every label is viewer-relative and computed.
   - The engine must be fast and correct offline.
-  - The strip needs a reflow mode.
+  - The strip needs a reflow mode. *(Superseded: the strip is removed.)*
   - Dropping the "Back to me" bar is a bet that elders find the tab.
 - **Follow-up work:**
   - Kinship term table (about 60 codes) plus overrides.
@@ -152,10 +171,16 @@ Accepted by the team on 6 Dec 2026, pending Tony's review on the Miro board. A c
   - Elder usability test.
 
 ## Confirmation
-First elder usability test, with five people over 65 on a printed or clickable prototype:
-- **R13:** Do they find the fourth child in a strip?
+First elder usability test, with five people over 65 on a printed or clickable prototype.
+
+*Updated 6 Dec 2026: R13 is replaced by T1 to T4. R14 stands.*
+- **T1:** Shown A4, asked for Annu Chechi's sons: do they tap Annu's card unaided?
+- **T2:** Three people deep: do they get Home with one tap, unaided? (was the D8 check)
+- **T3:** Handed a phone set to someone else: do they notice, and change it to themselves?
+- **T4:** Asked to add a baby to a family: do they find the Add button unaided?
 - **R14:** Do they understand that the list re-centred?
-- **D8:** Do they get home without the bar?
+
+*Original, kept as history:* R13 (find the fourth child in a strip) and the D8 check.
 
 Pass means 4 of 5 succeed unaided.
 
@@ -193,7 +218,7 @@ Pass means 4 of 5 succeed unaided.
   - Render the remaining steps as possessives, at most two of them (D11). Beyond that, show "From X's family (House)".
   - Because blood paths win, a child anchors on the blood parent ("Annu Chechi's son"), never on the married-in parent ("Bibin Chettan's son").
   - If the nearest term is ambiguous (D15), anchor on the called name instead ("Josekutty's son").
-- **R5 (one-level look-ahead): confirmed as cheap for data, with a caveat on photos.**
+- **R5 (one-level look-ahead): confirmed as cheap for data, with a caveat on photos.** *(Note, 6 Dec 2026: the look-ahead query is no longer needed. The hint line needs spouse and child counts only.)*
   - The households of the centre's children and siblings are a two-hop in-memory lookup inside the same function that builds the re-centred view. No extra query and no network.
   - The real cost is photo thumbnails. They must already be on the device, so we pre-download thumbnails for the whole family at sync time.
   - A missing thumbnail shows the silhouette and never delays the layout.
@@ -202,7 +227,7 @@ Pass means 4 of 5 succeed unaided.
 
 ## Response: Sally (UX)
 - **I accept D1 to D19 as written**, including the three rulings where the room did not agree. No open objection blocks the wireframes.
-- **Legal name:** accepted. It stays off list cards. Search rows gain one extra line, "matched: Ann Mary Jose", only when the legal name is what matched.
+- **Legal name:** accepted. It stays off list cards. Search rows gain one extra line, "matched: Ann Mary Jose", only when the legal name is what matched. *(Amended 6 Dec 2026: rows show "Full name: ..." whenever one is recorded.)*
 - **Relationship lines:** accepted, one line per card. Section headers speak about the centre ("His wife", "Her children"). Card lines speak about me ("Your cousin", "Annu Chechi's elder son").
 - **Refinement, mini cards in a strip:** a mini card shows the called name, then what I call them if that differs, then a short role ("husband", "son, age 8") only when the strip mixes a spouse and children. The strip label names the household, so the role can drop the possessive. Built sizes differ slightly from D5: mini cards are 112 wide (so "Kunjoottan" fits on one line at 18 bold), cards sit 8 from the screen edge as in Simple, the FocusCard photo is 88, and a strip of 4 or more widens its cards to 136 so the third is visibly cut as the peek.
 - **Refinement, the strip sits inside a household card.** The head's row and the strip share one border, on Home and on re-centred views. That makes the strip read as "this person's family", not as a loose carousel.

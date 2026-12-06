@@ -1,3 +1,4 @@
+import sys; sys.exit("Stale since 6 Dec 2026. The HTML files are the source. Do not run.")
 from gen import *
 from flowA import C, appa, appachan, achachan, ammayi, kochachan, achachan_strip, appa_strip, ammayi_strip, kochachan_strip, add_btn
 
