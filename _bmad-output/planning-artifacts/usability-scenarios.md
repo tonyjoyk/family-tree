@@ -67,16 +67,17 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 ### S5. Grandmother adds a photo
 - **Updates:** Round 1 S5.
 - **Persona:** Mariakutty.
-- **Goal:** Add a photo of her late husband to his profile.
+- **Goal:** Add a photo of her late son-in-law Joymon (Tony's Appa, in memory) to his profile.
 - **Success:** The photo is saved, and she sees it on his card.
+- **Fixed after walkthrough:** the earlier draft said "her late husband", but Varkeychan is alive in the data.
 - **Target:** 3 steps, no typing, no hidden controls.
 - **Screens:** E2, D6, D8.
 
 ### S6. Nickname search
 - **Updates:** Round 1 S6.
 - **Persona:** Ponnu.
-- **Goal:** Type "Chinnu" and get Riya Thomas.
-- **Success:** The first result is right, with face, name and "You call her".
+- **Goal:** Type "Chinnu" and find Riya Thomas.
+- **Success:** The first result shows Chinnu (the called name leads, with the legal name Riya Thomas as the matched line), plus face and "You call her".
 - **Target:** one search, first result.
 - **Screens:** B1, B2 (pattern).
 
@@ -89,8 +90,9 @@ Each scenario lists: goal, starting point, what success looks like, a target, an
 
 ### S8. Grandmother adds a great-grandchild (new)
 - **Persona:** Mariakutty.
-- **Goal:** Annu's new baby was born. Add him to Annu's family with only a name.
-- **Success:** The baby appears in Annu Chechi's family with a "New" tag.
+- **Goal:** Her grandson Unni (Ammachan's son) has a new baby boy. Add him to Unni's family with only a name.
+- **Success:** The baby appears in Unni's family with a "New" tag.
+- **Fixed after walkthrough:** Annu is not in Mariakutty's line. Flow D shows the same pattern with Tony adding Chikku.
 - **Target:**
   - 3 screens.
   - Only one field typed.
