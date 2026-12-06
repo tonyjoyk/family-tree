@@ -3,25 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=375">
-<meta name="screen:title" content="C3 Shaju's family (the edge)">
-<meta name="screen:caption" content="The known family ends here, and the screen says so. Tap Me to go home (tap 3)">
-<title>C3 Shaju's family (the edge)</title>
+<meta name="screen:title" content="C3 Shaju's family, the edge">
+<meta name="screen:caption" content="The known family ends here, and the screen says so. Tap My family to go home (tap 3)">
+<title>C3 Shaju's family, the edge</title>
 <link rel="stylesheet" href="../kit.css">
 <style>
-/* Flow C only. Grayscale. */
-.sec-head h2 .count { display: block; font-size: var(--fs-sec); font-weight: 400; }
+/* This screen only. Grayscale. The kit is not edited.
+   Centre block: the called word wraps as a unit. Add photo sits close under the avatar, so the
+   block is no taller than its text. The link keeps its 48 hit area through ::after. */
 .f-call b { white-space: nowrap; }
-.crumbs .crumb.tapped { padding: 6px 6px; margin-left: -2px; outline-offset: 0; }
+.f-photo-add { min-height: 0; line-height: 22px; margin: 3px 0 0; padding: 0; }
+.f-photo-add::after { content: ""; position: absolute; inset: -13px -4px; }
+.sec-head h2 .count { display: block; font-size: var(--fs-sec); font-weight: 400; }
 </style>
 </head>
 <body class="screen">
 <div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
 <header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Shaju's family</h1></header>
-<nav class="crumbs" aria-label="How you got here"><a class="crumb tapped">Me<span class="tap">3</span></a><span class="sep">&rsaquo;</span><a class="crumb more" aria-label="How you got here">&hellip;</a><span class="sep">&rsaquo;</span><a class="crumb">Valiyamma</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Shaju</span></nav>
+<nav class="crumbs" aria-label="How you got here"><a class="crumb home tapped" aria-label="My family, home"><span class="ico ico-home"></span>My family<span class="tap">3</span></a><span class="sep">&rsaquo;</span><a class="crumb">Valiyamma</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Shaju</span></nav>
 <main class="body">
   <section class="focus">
     <div class="f-top">
       <span class="avatar lg" aria-hidden="true">S</span>
+      <a class="f-photo-add">Add photo</a>
       <div class="f-text">
         <div class="f-name">Shaju</div>
         <div class="f-call">You call him <b>Shaju</b></div>
@@ -29,7 +33,8 @@
         <div class="f-legal">Full name: Shaju Chiramel</div>
       </div>
     </div>
-    <a class="btn secondary">View details</a>
+    <div class="f-tags"><span class="tag wrap">From the Chiramel family</span></div>
+    <a class="btn secondary">View or edit details</a>
   </section>
   <div class="sec-head"><h2>His parents</h2></div>
   <div class="person" role="button">
@@ -47,6 +52,7 @@
       <div class="p-name">Lissy</div>
       <div class="p-call">You call her <b>Valiyamma</b></div>
       <div class="p-rel"><span>Achachan's wife</span></div>
+      <div class="p-fam">Her family: husband, 2 children</div>
     </div>
   </div>
   <div class="empty">No more family has been added here.<a class="btn secondary small">Add to Shaju's family</a></div>

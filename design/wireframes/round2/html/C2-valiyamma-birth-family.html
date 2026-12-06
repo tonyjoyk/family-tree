@@ -4,25 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=375">
 <meta name="screen:title" content="C2 Birth family expanded">
-<meta name="screen:caption" content="Her father and brother, as a flat list. Tap Shaju to re-centre on him (tap 2)">
+<meta name="screen:caption" content="Her father and brother from the Chiramel family, as full cards. Tap Shaju (tap 2)">
 <meta name="scroll-to" content="#birth">
 <title>C2 Birth family expanded</title>
 <link rel="stylesheet" href="../kit.css">
 <style>
-/* Flow C only. Grayscale. */
-.sec-head h2 .count { display: block; font-size: var(--fs-sec); font-weight: 400; }
+/* This screen only. Grayscale. The kit is not edited.
+   Centre block: the called word wraps as a unit. Add photo sits close under the avatar, so the
+   block is no taller than its text. The link keeps its 48 hit area through ::after. */
 .f-call b { white-space: nowrap; }
-.crumbs .crumb.tapped { padding: 6px 6px; margin-left: -2px; outline-offset: 0; }
+.f-photo-add { min-height: 0; line-height: 22px; margin: 3px 0 0; padding: 0; }
+.f-photo-add::after { content: ""; position: absolute; inset: -13px -4px; }
+.sec-head h2 .count { display: block; font-size: var(--fs-sec); font-weight: 400; }
 </style>
 </head>
 <body class="screen">
 <div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
 <header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Valiyamma's family</h1></header>
-<nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb">Achachan</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Valiyamma</span></nav>
+<nav class="crumbs" aria-label="How you got here"><a class="crumb home" aria-label="My family, home"><span class="ico ico-home"></span>My family</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Valiyamma</span></nav>
 <main class="body">
   <section class="focus">
     <div class="f-top">
       <span class="avatar lg" aria-hidden="true">L</span>
+      <a class="f-photo-add">Add photo</a>
       <div class="f-text">
         <div class="f-name">Lissy</div>
         <div class="f-call">You call her <b>Valiyamma</b></div>
@@ -31,7 +35,7 @@
       </div>
     </div>
     <div class="f-tags"><span class="tag wrap">Married in, from the Chiramel family</span></div>
-    <a class="btn secondary">View details</a>
+    <a class="btn secondary">View or edit details</a>
   </section>
   <div class="sec-head"><h2>Her husband</h2></div>
   <div class="person" role="button">
@@ -43,22 +47,15 @@
     </div>
   </div>
   <div class="sec-head"><h2>Her children</h2></div>
-  <section class="house">
   <div class="person" role="button">
     <span class="avatar" aria-hidden="true">A</span>
     <div class="p-text">
       <div class="p-name">Annu</div>
       <div class="p-call">You call her <b>Annu Chechi</b></div>
       <div class="p-rel"><span>Your cousin</span></div>
+      <div class="p-fam">Her family: husband, 2 sons</div>
     </div>
   </div>
-    <div class="sub-head">Annu Chechi's family</div>
-    <div class="strip" role="list">
-      <a class="mini"><span class="avatar md" aria-hidden="true">B</span><span class="m-text"><span class="m-name">Bibin</span><span class="m-call">Bibin Chettan</span><span class="m-rel">husband</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">K</span><span class="m-text"><span class="m-name">Kunjoottan</span><span class="m-rel">son, age 8</span></span></a>
-      <a class="mini"><span class="avatar md" aria-hidden="true">C</span><span class="m-text"><span class="m-name">Chikku</span><span class="m-rel">son, age 5</span></span></a>
-    </div>
-  </section>
   <div class="person" role="button">
     <span class="avatar" aria-hidden="true">A</span>
     <div class="p-text">

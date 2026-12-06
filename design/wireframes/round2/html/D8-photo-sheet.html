@@ -3,60 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=375">
-<meta name="screen:title" content="D8 Photo of Chikku">
-<meta name="screen:caption" content="Opened by + ADD on the Photo row. Tap Take photo (tap 8), or Close">
-<title>D8 Photo of Chikku</title>
+<meta name="screen:title" content="D8 Photo of Joymon">
+<meta name="screen:caption" content="Opened by Add photo under his picture. Three steps, no typing: his card, Add photo, Take photo (tap 7)">
+<title>D8 Photo of Joymon</title>
 <link rel="stylesheet" href="../kit.css">
+<style>
+/* This screen only. Grayscale. */
+.sheet { padding-bottom: 28px; }
+.sheet-sub { margin-bottom: 24px; }
+</style>
 </head>
 <body class="screen">
 <div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
-<header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Chikku</h1></header>
-
+<header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Appa's family</h1></header>
+<nav class="crumbs" aria-label="How you got here"><a class="crumb home" aria-label="My family, home"><span class="ico ico-home"></span>My family</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Appa</span></nav>
 <main class="body">
   <section class="focus">
     <div class="f-top">
-      <span class="avatar lg" aria-hidden="true">C</span>
+      <span class="avatar lg" aria-hidden="true">J</span>
+      <a class="f-photo-add">Add photo</a>
       <div class="f-text">
-        <div class="f-name">Chikku</div>
-        <div class="f-call">You call him <b>Chikku</b></div>
-        <div class="f-rel">Annu Chechi's younger son, age 5</div>
+        <div class="f-name">Joymon</div>
+        <div class="f-call">You call him <b>Appa</b></div>
+        <div class="f-rel"><span>Your father</span><span class="tag">In memory</span></div>
+        <div class="f-legal">Full name: Joy Antony</div>
       </div>
     </div>
+    <a class="btn secondary">View or edit details</a>
   </section>
-  <section class="sect-card">
-    <div class="sect-title"><h3>Names</h3></div>
-    <div class="row"><div class="r-text"><div class="r-label">Called name</div><div class="r-value">Chikku</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">Full name</div><div class="r-value">Ethan Bibin</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">You call him</div><div class="r-value">Chikku (by his name)</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">Photo</div><div class="r-value is-empty">Not added</div></div><a class="act">+ Add</a></div>
-  </section>
-  <section class="sect-card">
-    <div class="sect-title"><h3>How you are related</h3></div>
-    <ol class="steps">
-      <li><span class="n">1</span><span>Your father, <a>Appa</a></span></li>
-      <li><span class="n">2</span><span>his eldest brother, <a>Achachan</a></span></li>
-      <li><span class="n">3</span><span>his daughter, <a>Annu Chechi</a></span></li>
-      <li><span class="n">4</span><span>her younger son, <b>Chikku</b></span></li>
-    </ol>
-  </section>
-  <section class="sect-card" id="dates">
-    <div class="sect-title"><h3>Dates</h3></div>
-    <div class="row"><div class="r-text"><div class="r-label">Age or birthday</div><div class="r-value">5 years old</div></div><a class="act">Edit</a></div>
-  </section>
-  <section class="sect-card">
-    <div class="sect-title"><h3>Family</h3></div>
-    <div class="row"><div class="r-text"><div class="r-label">Born into</div><div class="r-value">The Puthenpurakkal family</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">Parents</div><div class="r-value">Bibin and Annu</div></div></div>
-  </section>
-  <a class="danger-link">Remove this person</a>
+  <div class="sec-head"><h2>His wife</h2></div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">M</span>
+    <div class="p-text">
+      <div class="p-name">Mini</div>
+      <div class="p-call">You call her <b>Amma</b></div>
+      <div class="p-rel"><span>Your mother</span></div>
+    </div>
+  </div>
+  <div class="sec-head"><h2>His children</h2></div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">T</span>
+    <div class="p-text">
+      <div class="p-name">Tony</div>
+      <div class="p-call">This is <b>you</b></div>
+      <div class="p-rel"><span>Takes you back to My family</span></div>
+    </div>
+  </div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">T</span>
+    <div class="p-text">
+      <div class="p-name">Tinu</div>
+      <div class="p-call">You call her <b>Tinu</b></div>
+      <div class="p-rel"><span>Your younger sister</span></div>
+    </div>
+  </div>
+  <div class="sec-head"><h2>His parents</h2></div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">I</span>
+    <div class="p-text">
+      <div class="p-name">Ittoop</div>
+      <div class="p-call">You call him <b>Appachan</b></div>
+      <div class="p-rel"><span>Dad's father</span> <span class="tag">In memory</span></div>
+    </div>
+  </div>
+  <div class="person is-placeholder" role="button">
+    <span class="avatar placeholder" aria-hidden="true"></span>
+    <div class="p-text">
+      <div class="p-name">Name not added</div>
+      <div class="p-call">You call her <b>Ammachi</b></div>
+      <div class="p-rel"><span>Dad's mother</span> <span class="tag">In memory</span></div>
+    </div>
+  </div>
+  <div class="sec-head"><h2>His brothers and sisters</h2></div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">J</span>
+    <div class="p-text">
+      <div class="p-name">Josekutty</div>
+      <div class="p-call">You call him <b>Achachan</b></div>
+      <div class="p-rel"><span>Dad's eldest brother</span></div>
+      <div class="p-fam">His family: wife, 2 children</div>
+    </div>
+  </div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">K</span>
+    <div class="p-text">
+      <div class="p-name">Kunjumol</div>
+      <div class="p-call">You call her <b>Ammayi</b></div>
+      <div class="p-rel"><span>Dad's younger sister</span></div>
+      <div class="p-fam">Her family: husband, 2 children</div>
+    </div>
+  </div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">K</span>
+    <div class="p-text">
+      <div class="p-name">Kunjumon</div>
+      <div class="p-call">You call him <b>Kochachan</b></div>
+      <div class="p-rel"><span>Dad's youngest brother</span></div>
+      <div class="p-fam">His family: wife, 1 daughter</div>
+    </div>
+  </div>
+  <div style="height:16px"></div>
+  <a class="btn secondary">Add to Appa's family</a>
 </main>
-<div class="foot"><a class="btn primary">Show his family</a></div>
 <nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
 <div class="scrim"></div>
-<section class="sheet" role="dialog" aria-label="Photo of Chikku">
-  <div class="sheet-head"><h2>Photo of Chikku</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
+<section class="sheet" role="dialog" aria-label="Photo of Joymon">
+  <div class="sheet-head"><h2>Photo of Joymon</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
   <p class="sheet-sub">A clear photo of his face works best.</p>
-  <a class="sheet-row tapped"><span class="ico ico-camera"></span><span class="s-text">Take photo<span class="s-sub">Use the camera now</span></span><span class="tap">8</span></a>
+  <a class="sheet-row tapped"><span class="ico ico-camera"></span><span class="s-text">Take photo<span class="s-sub">Use the camera now</span></span><span class="tap">7</span></a>
   <a class="sheet-row"><span class="ico ico-gallery"></span><span class="s-text">Choose from gallery<span class="s-sub">Pick a photo already on this phone</span></span></a>
 </section>
 </body>

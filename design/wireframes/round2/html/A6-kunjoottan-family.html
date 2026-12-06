@@ -4,18 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=375">
 <meta name="screen:title" content="A6 Kunjoottan's family">
-<meta name="screen:caption" content="A child with no household still re-centres. Tap View details (5), or the ... crumb (6)">
+<meta name="screen:caption" content="Tap View or edit details (tap 5), or 3 more to see the whole trail (tap 6). My family goes home in one tap">
 <title>A6 Kunjoottan's family</title>
 <link rel="stylesheet" href="../kit.css">
+<style>
+/* This screen only. Grayscale. The kit is not edited.
+   Centre block: the called word wraps as a unit. Add photo sits close under the avatar, so the
+   block is no taller than its text. The link keeps its 48 hit area through ::after. */
+.f-call b { white-space: nowrap; }
+.f-photo-add { min-height: 0; line-height: 22px; margin: 3px 0 0; padding: 0; }
+.f-photo-add::after { content: ""; position: absolute; inset: -13px -4px; }
+</style>
 </head>
 <body class="screen">
 <div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
 <header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Kunjoottan's family</h1></header>
-<nav class="crumbs" aria-label="How you got here"><a class="crumb">Me</a><span class="sep">&rsaquo;</span><a class="crumb more tapped" aria-label="How you got here">&hellip;<span class="tap">6</span></a><span class="sep">&rsaquo;</span><a class="crumb">Annu Chechi</a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Kunjoottan</span></nav>
+<nav class="crumbs" aria-label="How you got here"><a class="crumb home" aria-label="My family, home"><span class="ico ico-home"></span>My family</a><span class="sep">&rsaquo;</span><a class="crumb more tapped" aria-label="3 more steps. How you got here">3 more<span class="tap">6</span></a><span class="sep">&rsaquo;</span><span class="crumb current" aria-current="page">Kunjoottan</span></nav>
 <main class="body">
   <section class="focus">
     <div class="f-top">
       <span class="avatar lg" aria-hidden="true">K</span>
+      <a class="f-photo-add">Add photo</a>
       <div class="f-text">
         <div class="f-name">Kunjoottan</div>
         <div class="f-call">You call him <b>Kunjoottan</b></div>
@@ -23,7 +32,7 @@
         <div class="f-legal">Full name: Aaron Bibin</div>
       </div>
     </div>
-    <a class="btn secondary tapped">View details<span class="tap">5</span></a>
+    <a class="btn secondary tapped">View or edit details<span class="tap">5</span></a>
   </section>
   <div class="sec-head"><h2>His parents</h2></div>
   <div class="person" role="button">

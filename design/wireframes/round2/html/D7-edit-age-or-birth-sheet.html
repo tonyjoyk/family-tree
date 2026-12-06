@@ -3,22 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=375">
-<meta name="screen:title" content="D7 Edit age or date of birth">
-<meta name="screen:caption" content="One fact, one sheet. Enter the date, then tap Save (tap 6)">
+<meta name="screen:title" content="D7 Edit date of birth">
+<meta name="screen:caption" content="One fact, one sheet. It opens on Date of birth. The line 14 August 2021 names the month before Save (tap 6)">
 <meta name="scroll-to" content="#dates">
-<title>D7 Edit age or date of birth</title>
+<title>D7 Edit date of birth</title>
 <link rel="stylesheet" href="../kit.css">
 <style>
-.dob { display: flex; gap: 16px; }
-.dob .field { flex: 1; margin-top: 16px; margin-bottom: 8px; }
-.dob .field.wide { flex: 1.5; }
+/* This screen only. Grayscale. */
+.dob { display: flex; gap: 16px; align-items: flex-end; }
+.dob .field { margin-top: 16px; margin-bottom: 8px; }
+.dob .f-day { flex: 0.7; }
+.dob .f-month { flex: 1.7; }
+.dob .f-year { flex: 1; }
+.dob label { white-space: nowrap; }
+/* Echo line: the date in words, so a swapped day and month shows before Save. */
+.dob-echo { font-size: var(--fs-lg); font-weight: 700; line-height: 1.3; margin: 4px 0 8px; }
 .sheet .btn.primary { margin-top: 16px; }
+.sheet.over-kbd { bottom: 224px; }
+.kbd.over { position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; }
 </style>
 </head>
 <body class="screen">
 <div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
 <header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Chikku</h1></header>
-
 <main class="body">
   <section class="focus">
     <div class="f-top">
@@ -32,10 +39,10 @@
   </section>
   <section class="sect-card">
     <div class="sect-title"><h3>Names</h3></div>
-    <div class="row"><div class="r-text"><div class="r-label">Called name</div><div class="r-value">Chikku</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">Full name</div><div class="r-value">Ethan Bibin</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">You call him</div><div class="r-value">Chikku (by his name)</div></div><a class="act">Edit</a></div>
-    <div class="row"><div class="r-text"><div class="r-label">Photo</div><div class="r-value is-empty">Not added</div></div><a class="act">+ Add</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Name the family uses</div><div class="r-value">Chikku</div></div><a class="act" aria-label="Edit the name the family uses">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Full name</div><div class="r-value">Ethan Bibin</div></div><a class="act" aria-label="Edit full name">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">You call him</div><div class="r-value">Chikku (by his name)</div></div><a class="act" aria-label="Edit what you call him">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Photo</div><div class="r-value is-empty">Not added</div></div><a class="act" aria-label="Add photo">+ Add</a></div>
   </section>
   <section class="sect-card">
     <div class="sect-title"><h3>How you are related</h3></div>
@@ -48,11 +55,11 @@
   </section>
   <section class="sect-card" id="dates">
     <div class="sect-title"><h3>Dates</h3></div>
-    <div class="row"><div class="r-text"><div class="r-label">Age or birthday</div><div class="r-value">5 years old</div></div><a class="act">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Age or birthday</div><div class="r-value">5 years old</div></div><a class="act" aria-label="Edit age or birthday">Edit</a></div>
   </section>
   <section class="sect-card">
     <div class="sect-title"><h3>Family</h3></div>
-    <div class="row"><div class="r-text"><div class="r-label">Born into</div><div class="r-value">The Puthenpurakkal family</div></div><a class="act">Edit</a></div>
+    <div class="row"><div class="r-text"><div class="r-label">Born into</div><div class="r-value">The Puthenpurakkal family</div></div><a class="act" aria-label="Edit the family he was born into">Edit</a></div>
     <div class="row"><div class="r-text"><div class="r-label">Parents</div><div class="r-value">Bibin and Annu</div></div></div>
   </section>
   <a class="danger-link">Remove this person</a>
@@ -60,17 +67,19 @@
 <div class="foot"><a class="btn primary">Show his family</a></div>
 <nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
 <div class="scrim"></div>
-<section class="sheet" role="dialog" aria-label="How old is Chikku?">
+<section class="sheet over-kbd" role="dialog" aria-label="How old is Chikku?">
   <div class="sheet-head"><h2>How old is Chikku?</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
   <p class="sheet-sub">Give his age or his date of birth.</p>
   <div class="toggle" role="radiogroup"><span class="opt-btn" role="radio" aria-checked="false">Age</span><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Date of birth</span></div>
   <div class="dob">
-    <div class="field"><label>Day</label><div class="input">14</div></div>
-    <div class="field"><label>Month</label><div class="input">8</div></div>
-    <div class="field wide"><label>Year</label><div class="input is-focus">2021</div></div>
+    <div class="field f-day"><label>Day</label><div class="input">14</div></div>
+    <div class="field f-month"><label>Month (1 to 12)</label><div class="input">8</div></div>
+    <div class="field f-year"><label>Year</label><div class="input is-focus">2021</div></div>
   </div>
+  <p class="dob-echo" role="status">14 August 2021</p>
   <p class="hint">If you don't know the date, choose Age.</p>
   <a class="btn primary tapped">Save<span class="tap">6</span></a>
 </section>
+<div class="kbd over">Number keyboard</div>
 </body>
 </html>
