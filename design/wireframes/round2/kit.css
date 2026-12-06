@@ -89,9 +89,11 @@ body.screen {
 .crumb.more { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-sm); }
 .crumbs .sep { font-weight: 700; }
 
-/* Viewer control (P5): whose app this is. In .topbar on Home and Dates, after the h1.
-   <a class="viewer" aria-label="Using the app as Tony. Change."><span class="avatar" aria-hidden="true">T</span>Tony</a>
-   Never cut, never avatar-only. If it does not fit beside the title, add .own-row: it drops under the title. */
+/* Viewer control (P5, FS-16 U2): whose app this is, said in words. In .topbar on Home and Dates, after the h1.
+   <a class="viewer own-row" aria-label="Using the app as Tony. Change.">
+     <span class="avatar" aria-hidden="true">T</span><span class="v-who">Using as <b>Tony</b></span><span class="v-dot" aria-hidden="true">&middot;</span><span class="v-change">Change</span></a>
+   One target. Only "Change" is underlined. Never cut, never avatar-only, never the bare name.
+   With the words it does not fit beside a title, so it always takes .own-row: its own row under the title. */
 .viewer {
   flex: none; display: inline-block; min-height: var(--target-sm); line-height: var(--target-sm);
   font-size: var(--fs-sec); font-weight: 700; text-decoration: underline; white-space: nowrap; position: relative;
@@ -100,6 +102,10 @@ body.screen {
 .topbar:has(.viewer.own-row) { flex-wrap: wrap; row-gap: 0; }
 .topbar:has(.viewer.own-row) h1 { flex-basis: 60%; }
 .viewer.own-row { flex-basis: 100%; }
+.viewer:has(.v-change) { font-weight: 400; text-decoration: none; }
+.viewer .v-who b { font-weight: 700; }
+.viewer .v-dot { margin: 0 8px; font-weight: 700; }
+.viewer .v-change { font-weight: 700; text-decoration: underline; }
 
 .body {
   flex: 1 1 auto; min-height: 0;
@@ -184,7 +190,10 @@ body.screen {
 /* ---------- PersonCard ----------
    Order is fixed: photo, called name, "You call him X", relationship to me (+ In memory tag),
    then the family hint line (.p-fam) when the person has a spouse or child who is not on this view.
-   The whole card is one target. No link inside a card. Four lines at most. */
+   The whole card is one target. No link inside a card. Four lines at most.
+   FS-16 (N1): when the viewer has no confirmed family word for the person (a married-in viewer and the
+   spouse's relatives), the .p-call line states a known fact instead: "Annu calls him <b>Appa</b>".
+   Same markup, same look. Never "You call him <first name>" for an elder. Spouse and children keep "You call". */
 .person {
   display: flex; gap: 12px; align-items: flex-start;
   min-height: 88px; padding: 12px;
@@ -392,7 +401,8 @@ body.screen {
 }
 .empty { font-size: var(--fs-sec); padding: 12px; border: 1px dashed var(--ink); border-radius: var(--radius); margin-bottom: var(--gap); }
 .empty .btn { margin-top: 10px; }
-/* Second door to the viewer sheet (P5), foot of Home, above the sync line: "Using the app as Tony. Change". */
+/* deprecated (FS-16, U2): the foot-of-Home line "Using the app as Tony. Change". The top-bar control now says
+   the same words, so the second door is redundant. Kept only until the remaining screens drop it. */
 .viewer-line { font-size: var(--fs-sec); text-align: center; padding: 20px 0 0; }
 .viewer-line a { font-weight: 700; text-decoration: underline; display: inline-block; }
 .sync-line { font-size: var(--fs-sec); text-align: center; padding: 20px 0 4px; }
@@ -421,21 +431,113 @@ body.screen {
 .focus .tapped, .kit-inv .tapped { outline-color: var(--paper); }
 .focus .tap, .kit-inv .tap { background: var(--paper); color: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
 
-/* ---------- 200% text (A9). Content doubles. Bars cap at about 130%, as the platforms do. ---------- */
+/* ---------- 200% text (A9, G1 to G4). FS-17, fixes N3. ----------
+   RULE: at large text the chrome scales with the content. It is never the smallest text on the screen.
+     Content            2x     (18 -> 36 body, 22 -> 44 names)
+     Trail, Back, viewer control   1.75x  (16 -> 28)
+     Page title         1.6x   (22 -> 36, the same as body)
+     Tab labels         1.5x   (16 -> 24: the largest size at which three labels still fit side by side)
+     Buttons, inputs    2x     (20 -> 40). Labels wrap; a button grows taller, never narrower text.
+     Icons              24 -> 32. Every target stays 48 or taller.
+     Only the phone's own status bar stays at system size.
+   TRAIL RULE AT LARGE TEXT (amends P6): the trail collapses to two crumbs on two lines.
+     Line 1: the home crumb, house icon and "My family", underlined. It goes Home.
+     Line 2: the current name, bold, after the ">" mark. It wraps onto more lines if it is long.
+     Middle crumbs and "2 more" are not shown; Back walks those steps. Nothing in the trail is ever clipped.
+     Screen files keep the full trail markup: the kit hides the middle crumbs.
+   BARS: Back takes its own row above the title. The viewer control takes its own row under it (.own-row).
+   SHEETS: at large text a bottom sheet opens as a full page that scrolls. Close sits top left, where Back is.
+   FORMS: one thing per row. The two-option toggle stacks. */
 body.t200 {
   --fs-display: 56px; --fs-name: 44px; --fs-lg: 40px; --fs-body: 36px; --fs-sec: 32px; --fs-tag: 28px;
+  --fs-chrome: 28px; --fs-title: 36px; --fs-tab: 24px;
 }
-.t200 .topbar h1 { font-size: 28px; }
-.t200 .topbar .back, .t200 .crumbs, .t200 .nav-item { font-size: 20px; }
-.t200 .nav { height: 76px; }
 .t200 .statusbar { font-size: 14px; }
+.t200 .ico { width: 32px; height: 32px; }
+.t200 .ico.sm { width: 28px; height: 28px; }
+
+/* Title bar */
+.t200 .topbar { flex-wrap: wrap; row-gap: 0; padding: 4px var(--pad) 8px; }
+.t200 .topbar h1 { font-size: var(--fs-title); line-height: 1.2; flex-basis: 100%; overflow-wrap: break-word; }
+.t200 .topbar .back { font-size: var(--fs-chrome); flex-basis: 100%; min-height: 52px; gap: 4px; }
+.t200 .topbar .top-action { font-size: var(--fs-chrome); }
+
+/* Viewer control: "Using as Mariakutty · Change" (U2). At large text it is two lines beside the avatar:
+   "Using as Mariakutty", then "Change" underlined. The dot is dropped. Never cut. */
+.t200 .viewer {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px;
+  white-space: normal; overflow-wrap: break-word;
+  font-size: var(--fs-chrome); line-height: 1.25; min-height: 56px; padding: 6px 0 0;
+}
+.t200 .viewer .avatar { grid-column: 1; grid-row: 1 / span 2; align-self: start; display: grid; margin: 4px 0 0; width: 48px; height: 48px; font-size: 24px; }
+.t200 .viewer .v-who { grid-column: 2; }
+.t200 .viewer .v-dot { display: none; }
+.t200 .viewer .v-change { grid-column: 2; min-height: 44px; display: flex; align-items: center; }
+
+/* Trail: home crumb, then the current name on its own line */
+.t200 .crumbs {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; gap: 0 8px;
+  font-size: var(--fs-chrome); line-height: 1.25; white-space: normal; overflow: visible; padding: 2px var(--pad) 8px;
+}
+.t200 .crumbs > * { display: none; }
+.t200 .crumbs > .crumb.home { display: inline-flex; grid-column: 1 / -1; gap: 8px; min-height: 52px; padding: 0; }
+.t200 .crumbs > .crumb.home .ico { width: 32px; height: 32px; }
+.t200 .crumbs > .crumb.home.tapped { padding: 0 44px 0 8px; margin: 0 0 0 -8px; --tap-o: -3px; }
+.t200 .crumbs > .sep:has(+ .crumb.current) { display: block; grid-column: 1; }
+.t200 .crumbs > .crumb.current { display: block; grid-column: 2; padding: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* Tab bar */
+.t200 .nav { height: auto; min-height: 96px; padding: 8px 0 10px; }
+.t200 .nav-item { font-size: var(--fs-tab); gap: 4px; }
+.t200 .nav-item .ico { width: 32px; height: 32px; }
+.t200 .nav-item .pill { width: 76px; height: 40px; border-radius: 20px; }
+
+/* Content */
 .t200 .focus .f-top { flex-direction: column; }
-.t200 .sec-head { flex-wrap: wrap; }
-.t200 .tag { white-space: normal; }
-.t200 .viewer { font-size: 20px; }
 .t200 .f-top:has(> .f-photo-add) { display: flex; }
-.t200 .f-photo-add { align-self: flex-start; margin: 0; }
+.t200 .f-photo-add { align-self: flex-start; margin: 0; min-height: var(--target-sm); line-height: 1.3; }
+.t200 .f-photo-add::after { content: none; }
+.t200 .f-call b { white-space: normal; }
+.t200 .sec-head { flex-wrap: wrap; padding-top: 16px; }
+.t200 .tag { white-space: normal; }
 .t200 .house-more { padding: 12px; }
+.t200 .search-btn { padding: 8px 16px; line-height: 1.25; }
+.t200 .btn { padding: 12px 16px; line-height: 1.2; min-height: 72px; }
+.t200 .btn.small { min-height: 64px; }
+.t200 .note.saved:not(:has(.ico))::before { width: 36px; height: 36px; margin-top: 6px; }
+/* Section label on Dates and Search: sentence case at body size (N8). No small capitals at large text. */
+.t200 .group-head { font-size: var(--fs-body); text-transform: none; letter-spacing: 0; line-height: 1.25; padding-top: 24px; }
+/* Dates row (N8): the date, then how soon, on the row itself. "12 January, in 5 weeks". */
+.d-soon { font-size: var(--fs-body); font-weight: 400; }
+.t200 .d-soon { display: block; line-height: 1.3; }
+.t200 .d-soon .d-comma { display: none; }
+
+/* Forms: stacked */
+.t200 .field { margin-top: 24px; margin-bottom: 24px; }
+.t200 .field label, .t200 .f-label { line-height: 1.25; }
+.t200 .input { min-height: 68px; flex-wrap: wrap; column-gap: 12px; line-height: 1.2; }
+.t200 .hint { line-height: 1.3; margin-top: 8px; }
+.t200 .toggle { flex-direction: column; margin-top: 10px; margin-bottom: 8px; }
+.t200 .toggle .opt-btn { min-height: 64px; justify-content: flex-start; padding: 8px 14px; gap: 10px; }
+.t200 .toggle .opt-btn + .opt-btn { border-left: 0; border-top: 2px solid var(--ink); }
+.t200 .photo-add { flex-direction: column; align-items: flex-start; gap: 10px; }
+.t200 .stated { line-height: 1.3; gap: 0 12px; padding: 6px 0; }
+.t200 .stated a { min-height: var(--target-sm); display: inline-flex; align-items: center; }
+.t200 .foot { padding: 12px var(--pad); }
+
+/* Sheets open as a full page */
+.t200 .sheet {
+  position: static; flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto;
+  border-top: 1px solid var(--ink); border-radius: 0; padding: 0 var(--pad) 24px;
+}
+.t200 .sheet-head { flex-wrap: wrap; row-gap: 0; padding-bottom: 6px; }
+.t200 .sheet-head h2 { font-size: var(--fs-title); line-height: 1.2; flex-basis: 100%; }
+.t200 .sheet-head .close { order: -1; flex-basis: 100%; font-size: var(--fs-chrome); min-height: 52px; gap: 6px; padding: 0; margin: 0; }
+.t200 .sheet-sub { font-size: var(--fs-body); line-height: 1.3; margin-bottom: 14px; }
+.t200 .sheet-row { align-items: flex-start; gap: 14px; padding: 14px 0; line-height: 1.2; }
+.t200 .sheet-row .s-sub { line-height: 1.3; margin-top: 2px; }
+.t200 .sheet-row > .ico { width: 56px; height: 40px; margin-top: 4px; }
+/* ---------- end of 200% text ---------- */
 
 
 /* ---------- Kit sheet helpers (00-kit.html only) ---------- */
@@ -467,6 +569,10 @@ body.t200 {
 /* Dates tab row: the date takes the name position. */
 .result .d-what { font-size: var(--fs-body); line-height: 1.35; }
 .result .d-what b { font-weight: 700; }
+/* FS-16 (N8): how far away the next date is, on the row itself, at body size: "12 January<span class="d-when">, in 5 weeks</span>". */
+.p-name .d-when { font-size: var(--fs-body); font-weight: 400; }
+/* FS-16 (N8): Dates tab headers ("Next", "March") in sentence case at body size. Search keeps the caps header. */
+.group-head.plain { font-size: var(--fs-body); text-transform: none; letter-spacing: 0; line-height: 1.3; }
 /* Invisible scroll anchor for the renderer. Not UI. */
 .scroll-anchor { position: relative; height: 0; top: 124px; }
 
@@ -486,3 +592,26 @@ body.t200 {
 .f-call b { white-space: nowrap; }
 .f-photo-add { min-height: 0; line-height: 22px; margin: -8px 0 0; padding: 0; }
 .f-photo-add::after { content: ""; position: absolute; inset: -13px -4px; }
+
+/* FS-16 (N4): the empty centre-block avatar and the words "Add photo" are ONE target that opens the photo sheet,
+   as in WhatsApp and Google Contacts. No HTML change: the link's hit area (::after) reaches up over the avatar,
+   and the empty avatar carries a camera badge. The name and "View or edit details" are the routes to Details.
+   The badge is also drawn on the empty avatar at the top of Details, where a tap opens the same sheet.
+   Not on a photo (.has-photo) and not on a person with no name yet (.placeholder). */
+.focus .f-top > .avatar.lg:not(.has-photo):not(.placeholder) { position: relative; }
+.focus .f-top > .avatar.lg:not(.has-photo):not(.placeholder)::after {
+  content: ""; position: absolute; right: -6px; bottom: 8px; width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='18' height='13' rx='2'/%3E%3Ccircle cx='12' cy='13.500' r='3.500'/%3E%3Cpath d='M8 7l2-3h4l2 3'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+}
+.focus .f-top > .f-photo-add { min-width: 88px; text-align: center; }
+.focus .f-top > .f-photo-add::after { inset: -84px -8px -8px; }
+/* Tap marker on the joined target: the outline wraps the avatar and the words together. */
+.focus .f-top > .f-photo-add.tapped { outline: 0; }
+.focus .f-top > .f-photo-add.tapped::after { outline: 3px dashed var(--paper); outline-offset: 0; border-radius: var(--radius); }
+.focus .f-top > .f-photo-add.tapped .tap { top: -101.5px; right: -11px; }
+
+/* FS-16 (N2): ONE scrolled-state rule, the Material 3 collapsing top bar. When a view scrolls, the status bar,
+   title bar (.topbar) and trail (.crumbs) stay; the centre block (.focus) scrolls away whole with the content.
+   Nothing is pinned in its place: no black name line, no half block, no button-only block. The title bar
+   already carries the name. Do not add a pinned-name class to this kit or to a screen. */

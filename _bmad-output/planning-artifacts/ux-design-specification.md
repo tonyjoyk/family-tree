@@ -123,6 +123,8 @@ Sticky primary button: **Show his family**.
 | Loops | Tapping someone already in the trail cuts the trail back to them |
 | From Search or Dates | New trail: My family > Annu Chechi |
 | Details | Pushed above the current view. No trail. Back returns to the view |
+
+**P6 amendment: trail and chrome at large text (FS-17, fixes N3).** This replaces "it never wraps" for large text only. When the phone's text size is large (drawn at 200%), the chrome scales with the content and is never the smallest text on the screen: trail, Back and the viewer control at 1.75x (16 to 28), the page title at 1.6x (22 to 36), tab labels at 1.5x (16 to 24, the largest size at which three tabs fit side by side), buttons and inputs at 2x. Every target stays 48 or taller. The trail collapses to two crumbs on two lines: line 1 is the home crumb (house icon and "My family", underlined, goes Home); line 2 is the current name, bold, which wraps if it is long. Middle crumbs and "2 more" are not shown at large text; Back walks those steps. Nothing in the trail is ever clipped. Back sits on its own row above the title. The viewer control reads "Using as Mariakutty" with "Change" underlined on the line below. Bottom sheets open as a full page that scrolls, with Close at the top left. Form rows stack one thing per row. Drawn on A9 and G1 to G4; the rules are in the "200% text" block of kit.css.
 | Sideways | Nothing in the product scrolls sideways |
 
 **No jump chips, no UNDO toast, no sticky "Back to me" bar** (D8). The bar returns only if elder-test check T2 fails.
