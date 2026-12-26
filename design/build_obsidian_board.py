@@ -189,10 +189,18 @@ def main():
     # Working app
     if os.path.isdir(APP):
         shots = sorted(glob.glob(os.path.join(APP, "*.png")))
-        y = image_row("Working app v1 (screenshots from the web build)", shots, y, "app", 375,
+        first = [s for s in shots if os.path.basename(s).startswith("onboarding-")]
+        demo = [s for s in shots if s not in first]
+        if first:
+            y = image_row("Working app: first run on a fresh install (last 7 at 200% text)", first, y,
+                          "app", 375, max_w=750, color="4")
+        y = image_row("Working app: example family (/demo)", demo, y, "app", 375,
                       max_w=750, color="4")
 
     # Wireframes
+    y = screen_row("First run: adding your first family (O1 to O10)",
+                   ["O1", "O2", "O3", "O3b", "O4", "O4b", "O5", "O6", "O7", "O8", "O9", "O10"], y,
+                   connect=True)
     y = screen_row("Flow A: deep path (Tony → Appachan → Achachan → Annu Chechi → her son)",
                    [f"A{i}" for i in range(1, 9)], y, connect=True,
                    note="**2 taps:** A2 → A4 → A5. **Tony's route:** A1 → A3 → A4 → A5. "

@@ -408,3 +408,26 @@ All four are viable and all pass the same accessibility rules. A is the safest m
 2. Name: is a Malayalam name wanted (Bandham, Nammal, Thanal), or should every route simply say "Kokkad Family"? The Malayalam spellings need a check by a family elder.
 3. Is a non-black centre block acceptable (cream in B, forest green in D), or should the tested inverse black block stay in every route?
 4. The UX spec sets text contrast at 7:1; the palettes here keep to that. Confirm that is still the bar, since it rules out lighter grey subtext like the references use.
+
+## Addendum (26 Dec): general-purpose positioning
+
+**Owner feedback.** This is a general-purpose app that anyone can use, not an app for one family. The boards branded it as "the Kokkad family" app, and Route B was named "Kokkad Family". Kokkad (Dad's side) and Chempakamattom (Mom's side) are the owner's own families and belong in sample data only.
+
+**Working names.**
+
+| Route | Old brand | New working name |
+|---|---|---|
+| A Thread | Bandham | Kinline |
+| B Veedu | Kokkad Family | Hearth |
+| C Circles | nammal | circles |
+| D Canopy | Thanal | Canopy |
+
+The Malayalam names (Bandham, Nammal, Thanal) stay as alternates for a Malayali-first launch.
+
+**Tagline.** "who's who in your family" replaces "the Kokkad family" everywhere.
+
+**Personalisation rule.** The brand never contains a family name. The app adapts to each user, so the boards show the owner's families as sample data: the share bubble reads "Join the Kokkad family on <Brand>", the notification label reads "<Brand> · now", the home-screen label is just "<Brand>", and the hero adds a muted "Your families: Kokkad · Chempakamattom".
+
+**Caveat.** All names are working names. Each needs a trademark and app-store check before use.
+
+**Open question.** Is the launch audience Malayali families first? Route B's Kerala imagery (kasavu gold, the home) fits that audience, but reads as niche for a global one. The answer decides whether B stays in the running and whether a Malayalam name returns.
