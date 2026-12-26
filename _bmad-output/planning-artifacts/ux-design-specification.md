@@ -204,7 +204,7 @@ Examples: on Achachan's view, Annu shows "Her family: husband, 2 sons" and Appu 
 - **Depth:** an in-law's parents and siblings. You can re-centre on them. Their view ends with "No more family has been added here" and an Add button.
 - **Home, for a viewer who was born into the family:** blood relatives to cousins, plus spouses of my aunts and uncles. Their in-law birth families do not appear on Home.
 - **Home, for a married-in viewer (D10, P4):** the spouse's family comes second, under the heading "Annu's family". The viewer's own birth family comes last, grouped under "My own family (Puthenpurakkal)". If that family is empty, a dashed box says "No one from your own family has been added." with the button "Add my family". The app never calls the viewer "married in".
-- **Tony's mother:** never tagged for Tony. Her FocusCard says "From the Vadakkel family". Her relatives are "Mom's side" on Home.
+- **Tony's mother:** never tagged for Tony. Her FocusCard says "From the Chempakamattom family". Her relatives are "Mom's side" on Home.
 - **In-law lines:** a possessive chain through the nearest person I have a word for, two links at most: "Annu Chechi's husband", "Valiyamma's brother". Beyond that: "From Valiyamma's family (Chiramel)".
 - **What I call an in-law:** the family term if one exists ("Bibin Chettan"). Otherwise the called name.
 - **When the viewer has no family word (P13):** titles, trails and "See" rows use the called name: "Josekutty's family". Card lines follow D11: "Annu's father's younger brother". The "You call" word for a spouse's relatives waits on Tony (question TQ2). Until then the wireframes use the called name.
@@ -511,7 +511,7 @@ Files: `design/wireframes/round2/html/<ID>-<slug>.html`, rendered to `png/`. 42 
 - Content: trail My family > Valiyamma > Shaju. FocusCard: Shaju, You call him Shaju, Valiyamma's brother, Full name: Shaju Chiramel, tag "From the Chiramel family". No Married-in tag (he did not marry in). His parents: Ouseph. His brothers and sisters: Lissy. `.empty`: "No more family has been added here." with "Add to Shaju's family".
 
 **C4 Amma.**
-- Content: trail My family > Amma. FocusCard Mini, You call her Amma, Your mother, Full name: Minimol Antony, tag "From the Vadakkel family". **No Married-in tag.** Her husband: Joymon (Appa, In memory). Her children: Tony (You), Tinu. Her parents: Varkeychan, Mariakutty. Her brothers and sisters: Sunny as a full card with "His family: 1 son".
+- Content: trail My family > Amma. FocusCard Mini, You call her Amma, Your mother, Full name: Minimol Antony, tag "From the Chempakamattom family". **No Married-in tag.** Her husband: Joymon (Appa, In memory). Her children: Tony (You), Tinu. Her parents: Varkeychan, Mariakutty. Her brothers and sisters: Sunny as a full card with "His family: 1 son".
 
 **C5 Bibin Chettan, empty birth family.**
 - Content: trail My family > 3 more > Bibin Chettan. FocusCard Bibin, You call him Bibin Chettan, Annu Chechi's husband, tag "Married in, from the Puthenpurakkal family". His wife: Annu. His children: Kunjoottan, Chikku. "His birth family (Puthenpurakkal)" open, with `.empty`: "No one from his birth family has been added." and the button "Add his birth family".
