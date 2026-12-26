@@ -1,0 +1,11 @@
+[
+  { "label": "Ink on background (corrected)", "fg": "--ink", "bg": "--bg", "min": 7, "claimed": 19.6 },
+  { "label": "Border on background (corrected)", "fg": "--border", "bg": "--bg", "min": 3, "claimed": 3.5 },
+  { "label": "Muted on background (corrected)", "fg": "--muted", "bg": "--bg", "min": 7, "claimed": 7.9 },
+  { "label": "Muted on surface (corrected)", "fg": "--muted", "bg": "--surface", "min": 7, "claimed": 7.2 },
+  { "label": "White on cobalt (corrected)", "fg": "#FFFFFF", "bg": "--accent-2", "min": 4.5, "claimed": 5.8 },
+  { "label": "Ink on yellow (corrected)", "fg": "--ink", "bg": "--accent-3", "min": 7, "claimed": 12.7 },
+  { "label": "Ink on In memory fill (corrected)", "fg": "--ink", "bg": "--mem-fill", "min": 7, "claimed": 16.5 },
+  { "label": "Lilac icon on In memory fill (corrected)", "fg": "--mem-icon", "bg": "--mem-fill", "min": 3, "claimed": 4.5 },
+  { "label": "Cobalt ring on white (you ring, 3:1)", "fg": "--accent-2", "bg": "--bg", "min": 3 }
+]

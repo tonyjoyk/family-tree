@@ -1,0 +1,35 @@
+/* Route C. Circles. Tokens only: every value from brand-strategy.md, Route C.
+   Contract mapping (the shared check treats accent-2 as the focus colour): accent-1 mint, accent-2 cobalt, accent-3 sun yellow, accent-4 coral. */
+.route-c {
+  --font: "Figtree", "Manjari", sans-serif;
+  --ink: #0B0B0F;
+  --bg: #FFFFFF;
+  --surface: #F4F4F7;
+  --border: #888892;
+  --hairline: #E4E4EA;
+  --muted: #51515A;  /* spec #55555E gave 6.72:1 on surface, below the 7:1 bar; darkened slightly */
+  --on-ink: #FFFFFF;
+  --accent-1: #7ADCC0;       /* mint: small dots, success fill behind an ink tick */
+  --accent-1-text: #2B4EFF;  /* cobalt, text version: 5.8:1 on white */
+  --accent-2: #2B4EFF;       /* cobalt: "you", focus ring, current ring */
+  --accent-3: #FFC83D;       /* sun yellow: birthday, NEW */
+  --accent-4: #FF7A66;       /* coral: small dots only */
+  --tint-1: #E8ECFF;         /* cobalt tint */
+  --tint-2: #FFF3CF;         /* yellow tint */
+  --tint-3: #ECE9FA;         /* lilac tint */
+  --mem-fill: #ECE9FA;
+  --mem-icon: #6A5FB0;
+  --focus-bg: #0B0B0F;
+  --focus-fg: #FFFFFF;
+  --btn-bg: #0B0B0F;
+  --btn-fg: #FFFFFF;
+  --card-title-bg: transparent;
+  --radius: 20px;
+  --radius-sm: 999px;
+  --radius-btn: 28px;
+  --radius-field: 14px;
+  --card-bw: 1.5px;
+  --icon-w: 2;
+  --icon-w-active: 2.5;
+  --title-ls: -0.01em;
+}

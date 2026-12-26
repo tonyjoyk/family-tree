@@ -1,0 +1,54 @@
+/* Route C. Circles. Overrides: the small set of treatments that tokens cannot express.
+   Everything is scoped under .route-c. Do not edit shared/phone.css or shared/board.css. */
+
+/* Section headers: a 16 px closeness glyph. data-ring 0 = a dot, 1 = a dot in one ring, 2 = a dot in two rings */
+.route-c .sh-glyph { display: block; width: 16px; height: 16px; background: center / 16px 16px no-repeat; }
+.route-c .sh-glyph[data-ring="0"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='3.6' fill='%230B0B0F'/%3E%3C/svg%3E"); }
+.route-c .sh-glyph[data-ring="1"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='2.6' fill='%230B0B0F'/%3E%3Ccircle cx='8' cy='8' r='6.2' fill='none' stroke='%230B0B0F' stroke-width='1.6'/%3E%3C/svg%3E"); }
+.route-c .sh-glyph[data-ring="2"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='1.9' fill='%230B0B0F'/%3E%3Ccircle cx='8' cy='8' r='4.2' fill='none' stroke='%230B0B0F' stroke-width='1.3'/%3E%3Ccircle cx='8' cy='8' r='7.1' fill='none' stroke='%230B0B0F' stroke-width='1.3'/%3E%3C/svg%3E"); }
+
+/* Breadcrumb trail: a small ink dot (r 2) in place of the chevron */
+.route-c .crumbs .sep { font-size: 0; display: inline-block; flex: none; width: 4px; height: 4px; margin: 0 3px; border-radius: 50%; background: var(--ink); }
+
+/* The viewer is always ringed in cobalt: 2 px ring, 2 px white gap */
+.route-c .avatar.you { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-2); margin-left: 4px; margin-right: 10px; }
+
+/* FocusCard: ink block, full bleed, radius 24 on the two bottom corners. Two faint concentric rings
+   (r 56 and r 72, white at 16%) centred on the avatar, clipped by the block. They are the only decoration. */
+.route-c .focus { border-radius: 0 0 24px 24px; }
+.route-c .focus .f-deco::before, .route-c .focus .f-deco::after {
+  content: ""; position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .16);
+}
+.route-c .focus .f-deco::before { width: 112px; height: 112px; left: 4px; top: 0; }
+.route-c .focus .f-deco::after { width: 144px; height: 144px; left: -12px; top: -16px; }
+.route-c .focus .avatar .cam { border-color: var(--ink); }
+
+/* In memory: a lilac pill, a touch more air for the round ends */
+.route-c .tag { padding-left: 10px; padding-right: 10px; }
+.route-c .tag.new { border-width: 1.5px; }
+
+/* Add form: surface fields, a 2 px ink bottom edge. Toggle: one pill split in two. */
+.route-c .toggle { border-width: 2px; }
+.route-c .toggle .opt-btn.on { gap: 8px; }
+.route-c .toggle .opt-btn + .opt-btn { border-left-width: 2px; }
+
+/* Details: "How you are related". Each step number sits in a 28 px ring; the last step (the person) is a filled ink circle. */
+.route-c .steps .n { width: 28px; height: 28px; border: 2px solid var(--ink); background: var(--bg); font-size: 14px; }
+.route-c .steps li:last-child .n { background: var(--ink); color: var(--on-ink); }
+.route-c .steps li { gap: 12px; }
+.route-c .steps li:not(:last-child)::before {
+  content: ""; position: absolute; left: 26px; top: calc(50% + 14px); bottom: calc(-50% + 14px);
+  width: 0; border-left: 2px dotted var(--border);
+}
+
+/* Dates: the "Next" row sits in a card, 1.5 px cobalt border, radius 20; other rows keep their dividers */
+.route-c .result.is-next { border: 1.5px solid var(--accent-2); border-radius: var(--radius); padding: 12px; margin: 8px 0 4px; }
+.route-c .result.is-next + .group-head { padding-top: 20px; }
+
+/* Pills at 200% text: a two-line label in a full pill looks odd, so the radius falls back to 20 */
+.route-c .t200 .btn, .route-c .t200 .toggle { border-radius: 20px; }
+.route-c .t200 .toggle .opt-btn { border-radius: 0; }
+.route-c .btn.is-wrap, .route-c .tag.wrap { border-radius: 20px; }
+.route-c .search-btn { border-radius: 28px; }
+.route-c .t200 .search-btn, .route-c .t200 .note, .route-c .t200 .tag { border-radius: 20px; }
+.route-c .note { border-radius: 20px; }

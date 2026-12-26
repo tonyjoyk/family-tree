@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 76" fill="none">
+<!-- Text is live: needs Figtree installed or loaded (the boards load it from shared/fonts). Mark height is 1.4 x the cap height of the wordmark. -->
+<g transform="translate(0 2) scale(0.9)" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="24" cy="24" r="5" fill="#0B0B0F" stroke="none"/>
+<circle cx="24" cy="24" r="12" stroke="#0B0B0F" stroke-width="3"/>
+<path d="M34 6.68A20 20 0 1 0 44 24" stroke="#0B0B0F" stroke-width="3"/>
+<circle cx="41.32" cy="14" r="4" fill="#2B4EFF" stroke="none"/>
+</g>
+<text x="58" y="40" font-family="'Figtree', sans-serif" font-weight="700" font-size="44" letter-spacing="-0.88" fill="#0B0B0F">nammal</text>
+<text x="59" y="64" font-family="'Figtree', sans-serif" font-weight="400" font-size="17" fill="#51515A">the Kokkad family</text>
+</svg>
