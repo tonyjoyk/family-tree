@@ -1,6 +1,6 @@
 # Mood boards: brand routes for a family app anyone can use
 
-Working names (not final; they need a trademark and app-store check): A Kinline, B Hearth, C circles, D Canopy. Tagline: "who's who in your family". Kokkad and Chempakamattom appear only as sample user data. The earlier Malayalam names (Bandham, Nammal, Thanal) are kept as alternates; see the addendum in `brand-strategy.md`.
+Working names (not final; they need a trademark and app-store check): A Kinline, B Veedu (chosen for the beta), C circles, D Canopy. Tagline: "who's who in your family". Kokkad and Chempakamattom appear only as sample user data. The earlier Malayalam names (Bandham, Nammal, Thanal) are kept as alternates; see the addendum in `brand-strategy.md`.
 
 ## View
 

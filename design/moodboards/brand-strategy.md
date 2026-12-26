@@ -431,3 +431,7 @@ The Malayalam names (Bandham, Nammal, Thanal) stay as alternates for a Malayali-
 **Caveat.** All names are working names. Each needs a trademark and app-store check before use.
 
 **Open question.** Is the launch audience Malayali families first? Route B's Kerala imagery (kasavu gold, the home) fits that audience, but reads as niche for a global one. The answer decides whether B stays in the running and whether a Malayalam name returns.
+
+## Decision (27 Dec): Veedu
+
+The owner liked the Hearth/Route B look but not the English name, and chose Veedu (Malayalam for home, said "VEE-doo"). It is relevant to the idea and easy for English speakers to say. Veedu is the beta app's name.

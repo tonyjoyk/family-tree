@@ -11,7 +11,7 @@ const routes = [
     pal: ['ink', 'bg', 'surface', 'accent-1', 'accent-2', 'accent-3', 'accent-4'],
     ok: '<b>Chikku is added.</b> He is now linked to Annu Chechi.',
     risk: 'Closest to the references, so it may feel the least "ours".' },
-  { dir: 'route-b-veedu', x: 'b', brand: 'Hearth', adj: ['Warm', 'Rooted', 'Dignified'],
+  { dir: 'route-b-veedu', x: 'b', brand: 'Veedu', chosen: true, adj: ['Warm', 'Rooted', 'Dignified'],
     idea: 'Walk in. This is the family house.',
     pal: ['ink', 'bg', 'surface', 'accent-1', 'accent-2', 'accent-3', 'accent-4'],
     ok: '<b>Chikku is added.</b> Welcome home.',
@@ -56,6 +56,7 @@ h1 { margin:0 0 12px; font-size:40px; line-height:1.1; letter-spacing:-0.01em; }
 .heads a { display:flex; align-items:baseline; gap:12px; color:var(--b-ink); text-decoration:none; font-size:26px; font-weight:700; }
 .heads a span { font-size:16px; letter-spacing:.14em; color:var(--b-muted); }
 .heads a:hover { text-decoration:underline; }
+.heads .chosen { align-self:center; font-style:normal; font-size:15px; font-weight:700; padding:5px 14px; border:1.5px solid var(--b-ink); border-radius:999px; }
 .row { padding:28px 0 32px; border-bottom:1px solid var(--b-line); }
 .lab { margin-bottom:16px; text-align:left; font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--b-muted); }
 .cell { min-width:0; color:var(--ink); }
@@ -88,7 +89,7 @@ ${routes.map((r) => `<link rel="stylesheet" href="${r.dir}/tokens.css">`).join('
 <body><main class="page">
 <h1>Family app: four brand routes</h1>
 <p class="intro">Four brand routes for a family app anyone can use. Same screens, same layout; only the brand layer changes. Names are working names. Sample family: Kokkad (Dad's side) and Chempakamattom (Mom's side). Click a route for its full board.</p>
-<div class="grid heads">${routes.map((r) => `<a href="${r.dir}/index.html"><span>${r.letter}</span>${r.name}</a>`).join('')}</div>
+<div class="grid heads">${routes.map((r) => `<a href="${r.dir}/index.html"><span>${r.letter}</span>${r.name}${r.chosen ? '<em class="chosen">Chosen for the beta</em>' : ''}</a>`).join('')}</div>
 ${rows.map(([label, fn]) => `<section class="row"><div class="lab">${label}</div><div class="grid">${routes.map((r) => `<div class="cell ${r.class}">${fn(r)}</div>`).join('')}</div></section>`).join('\n')}
 </main></body></html>
 `;
