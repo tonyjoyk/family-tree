@@ -1,0 +1,97 @@
+'use strict';
+/** Suite 4: the duplicate panel. "Yes, it's the same…" links the existing person; "No, add a new…" adds one. */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const h = require('./helpers');
+
+let browser, page, u, errors, tree;
+const T = { timeout: 120_000 };
+const named = (snap, n) => snap.people.filter((p) => p.calledName === n);
+
+before(async () => {
+  tree = await h.createTree('Kokkad', '04-duplicates');
+  const K = tree.familyId;
+  await h.seed(tree.key, [
+    h.put(h.person({ id: 'joy', calledName: 'Joy', legalName: 'Joseph Mathew Kokkad', gender: 'm', familyId: K, birthDate: '1964-08-14' })),
+    h.put(h.person({ id: 'mini', calledName: 'Mini', gender: 'f', familyId: null, spouseIds: ['joy'] })),
+    h.put(h.person({ id: 'appu', calledName: 'Appu', gender: 'm', familyId: K })),
+    h.put(h.person({ id: 'tina', calledName: 'Tina', gender: 'f', familyId: null })),
+  ]);
+  browser = await h.launch();
+  const context = await h.phone(browser);
+  page = await context.newPage();
+  errors = h.watch(page);
+  u = h.ui(page);
+});
+
+after(async () => {
+  await browser?.close();
+  await h.cleanupTrees();
+});
+
+test('A name one letter off, in another case, shows "Already in the tree?" on leaving the field', T, h.guard(() => page, 'dup-panel', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
+  await u.openRelative('Joy', 'Son');
+  await u.fill('Name the family uses', 'apu');
+  await page.keyboard.press('Tab');
+  await u.expectText('Already in the tree?');
+  await u.expectText('We found Appu, Kokkad family.');
+  await u.shot('04-duplicate-panel');
+}));
+
+test('"Yes, it\'s the same Appu" links the existing person as Joy\'s son and adds no one', T, h.guard(() => page, 'dup-same', async () => {
+  await u.tap("Yes, it's the same Appu");
+  await u.expectText("Linked Appu as Joy's son.");
+  await u.vis(page.getByRole('button', { name: /^Appu\. Son/ })).waitFor({ timeout: 10_000 });
+  const snap = await h.getTree(tree.key, (s) => s.people.find((p) => p.id === 'appu')?.fatherId === 'joy');
+  assert.equal(snap.people.length, 4, 'nobody was added');
+  const appu = snap.people.find((p) => p.id === 'appu');
+  assert.equal(appu.fatherId, 'joy');
+  assert.equal(appu.motherId, 'mini', "Joy's wife becomes the second parent, as for a new son");
+}));
+
+test('"No, add a new Tina" hides the panel and Save adds a second Tina', T, h.guard(() => page, 'dup-new', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
+  await u.openRelative('Joy', 'Daughter');
+  await u.fill('Name the family uses', 'Tina');
+  await page.keyboard.press('Tab');
+  await u.expectText('Already in the tree?');
+  await u.expectText('We found Tina.');
+  await u.tap('No, add a new Tina');
+  await u.expectNoText('Already in the tree?');
+  await u.tap('Save');
+  await u.expectText("Added Tina as Joy's daughter.");
+  const snap = await h.getTree(tree.key, (s) => named(s, 'Tina').length === 2);
+  const tinas = named(snap, 'Tina');
+  assert.equal(tinas.length, 2);
+  assert.equal(tinas.filter((t) => t.fatherId === 'joy').length, 1, 'the new Tina is Joy\'s daughter; the old one is untouched');
+}));
+
+test('Save checks too: a near match blocks the save until answered; "Yes" with no relative opens that person', T, h.guard(() => page, 'dup-on-save', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
+  await u.tap('Add someone to this family');
+  await u.tap('Woman', 'radio');
+  await u.fill('Name the family uses', 'Minni');
+  await u.tap('Save');
+  await u.expectText('Already in the tree?');
+  await u.expectNoText('Added Minni.');
+  await u.tap("Yes, it's the same Mini");
+  await u.expectText("Edit Mini's details");
+  const snap = await h.getTree(tree.key);
+  assert.equal(named(snap, 'Minni').length, 0, 'no Minni was added');
+}));
+
+test('A full name that matches shows the panel even when the called name differs', T, h.guard(() => page, 'dup-fullname', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
+  await u.tap('Add someone to this family');
+  await u.tap('Man', 'radio');
+  await u.fill('Name the family uses', 'Jose');
+  await u.fill('Full name (if you know it)', 'joseph mathew  kokkad');
+  await u.tap('Save');
+  await u.expectText('Already in the tree?');
+  await u.expectText("Yes, it's the same Joy");
+}));
+
+test('no page or console errors', T, () => {
+  assert.deepEqual(errors, []);
+});

@@ -1,0 +1,134 @@
+'use strict';
+/** Suite 5: Search (called name, full name, family name) and Dates (birthdays, ormmas, people in memory). */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const h = require('./helpers');
+
+let browser, page, u, errors, tree, chiramel;
+const T = { timeout: 120_000 };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const now = new Date();
+const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+const plus = (n) => {
+  const d = new Date(today);
+  d.setDate(d.getDate() + n);
+  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+};
+const pad = (n) => String(n).padStart(2, '0');
+const md = (x) => `${pad(x.m)}-${pad(x.d)}`;
+const words = (x) => `${x.d} ${MONTHS[x.m - 1]}`;
+
+const D = { joy: plus(0), mini: plus(10), appBirth: plus(5), appOrmma: plus(20), lissy: plus(40), babu: plus(-1) };
+D.babuNext = { ...D.babu, y: D.babu.y + 1 }; // yesterday's birthday comes round next year
+
+before(async () => {
+  tree = await h.createTree('Kokkad', '05-search-dates');
+  chiramel = h.uid();
+  const K = tree.familyId;
+  const P = (id, f) => h.put(h.person({ id, ...f }));
+  await h.seed(tree.key, [
+    { op: 'putFamily', family: { id: chiramel, name: 'Chiramel' } },
+    P('joy', { calledName: 'Joy', gender: 'm', familyId: K, birthDate: `1964-${md(D.joy)}` }),
+    P('mini', { calledName: 'Mini', gender: 'f', familyId: chiramel, birthDate: `1967-${md(D.mini)}`, spouseIds: ['joy'] }),
+    P('tony', { calledName: 'Tony', legalName: 'Tony Joseph Kokkad', gender: 'm', familyId: K, birthDate: '1990', fatherId: 'joy', motherId: 'mini' }),
+    P('appachan', { calledName: 'Appachan', gender: 'm', familyId: K, inMemory: true, birthDate: `1930-${md(D.appBirth)}`, deathDate: `2015-${md(D.appOrmma)}` }),
+    P('ammachi', { calledName: 'Ammachi', gender: 'f', familyId: K, inMemory: true }),
+    P('lissy', { calledName: 'Lissy', gender: 'f', familyId: K, birthDate: `--${md(D.lissy)}` }),
+    P('babu', { calledName: 'Babu', gender: 'm', familyId: K, birthDate: `2000-${md(D.babu)}` }),
+  ]);
+  browser = await h.launch();
+  const context = await h.phone(browser);
+  page = await context.newPage();
+  errors = h.watch(page);
+  u = h.ui(page);
+});
+
+after(async () => {
+  await browser?.close();
+  await h.cleanupTrees();
+});
+
+const results = async () => (await u.outline()).filter((x) => x.p && /\. /.test(x.p) && !/^(Families|Search|Dates|Add a person)/.test(x.p)).map((x) => x.p);
+
+test('Search finds people by called name (part of it, any case)', T, h.guard(() => page, 'search-called', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/search`);
+  await u.expectText('Type a name or a family name.');
+  await u.fill('Search for a person', 'TON');
+  await u.vis(page.getByRole('button', { name: /^Tony\./ })).waitFor();
+  assert.deepEqual(await results(), ["Tony. Joy's son · Kokkad family"]);
+  await u.shot('05-search');
+}));
+
+test('Search finds people by full name', T, h.guard(() => page, 'search-full', async () => {
+  await u.fill('Search for a person', 'joseph');
+  await u.vis(page.getByRole('button', { name: /^Tony\./ })).waitFor();
+  assert.deepEqual(await results(), ["Tony. Joy's son · Kokkad family"]);
+}));
+
+test('Search finds people by family name, and people in memory say so', T, h.guard(() => page, 'search-family', async () => {
+  await u.fill('Search for a person', 'chiramel');
+  await u.vis(page.getByRole('button', { name: /^Mini\./ })).waitFor();
+  assert.deepEqual(await results(), ["Mini. Joy's wife · Chiramel family"]);
+  await u.fill('Search for a person', 'kokkad family');
+  await u.vis(page.getByRole('button', { name: /^Appachan\./ })).waitFor();
+  const r = await results();
+  assert.deepEqual(r.map((x) => x.split('.')[0]).sort(), ['Ammachi', 'Appachan', 'Babu', 'Joy', 'Lissy', 'Tony']);
+  assert.ok(r.includes('Appachan. In memory. Kokkad family'), JSON.stringify(r));
+}));
+
+test('No match says so; "Can\'t find them? Add a person" opens the form', T, h.guard(() => page, 'search-none', async () => {
+  await u.fill('Search for a person', 'zzz');
+  await u.expectText('No one called "zzz" yet.');
+  await u.expectText("Can't find them?");
+  await u.tap('Add a person', 'link');
+  await u.expectText('Name the family uses');
+  assert.match(page.url(), /\/add/);
+}));
+
+test('A search result opens the person with a fresh trail (Families › Tony)', T, h.guard(() => page, 'search-open', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/search`);
+  await u.fill('Search for a person', 'tony');
+  await u.tapPerson('Tony');
+  await u.expectText("Edit Tony's details");
+  const trail = page.getByRole('navigation', { name: 'How you got here' }).filter({ visible: true }).last();
+  const links = await trail.getByRole('link').allTextContents();
+  assert.deepEqual(links, ['Families']);
+  assert.match(await trail.textContent(), /Families.*Tony/);
+}));
+
+test('Dates: today first, then by month, soonest first; birthdays for the living, ormmas for people in memory', T, h.guard(() => page, 'dates', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/dates`);
+  await u.expectText('Birthdays and ormmas in the next 12 months.');
+  await u.vis(page.getByRole('button', { name: /^Joy · Birthday/ })).waitFor();
+  await u.shot('05-dates');
+  const o = (await u.outline()).filter((x) => !(x.h === 'Veedu' || x.h === 'Dates') && !(x.p && /^(Families|Search|Dates)$/.test(x.p)));
+  const rows = o.filter((x) => x.p).map((x) => x.p);
+  const heads = o.filter((x) => x.h).map((x) => x.h);
+  const expected = [
+    `Joy · Birthday · ${words(D.joy)} · turns ${D.joy.y - 1964}`,
+    `Mini · Birthday · ${words(D.mini)} · turns ${D.mini.y - 1967}`,
+    `Appachan · Ormma · ${words(D.appOrmma)} · ${D.appOrmma.y - 2015} years`,
+    `Lissy · Birthday · ${words(D.lissy)}`,
+    `Babu · Birthday · ${words(D.babu)} · turns ${D.babuNext.y - 2000}`,
+  ];
+  assert.deepEqual(rows, expected);
+  const months = [];
+  for (const x of [D.mini, D.appOrmma, D.lissy, D.babuNext]) {
+    const t = `${MONTHS[x.m - 1]} ${x.y}`;
+    if (!months.includes(t)) months.push(t);
+  }
+  assert.equal(heads[0].replace(/\s+/g, ' ').trim().startsWith('Today'), true, `first heading is Today: ${heads[0]}`);
+  assert.deepEqual(heads.slice(1), months);
+  assert.ok(!rows.some((r) => r.startsWith('Appachan · Birthday')), 'no birthday row for a person in memory');
+  assert.ok(!rows.some((r) => /^(Tony|Ammachi) /.test(r)), 'no row without a day and month');
+}));
+
+test('A Dates row opens the person', T, h.guard(() => page, 'dates-open', async () => {
+  await u.vis(page.getByRole('button', { name: /^Appachan · Ormma/ })).click();
+  await u.expectText("Edit Appachan's details");
+  await u.expectText(`Ormma: ${words(D.appOrmma)} 2015`);
+}));
+
+test('no page or console errors', T, () => {
+  assert.deepEqual(errors, []);
+});

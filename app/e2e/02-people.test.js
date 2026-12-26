@@ -1,0 +1,346 @@
+'use strict';
+/**
+ * Suite 2: add the first person, add every kind of relative, a brother to someone with no
+ * parents ("Name not added"), edit every field, remove someone who has children.
+ * The steps build one family, in order, the way a person would.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const h = require('./helpers');
+
+let browser, page, u, errors, tree;
+const T = { timeout: 120_000 };
+const byName = (snap, name) => snap.people.find((p) => p.calledName === name);
+const rowVisible = async (label, timeout = 3000) => u.shown(page.getByRole('button', { name: label, exact: true }), timeout);
+/** A row label, ignoring the NEW tag (it shows only in the visit that added the person). */
+const rowRe = (label) => {
+  const [name, ...rest] = label.split('. ');
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${esc(name)}\\. (New\\. )?${esc(rest.filter((x) => x !== 'New').join('. '))}$`);
+};
+const expectRow = async (label) => {
+  await u.vis(page.getByRole('button', { name: rowRe(label) })).waitFor({ state: 'visible', timeout: 10_000 }).catch(async () => {
+    throw new assert.AssertionError({ message: `expected a row "${label}" on ${page.url()}; page has ${JSON.stringify(await u.outline())}` });
+  });
+};
+/** The heading above the row with this label (waits for the row to settle into the page). */
+const sectionOf = async (rowLabelStart) => {
+  const end = Date.now() + 5000;
+  for (;;) {
+    let head = null;
+    for (const x of await u.outline()) {
+      if (x.h) head = x.h;
+      else if (x.p.startsWith(rowLabelStart)) return head;
+    }
+    if (Date.now() > end) return undefined;
+    await page.waitForTimeout(200);
+  }
+};
+
+const familyUrl = () => `${h.BASE}/t/${tree.key}/family/${tree.familyId}`;
+/** Start each step on a person's page, reached from the family page as a person would. */
+const openPerson = async (name, via = familyUrl()) => {
+  await page.goto(via);
+  await u.tapPerson(name);
+  await u.expectText(`Edit ${name}'s details`);
+};
+
+before(async () => {
+  tree = await h.createTree('Kokkad', '02-people');
+  browser = await h.launch();
+  const context = await h.phone(browser);
+  page = await context.newPage();
+  errors = h.watch(page);
+  u = h.ui(page);
+});
+
+after(async () => {
+  await browser?.close();
+  await h.cleanupTrees();
+});
+
+test('Add the first person saves with only a called name and Man or Woman', T, h.guard(() => page, 'first-person', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
+  await u.tap('Add the first person');
+  await u.expectText('Add to the Kokkad family');
+  await u.tap('Save');
+  await u.expectText('Please enter the name the family uses.');
+  await u.expectText('Please choose one.');
+  await u.fill('Name the family uses', 'Joy');
+  await u.tap('Man', 'radio');
+  await u.tap('Save');
+  await u.expectText('Added Joy.');
+  await expectRow('Joy. New. Kokkad family');
+  const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Joy'));
+  const joy = byName(snap, 'Joy');
+  assert.equal(joy.gender, 'm');
+  assert.equal(joy.familyId, tree.familyId);
+}));
+
+test('Father: the sheet offers it, gender is implied, the family defaults to Joy\'s, and he shows on both pages', T, h.guard(() => page, 'father', async () => {
+  await openPerson('Joy');
+  await u.expectText('No relatives added yet.');
+  await u.tap('Add a relative of Joy');
+  await u.expectText("Add to Joy's family");
+  for (const r of ['Father', 'Mother', 'Wife', 'Son', 'Daughter', 'Brother', 'Sister']) {
+    assert.ok(await rowVisible(`${r}. Joy's ${r.toLowerCase()}`), `sheet row ${r}`);
+  }
+  assert.ok(!(await rowVisible("Husband. Joy's husband", 300)), 'no Husband row for a man');
+  await u.tap("Father. Joy's father");
+  await u.expectText("Joy's father");
+  assert.equal(await page.getByRole('radio', { name: 'Man' }).filter({ visible: true }).count(), 0, 'Man or Woman is hidden');
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Family they were born in: Kokkad family. Change' })), 'family defaults to Kokkad');
+  await u.fill('Name the family uses', 'Ouseph');
+  await page.getByText("Don't know the birthday? Type a rough age.").filter({ visible: true }).last().click();
+  await u.fill('Rough age in years', '88');
+  await u.tap('Save');
+  await u.expectText("Added Ouseph as Joy's father.");
+  await expectRow('Ouseph. New. Father · about 88');
+  assert.equal(await sectionOf('Ouseph.'), 'Parents');
+  await u.tapPerson('Ouseph');
+  await expectRow('Joy. Son');
+  assert.equal(await sectionOf('Joy.'), 'Children');
+  await page.goBack();
+}));
+
+test('Mother: in memory with an ormma day; family defaults to "Not sure yet"', T, h.guard(() => page, 'mother', async () => {
+  await openPerson('Joy');
+  await u.openRelative('Joy', 'Mother');
+  assert.ok(await u.shown(page.getByRole('button', { name: /^Her family before she married: Not sure yet( \(you can skip this\))?\. Change$/ })), 'mother family defaults to Not sure yet');
+  await u.fill('Name the family uses', 'Mariakutty');
+  await u.tap('In memory', 'radio');
+  await u.birthday('2', 'March', '2015', 'Ormma day');
+  await u.expectText('2 March 2015');
+  await u.tap('Save');
+  await u.expectText("Added Mariakutty as Joy's mother.");
+  await expectRow('Mariakutty. New. In memory. Mother');
+  assert.equal(await sectionOf('Mariakutty.'), 'Parents');
+  await u.tapPerson('Mariakutty');
+  await u.expectText('Ormma: 2 March 2015');
+  await expectRow('Joy. Son');
+  await page.goBack();
+}));
+
+test('Wife: from a family added in the form; "Wife · from the Chiramel family" on his page, Husband on hers', T, h.guard(() => page, 'wife', async () => {
+  await openPerson('Joy');
+  await u.openRelative('Joy', 'Wife');
+  await u.fill('Name the family uses', 'Mini');
+  await u.birthday('5', 'January', '1967');
+  await u.expectText('5 January 1967');
+  await u.vis(page.getByRole('button', { name: /^Her family before she married/ })).click();
+  await u.tap('A new family'); // "Add a family" before b8a8799
+  await u.fill('What is this family called?', 'Chiramel');
+  await u.tap('Add family');
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Her family before she married: Chiramel family. Change' })));
+  await u.tap('Save');
+  await u.expectText("Added Mini as Joy's wife.");
+  await expectRow('Mini. New. Wife · from the Chiramel family');
+  assert.equal(await sectionOf('Mini.'), 'Wife');
+  await u.tapPerson('Mini');
+  await expectRow('Joy. Husband · from the Kokkad family');
+  assert.equal(await sectionOf('Joy.'), 'Husband');
+  await page.goBack();
+}));
+
+test('The relative sheet leaves out rows that cannot apply (father, mother and wife are set)', T, h.guard(() => page, 'sheet-rows', async () => {
+  await openPerson('Joy');
+  await u.tap('Add a relative of Joy');
+  for (const r of ['Son', 'Daughter', 'Brother', 'Sister']) assert.ok(await rowVisible(`${r}. Joy's ${r.toLowerCase()}`), `${r} row`);
+  for (const r of ['Father', 'Mother', 'Wife', 'Husband']) assert.ok(!(await rowVisible(`${r}. Joy's ${r.toLowerCase()}`, 300)), `no ${r} row`);
+  await u.tap('Close');
+}));
+
+test('Son and daughter get Joy as father and his wife Mini as mother', T, h.guard(() => page, 'children', async () => {
+  await openPerson('Joy');
+  await u.openRelative('Joy', 'Son');
+  await u.expectText("Joy's son");
+  await u.fill('Name the family uses', 'Tony');
+  await u.birthday('26', 'June', '1990');
+  await u.tap('Save');
+  await u.expectText("Added Tony as Joy's son.");
+  await u.openRelative('Joy', 'Daughter');
+  await u.fill('Name the family uses', 'Tina');
+  await u.birthday('9', 'March', '1993');
+  await u.tap('Save');
+  await u.expectText("Added Tina as Joy's daughter.");
+  assert.equal(await sectionOf('Tony.'), 'Children');
+  assert.equal(await sectionOf('Tina.'), 'Children');
+  const o = (await u.outline()).filter((x) => x.p && /^(Tony|Tina)\./.test(x.p)).map((x) => x.p.split('.')[0]);
+  assert.deepEqual(o, ['Tony', 'Tina'], 'children elder first');
+  await u.tapPerson('Tony');
+  await expectRow('Joy. Father');
+  await expectRow('Mini. Mother · age 59');
+  await expectRow('Tina. Younger sister · age 33');
+  await page.goBack();
+  const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Tina'));
+  const [joy, mini, tony, tina] = ['Joy', 'Mini', 'Tony', 'Tina'].map((n) => byName(snap, n));
+  for (const c of [tony, tina]) {
+    assert.equal(c.fatherId, joy.id);
+    assert.equal(c.motherId, mini.id);
+    assert.equal(c.familyId, tree.familyId, 'children default to the father\'s family');
+  }
+}));
+
+test('Brother gets the same parents and shows under Brothers and sisters on both pages', T, h.guard(() => page, 'brother', async () => {
+  await openPerson('Joy');
+  await u.openRelative('Joy', 'Brother');
+  await u.fill('Name the family uses', 'Baby');
+  await u.birthday(null, null, '1970');
+  await u.tap('Save');
+  await u.expectText("Added Baby as Joy's brother.");
+  await expectRow('Baby. New. Brother · age 56'); // Joy's age is unknown, so not "Younger"
+  assert.equal(await sectionOf('Baby.'), 'Brothers and sisters');
+  await u.tapPerson('Baby');
+  await expectRow('Ouseph. Father · about 88');
+  await expectRow('Mariakutty. In memory. Mother');
+  assert.equal(await sectionOf('Joy.'), 'Brothers and sisters');
+  await page.goBack();
+}));
+
+test('Sister from a child: shares both parents', T, h.guard(() => page, 'sister', async () => {
+  await openPerson('Tony');
+  await u.openRelative('Tony', 'Sister');
+  await u.fill('Name the family uses', 'Anu');
+  await u.tap('Save');
+  await u.expectText("Added Anu as Tony's sister.");
+  assert.equal(await sectionOf('Anu.'), 'Brothers and sisters');
+  await expectRow('Anu. New. Sister'); // no age: plain "Sister"
+  const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Anu'));
+  const anu = byName(snap, 'Anu');
+  assert.equal(anu.fatherId, byName(snap, 'Joy').id);
+  assert.equal(anu.motherId, byName(snap, 'Mini').id);
+  assert.equal(anu.gender, 'f');
+  await page.goBack();
+}));
+
+test('A brother for someone with no parents makes a "Name not added" father; "Add his name" names him', T, h.guard(() => page, 'sibling-no-parents', async () => {
+  await page.goto(familyUrl());
+  await u.tap('Add someone to this family');
+  await u.fill('Name the family uses', 'Kunjamma');
+  await u.tap('Woman', 'radio');
+  await u.tap('Save');
+  await u.expectText('Added Kunjamma.');
+  await u.tapPerson('Kunjamma');
+  await u.openRelative('Kunjamma', 'Brother');
+  await u.fill('Name the family uses', 'Kuttan');
+  await u.tap('Save');
+  await u.expectText("Added Kuttan as Kunjamma's brother.");
+  assert.equal(await sectionOf('Kuttan.'), 'Brothers and sisters');
+  await u.expectText('Father · Name not added');
+  // A pointer tap works; keyboard use of this link is checked in suite 9 (it sits inside a disabled row).
+  await u.vis(page.getByRole('link', { name: "Add the name of Kunjamma's father" })).click({ force: true });
+  await u.expectText("Kunjamma's father");
+  await u.fill('Name the family uses', 'Varkey');
+  await u.tap('Save');
+  await expectRow('Varkey. Father');
+  await u.expectNoText('Name not added');
+  const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Varkey'));
+  const v = byName(snap, 'Varkey');
+  assert.ok(!v.isPlaceholder, 'the placeholder became a real person');
+  assert.equal(byName(snap, 'Kuttan').fatherId, v.id);
+  assert.equal(byName(snap, 'Kunjamma').fatherId, v.id);
+}));
+
+test('Husband: a woman with no husband can get one', T, h.guard(() => page, 'husband', async () => {
+  await openPerson('Kunjamma');
+  await u.tap('Add a relative of Kunjamma');
+  assert.ok(await rowVisible("Husband. Kunjamma's husband"), 'Husband row for a woman');
+  assert.ok(!(await rowVisible("Wife. Kunjamma's wife", 300)), 'no Wife row for a woman');
+  await u.tap("Husband. Kunjamma's husband");
+  await u.fill('Name the family uses', 'Thomas');
+  await u.tap('Save');
+  await u.expectText("Added Thomas as Kunjamma's husband.");
+  assert.equal(await sectionOf('Thomas.'), 'Husband');
+  await u.tapPerson('Thomas');
+  await expectRow('Kunjamma. Wife · from the Kokkad family');
+  assert.equal(await sectionOf('Kunjamma.'), 'Wife');
+  await page.goBack();
+}));
+
+test('Edit changes every field in one form and says "Saved … details."', T, h.guard(() => page, 'edit', async () => {
+  await openPerson('Tina');
+  await u.tap("Edit Tina's details");
+  await u.expectText("Edit Tina's details");
+  await u.fill('Name the family uses', 'Tinu');
+  await u.fill('Full name (if you know it)', 'Tina Joy Kokkad');
+  await u.tap('Man', 'radio'); // a deliberate change of every field
+  await u.tap('Woman', 'radio');
+  await u.birthday('10', 'April', '1994');
+  await u.tap('In memory', 'radio');
+  await u.birthday('1', 'May', '2020', 'Ormma day');
+  await u.vis(page.getByRole('button', { name: /^Family they were born in/ })).click();
+  await u.tap('Chiramel family');
+  await u.tap('Save');
+  await u.expectText("Saved Tinu's details.");
+  await u.expectText('Tina Joy Kokkad');
+  await u.expectText('Ormma: 1 May 2020');
+  await u.expectText('10 April 1994');
+  const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Tinu'));
+  const t = byName(snap, 'Tinu');
+  assert.equal(t.legalName, 'Tina Joy Kokkad');
+  assert.equal(t.birthDate, '1994-04-10');
+  assert.equal(t.inMemory, true);
+  assert.equal(t.deathDate, '2020-05-01');
+  assert.equal(t.gender, 'f');
+  assert.equal(t.familyId, snap.families.find((f) => f.name === 'Chiramel').id);
+  assert.ok(!byName(snap, 'Tina'), 'no second record');
+}));
+
+test('Remove someone with children: the dialog names who stays, Keep keeps, Remove clears the links and keeps the children', T, h.guard(() => page, 'remove', async () => {
+  await openPerson('Joy');
+  await u.tap('Remove Joy from the tree');
+  await u.expectText('Remove Joy from the tree?');
+  await u.expectText("Joy's wife and 3 children stay in the tree, but will no longer be linked to Joy. It cannot be undone.");
+  await u.shot('02-remove-confirm');
+  await u.tap('Keep Joy');
+  await u.expectText("Edit Joy's details");
+  await u.tap('Remove Joy from the tree');
+  await u.tap('Remove Joy');
+  await u.expectText('Removed Joy from the tree.');
+  assert.ok(!(await u.personRow('Joy').isVisible()), 'Joy is gone from the family page');
+  await u.tapPerson('Tony');
+  await expectRow('Mini. Mother · age 59');
+  assert.ok(!(await u.personRow('Joy').isVisible()), 'Tony has no link to Joy');
+  const snap = await h.getTree(tree.key, (s) => !byName(s, 'Joy'));
+  assert.ok(!byName(snap, 'Joy'), 'Joy is removed on the server');
+  for (const n of ['Mini', 'Tony', 'Tinu', 'Anu', 'Ouseph', 'Baby']) assert.ok(byName(snap, n), `${n} stays`);
+  const mini = byName(snap, 'Mini');
+  assert.deepEqual(mini.spouseIds, [], 'Mini no longer has a husband');
+  assert.equal(byName(snap, 'Tony').fatherId, null);
+  assert.equal(byName(snap, 'Tony').motherId, mini.id);
+}));
+
+test('Remove someone with no relatives says "This removes … for everyone."', T, h.guard(() => page, 'remove-plain', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
+  await u.tap('Add someone to this family');
+  await u.fill('Name the family uses', 'Solo');
+  await u.tap('Man', 'radio');
+  await u.tap('Save');
+  await u.tapPerson('Solo');
+  await u.tap('Remove Solo from the tree');
+  await u.expectText('This removes Solo for everyone. It cannot be undone.');
+  await u.tap('Remove Solo');
+  await u.expectText('Removed Solo from the tree.');
+}));
+
+test('The form refuses a birthday in the future, a day not in the month, and a bad rough age', T, h.guard(() => page, 'form-validation', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/add?family=${tree.familyId}`);
+  await u.fill('Name the family uses', 'Future');
+  await u.tap('Man', 'radio');
+  await u.birthday('1', 'January', String(new Date().getFullYear() + 1));
+  await u.tap('Save');
+  await u.expectText('This date is in the future.');
+  await u.birthday('31', 'February', '1990');
+  await u.tap('Save');
+  await u.expectText('This day is not in that month.');
+  await page.getByText("Don't know the birthday? Type a rough age.").filter({ visible: true }).last().click();
+  await u.tap('Save');
+  await u.expectText('Please type an age in years, like 70.');
+  await u.expectText('Please check the fields above.');
+  const snap = await h.getTree(tree.key);
+  assert.ok(!byName(snap, 'Future'), 'nothing was saved');
+}));
+
+test('no page or console errors', T, () => {
+  assert.deepEqual(errors, []);
+});
