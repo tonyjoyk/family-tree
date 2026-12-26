@@ -3,7 +3,7 @@
   {
    "id": "t0001",
    "type": "text",
-   "text": "# Kokkad family tree app: project board\n\nUpdated 2026-12-26. Scroll or drag to pan, pinch or Ctrl+scroll to zoom, drag any card to move it. Double-click an image to open it full size.\n\nRows, top to bottom: docs, mood boards (brand routes), the working app, then the Round 2 black-and-white wireframes by flow, large text, and the component kit.",
+   "text": "# Kokkad family tree app: project board\n\nUpdated 2026-12-26. Scroll or drag to pan, pinch or Ctrl+scroll to zoom, drag any card to move it. Double-click an image to open it full size.\n\nRows, top to bottom: docs, the Veedu shared-tree beta, mood boards (brand routes), the working app, then the Round 2 black-and-white wireframes by flow, large text, and the component kit.",
    "x": 0,
    "y": 0,
    "width": 1400,
@@ -83,1300 +83,1685 @@
    "height": 900
   },
   {
-   "id": "g0011",
-   "type": "group",
-   "label": "Mood boards: compare all four",
-   "x": 0,
-   "y": 1320,
-   "width": 1720,
-   "height": 3947,
-   "color": "5"
-  },
-  {
    "id": "f0010",
    "type": "file",
-   "file": "Family Tree Board/moodboards/index.webp",
-   "x": 60,
-   "y": 1380,
-   "width": 1600,
-   "height": 3827
+   "file": "Family Tree Board/docs/decision-beta-shared-tree.md",
+   "x": 7580,
+   "y": 0,
+   "width": 700,
+   "height": 900
   },
   {
-   "id": "g0016",
+   "id": "f0011",
+   "type": "file",
+   "file": "Family Tree Board/docs/beta-shared-tree.md",
+   "x": 8340,
+   "y": 0,
+   "width": 700,
+   "height": 900
+  },
+  {
+   "id": "g0073",
    "type": "group",
-   "label": "Mood boards: one page per route (A Thread, B Veedu, C Circles, D Canopy)",
+   "label": "Beta: Veedu shared tree",
    "x": 0,
-   "y": 5487,
-   "width": 6790,
-   "height": 9203,
+   "y": 1320,
+   "width": 2820,
+   "height": 8845,
    "color": "5"
   },
   {
    "id": "f0012",
    "type": "file",
-   "file": "Family Tree Board/moodboards/route-a-thread.jpg",
+   "file": "Family Tree Board/beta/overview.webp",
    "x": 60,
-   "y": 5547,
-   "width": 1600,
-   "height": 8887
+   "y": 1380,
+   "width": 2700,
+   "height": 1693
   },
   {
-   "id": "f0013",
-   "type": "file",
-   "file": "Family Tree Board/moodboards/route-b-veedu.jpg",
-   "x": 1750,
-   "y": 5547,
-   "width": 1600,
-   "height": 9083
+   "id": "t0013",
+   "type": "text",
+   "text": "**S0a start**",
+   "x": 60,
+   "y": 3163,
+   "width": 375,
+   "height": 60
   },
   {
    "id": "f0014",
    "type": "file",
+   "file": "Family Tree Board/beta/beta-01-s0a-start.webp",
+   "x": 60,
+   "y": 3233,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0015",
+   "type": "text",
+   "text": "**S0b name needed**",
+   "x": 525,
+   "y": 3163,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0016",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-02-s0b-name-needed.webp",
+   "x": 525,
+   "y": 3233,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0017",
+   "type": "text",
+   "text": "**S0c ready**",
+   "x": 990,
+   "y": 3163,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0018",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-03-s0c-ready.webp",
+   "x": 990,
+   "y": 3233,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0019",
+   "type": "text",
+   "text": "**S2 family empty**",
+   "x": 1455,
+   "y": 3163,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0020",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-04-s2-family-empty.webp",
+   "x": 1455,
+   "y": 3233,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0021",
+   "type": "text",
+   "text": "**S4 add first person**",
+   "x": 1920,
+   "y": 3163,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0022",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-05-s4-add-first-person.webp",
+   "x": 1920,
+   "y": 3233,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0023",
+   "type": "text",
+   "text": "**S2 after first add**",
+   "x": 2385,
+   "y": 3163,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0024",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-06-s2-after-first-add.webp",
+   "x": 2385,
+   "y": 3233,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0025",
+   "type": "text",
+   "text": "**S3 add relative sheet**",
+   "x": 60,
+   "y": 4135,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0026",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-07-s3-add-relative-sheet.webp",
+   "x": 60,
+   "y": 4205,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0027",
+   "type": "text",
+   "text": "**S4 add wife**",
+   "x": 525,
+   "y": 4135,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0028",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-08-s4-add-wife.webp",
+   "x": 525,
+   "y": 4205,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0029",
+   "type": "text",
+   "text": "**S4 elder rough age**",
+   "x": 990,
+   "y": 4135,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0030",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-09-s4-elder-rough-age.webp",
+   "x": 990,
+   "y": 4205,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0031",
+   "type": "text",
+   "text": "**S3 person (Joy)**",
+   "x": 1455,
+   "y": 4135,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0032",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-10-s3-person-joy.webp",
+   "x": 1455,
+   "y": 4205,
+   "width": 375,
+   "height": 1267
+  },
+  {
+   "id": "t0033",
+   "type": "text",
+   "text": "**S4 duplicate**",
+   "x": 1920,
+   "y": 4135,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0034",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-11-s4-duplicate.webp",
+   "x": 1920,
+   "y": 4205,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0035",
+   "type": "text",
+   "text": "**S2 by seniority**",
+   "x": 2385,
+   "y": 4135,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0036",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-12-s2-by-seniority.webp",
+   "x": 2385,
+   "y": 4205,
+   "width": 375,
+   "height": 1077
+  },
+  {
+   "id": "t0037",
+   "type": "text",
+   "text": "**S2 by age**",
+   "x": 60,
+   "y": 5562,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0038",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-13-s2-by-age.webp",
+   "x": 60,
+   "y": 5632,
+   "width": 375,
+   "height": 948
+  },
+  {
+   "id": "t0039",
+   "type": "text",
+   "text": "**S5 edit**",
+   "x": 525,
+   "y": 5562,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0040",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-14-s5-edit.webp",
+   "x": 525,
+   "y": 5632,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0041",
+   "type": "text",
+   "text": "**S3 after edit**",
+   "x": 990,
+   "y": 5562,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0042",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-15-s3-after-edit.webp",
+   "x": 990,
+   "y": 5632,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0043",
+   "type": "text",
+   "text": "**S5 discard prompt**",
+   "x": 1455,
+   "y": 5562,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0044",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-16-s5-discard-prompt.webp",
+   "x": 1455,
+   "y": 5632,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0045",
+   "type": "text",
+   "text": "**S3 remove confirm**",
+   "x": 1920,
+   "y": 5562,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0046",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-17-s3-remove-confirm.webp",
+   "x": 1920,
+   "y": 5632,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0047",
+   "type": "text",
+   "text": "**S2 not linked**",
+   "x": 2385,
+   "y": 5562,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0048",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-18-s2-not-linked.webp",
+   "x": 2385,
+   "y": 5632,
+   "width": 375,
+   "height": 1255
+  },
+  {
+   "id": "t0049",
+   "type": "text",
+   "text": "**Search**",
+   "x": 60,
+   "y": 6977,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0050",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-19-s-search.webp",
+   "x": 60,
+   "y": 7047,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0051",
+   "type": "text",
+   "text": "**S6 dates**",
+   "x": 525,
+   "y": 6977,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0052",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-20-s6-dates.webp",
+   "x": 525,
+   "y": 7047,
+   "width": 375,
+   "height": 876
+  },
+  {
+   "id": "t0053",
+   "type": "text",
+   "text": "**S1 home**",
+   "x": 990,
+   "y": 6977,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0054",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-21-s1-home.webp",
+   "x": 990,
+   "y": 7047,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0055",
+   "type": "text",
+   "text": "**S1 text size sheet**",
+   "x": 1455,
+   "y": 6977,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0056",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-22-s1-text-size-sheet.webp",
+   "x": 1455,
+   "y": 7047,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0057",
+   "type": "text",
+   "text": "**S1 home larger**",
+   "x": 1920,
+   "y": 6977,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0058",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-23-s1-home-larger.webp",
+   "x": 1920,
+   "y": 7047,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0059",
+   "type": "text",
+   "text": "**S7 offline**",
+   "x": 2385,
+   "y": 6977,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0060",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-24-s7-offline.webp",
+   "x": 2385,
+   "y": 7047,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0061",
+   "type": "text",
+   "text": "**S7 back online**",
+   "x": 60,
+   "y": 8013,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0062",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-25-s7-back-online.webp",
+   "x": 60,
+   "y": 8083,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0063",
+   "type": "text",
+   "text": "**S1 second phone**",
+   "x": 525,
+   "y": 8013,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0064",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-26-s1-second-phone.webp",
+   "x": 525,
+   "y": 8083,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0065",
+   "type": "text",
+   "text": "**S7 bad link**",
+   "x": 990,
+   "y": 8013,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0066",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-27-s7-bad-link.webp",
+   "x": 990,
+   "y": 8083,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "t0067",
+   "type": "text",
+   "text": "**S3 person (200% text)**",
+   "x": 1455,
+   "y": 8013,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0068",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-28-s3-person-200.webp",
+   "x": 1455,
+   "y": 8083,
+   "width": 375,
+   "height": 1705
+  },
+  {
+   "id": "t0069",
+   "type": "text",
+   "text": "**S2 family (200% text)**",
+   "x": 1920,
+   "y": 8013,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0070",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-29-s2-family-200.webp",
+   "x": 1920,
+   "y": 8083,
+   "width": 375,
+   "height": 2022
+  },
+  {
+   "id": "t0071",
+   "type": "text",
+   "text": "**S0 start (200% text)**",
+   "x": 2385,
+   "y": 8013,
+   "width": 375,
+   "height": 60
+  },
+  {
+   "id": "f0072",
+   "type": "file",
+   "file": "Family Tree Board/beta/beta-30-s0-start-200.webp",
+   "x": 2385,
+   "y": 8083,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "g0075",
+   "type": "group",
+   "label": "Mood boards: compare all four",
+   "x": 0,
+   "y": 10385,
+   "width": 1720,
+   "height": 3947,
+   "color": "5"
+  },
+  {
+   "id": "f0074",
+   "type": "file",
+   "file": "Family Tree Board/moodboards/index.webp",
+   "x": 60,
+   "y": 10445,
+   "width": 1600,
+   "height": 3827
+  },
+  {
+   "id": "g0080",
+   "type": "group",
+   "label": "Mood boards: one page per route (A Thread, B Veedu, C Circles, D Canopy)",
+   "x": 0,
+   "y": 14552,
+   "width": 6790,
+   "height": 9203,
+   "color": "5"
+  },
+  {
+   "id": "f0076",
+   "type": "file",
+   "file": "Family Tree Board/moodboards/route-a-thread.jpg",
+   "x": 60,
+   "y": 14612,
+   "width": 1600,
+   "height": 8887
+  },
+  {
+   "id": "f0077",
+   "type": "file",
+   "file": "Family Tree Board/moodboards/route-b-veedu.jpg",
+   "x": 1750,
+   "y": 14612,
+   "width": 1600,
+   "height": 9083
+  },
+  {
+   "id": "f0078",
+   "type": "file",
    "file": "Family Tree Board/moodboards/route-c-circles.jpg",
    "x": 3440,
-   "y": 5547,
+   "y": 14612,
    "width": 1600,
    "height": 8987
   },
   {
-   "id": "f0015",
+   "id": "f0079",
    "type": "file",
    "file": "Family Tree Board/moodboards/route-d-canopy.jpg",
    "x": 5130,
-   "y": 5547,
+   "y": 14612,
    "width": 1600,
    "height": 8964
   },
   {
-   "id": "g0041",
+   "id": "g0105",
    "type": "group",
    "label": "Working app: first run on a fresh install (last 7 at 200% text)",
    "x": 0,
-   "y": 14910,
+   "y": 23975,
    "width": 11190,
    "height": 932,
    "color": "4"
   },
   {
-   "id": "f0017",
+   "id": "f0081",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-01-welcome.webp",
    "x": 60,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0018",
+   "id": "f0082",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-02-you-name-missing.webp",
    "x": 525,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0019",
+   "id": "f0083",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-03-you.webp",
    "x": 990,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0020",
+   "id": "f0084",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-04-father.webp",
    "x": 1455,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0021",
+   "id": "f0085",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-05-father-in-memory.webp",
    "x": 1920,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0022",
+   "id": "f0086",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-06-same-family-name.webp",
    "x": 2385,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0023",
+   "id": "f0087",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-07-mother.webp",
    "x": 2850,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0024",
+   "id": "f0088",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-08-words-none-chosen.webp",
    "x": 3315,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0025",
+   "id": "f0089",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-09-words.webp",
    "x": 3780,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0026",
+   "id": "f0090",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-10-family-started.webp",
    "x": 4245,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0027",
+   "id": "f0091",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-11-home-day-one.webp",
    "x": 4710,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0028",
+   "id": "f0092",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-12-home-day-one-foot.webp",
    "x": 5175,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0029",
+   "id": "f0093",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-13-family-words-sheet.webp",
    "x": 5640,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0030",
+   "id": "f0094",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-14-add-joys-parents.webp",
    "x": 6105,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0031",
+   "id": "f0095",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-15-add-joys-father.webp",
    "x": 6570,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0032",
+   "id": "f0096",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-16-home-after-first-add.webp",
    "x": 7035,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0033",
+   "id": "f0097",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-17-home-after-first-add-grandparents.webp",
    "x": 7500,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0034",
+   "id": "f0098",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-18-welcome-200.webp",
    "x": 7965,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0035",
+   "id": "f0099",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-19-you-200.webp",
    "x": 8430,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0036",
+   "id": "f0100",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-20-father-200.webp",
    "x": 8895,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0037",
+   "id": "f0101",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-21-father-in-memory-200.webp",
    "x": 9360,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0038",
+   "id": "f0102",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-22-words-200.webp",
    "x": 9825,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0039",
+   "id": "f0103",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-23-family-started-200.webp",
    "x": 10290,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "f0040",
+   "id": "f0104",
    "type": "file",
    "file": "Family Tree Board/app/onboarding-24-home-day-one-200.webp",
    "x": 10755,
-   "y": 14970,
+   "y": 24035,
    "width": 375,
    "height": 812
   },
   {
-   "id": "g0057",
+   "id": "g0121",
    "type": "group",
    "label": "Working app: example family (/demo)",
    "x": 0,
-   "y": 16062,
+   "y": 25127,
    "width": 7005,
    "height": 932,
    "color": "4"
   },
   {
-   "id": "f0042",
+   "id": "f0106",
    "type": "file",
    "file": "Family Tree Board/app/01-home.webp",
    "x": 60,
-   "y": 16122,
+   "y": 25187,
    "width": 375,
    "height": 812
-  },
-  {
-   "id": "f0043",
-   "type": "file",
-   "file": "Family Tree Board/app/02-home-sides.webp",
-   "x": 525,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0044",
-   "type": "file",
-   "file": "Family Tree Board/app/03-appachan-family.webp",
-   "x": 990,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0045",
-   "type": "file",
-   "file": "Family Tree Board/app/04-achachan-family.webp",
-   "x": 1455,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0046",
-   "type": "file",
-   "file": "Family Tree Board/app/05-annu-chechi-family.webp",
-   "x": 1920,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0047",
-   "type": "file",
-   "file": "Family Tree Board/app/06-kunjoottan-family.webp",
-   "x": 2385,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0048",
-   "type": "file",
-   "file": "Family Tree Board/app/07-how-you-got-here.webp",
-   "x": 2850,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0049",
-   "type": "file",
-   "file": "Family Tree Board/app/08-kunjoottan-details.webp",
-   "x": 3315,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0050",
-   "type": "file",
-   "file": "Family Tree Board/app/09-home-again.webp",
-   "x": 3780,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0051",
-   "type": "file",
-   "file": "Family Tree Board/app/10-valiyamma-family.webp",
-   "x": 4245,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0052",
-   "type": "file",
-   "file": "Family Tree Board/app/11-amma-family.webp",
-   "x": 4710,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0053",
-   "type": "file",
-   "file": "Family Tree Board/app/12-who-is-using.webp",
-   "x": 5175,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0054",
-   "type": "file",
-   "file": "Family Tree Board/app/13-home-mini.webp",
-   "x": 5640,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0055",
-   "type": "file",
-   "file": "Family Tree Board/app/14-home-tony-english.webp",
-   "x": 6105,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "f0056",
-   "type": "file",
-   "file": "Family Tree Board/app/15-uncle-josekutty-family-english.webp",
-   "x": 6570,
-   "y": 16122,
-   "width": 375,
-   "height": 812
-  },
-  {
-   "id": "g0070",
-   "type": "group",
-   "label": "First run: adding your first family (O1 to O10)",
-   "x": 0,
-   "y": 17214,
-   "width": 6426,
-   "height": 1654
-  },
-  {
-   "id": "f0058",
-   "type": "file",
-   "file": "Family Tree Board/screens/O1-welcome.webp",
-   "x": 60,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0059",
-   "type": "file",
-   "file": "Family Tree Board/screens/O2-you.webp",
-   "x": 593,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0060",
-   "type": "file",
-   "file": "Family Tree Board/screens/O3-father.webp",
-   "x": 1126,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0061",
-   "type": "file",
-   "file": "Family Tree Board/screens/O3b-father-in-memory.webp",
-   "x": 1659,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0062",
-   "type": "file",
-   "file": "Family Tree Board/screens/O4-mother.webp",
-   "x": 2192,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0063",
-   "type": "file",
-   "file": "Family Tree Board/screens/O4b-same-family-name.webp",
-   "x": 2725,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0064",
-   "type": "file",
-   "file": "Family Tree Board/screens/O5-family-words.webp",
-   "x": 3258,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0065",
-   "type": "file",
-   "file": "Family Tree Board/screens/O6-family-started.webp",
-   "x": 3791,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0066",
-   "type": "file",
-   "file": "Family Tree Board/screens/O7-home-day-one.webp",
-   "x": 4324,
-   "y": 17274,
-   "width": 443,
-   "height": 1534
-  },
-  {
-   "id": "f0067",
-   "type": "file",
-   "file": "Family Tree Board/screens/O8-add-joys-father.webp",
-   "x": 4857,
-   "y": 17274,
-   "width": 443,
-   "height": 1016
-  },
-  {
-   "id": "f0068",
-   "type": "file",
-   "file": "Family Tree Board/screens/O9-family-words-change.webp",
-   "x": 5390,
-   "y": 17274,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0069",
-   "type": "file",
-   "file": "Family Tree Board/screens/O10-father-200.webp",
-   "x": 5923,
-   "y": 17274,
-   "width": 443,
-   "height": 1402
-  },
-  {
-   "id": "g0090",
-   "type": "group",
-   "label": "Flow A: deep path (Tony \u2192 Appachan \u2192 Achachan \u2192 Annu Chechi \u2192 her son)",
-   "x": 0,
-   "y": 19088,
-   "width": 4294,
-   "height": 1902
-  },
-  {
-   "id": "f0082",
-   "type": "file",
-   "file": "Family Tree Board/screens/A1-home.webp",
-   "x": 60,
-   "y": 19268,
-   "width": 443,
-   "height": 956
-  },
-  {
-   "id": "f0083",
-   "type": "file",
-   "file": "Family Tree Board/screens/A2-home-dads-side.webp",
-   "x": 593,
-   "y": 19268,
-   "width": 443,
-   "height": 972
-  },
-  {
-   "id": "f0084",
-   "type": "file",
-   "file": "Family Tree Board/screens/A3-appachan-family.webp",
-   "x": 1126,
-   "y": 19268,
-   "width": 443,
-   "height": 956
-  },
-  {
-   "id": "f0085",
-   "type": "file",
-   "file": "Family Tree Board/screens/A4-achachan-family.webp",
-   "x": 1659,
-   "y": 19268,
-   "width": 443,
-   "height": 956
-  },
-  {
-   "id": "f0086",
-   "type": "file",
-   "file": "Family Tree Board/screens/A5-annu-chechi-family.webp",
-   "x": 2192,
-   "y": 19268,
-   "width": 443,
-   "height": 972
-  },
-  {
-   "id": "f0087",
-   "type": "file",
-   "file": "Family Tree Board/screens/A6-kunjoottan-family.webp",
-   "x": 2725,
-   "y": 19268,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0088",
-   "type": "file",
-   "file": "Family Tree Board/screens/A7-kunjoottan-details.webp",
-   "x": 3258,
-   "y": 19268,
-   "width": 443,
-   "height": 1662
-  },
-  {
-   "id": "f0089",
-   "type": "file",
-   "file": "Family Tree Board/screens/A8-how-you-got-here.webp",
-   "x": 3791,
-   "y": 19268,
-   "width": 443,
-   "height": 972
-  },
-  {
-   "id": "t0091",
-   "type": "text",
-   "text": "**2 taps:** A2 \u2192 A4 \u2192 A5. **Tony's route:** A1 \u2192 A3 \u2192 A4 \u2192 A5. Arrows show screen order, not every possible tap.",
-   "x": 60,
-   "y": 19128,
-   "width": 1800,
-   "height": 110
-  },
-  {
-   "id": "g0102",
-   "type": "group",
-   "label": "Other viewers (married in, shared phone)",
-   "x": 0,
-   "y": 21210,
-   "width": 1629,
-   "height": 1508
-  },
-  {
-   "id": "f0099",
-   "type": "file",
-   "file": "Family Tree Board/screens/A10-home-bibin.webp",
-   "x": 60,
-   "y": 21270,
-   "width": 443,
-   "height": 1388
-  },
-  {
-   "id": "f0100",
-   "type": "file",
-   "file": "Family Tree Board/screens/A11-josekutty-family-bibin.webp",
-   "x": 593,
-   "y": 21270,
-   "width": 443,
-   "height": 1016
-  },
-  {
-   "id": "f0101",
-   "type": "file",
-   "file": "Family Tree Board/screens/F1-who-is-using.webp",
-   "x": 1126,
-   "y": 21270,
-   "width": 443,
-   "height": 1060
-  },
-  {
-   "id": "g0109",
-   "type": "group",
-   "label": "Flow B: search",
-   "x": 0,
-   "y": 22938,
-   "width": 3228,
-   "height": 1114
-  },
-  {
-   "id": "f0103",
-   "type": "file",
-   "file": "Family Tree Board/screens/B1-search-empty.webp",
-   "x": 60,
-   "y": 22998,
-   "width": 443,
-   "height": 972
-  },
-  {
-   "id": "f0104",
-   "type": "file",
-   "file": "Family Tree Board/screens/B2-search-annu.webp",
-   "x": 593,
-   "y": 22998,
-   "width": 443,
-   "height": 972
-  },
-  {
-   "id": "f0105",
-   "type": "file",
-   "file": "Family Tree Board/screens/B3-search-phrase.webp",
-   "x": 1126,
-   "y": 22998,
-   "width": 443,
-   "height": 972
-  },
-  {
-   "id": "f0106",
-   "type": "file",
-   "file": "Family Tree Board/screens/B4-search-no-results.webp",
-   "x": 1659,
-   "y": 22998,
-   "width": 443,
-   "height": 972
   },
   {
    "id": "f0107",
    "type": "file",
-   "file": "Family Tree Board/screens/B5-search-chinnu.webp",
-   "x": 2192,
-   "y": 22998,
-   "width": 443,
-   "height": 994
+   "file": "Family Tree Board/app/02-home-sides.webp",
+   "x": 525,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
    "id": "f0108",
    "type": "file",
-   "file": "Family Tree Board/screens/B6-search-full-name.webp",
-   "x": 2725,
-   "y": 22998,
-   "width": 443,
-   "height": 994
+   "file": "Family Tree Board/app/03-appachan-family.webp",
+   "x": 990,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
-   "id": "g0120",
-   "type": "group",
-   "label": "Flow C: married in",
-   "x": 0,
-   "y": 24272,
-   "width": 2695,
-   "height": 1690
+   "id": "f0109",
+   "type": "file",
+   "file": "Family Tree Board/app/04-achachan-family.webp",
+   "x": 1455,
+   "y": 25187,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "f0110",
+   "type": "file",
+   "file": "Family Tree Board/app/05-annu-chechi-family.webp",
+   "x": 1920,
+   "y": 25187,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "f0111",
+   "type": "file",
+   "file": "Family Tree Board/app/06-kunjoottan-family.webp",
+   "x": 2385,
+   "y": 25187,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "f0112",
+   "type": "file",
+   "file": "Family Tree Board/app/07-how-you-got-here.webp",
+   "x": 2850,
+   "y": 25187,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "f0113",
+   "type": "file",
+   "file": "Family Tree Board/app/08-kunjoottan-details.webp",
+   "x": 3315,
+   "y": 25187,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "f0114",
+   "type": "file",
+   "file": "Family Tree Board/app/09-home-again.webp",
+   "x": 3780,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
    "id": "f0115",
    "type": "file",
-   "file": "Family Tree Board/screens/C1-valiyamma-family.webp",
-   "x": 60,
-   "y": 24332,
-   "width": 443,
-   "height": 1244
+   "file": "Family Tree Board/app/10-valiyamma-family.webp",
+   "x": 4245,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
    "id": "f0116",
    "type": "file",
-   "file": "Family Tree Board/screens/C2-valiyamma-birth-family.webp",
-   "x": 593,
-   "y": 24332,
-   "width": 443,
-   "height": 994
+   "file": "Family Tree Board/app/11-amma-family.webp",
+   "x": 4710,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
    "id": "f0117",
    "type": "file",
-   "file": "Family Tree Board/screens/C3-shaju-family.webp",
-   "x": 1126,
-   "y": 24332,
-   "width": 443,
-   "height": 1094
+   "file": "Family Tree Board/app/12-who-is-using.webp",
+   "x": 5175,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
    "id": "f0118",
    "type": "file",
-   "file": "Family Tree Board/screens/C4-amma-family.webp",
-   "x": 1659,
-   "y": 24332,
-   "width": 443,
-   "height": 1570
+   "file": "Family Tree Board/app/13-home-mini.webp",
+   "x": 5640,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
    "id": "f0119",
    "type": "file",
-   "file": "Family Tree Board/screens/C5-bibin-chettan-family.webp",
-   "x": 2192,
-   "y": 24332,
-   "width": 443,
-   "height": 1278
+   "file": "Family Tree Board/app/14-home-tony-english.webp",
+   "x": 6105,
+   "y": 25187,
+   "width": 375,
+   "height": 812
   },
   {
-   "id": "g0136",
+   "id": "f0120",
+   "type": "file",
+   "file": "Family Tree Board/app/15-uncle-josekutty-family-english.webp",
+   "x": 6570,
+   "y": 25187,
+   "width": 375,
+   "height": 812
+  },
+  {
+   "id": "g0134",
    "type": "group",
-   "label": "Flow D: add and edit",
+   "label": "First run: adding your first family (O1 to O10) (explored, replaced by the shared-tree beta)",
    "x": 0,
-   "y": 26182,
-   "width": 5893,
-   "height": 1804
+   "y": 26279,
+   "width": 6426,
+   "height": 1654
+  },
+  {
+   "id": "f0122",
+   "type": "file",
+   "file": "Family Tree Board/screens/O1-welcome.webp",
+   "x": 60,
+   "y": 26339,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0123",
+   "type": "file",
+   "file": "Family Tree Board/screens/O2-you.webp",
+   "x": 593,
+   "y": 26339,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0124",
+   "type": "file",
+   "file": "Family Tree Board/screens/O3-father.webp",
+   "x": 1126,
+   "y": 26339,
+   "width": 443,
+   "height": 994
   },
   {
    "id": "f0125",
    "type": "file",
-   "file": "Family Tree Board/screens/D1-add-relationship-sheet.webp",
-   "x": 60,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O3b-father-in-memory.webp",
+   "x": 1659,
+   "y": 26339,
    "width": 443,
    "height": 994
   },
   {
    "id": "f0126",
    "type": "file",
-   "file": "Family Tree Board/screens/D2-add-form-filled.webp",
-   "x": 593,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O4-mother.webp",
+   "x": 2192,
+   "y": 26339,
    "width": 443,
-   "height": 972
+   "height": 994
   },
   {
    "id": "f0127",
    "type": "file",
-   "file": "Family Tree Board/screens/D3-duplicate-check.webp",
-   "x": 1126,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O4b-same-family-name.webp",
+   "x": 2725,
+   "y": 26339,
    "width": 443,
-   "height": 1038
+   "height": 994
   },
   {
    "id": "f0128",
    "type": "file",
-   "file": "Family Tree Board/screens/D4-name-missing.webp",
-   "x": 1659,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O5-family-words.webp",
+   "x": 3258,
+   "y": 26339,
    "width": 443,
-   "height": 972
+   "height": 994
   },
   {
    "id": "f0129",
    "type": "file",
-   "file": "Family Tree Board/screens/D5-saved-new-card.webp",
-   "x": 2192,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O6-family-started.webp",
+   "x": 3791,
+   "y": 26339,
    "width": 443,
    "height": 994
   },
   {
    "id": "f0130",
    "type": "file",
-   "file": "Family Tree Board/screens/D6-chikku-details.webp",
-   "x": 2725,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O7-home-day-one.webp",
+   "x": 4324,
+   "y": 26339,
    "width": 443,
-   "height": 1684
+   "height": 1534
   },
   {
    "id": "f0131",
    "type": "file",
-   "file": "Family Tree Board/screens/D7-edit-age-or-birth-sheet.webp",
-   "x": 3258,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O8-add-joys-father.webp",
+   "x": 4857,
+   "y": 26339,
    "width": 443,
-   "height": 994
+   "height": 1016
   },
   {
    "id": "f0132",
    "type": "file",
-   "file": "Family Tree Board/screens/D8-photo-sheet.webp",
-   "x": 3791,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O9-family-words-change.webp",
+   "x": 5390,
+   "y": 26339,
    "width": 443,
-   "height": 1016
+   "height": 994
   },
   {
    "id": "f0133",
    "type": "file",
-   "file": "Family Tree Board/screens/D9-remove-confirmation.webp",
-   "x": 4324,
-   "y": 26242,
+   "file": "Family Tree Board/screens/O10-father-200.webp",
+   "x": 5923,
+   "y": 26339,
    "width": 443,
-   "height": 1016
+   "height": 1402
   },
   {
-   "id": "f0134",
-   "type": "file",
-   "file": "Family Tree Board/screens/D10-date-saved.webp",
-   "x": 4857,
-   "y": 26242,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "f0135",
-   "type": "file",
-   "file": "Family Tree Board/screens/D11-photo-saved.webp",
-   "x": 5390,
-   "y": 26242,
-   "width": 443,
-   "height": 994
-  },
-  {
-   "id": "g0151",
+   "id": "g0154",
    "type": "group",
-   "label": "Flow E: states (placeholder, in memory, dates)",
+   "label": "Flow A: deep path (Tony \u2192 Appachan \u2192 Achachan \u2192 Annu Chechi \u2192 her son)",
    "x": 0,
-   "y": 28206,
-   "width": 2162,
-   "height": 1770
+   "y": 28153,
+   "width": 4294,
+   "height": 1902
+  },
+  {
+   "id": "f0146",
+   "type": "file",
+   "file": "Family Tree Board/screens/A1-home.webp",
+   "x": 60,
+   "y": 28333,
+   "width": 443,
+   "height": 956
   },
   {
    "id": "f0147",
    "type": "file",
-   "file": "Family Tree Board/screens/E1-ammachi-placeholder.webp",
-   "x": 60,
-   "y": 28266,
+   "file": "Family Tree Board/screens/A2-home-dads-side.webp",
+   "x": 593,
+   "y": 28333,
    "width": 443,
-   "height": 1422
+   "height": 972
   },
   {
    "id": "f0148",
    "type": "file",
-   "file": "Family Tree Board/screens/E2-appa-in-memory.webp",
-   "x": 593,
-   "y": 28266,
+   "file": "Family Tree Board/screens/A3-appachan-family.webp",
+   "x": 1126,
+   "y": 28333,
    "width": 443,
-   "height": 1650
+   "height": 956
   },
   {
    "id": "f0149",
    "type": "file",
-   "file": "Family Tree Board/screens/E3-dates.webp",
-   "x": 1126,
-   "y": 28266,
+   "file": "Family Tree Board/screens/A4-achachan-family.webp",
+   "x": 1659,
+   "y": 28333,
    "width": 443,
-   "height": 1060
+   "height": 956
   },
   {
    "id": "f0150",
    "type": "file",
-   "file": "Family Tree Board/screens/E4-name-added.webp",
-   "x": 1659,
-   "y": 28266,
+   "file": "Family Tree Board/screens/A5-annu-chechi-family.webp",
+   "x": 2192,
+   "y": 28333,
    "width": 443,
-   "height": 1512
+   "height": 972
   },
   {
-   "id": "g0157",
-   "type": "group",
-   "label": "Large text (200%)",
-   "x": 0,
-   "y": 30196,
-   "width": 2695,
-   "height": 3380
+   "id": "f0151",
+   "type": "file",
+   "file": "Family Tree Board/screens/A6-kunjoottan-family.webp",
+   "x": 2725,
+   "y": 28333,
+   "width": 443,
+   "height": 994
   },
   {
    "id": "f0152",
    "type": "file",
-   "file": "Family Tree Board/screens/A9-home-200.webp",
-   "x": 60,
-   "y": 30256,
+   "file": "Family Tree Board/screens/A7-kunjoottan-details.webp",
+   "x": 3258,
+   "y": 28333,
    "width": 443,
-   "height": 2466
+   "height": 1662
   },
   {
    "id": "f0153",
    "type": "file",
-   "file": "Family Tree Board/screens/G1-annu-chechi-family-200.webp",
-   "x": 593,
-   "y": 30256,
+   "file": "Family Tree Board/screens/A8-how-you-got-here.webp",
+   "x": 3791,
+   "y": 28333,
    "width": 443,
-   "height": 3260
+   "height": 972
   },
   {
-   "id": "f0154",
-   "type": "file",
-   "file": "Family Tree Board/screens/G2-dates-200.webp",
-   "x": 1126,
-   "y": 30256,
-   "width": 443,
-   "height": 1680
-  },
-  {
-   "id": "f0155",
-   "type": "file",
-   "file": "Family Tree Board/screens/G3-who-is-using-200.webp",
-   "x": 1659,
-   "y": 30256,
-   "width": 443,
-   "height": 1322
-  },
-  {
-   "id": "f0156",
-   "type": "file",
-   "file": "Family Tree Board/screens/G4-add-form-200.webp",
-   "x": 2192,
-   "y": 30256,
-   "width": 443,
-   "height": 1842
-  },
-  {
-   "id": "g0165",
-   "type": "group",
-   "label": "Component kit (black and white), read columns left to right",
-   "x": 0,
-   "y": 33796,
-   "width": 3761,
-   "height": 2335
-  },
-  {
-   "id": "f0158",
-   "type": "file",
-   "file": "Family Tree Board/screens/00-kit-1.webp",
+   "id": "t0155",
+   "type": "text",
+   "text": "**2 taps:** A2 \u2192 A4 \u2192 A5. **Tony's route:** A1 \u2192 A3 \u2192 A4 \u2192 A5. Arrows show screen order, not every possible tap.",
    "x": 60,
-   "y": 33856,
-   "width": 443,
-   "height": 2215
+   "y": 28193,
+   "width": 1800,
+   "height": 110
   },
   {
-   "id": "f0159",
-   "type": "file",
-   "file": "Family Tree Board/screens/00-kit-2.webp",
-   "x": 593,
-   "y": 33856,
-   "width": 443,
-   "height": 2215
-  },
-  {
-   "id": "f0160",
-   "type": "file",
-   "file": "Family Tree Board/screens/00-kit-3.webp",
-   "x": 1126,
-   "y": 33856,
-   "width": 443,
-   "height": 2215
-  },
-  {
-   "id": "f0161",
-   "type": "file",
-   "file": "Family Tree Board/screens/00-kit-4.webp",
-   "x": 1659,
-   "y": 33856,
-   "width": 443,
-   "height": 2215
-  },
-  {
-   "id": "f0162",
-   "type": "file",
-   "file": "Family Tree Board/screens/00-kit-5.webp",
-   "x": 2192,
-   "y": 33856,
-   "width": 443,
-   "height": 2215
+   "id": "g0166",
+   "type": "group",
+   "label": "Other viewers (married in, shared phone)",
+   "x": 0,
+   "y": 30275,
+   "width": 1629,
+   "height": 1508
   },
   {
    "id": "f0163",
    "type": "file",
-   "file": "Family Tree Board/screens/00-kit-6.webp",
-   "x": 2725,
-   "y": 33856,
+   "file": "Family Tree Board/screens/A10-home-bibin.webp",
+   "x": 60,
+   "y": 30335,
    "width": 443,
-   "height": 2215
+   "height": 1388
   },
   {
    "id": "f0164",
    "type": "file",
+   "file": "Family Tree Board/screens/A11-josekutty-family-bibin.webp",
+   "x": 593,
+   "y": 30335,
+   "width": 443,
+   "height": 1016
+  },
+  {
+   "id": "f0165",
+   "type": "file",
+   "file": "Family Tree Board/screens/F1-who-is-using.webp",
+   "x": 1126,
+   "y": 30335,
+   "width": 443,
+   "height": 1060
+  },
+  {
+   "id": "g0173",
+   "type": "group",
+   "label": "Flow B: search",
+   "x": 0,
+   "y": 32003,
+   "width": 3228,
+   "height": 1114
+  },
+  {
+   "id": "f0167",
+   "type": "file",
+   "file": "Family Tree Board/screens/B1-search-empty.webp",
+   "x": 60,
+   "y": 32063,
+   "width": 443,
+   "height": 972
+  },
+  {
+   "id": "f0168",
+   "type": "file",
+   "file": "Family Tree Board/screens/B2-search-annu.webp",
+   "x": 593,
+   "y": 32063,
+   "width": 443,
+   "height": 972
+  },
+  {
+   "id": "f0169",
+   "type": "file",
+   "file": "Family Tree Board/screens/B3-search-phrase.webp",
+   "x": 1126,
+   "y": 32063,
+   "width": 443,
+   "height": 972
+  },
+  {
+   "id": "f0170",
+   "type": "file",
+   "file": "Family Tree Board/screens/B4-search-no-results.webp",
+   "x": 1659,
+   "y": 32063,
+   "width": 443,
+   "height": 972
+  },
+  {
+   "id": "f0171",
+   "type": "file",
+   "file": "Family Tree Board/screens/B5-search-chinnu.webp",
+   "x": 2192,
+   "y": 32063,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0172",
+   "type": "file",
+   "file": "Family Tree Board/screens/B6-search-full-name.webp",
+   "x": 2725,
+   "y": 32063,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "g0184",
+   "type": "group",
+   "label": "Flow C: married in",
+   "x": 0,
+   "y": 33337,
+   "width": 2695,
+   "height": 1690
+  },
+  {
+   "id": "f0179",
+   "type": "file",
+   "file": "Family Tree Board/screens/C1-valiyamma-family.webp",
+   "x": 60,
+   "y": 33397,
+   "width": 443,
+   "height": 1244
+  },
+  {
+   "id": "f0180",
+   "type": "file",
+   "file": "Family Tree Board/screens/C2-valiyamma-birth-family.webp",
+   "x": 593,
+   "y": 33397,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0181",
+   "type": "file",
+   "file": "Family Tree Board/screens/C3-shaju-family.webp",
+   "x": 1126,
+   "y": 33397,
+   "width": 443,
+   "height": 1094
+  },
+  {
+   "id": "f0182",
+   "type": "file",
+   "file": "Family Tree Board/screens/C4-amma-family.webp",
+   "x": 1659,
+   "y": 33397,
+   "width": 443,
+   "height": 1570
+  },
+  {
+   "id": "f0183",
+   "type": "file",
+   "file": "Family Tree Board/screens/C5-bibin-chettan-family.webp",
+   "x": 2192,
+   "y": 33397,
+   "width": 443,
+   "height": 1278
+  },
+  {
+   "id": "g0200",
+   "type": "group",
+   "label": "Flow D: add and edit",
+   "x": 0,
+   "y": 35247,
+   "width": 5893,
+   "height": 1804
+  },
+  {
+   "id": "f0189",
+   "type": "file",
+   "file": "Family Tree Board/screens/D1-add-relationship-sheet.webp",
+   "x": 60,
+   "y": 35307,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0190",
+   "type": "file",
+   "file": "Family Tree Board/screens/D2-add-form-filled.webp",
+   "x": 593,
+   "y": 35307,
+   "width": 443,
+   "height": 972
+  },
+  {
+   "id": "f0191",
+   "type": "file",
+   "file": "Family Tree Board/screens/D3-duplicate-check.webp",
+   "x": 1126,
+   "y": 35307,
+   "width": 443,
+   "height": 1038
+  },
+  {
+   "id": "f0192",
+   "type": "file",
+   "file": "Family Tree Board/screens/D4-name-missing.webp",
+   "x": 1659,
+   "y": 35307,
+   "width": 443,
+   "height": 972
+  },
+  {
+   "id": "f0193",
+   "type": "file",
+   "file": "Family Tree Board/screens/D5-saved-new-card.webp",
+   "x": 2192,
+   "y": 35307,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0194",
+   "type": "file",
+   "file": "Family Tree Board/screens/D6-chikku-details.webp",
+   "x": 2725,
+   "y": 35307,
+   "width": 443,
+   "height": 1684
+  },
+  {
+   "id": "f0195",
+   "type": "file",
+   "file": "Family Tree Board/screens/D7-edit-age-or-birth-sheet.webp",
+   "x": 3258,
+   "y": 35307,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0196",
+   "type": "file",
+   "file": "Family Tree Board/screens/D8-photo-sheet.webp",
+   "x": 3791,
+   "y": 35307,
+   "width": 443,
+   "height": 1016
+  },
+  {
+   "id": "f0197",
+   "type": "file",
+   "file": "Family Tree Board/screens/D9-remove-confirmation.webp",
+   "x": 4324,
+   "y": 35307,
+   "width": 443,
+   "height": 1016
+  },
+  {
+   "id": "f0198",
+   "type": "file",
+   "file": "Family Tree Board/screens/D10-date-saved.webp",
+   "x": 4857,
+   "y": 35307,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "f0199",
+   "type": "file",
+   "file": "Family Tree Board/screens/D11-photo-saved.webp",
+   "x": 5390,
+   "y": 35307,
+   "width": 443,
+   "height": 994
+  },
+  {
+   "id": "g0215",
+   "type": "group",
+   "label": "Flow E: states (placeholder, in memory, dates)",
+   "x": 0,
+   "y": 37271,
+   "width": 2162,
+   "height": 1770
+  },
+  {
+   "id": "f0211",
+   "type": "file",
+   "file": "Family Tree Board/screens/E1-ammachi-placeholder.webp",
+   "x": 60,
+   "y": 37331,
+   "width": 443,
+   "height": 1422
+  },
+  {
+   "id": "f0212",
+   "type": "file",
+   "file": "Family Tree Board/screens/E2-appa-in-memory.webp",
+   "x": 593,
+   "y": 37331,
+   "width": 443,
+   "height": 1650
+  },
+  {
+   "id": "f0213",
+   "type": "file",
+   "file": "Family Tree Board/screens/E3-dates.webp",
+   "x": 1126,
+   "y": 37331,
+   "width": 443,
+   "height": 1060
+  },
+  {
+   "id": "f0214",
+   "type": "file",
+   "file": "Family Tree Board/screens/E4-name-added.webp",
+   "x": 1659,
+   "y": 37331,
+   "width": 443,
+   "height": 1512
+  },
+  {
+   "id": "g0221",
+   "type": "group",
+   "label": "Large text (200%)",
+   "x": 0,
+   "y": 39261,
+   "width": 2695,
+   "height": 3380
+  },
+  {
+   "id": "f0216",
+   "type": "file",
+   "file": "Family Tree Board/screens/A9-home-200.webp",
+   "x": 60,
+   "y": 39321,
+   "width": 443,
+   "height": 2466
+  },
+  {
+   "id": "f0217",
+   "type": "file",
+   "file": "Family Tree Board/screens/G1-annu-chechi-family-200.webp",
+   "x": 593,
+   "y": 39321,
+   "width": 443,
+   "height": 3260
+  },
+  {
+   "id": "f0218",
+   "type": "file",
+   "file": "Family Tree Board/screens/G2-dates-200.webp",
+   "x": 1126,
+   "y": 39321,
+   "width": 443,
+   "height": 1680
+  },
+  {
+   "id": "f0219",
+   "type": "file",
+   "file": "Family Tree Board/screens/G3-who-is-using-200.webp",
+   "x": 1659,
+   "y": 39321,
+   "width": 443,
+   "height": 1322
+  },
+  {
+   "id": "f0220",
+   "type": "file",
+   "file": "Family Tree Board/screens/G4-add-form-200.webp",
+   "x": 2192,
+   "y": 39321,
+   "width": 443,
+   "height": 1842
+  },
+  {
+   "id": "g0229",
+   "type": "group",
+   "label": "Component kit (black and white), read columns left to right",
+   "x": 0,
+   "y": 42861,
+   "width": 3761,
+   "height": 2335
+  },
+  {
+   "id": "f0222",
+   "type": "file",
+   "file": "Family Tree Board/screens/00-kit-1.webp",
+   "x": 60,
+   "y": 42921,
+   "width": 443,
+   "height": 2215
+  },
+  {
+   "id": "f0223",
+   "type": "file",
+   "file": "Family Tree Board/screens/00-kit-2.webp",
+   "x": 593,
+   "y": 42921,
+   "width": 443,
+   "height": 2215
+  },
+  {
+   "id": "f0224",
+   "type": "file",
+   "file": "Family Tree Board/screens/00-kit-3.webp",
+   "x": 1126,
+   "y": 42921,
+   "width": 443,
+   "height": 2215
+  },
+  {
+   "id": "f0225",
+   "type": "file",
+   "file": "Family Tree Board/screens/00-kit-4.webp",
+   "x": 1659,
+   "y": 42921,
+   "width": 443,
+   "height": 2215
+  },
+  {
+   "id": "f0226",
+   "type": "file",
+   "file": "Family Tree Board/screens/00-kit-5.webp",
+   "x": 2192,
+   "y": 42921,
+   "width": 443,
+   "height": 2215
+  },
+  {
+   "id": "f0227",
+   "type": "file",
+   "file": "Family Tree Board/screens/00-kit-6.webp",
+   "x": 2725,
+   "y": 42921,
+   "width": 443,
+   "height": 2215
+  },
+  {
+   "id": "f0228",
+   "type": "file",
    "file": "Family Tree Board/screens/00-kit-7.webp",
    "x": 3258,
-   "y": 33856,
+   "y": 42921,
    "width": 443,
    "height": 1910
   }
  ],
  "edges": [
   {
-   "id": "e0071",
-   "fromNode": "f0058",
+   "id": "e0135",
+   "fromNode": "f0122",
    "fromSide": "right",
-   "toNode": "f0059",
+   "toNode": "f0123",
    "toSide": "left",
    "toEnd": "arrow"
   },
   {
-   "id": "e0072",
-   "fromNode": "f0059",
+   "id": "e0136",
+   "fromNode": "f0123",
    "fromSide": "right",
-   "toNode": "f0060",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0073",
-   "fromNode": "f0060",
-   "fromSide": "right",
-   "toNode": "f0061",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0074",
-   "fromNode": "f0061",
-   "fromSide": "right",
-   "toNode": "f0062",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0075",
-   "fromNode": "f0062",
-   "fromSide": "right",
-   "toNode": "f0063",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0076",
-   "fromNode": "f0063",
-   "fromSide": "right",
-   "toNode": "f0064",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0077",
-   "fromNode": "f0064",
-   "fromSide": "right",
-   "toNode": "f0065",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0078",
-   "fromNode": "f0065",
-   "fromSide": "right",
-   "toNode": "f0066",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0079",
-   "fromNode": "f0066",
-   "fromSide": "right",
-   "toNode": "f0067",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0080",
-   "fromNode": "f0067",
-   "fromSide": "right",
-   "toNode": "f0068",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0081",
-   "fromNode": "f0068",
-   "fromSide": "right",
-   "toNode": "f0069",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0092",
-   "fromNode": "f0082",
-   "fromSide": "right",
-   "toNode": "f0083",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0093",
-   "fromNode": "f0083",
-   "fromSide": "right",
-   "toNode": "f0084",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0094",
-   "fromNode": "f0084",
-   "fromSide": "right",
-   "toNode": "f0085",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0095",
-   "fromNode": "f0085",
-   "fromSide": "right",
-   "toNode": "f0086",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0096",
-   "fromNode": "f0086",
-   "fromSide": "right",
-   "toNode": "f0087",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0097",
-   "fromNode": "f0087",
-   "fromSide": "right",
-   "toNode": "f0088",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0098",
-   "fromNode": "f0088",
-   "fromSide": "right",
-   "toNode": "f0089",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0110",
-   "fromNode": "f0103",
-   "fromSide": "right",
-   "toNode": "f0104",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0111",
-   "fromNode": "f0104",
-   "fromSide": "right",
-   "toNode": "f0105",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0112",
-   "fromNode": "f0105",
-   "fromSide": "right",
-   "toNode": "f0106",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0113",
-   "fromNode": "f0106",
-   "fromSide": "right",
-   "toNode": "f0107",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0114",
-   "fromNode": "f0107",
-   "fromSide": "right",
-   "toNode": "f0108",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0121",
-   "fromNode": "f0115",
-   "fromSide": "right",
-   "toNode": "f0116",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0122",
-   "fromNode": "f0116",
-   "fromSide": "right",
-   "toNode": "f0117",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0123",
-   "fromNode": "f0117",
-   "fromSide": "right",
-   "toNode": "f0118",
-   "toSide": "left",
-   "toEnd": "arrow"
-  },
-  {
-   "id": "e0124",
-   "fromNode": "f0118",
-   "fromSide": "right",
-   "toNode": "f0119",
+   "toNode": "f0124",
    "toSide": "left",
    "toEnd": "arrow"
   },
   {
    "id": "e0137",
+   "fromNode": "f0124",
+   "fromSide": "right",
+   "toNode": "f0125",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0138",
    "fromNode": "f0125",
    "fromSide": "right",
    "toNode": "f0126",
@@ -1384,7 +1769,7 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0138",
+   "id": "e0139",
    "fromNode": "f0126",
    "fromSide": "right",
    "toNode": "f0127",
@@ -1392,7 +1777,7 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0139",
+   "id": "e0140",
    "fromNode": "f0127",
    "fromSide": "right",
    "toNode": "f0128",
@@ -1400,7 +1785,7 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0140",
+   "id": "e0141",
    "fromNode": "f0128",
    "fromSide": "right",
    "toNode": "f0129",
@@ -1408,7 +1793,7 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0141",
+   "id": "e0142",
    "fromNode": "f0129",
    "fromSide": "right",
    "toNode": "f0130",
@@ -1416,7 +1801,7 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0142",
+   "id": "e0143",
    "fromNode": "f0130",
    "fromSide": "right",
    "toNode": "f0131",
@@ -1424,7 +1809,7 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0143",
+   "id": "e0144",
    "fromNode": "f0131",
    "fromSide": "right",
    "toNode": "f0132",
@@ -1432,7 +1817,7 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0144",
+   "id": "e0145",
    "fromNode": "f0132",
    "fromSide": "right",
    "toNode": "f0133",
@@ -1440,18 +1825,210 @@
    "toEnd": "arrow"
   },
   {
-   "id": "e0145",
-   "fromNode": "f0133",
+   "id": "e0156",
+   "fromNode": "f0146",
    "fromSide": "right",
-   "toNode": "f0134",
+   "toNode": "f0147",
    "toSide": "left",
    "toEnd": "arrow"
   },
   {
-   "id": "e0146",
-   "fromNode": "f0134",
+   "id": "e0157",
+   "fromNode": "f0147",
    "fromSide": "right",
-   "toNode": "f0135",
+   "toNode": "f0148",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0158",
+   "fromNode": "f0148",
+   "fromSide": "right",
+   "toNode": "f0149",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0159",
+   "fromNode": "f0149",
+   "fromSide": "right",
+   "toNode": "f0150",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0160",
+   "fromNode": "f0150",
+   "fromSide": "right",
+   "toNode": "f0151",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0161",
+   "fromNode": "f0151",
+   "fromSide": "right",
+   "toNode": "f0152",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0162",
+   "fromNode": "f0152",
+   "fromSide": "right",
+   "toNode": "f0153",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0174",
+   "fromNode": "f0167",
+   "fromSide": "right",
+   "toNode": "f0168",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0175",
+   "fromNode": "f0168",
+   "fromSide": "right",
+   "toNode": "f0169",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0176",
+   "fromNode": "f0169",
+   "fromSide": "right",
+   "toNode": "f0170",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0177",
+   "fromNode": "f0170",
+   "fromSide": "right",
+   "toNode": "f0171",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0178",
+   "fromNode": "f0171",
+   "fromSide": "right",
+   "toNode": "f0172",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0185",
+   "fromNode": "f0179",
+   "fromSide": "right",
+   "toNode": "f0180",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0186",
+   "fromNode": "f0180",
+   "fromSide": "right",
+   "toNode": "f0181",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0187",
+   "fromNode": "f0181",
+   "fromSide": "right",
+   "toNode": "f0182",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0188",
+   "fromNode": "f0182",
+   "fromSide": "right",
+   "toNode": "f0183",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0201",
+   "fromNode": "f0189",
+   "fromSide": "right",
+   "toNode": "f0190",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0202",
+   "fromNode": "f0190",
+   "fromSide": "right",
+   "toNode": "f0191",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0203",
+   "fromNode": "f0191",
+   "fromSide": "right",
+   "toNode": "f0192",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0204",
+   "fromNode": "f0192",
+   "fromSide": "right",
+   "toNode": "f0193",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0205",
+   "fromNode": "f0193",
+   "fromSide": "right",
+   "toNode": "f0194",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0206",
+   "fromNode": "f0194",
+   "fromSide": "right",
+   "toNode": "f0195",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0207",
+   "fromNode": "f0195",
+   "fromSide": "right",
+   "toNode": "f0196",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0208",
+   "fromNode": "f0196",
+   "fromSide": "right",
+   "toNode": "f0197",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0209",
+   "fromNode": "f0197",
+   "fromSide": "right",
+   "toNode": "f0198",
+   "toSide": "left",
+   "toEnd": "arrow"
+  },
+  {
+   "id": "e0210",
+   "fromNode": "f0198",
+   "fromSide": "right",
+   "toNode": "f0199",
    "toSide": "left",
    "toEnd": "arrow"
   }

@@ -147,6 +147,61 @@ def image_row(label, srcs, y, sub, width_each, max_w=None, color=None):
     return y + g["height"] + ROW_GAP
 
 
+def beta_label(path):
+    """beta-10-s3-person-joy.png -> "S3 person (Joy)"."""
+    words = os.path.splitext(os.path.basename(path))[0].split("-")[2:]
+    screen = ""
+    if re.fullmatch(r"s\d[a-z]?", words[0]):
+        screen = "S" + words.pop(0)[1:] + " "
+    elif words[0] == "s":
+        words.pop(0)
+    suffix = ""
+    if words[-1] == "200":
+        words.pop()
+        suffix = " (200% text)"
+    elif words[-1] == "joy":
+        words.pop()
+        suffix = " (Joy)"
+    name = " ".join(words)
+    if not screen:
+        name = name.capitalize()
+    return screen + name + suffix
+
+
+def beta_section(y):
+    """The Veedu beta: design overview, then the screenshots in a grid. Returns the bottom y."""
+    overview = os.path.join(ROOT, "design/veedu/png/overview.png")
+    shots = sorted(glob.glob(os.path.join(APP, "beta-*.png")))
+    if not os.path.exists(overview) and not shots:
+        return y
+    cols, width, label_h = 6, 375, 60
+    start = len(nodes)
+    top = y + GROUP_PAD
+    right = 0
+    if os.path.exists(overview):
+        path, w, h = copy_image(overview, "beta", max_w=3200)
+        over_w = cols * width + (cols - 1) * GAP  # as wide as the grid below
+        over_h = round(h * over_w / w)
+        file_node(path, GROUP_PAD, top, over_w, over_h)
+        top += over_h + GAP
+        right = GROUP_PAD + over_w
+    for r in range(0, len(shots), cols):
+        tallest = 0
+        for c, src in enumerate(shots[r:r + cols]):
+            path, w, h = copy_image(src, "beta", max_w=width * 2)
+            x = GROUP_PAD + c * (width + GAP)
+            dh = round(h * width / w)
+            text(f"**{beta_label(src)}**", x, top, width, label_h)
+            file_node(path, x, top + label_h + 10, width, dh)
+            tallest = max(tallest, dh)
+            right = max(right, x + width)
+        top += label_h + 10 + tallest + GAP
+    g = {"id": nid("g"), "type": "group", "label": "Beta: Veedu shared tree", "x": 0, "y": y,
+         "width": right + GROUP_PAD, "height": top - GAP + GROUP_PAD - y, "color": "5"}
+    nodes.insert(start, g)
+    return y + g["height"] + ROW_GAP
+
+
 def main():
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
@@ -157,7 +212,7 @@ def main():
     text(f"# Kokkad family tree app: project board\n\nUpdated {date.today().isoformat()}. "
          "Scroll or drag to pan, pinch or Ctrl+scroll to zoom, drag any card to move it. "
          "Double-click an image to open it full size.\n\n"
-         "Rows, top to bottom: docs, mood boards (brand routes), the working app, then the Round 2 "
+         "Rows, top to bottom: docs, the Veedu shared-tree beta, mood boards (brand routes), the working app, then the Round 2 "
          "black-and-white wireframes by flow, large text, and the component kit.",
          0, y, 1400, 300, color="6")
     docs = [
@@ -169,6 +224,8 @@ def main():
         "_bmad-output/planning-artifacts/ux-design-specification.md",
         "_bmad-output/planning-artifacts/kickoff-meeting.md",
         "app/README.md",
+        "_bmad-output/planning-artifacts/decision-beta-shared-tree.md",
+        "_bmad-output/planning-artifacts/beta-shared-tree.md",
     ]
     dx = 1500
     for d in docs:
@@ -177,6 +234,9 @@ def main():
             file_node(copy_doc(src), dx, y, 700, 900)
             dx += 760
     y = 900 + ROW_GAP + 200
+
+    # Veedu beta
+    y = beta_section(y)
 
     # Mood boards
     if os.path.isdir(MB):
@@ -189,6 +249,7 @@ def main():
     # Working app
     if os.path.isdir(APP):
         shots = sorted(glob.glob(os.path.join(APP, "*.png")))
+        shots = [s for s in shots if not os.path.basename(s).startswith("beta-")]  # in beta_section
         first = [s for s in shots if os.path.basename(s).startswith("onboarding-")]
         demo = [s for s in shots if s not in first]
         if first:
@@ -198,7 +259,7 @@ def main():
                       max_w=750, color="4")
 
     # Wireframes
-    y = screen_row("First run: adding your first family (O1 to O10)",
+    y = screen_row("First run: adding your first family (O1 to O10) (explored, replaced by the shared-tree beta)",
                    ["O1", "O2", "O3", "O3b", "O4", "O4b", "O5", "O6", "O7", "O8", "O9", "O10"], y,
                    connect=True)
     y = screen_row("Flow A: deep path (Tony → Appachan → Achachan → Annu Chechi → her son)",
@@ -240,7 +301,7 @@ def main():
             "`Family Tree Board/...`, so keep the folder name and keep it at the vault's top level.\n\n"
             "**Updating:** the board is generated from the repo by `python3 design/build_obsidian_board.py`. "
             "After a pull, copy the folder over again. If you moved cards around and want to keep your layout, "
-            "copy only the `screens`, `moodboards`, `app` and `docs` folders, not the .canvas file.\n"
+            "copy only the `screens`, `moodboards`, `app`, `beta` and `docs` folders, not the .canvas file.\n"
         )
     size = sum(os.path.getsize(p) for p in glob.glob(os.path.join(OUT, "**/*"), recursive=True) if os.path.isfile(p))
     print(f"{len(nodes)} nodes, {len(edges)} edges, {size/1e6:.1f} MB -> {OUT}")

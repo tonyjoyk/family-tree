@@ -1,11 +1,39 @@
 # Kokkad family tree
 
-A relationship-centred family tree app for the Kokkad family. It is built for people aged 10 to 80+, so usability comes first.
+A relationship-centred family tree app. It is general-purpose (Kokkad is sample data) and built for people aged 10 to 80+, so usability comes first.
+
+## Veedu beta
+
+Veedu is a shared family-tree web beta for phones. Everyone with one private link sees and edits the same tree. There are no logins and no "me". Live site: https://veedu-family.vercel.app (creating new trees is switched off there).
+
+Run it locally. This builds the web app, then serves it with the API on http://localhost:8787, storing trees in `app/.data/`:
+
+```bash
+cd app && npm install && npx expo export --platform web && npm run dev:api
+```
+
+Tests, run from `app/`. The end-to-end tests need the local server running and Playwright installed:
+
+```bash
+npx vitest run
+npm run test:e2e
+```
+
+Deploy, from the repo root:
+
+```bash
+npx -y vercel@latest deploy --prod --yes --scope tonyjoyks-projects
+```
+
+- Spec: `_bmad-output/planning-artifacts/beta-shared-tree.md`
+- Decision record: `_bmad-output/planning-artifacts/decision-beta-shared-tree.md`
+- Design: `design/veedu/DESIGN.md`
+- QA report: `_bmad-output/qa-report-veedu-beta.md`
 
 - **Design board (Miro):** https://miro.com/app/board/uXjVEGfATO4=/
   - Round 1 holds the concepts, journeys, scenarios and requirements.
   - Round 2 starts at the "Round 2" title. It holds the kickoff, the information hierarchy, the flows and the kit.
-- **Chosen direction:** Concept A, "Circles of closeness". Tap a person and the view re-centres on their family. Everything scrolls vertically, and there are no carousels.
+- **Chosen direction before the beta:** Concept A, "Circles of closeness" (the Veedu beta above does not centre on a viewer). Tap a person and the view re-centres on their family. Everything scrolls vertically, and there are no carousels.
 
 ## Where things are
 
@@ -21,6 +49,8 @@ A relationship-centred family tree app for the Kokkad family. It is built for pe
 | Miro hand-off (what is on the board, what is left) | `design/miro-manifest.md` |
 
 ## Screen flows
+
+These are the Round 2 wireframe flows. The beta's screens are in its spec.
 
 | Flow | Screens |
 |---|---|
