@@ -52,3 +52,6 @@
 .route-c .search-btn { border-radius: 28px; }
 .route-c .t200 .search-btn, .route-c .t200 .note, .route-c .t200 .tag { border-radius: 20px; }
 .route-c .note { border-radius: 20px; }
+
+/* Sample personalisation line under the hero descriptor */
+.hero-sample { font-size: 16px; color: var(--muted); margin-top: 10px; }

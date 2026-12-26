@@ -64,3 +64,6 @@
 
 /* 200% text: the stripe under a header grows with the text, so give it room */
 .route-b .t200 .sec-head h2 { padding-bottom: 14px; }
+
+/* Sample personalisation line under the hero descriptor */
+.hero-sample { font-size: 16px; color: var(--muted); margin-top: 10px; }

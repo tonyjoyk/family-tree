@@ -6,22 +6,22 @@ const path = require('path');
 const root = __dirname;
 
 const routes = [
-  { dir: 'route-a-thread', x: 'a', brand: 'Bandham', adj: ['Clear', 'Connected', 'Bright'],
+  { dir: 'route-a-thread', x: 'a', brand: 'Kinline', adj: ['Clear', 'Connected', 'Bright'],
     idea: 'One unbroken line runs from you to every relative.',
     pal: ['ink', 'bg', 'surface', 'accent-1', 'accent-2', 'accent-3', 'accent-4'],
     ok: '<b>Chikku is added.</b> He is now linked to Annu Chechi.',
     risk: 'Closest to the references, so it may feel the least "ours".' },
-  { dir: 'route-b-veedu', x: 'b', brand: 'Kokkad Family', adj: ['Warm', 'Rooted', 'Dignified'],
+  { dir: 'route-b-veedu', x: 'b', brand: 'Hearth', adj: ['Warm', 'Rooted', 'Dignified'],
     idea: 'Walk in. This is the family house.',
     pal: ['ink', 'bg', 'surface', 'accent-1', 'accent-2', 'accent-3', 'accent-4'],
     ok: '<b>Chikku is added.</b> Welcome home.',
     risk: 'Furthest from the references; warm paper and a serif can slide toward "heritage".' },
-  { dir: 'route-c-circles', x: 'c', brand: 'nammal', adj: ['Simple', 'Modern', 'Playful'],
+  { dir: 'route-c-circles', x: 'c', brand: 'circles', adj: ['Simple', 'Modern', 'Playful'],
     idea: 'You are the dot. Your family are the rings around you.',
     pal: ['ink', 'bg', 'surface', 'accent-1', 'accent-2', 'accent-3', 'accent-4'],
     ok: '<b>Chikku is in.</b> Your circle just grew.',
     risk: 'Most abstract; nothing in it says Kerala.' },
-  { dir: 'route-d-canopy', x: 'd', brand: 'Thanal', adj: ['Gentle', 'Fresh', 'Alive'],
+  { dir: 'route-d-canopy', x: 'd', brand: 'Canopy', adj: ['Gentle', 'Fresh', 'Alive'],
     idea: 'The family is the tree in the yard. You sit in its shade, and new leaves keep coming.',
     pal: ['ink', 'bg', 'surface', 'focus-bg', 'accent-1', 'accent-2', 'accent-3', 'accent-4'],
     ok: '<b>Chikku is added.</b> A new leaf on the family tree.',
@@ -30,7 +30,7 @@ const routes = [
 for (const r of routes) Object.assign(r, JSON.parse(fs.readFileSync(path.join(root, r.dir, 'route.json'), 'utf8')));
 
 const rows = [
-  ['Mark and name', (r) => `<div class="mn"><img src="${r.dir}/assets/mark.svg" alt=""><div><div class="brand">${r.brand}</div><div class="sub">the Kokkad family</div></div></div>`],
+  ['Mark and name', (r) => `<div class="mn"><img src="${r.dir}/assets/mark.svg" alt=""><div><div class="brand">${r.brand}</div><div class="sub">who's who in your family</div></div></div>`],
   ['Idea and three adjectives', (r) => `<p class="idea">${r.idea}</p><ul class="adj">${r.adj.map((a) => `<li>${a}</li>`).join('')}</ul>`],
   ['Palette', (r) => `<div class="pal">${r.pal.map((t) => `<i style="background:var(--${t})"></i>`).join('')}</div>`],
   ['Type', (r) => `<div class="type"><div>Annu Chechi's family</div><div>കൊക്കാട് കുടുംബം</div></div>`],
@@ -79,14 +79,15 @@ h1 { margin:0 0 12px; font-size:40px; line-height:1.1; letter-spacing:-0.01em; }
 `;
 
 const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Four brand routes for the Kokkad family app</title>
+<html lang="en"><head><meta charset="utf-8"><title>Family app: four brand routes</title>
+<meta name="claude:search" content="A comparison page of four brand routes for a family-tree mobile app. Each route shows its mark, colours, type, illustrations and two sample app screens side by side; click a route to open its full mood board. Resembles a design agency brand-direction presentation.">
 <meta name="viewport" content="width=1600">
 <link rel="stylesheet" href="shared/fonts.css">
 ${routes.map((r) => `<link rel="stylesheet" href="${r.dir}/tokens.css">`).join('\n')}
 <style>${css}</style></head>
 <body><main class="page">
-<h1>Kokkad family app: brand routes</h1>
-<p class="intro">Four brand routes for the Kokkad family app. Same screens, same layout; only the brand layer changes. Click a route for its full board.</p>
+<h1>Family app: four brand routes</h1>
+<p class="intro">Four brand routes for a family app anyone can use. Same screens, same layout; only the brand layer changes. Names are working names. Sample family: Kokkad (Dad's side) and Chempakamattom (Mom's side). Click a route for its full board.</p>
 <div class="grid heads">${routes.map((r) => `<a href="${r.dir}/index.html"><span>${r.letter}</span>${r.name}</a>`).join('')}</div>
 ${rows.map(([label, fn]) => `<section class="row"><div class="lab">${label}</div><div class="grid">${routes.map((r) => `<div class="cell ${r.class}">${fn(r)}</div>`).join('')}</div></section>`).join('\n')}
 </main></body></html>

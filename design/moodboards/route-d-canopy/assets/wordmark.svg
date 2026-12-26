@@ -8,6 +8,6 @@
 <circle cx="34" cy="38" r="3" fill="#F0645A" stroke="none"/>
 <path d="M17 43H31" stroke="#14231B" stroke-width="3"/>
 </g>
-<text x="60" y="38" font-family="'Bricolage Grotesque', sans-serif" font-weight="700" font-size="44" letter-spacing="-0.44" fill="#14231B">Thanal</text>
-<text x="61" y="62" font-family="'Bricolage Grotesque', sans-serif" font-weight="400" font-size="17" fill="#46544B">the Kokkad family</text>
+<text x="60" y="38" font-family="'Bricolage Grotesque', sans-serif" font-weight="700" font-size="44" letter-spacing="-0.44" fill="#14231B">Canopy</text>
+<text x="61" y="62" font-family="'Bricolage Grotesque', sans-serif" font-weight="400" font-size="17" fill="#46544B">who's who in your family</text>
 </svg>

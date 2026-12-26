@@ -6,6 +6,6 @@
 <path d="M34 6.68A20 20 0 1 0 44 24" stroke="#0B0B0F" stroke-width="3"/>
 <circle cx="41.32" cy="14" r="4" fill="#2B4EFF" stroke="none"/>
 </g>
-<text x="58" y="40" font-family="'Figtree', sans-serif" font-weight="700" font-size="44" letter-spacing="-0.88" fill="#0B0B0F">nammal</text>
-<text x="59" y="64" font-family="'Figtree', sans-serif" font-weight="400" font-size="17" fill="#51515A">the Kokkad family</text>
+<text x="58" y="40" font-family="'Figtree', sans-serif" font-weight="700" font-size="44" letter-spacing="-0.88" fill="#0B0B0F">circles</text>
+<text x="59" y="64" font-family="'Figtree', sans-serif" font-weight="400" font-size="17" fill="#51515A">who's who in your family</text>
 </svg>

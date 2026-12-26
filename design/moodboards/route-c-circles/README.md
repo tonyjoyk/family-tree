@@ -1,4 +1,4 @@
-# Route C. Circles (nammal)
+# Route C. Circles (circles)
 
 Built from `brand-strategy.md` Route C and section 4, on the route A structure.
 

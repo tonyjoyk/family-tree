@@ -21,3 +21,6 @@
 /* Dates: the "Next" row is the only tinted row */
 .route-a .result.is-next { background: var(--tint-1); border-radius: var(--radius); border-bottom: 0; padding: 12px; margin: 8px -4px 4px; }
 .route-a .result.is-next .avatar { background: var(--bg); }
+
+/* Sample personalisation line under the hero descriptor */
+.hero-sample { font-size: 16px; color: var(--muted); margin-top: 10px; }

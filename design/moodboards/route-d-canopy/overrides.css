@@ -40,3 +40,6 @@
 
 /* Add form: fields keep the leaf-corner top (radius 12) and the 2 px ink bottom edge from the shared kit */
 .route-d .input { border-radius: 12px 12px 0 0; }
+
+/* Sample personalisation line under the hero descriptor */
+.hero-sample { font-size: 16px; color: var(--muted); margin-top: 10px; }

@@ -1,4 +1,4 @@
-# Route A. Thread (Bandham)
+# Route A. Thread (Kinline)
 
 Reference route. Built from `brand-strategy.md` Route A and section 4.
 

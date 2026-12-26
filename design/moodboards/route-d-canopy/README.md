@@ -1,4 +1,4 @@
-# Route D. Canopy (Thanal)
+# Route D. Canopy (Canopy)
 
 Built from `brand-strategy.md` Route D and section 4, on the structure of route A.
 
@@ -24,5 +24,5 @@ All other quoted ratios were re-computed and match to one decimal: ink 16.0, ink
 - The leaf glyph, step numbers and NEW-tag leaf are drawn with CSS (border-radius leaves), not images.
 - The FocusCard leaf is a 140 px jackfruit leaf (2:1 ellipse, centre rib, seven side veins) in `#C5E27A` at 30%, clipped by the top-right corner, placed clear of the text on A5, A7 and E2.
 - Dark app icon: the strategy does not define one. It reverses the mark on `#14231B` with the canopy in pale leaf.
-- The hero line adds "തണൽ" to the descriptor so Anek Malayalam shows at the top of the board.
+- The hero no longer carries the Malayalam word; Anek Malayalam still shows in the type section.
 - The tab bar drops no marker; the current tab is the green-black pill and the bold label, as in route A.

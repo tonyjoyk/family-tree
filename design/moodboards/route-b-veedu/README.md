@@ -1,4 +1,4 @@
-# Route B. Veedu (Kokkad Family)
+# Route B. Veedu (Hearth)
 
 Built from `brand-strategy.md` Route B and section 4. Structure copied from route A; route-owned files rewritten.
 
@@ -21,8 +21,8 @@ All other quoted ratios (ink 16.7, border 3.7, gold text 6.6, blue 5.3, green 4.
 ## Interpretations
 
 - Avatar tints: `--tint-1..3` are three close warm creams (`#F6F0E6`, `#F3EAD3`, `#F0E6DC`) so initials avatars differ slightly. The strategy says the no-photo fill is the surface colour.
-- Descriptor: the wordmark already says "Kokkad Family", so the line under it reads "the family home" rather than repeating the family name.
-- Wordmark "Family" is DM Sans 400, muted, same size as "Kokkad". On the hero it stacks onto two lines (72 px does not fit beside the mark); the wordmark SVG itself is one line.
+- Descriptor: the line under the wordmark is the shared tagline, "who's who in your family".
+- Wordmark: "Hearth" in Fraunces 600, one word. The family name is not part of the brand.
 - Illustration 2: the wall is 60 tall (y 70 to 130) so it stands on the ground stripe; the strategy's 55 leaves a gap. Three verandah posts at the two corners and the centre; the centre post stands behind the child, so the door reads as a two-leaf door. The three head-and-shoulder shapes are gold (adult), green (adult), blue (child). The house group is drawn at 92% so the palm fits in 240 px.
 - Illustration 3: tumblers are steel-cream, the fourth gold. The kasavu stripe is the cloth under the tray.
 - Illustration 5: the ground stripe sits below the leaf, as a table edge.

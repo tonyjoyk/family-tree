@@ -1,7 +1,8 @@
 {
   "class": "route-c",
-  "title": "Route C. Circles. nammal, the Kokkad family",
+  "title": "Route C. Circles",
   "letter": "C",
   "name": "Circles",
-  "brand": "nammal"
+  "brand": "circles",
+  "desc": "A brand direction for a family-tree mobile app that anyone can use. The idea is concentric circles, with you at the centre and relatives in rings around you. The board covers colours, type, illustrations and sample app screens."
 }
