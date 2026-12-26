@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 76" fill="none">
+<!-- Text is live: needs Bricolage Grotesque installed or loaded (the boards load it from shared/fonts). -->
+<g transform="translate(0 4)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 28A18 18 0 0 1 42 28Z" fill="#14231B"/>
+<path d="M24 28V43" stroke="#14231B" stroke-width="3"/>
+<path d="M14 28V36M34 28V38" stroke="#14231B" stroke-width="2"/>
+<circle cx="14" cy="36" r="3" fill="#FFC24B" stroke="none"/>
+<circle cx="34" cy="38" r="3" fill="#F0645A" stroke="none"/>
+<path d="M17 43H31" stroke="#14231B" stroke-width="3"/>
+</g>
+<text x="60" y="38" font-family="'Bricolage Grotesque', sans-serif" font-weight="700" font-size="44" letter-spacing="-0.44" fill="#14231B">Thanal</text>
+<text x="61" y="62" font-family="'Bricolage Grotesque', sans-serif" font-weight="400" font-size="17" fill="#46544B">the Kokkad family</text>
+</svg>

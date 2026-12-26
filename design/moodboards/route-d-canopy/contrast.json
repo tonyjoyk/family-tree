@@ -1,0 +1,13 @@
+[
+  { "label": "Ink on background (quoted)", "fg": "--ink", "bg": "--bg", "min": 7, "claimed": 16.0 },
+  { "label": "Ink on surface (quoted)", "fg": "--ink", "bg": "--surface", "min": 7, "claimed": 14.6 },
+  { "label": "Border on background (quoted)", "fg": "--border", "bg": "--bg", "min": 3, "claimed": 3.6 },
+  { "label": "Muted on background (quoted)", "fg": "--muted", "bg": "--bg", "min": 7, "claimed": 7.1 },
+  { "label": "Muted on surface (quoted)", "fg": "--muted", "bg": "--surface", "min": 7, "claimed": 6.5 },
+  { "label": "Leaf text on background (quoted)", "fg": "--accent-1-text", "bg": "--bg", "min": 4.5, "claimed": 6.3 },
+  { "label": "Ink on mango (quoted)", "fg": "--ink", "bg": "--accent-3", "min": 7, "claimed": 10.2 },
+  { "label": "Ink on tender leaf (NEW tag)", "fg": "--ink", "bg": "--accent-2", "min": 7 },
+  { "label": "Tender leaf on forest (quoted)", "fg": "--accent-2", "bg": "--focus-bg", "min": 4.5, "claimed": 7.0 },
+  { "label": "Ink on In memory fill (quoted)", "fg": "--ink", "bg": "--mem-fill", "min": 7, "claimed": 13.8 },
+  { "label": "Stone icon on In memory fill (quoted)", "fg": "--mem-icon", "bg": "--mem-fill", "min": 3, "claimed": 4.9 }
+]

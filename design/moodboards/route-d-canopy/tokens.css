@@ -1,0 +1,38 @@
+/* Route D. Canopy. Tokens only: every value from brand-strategy.md, Route D. */
+.route-d {
+  --font: "Bricolage Grotesque", "Anek Malayalam", sans-serif;
+  --ink: #14231B;            /* green-black: text and primary button */
+  --bg: #FCFDF9;
+  --surface: #EFF4E9;        /* pale leaf */
+  --border: #7C897E;
+  --hairline: #DDE5D6;
+  --muted: #46544B;  /* spec #4C5A50 gave 6.51:1 on surface, below 7:1; darkened slightly */
+  --on-ink: #FFFFFF;
+  --accent-1: #2E9E62;       /* leaf */
+  --accent-1-text: #1F6B43;  /* leaf, text version */
+  --accent-2: #C5E27A;       /* tender leaf: new growth, NEW tag */
+  --accent-3: #FFC24B;       /* mango */
+  --accent-4: #F0645A;       /* hibiscus: small fills only */
+  --tint-1: #EFF4E9;
+  --tint-2: #FFF1D0;
+  --tint-3: #F4EFE6;
+  --mem-fill: #EEECE4;       /* warm stone */
+  --mem-icon: #6B6657;
+  --focus-bg: #1C4A36;       /* forest */
+  --focus-fg: #FFFFFF;
+  --btn-bg: #14231B;
+  --btn-fg: #FFFFFF;
+  --card-bg: #FFFFFF;
+  --card-title-bg: #EFF4E9;
+  --step-bg: #EFF4E9;
+  --radius: 16px;
+  --radius-sm: 12px;
+  --radius-btn: 16px;
+  --radius-field: 12px;
+  --card-bw: 1.5px;
+  --icon-w: 2;
+  --icon-w-active: 2.5;
+  --title-ls: -0.01em;
+  font-variation-settings: "wdth" 100;
+  font-optical-sizing: auto;
+}

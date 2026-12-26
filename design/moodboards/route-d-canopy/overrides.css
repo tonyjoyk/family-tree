@@ -1,0 +1,42 @@
+/* Route D. Canopy. Overrides: the small set of treatments that tokens cannot express.
+   Everything is scoped under .route-d. Do not edit shared/phone.css or shared/board.css. */
+
+/* Section headers: a 14 px leaf glyph in leaf green before the text (decorative) */
+.route-d .sh-glyph { display: block; width: 14px; height: 14px; background: var(--accent-1); border-radius: 14px 2px 14px 2px; margin-top: 1px; }
+
+/* Breadcrumb trail: sits on the pale leaf surface so it reads as a path; chevrons stay, in muted */
+.route-d .crumbs { background: var(--surface); }
+.route-d .crumbs .sep { color: var(--muted); }
+.route-d .crumb.more { text-underline-offset: 3px; }
+
+/* Leaf-corner chips and tags: radius 12 on three corners, 2 on the bottom-left */
+.route-d .tag { border-radius: 12px 12px 12px 2px; padding: 1px 10px; }
+.route-d .tag.new { background: var(--accent-2); border-color: var(--ink); }
+.route-d .tag.new::before { content: ""; width: 10px; height: 10px; flex: none; background: var(--accent-1); border: 1.5px solid var(--ink); border-radius: 10px 1px 10px 1px; }
+
+/* FocusCard: forest block, full bleed. One jackfruit-leaf outline (tender leaf at 30%), 140 px long,
+   clipped by the top-right corner. It stays in the top-right 100 px, clear of the text column. */
+.route-d .focus { background: var(--focus-bg); }
+.route-d .f-deco {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none' stroke='%23C5E27A' stroke-opacity='.3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(-40 80 80)'%3E%3Cellipse cx='80' cy='80' rx='70' ry='35'/%3E%3Cline x1='16' y1='80' x2='140' y2='80'/%3E%3Cpath d='M52 80l16-14M52 80l16 14M80 80l16-17M80 80l16 17M108 80l12-11M108 80l12 11'/%3E%3C/g%3E%3C/svg%3E") no-repeat;
+  background-size: 160px 160px; background-position: right -92px top -70px;
+}
+.route-d .focus .avatar .cam { border-color: transparent; }
+.route-d .focus .btn.secondary { border-width: 2px; }
+
+/* Details: "How you are related". Each step number is a small leaf, joined by a 2 px leaf-green stem */
+.route-d .steps .n { --step-bg: var(--accent-2); border-radius: 12px 3px 12px 3px; }
+.route-d .steps li:not(:last-child)::before {
+  content: ""; position: absolute; left: 24px; top: calc(50% + 12px); bottom: calc(-50% + 12px);
+  width: 2px; margin-left: -1px; background: var(--accent-1); border-radius: 2px;
+}
+
+/* Search box: white, 1.5 px border */
+.route-d .search-btn { background: var(--card-bg); }
+
+/* Dates: the "Next" row is a card on the pale leaf surface */
+.route-d .result.is-next { background: var(--surface); border-radius: var(--radius); border-bottom: 0; padding: 12px; margin: 8px -4px 4px; }
+.route-d .result.is-next .avatar { background: var(--bg); }
+
+/* Add form: fields keep the leaf-corner top (radius 12) and the 2 px ink bottom edge from the shared kit */
+.route-d .input { border-radius: 12px 12px 0 0; }
