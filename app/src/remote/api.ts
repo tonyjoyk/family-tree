@@ -11,6 +11,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** The server's own error code (`bad-request`, `not-found`, ...) when the body was ours. */
+    public code: string | null = null,
   ) {
     super(message);
   }
@@ -40,6 +42,7 @@ export function snapshotFromWire(raw: unknown): Snapshot {
     version: r.version,
     families: Array.isArray(r.families) ? r.families : [],
     people: Array.isArray(r.people) ? r.people.map(personFromWire) : [],
+    ...((raw as { readOnly?: boolean }).readOnly ? { readOnly: true } : {}),
   };
 }
 
@@ -63,19 +66,27 @@ async function call(f: FetchLike, path: string, init: RequestInit = {}): Promise
 
 async function readError(res: Response): Promise<ApiError> {
   let msg = res.statusText;
+  let code: string | null = null;
   try {
     const j = await res.json();
-    msg = j?.error ?? j?.message ?? msg;
+    msg = j?.message ?? j?.error ?? msg;
+    code = typeof j?.error === 'string' ? j.error : null;
   } catch {
-    // not JSON
+    // not JSON: a platform page (Vercel protection, firewall, a bad deploy), never our server
   }
-  return new ApiError(res.status, String(msg));
+  return new ApiError(res.status, String(msg), code);
+}
+
+export interface Rejected {
+  index: number;
+  reason: string;
 }
 
 export interface Api {
   createTree(familyName: string): Promise<{ key: string; snapshot: Snapshot }>;
-  getTree(key: string, etag?: string | null): Promise<{ notModified: true } | { notModified: false; snapshot: Snapshot; etag: string | null }>;
-  postEdits(key: string, baseVersion: number, edits: Edit[]): Promise<{ snapshot: Snapshot; overwritten: string[]; rejected: { index: number; reason: string }[] }>;
+  /** `version` is the version this phone already has: a hint so the server finds the latest cheaply. */
+  getTree(key: string, etag?: string | null, version?: number | null): Promise<{ notModified: true } | { notModified: false; snapshot: Snapshot; etag: string | null }>;
+  postEdits(key: string, baseVersion: number, edits: Edit[]): Promise<{ snapshot: Snapshot; etag: string | null; overwritten: string[]; rejected: Rejected[] }>;
 }
 
 export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api {
@@ -86,8 +97,9 @@ export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api 
       const j = await res.json();
       return { key: String(j.key), snapshot: snapshotFromWire(j.snapshot) };
     },
-    async getTree(key, etag) {
-      const res = await call(f, `/api/trees/${encodeURIComponent(key)}`, {
+    async getTree(key, etag, version) {
+      const q = version ? `?v=${version}` : '';
+      const res = await call(f, `/api/trees/${encodeURIComponent(key)}${q}`, {
         method: 'GET',
         headers: etag ? { 'If-None-Match': etag } : {},
         cache: 'no-store',
@@ -107,6 +119,7 @@ export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api 
       const snap = j && j.snapshot ? j.snapshot : j;
       return {
         snapshot: snapshotFromWire(snap),
+        etag: res.headers.get('ETag'),
         overwritten: Array.isArray(j?.overwritten) ? j.overwritten : [],
         rejected: Array.isArray(j?.rejected) ? j.rejected : [],
       };

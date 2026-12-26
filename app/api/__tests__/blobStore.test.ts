@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type BlobApi, BlobTreeStore } from '../_lib/blobStore';
 import { type Deps, createTree, getTree, postEdits } from '../_lib/service';
 import { AlreadyExistsError, PreconditionFailedError, treePath } from '../_lib/store';
@@ -90,7 +90,7 @@ describe('BlobTreeStore, public versioned layout', () => {
   });
 
   it('parallel batches from two function instances both land', async () => {
-    store.pollWindowMs = 0; // read back without this instance's 20 s poll memory
+    store.pollWindowMs = 0; // read back without this instance's poll memory
     const key = await create();
     const other: Deps = { ...deps, store: new BlobTreeStore(blob, 'public') };
     const [a, b] = await Promise.all([
@@ -120,7 +120,7 @@ describe('BlobTreeStore, public versioned layout', () => {
     const cold = new BlobTreeStore(blob, 'public');
     const hinted = await cold.read(treePath(key), { fresh: false, ifNoneMatch: '"s36"' });
     expect(hinted).toMatchObject({ status: 200, etag: '"s37"' });
-    expect(cold.probes).toBe(4); // s36 yes, s37 yes, s39 no, s38 no
+    expect(cold.probes).toBe(2); // s37 yes, s38 no
 
     const blind = new BlobTreeStore(blob, 'public');
     const found = await blind.read(treePath(key), { fresh: true });
@@ -143,10 +143,10 @@ describe('BlobTreeStore, public versioned layout', () => {
     await expect(store.write(treePath(key), '{}', { createOnly: true })).rejects.toBeInstanceOf(AlreadyExistsError);
   });
 
-  it('an unknown tree reads as null after one head()', async () => {
+  it('an unknown tree reads as null after at most four head() calls', async () => {
     const res = await store.read('trees/nope/tree.json', { fresh: true });
     expect(res).toBeNull();
-    expect(blob.ops.head).toBe(1);
+    expect(blob.ops.head).toBe(4); // s50, s1, s21, s41
   });
 
   it('delete removes every version and the tree then reads as not found', async () => {
@@ -157,9 +157,12 @@ describe('BlobTreeStore, public versioned layout', () => {
     expect((await read(key)).status).toBe(404);
   });
 
-  it('other paths (backups) are plain files', async () => {
+  it('every 50th version is the backup: no extra put; other paths are plain files', async () => {
     await store.write('trees/k/backup/50.json', '{"a":1}', { createOnly: true });
-    expect(blob.files.has('trees/k/backup/50.json')).toBe(true);
+    expect(blob.files.has('trees/k/backup/50.json')).toBe(false);
+    expect(blob.ops.put).toBe(0);
+    await store.write('trees/k/backup/7.json', '{"a":1}', { createOnly: true });
+    expect(blob.files.has('trees/k/backup/7.json')).toBe(true);
   });
 
   it('polls on a warm instance share one head() per window; writes always probe', async () => {
@@ -181,7 +184,7 @@ describe('BlobTreeStore, public versioned layout', () => {
     // A client that already has s2 forces a probe instead of being sent back to s1.
     const ahead = await read(key, '"s2"');
     expect(ahead.status).toBe(304);
-    t += 25_000;
+    t += 60_000;
     const later = await read(key, '"s1"');
     expect(later.status).toBe(200);
     expect(later.headers.get('etag')).toBe('"s2"');
@@ -195,5 +198,130 @@ describe('BlobTreeStore, public versioned layout', () => {
     const probes = store.probes;
     await edits(key, [{ op: 'renameTree', name: 'v4' }]);
     expect(store.probes).toBeGreaterThan(probes);
+  });
+});
+
+describe('BlobTreeStore retention and probe budget (code review C1, M7)', () => {
+  /** Writes versions 1..n straight through the store, awaiting the background pruning. */
+  async function grow(n: number, s = store) {
+    const bg: Promise<unknown>[] = [];
+    s.defer = (p) => bg.push(p);
+    await s.write('trees/t/tree.json', '{"v":1}', { createOnly: true });
+    for (let v = 2; v <= n; v++) await s.write('trees/t/tree.json', `{"v":${v}}`, { ifMatch: `"s${v - 1}"` });
+    await Promise.all(bg);
+  }
+  const seqs = () =>
+    [...blob.files.keys()]
+      .filter((p) => p.startsWith('trees/t/s/'))
+      .map((p) => Number(p.match(/(\d+)\.json$/)![1]))
+      .sort((a, b) => a - b);
+
+  it('keeps the latest 20 and every 50th version, and deletes the rest', async () => {
+    await grow(137);
+    const kept = seqs();
+    for (let v = 118; v <= 137; v++) expect(kept).toContain(v);
+    expect(kept).toEqual(expect.arrayContaining([50, 100]));
+    expect(kept.filter((v) => v % 50 !== 0 && v < 137 - 29)).toEqual([]);
+    expect(kept.length).toBeLessThanOrEqual(2 + 30);
+    // One batched del() every 10 writes.
+    expect(blob.ops.del).toBe(11); // at 30, 40, ..., 130 (nothing is old enough at 10 and 20)
+  });
+
+  it('version files are cached for a day, not a year', async () => {
+    const seen: (number | undefined)[] = [];
+    const api: BlobApi = { ...blob, head: blob.head.bind(blob), get: blob.get.bind(blob), del: blob.del.bind(blob), put: (p, b, o) => (seen.push(o.cacheMaxAge), blob.put(p, b, o)) };
+    const s = new BlobTreeStore(api, 'public');
+    await s.write('trees/t/tree.json', '{}', { createOnly: true, cacheMaxAge: 60 });
+    expect(seen).toEqual([86_400]);
+  });
+
+  it('after pruning, a cold instance finds the latest from every possible hint, a forged hint, and no hint', async () => {
+    await grow(173);
+    for (let hint = 1; hint <= 180; hint++) {
+      const cold = new BlobTreeStore(blob, 'public');
+      const res = await cold.read('trees/t/tree.json', { fresh: false, ifNoneMatch: `"s${hint}"` });
+      expect(res?.etag, `hint ${hint}`).toBe('"s173"');
+      const writer = new BlobTreeStore(blob, 'public');
+      const w = await writer.read('trees/t/tree.json', { fresh: true, versionHint: hint });
+      expect(w?.etag, `baseVersion ${hint}`).toBe('"s173"');
+    }
+    const blind = new BlobTreeStore(blob, 'public');
+    expect((await blind.read('trees/t/tree.json', { fresh: true }))?.etag).toBe('"s173"');
+    expect(blind.probes).toBeLessThanOrEqual(16);
+  });
+
+  it('a writer whose memory was pruned away by other instances still finds the latest', async () => {
+    const a = new BlobTreeStore(blob, 'public');
+    await grow(12, a);
+    const b = new BlobTreeStore(blob, 'public');
+    b.defer = (p) => void p;
+    await b.read('trees/t/tree.json', { fresh: true, versionHint: 12 });
+    for (let v = 13; v <= 70; v++) await b.write('trees/t/tree.json', '{}', { ifMatch: `"s${v - 1}"` });
+    await new Promise((r) => setTimeout(r, 5));
+    const r = await a.read('trees/t/tree.json', { fresh: true });
+    expect(r?.etag).toBe('"s70"');
+  });
+
+  it('a hinted poll costs at most one head() in steady state and two on a cold instance', async () => {
+    let t = 0;
+    await grow(40);
+    const warm = new BlobTreeStore(blob, 'public');
+    warm.now = () => t;
+    const counts: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      const before = warm.probes;
+      const r = await warm.read('trees/t/tree.json', { fresh: false, ifNoneMatch: '"s40"' });
+      expect(r?.status).toBe(304);
+      counts.push(warm.probes - before);
+      t += 60_000 + Math.floor(Math.random() * 5000);
+    }
+    expect(counts[0]).toBe(2); // cold: s41 missing, s40 there
+    expect(counts.slice(1).filter((c) => c > 1).length).toBeLessThanOrEqual(3);
+    // About one per 10 minutes re-verifies the remembered seq (one extra head).
+    expect(counts.slice(1).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(29 + 3);
+  });
+
+  it('three viewers on one warm instance polling every 60 s for an hour cost about 60 head() calls, not 180', async () => {
+    let t = 0;
+    await grow(5);
+    const warm = new BlobTreeStore(blob, 'public');
+    warm.now = () => t;
+    const offsets = [0, 20_000, 40_000];
+    const events = offsets.flatMap((o) => Array.from({ length: 60 }, (_, i) => o + i * 60_000)).sort((a, b) => a - b);
+    for (const at of events) {
+      t = at;
+      await warm.read('trees/t/tree.json', { fresh: false, ifNoneMatch: '"s5"' });
+    }
+    expect(warm.probes).toBeLessThanOrEqual(70);
+  });
+});
+
+describe('sdkBlobApi error mapping (code review V2)', () => {
+  it('maps the SDK "already exists" error to AlreadyExistsError and a precondition failure to PreconditionFailedError', async () => {
+    vi.resetModules();
+    vi.doMock('@vercel/blob', async (orig) => {
+      const real = await orig<typeof import('@vercel/blob')>();
+      let n = 0;
+      return {
+        ...real,
+        put: vi.fn(async () => {
+          n++;
+          if (n === 1) throw new real.BlobError('This blob already exists, use `allowOverwrite: true` if you want to overwrite it.');
+          if (n === 2) throw new real.BlobPreconditionFailedError();
+          throw new real.BlobError('Something else');
+        }),
+        head: vi.fn(async () => {
+          throw new real.BlobNotFoundError();
+        }),
+      };
+    });
+    const mod = await import('../_lib/blobStore');
+    const storeMod = await import('../_lib/store');
+    const api = mod.sdkBlobApi('token');
+    await expect(api.put('a', '{}', { access: 'public', createOnly: true })).rejects.toBeInstanceOf(storeMod.AlreadyExistsError);
+    await expect(api.put('a', '{}', { access: 'public', createOnly: false, ifMatch: 'x' })).rejects.toBeInstanceOf(storeMod.PreconditionFailedError);
+    await expect(api.put('a', '{}', { access: 'public', createOnly: true })).rejects.not.toBeInstanceOf(storeMod.AlreadyExistsError);
+    expect(await api.head('a')).toBeNull();
+    vi.doUnmock('@vercel/blob');
   });
 });

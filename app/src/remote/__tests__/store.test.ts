@@ -140,7 +140,7 @@ describe('RemoteTreeStore', () => {
     await timers.advance(1000);
     expect(b.getState().view!.people).toHaveLength(0);
     b.touch();
-    await timers.advance(30000);
+    await timers.advance(60000);
     expect(b.getState().view!.people.map((p) => p.calledName)).toEqual(['Tony']);
     expect(b.getState().lastRemoteChangeAt).not.toBeNull();
   });
@@ -153,10 +153,10 @@ describe('RemoteTreeStore', () => {
     await b.start();
     await timers.advance(6 * 60 * 1000);
     a.apply(addPersonEdits(a.getState().view!, fields('Late')).edits);
-    await timers.advance(31000);
+    await timers.advance(61000);
     expect(b.getState().view!.people).toHaveLength(0);
     b.touch();
-    await timers.advance(30000);
+    await timers.advance(60000);
     expect(b.getState().view!.people).toHaveLength(1);
   });
 
@@ -215,7 +215,7 @@ describe('RemoteTreeStore', () => {
     const server = new MockServer();
     const inner = server.fetch();
     const refuseBad: typeof fetch = async (input, init) => {
-      if (typeof init?.body === 'string' && init.body.includes('"calledName":"Bad"')) return new Response('{"error":"bad"}', { status: 400 });
+      if (typeof init?.body === 'string' && init.body.includes('"calledName":"Bad"')) return new Response('{"error":"bad-request","message":"bad"}', { status: 400 });
       return inner(input, init);
     };
     const api = createApi(refuseBad);
@@ -229,5 +229,194 @@ describe('RemoteTreeStore', () => {
     await timers.advance(5000);
     expect(server.db.trees[key].people.map((p) => p.calledName).sort()).toEqual(['Joy', 'Mini']);
     expect(store.getState().pendingCount).toBe(0);
+  });
+});
+
+/** A fetch around a MockServer that records each request's method, path and If-None-Match. */
+function recording(server: MockServer, override?: (method: string, path: string, init?: RequestInit) => Response | null) {
+  const inner = server.fetch();
+  const calls: { method: string; path: string; ifNoneMatch: string | null }[] = [];
+  const f: typeof fetch = async (input, init) => {
+    const url = new URL(String(input), 'http://local');
+    const method = (init?.method ?? 'GET').toUpperCase();
+    calls.push({ method, path: url.pathname + url.search, ifNoneMatch: new Headers(init?.headers).get('if-none-match') });
+    const o = override?.(method, url.pathname, init);
+    return o ?? inner(input, init);
+  };
+  return { f, calls };
+}
+
+describe('RemoteTreeStore after the code review', () => {
+  it('V1: keeps the ETag after start(seed) and after its own save, so every later poll is conditional', async () => {
+    const server = new MockServer();
+    const rec = recording(server);
+    const api = createApi(rec.f);
+    const created = await api.createTree('Kokkad');
+    const timers = manualTimers();
+    const store = new RemoteTreeStore(created.key, { api, storage: memoryStorage(), ...timers });
+    await store.start(created.snapshot);
+    // The first GET carries the version hint even without an ETag.
+    expect(rec.calls.filter((c) => c.method === 'GET')[0].path).toContain('?v=1');
+    store.touch();
+    await timers.advance(60000);
+    const polls = rec.calls.filter((c) => c.method === 'GET');
+    expect(polls.at(-1)!.ifNoneMatch).toBe('"s1"');
+    store.apply(addPersonEdits(store.getState().view!, fields('Joy')).edits);
+    await timers.advance(1000);
+    store.touch();
+    await timers.advance(60000);
+    const after = rec.calls.filter((c) => c.method === 'GET').at(-1)!;
+    expect(after.ifNoneMatch).toBe('"s2"');
+    expect(after.path).toContain('?v=2');
+  });
+
+  it('C1: polls every 60 s while touched, and a focus with a visibility change sends one GET', async () => {
+    const server = new MockServer();
+    const rec = recording(server);
+    const api = createApi(rec.f);
+    const { key } = await api.createTree('Kokkad');
+    const timers = manualTimers();
+    const store = new RemoteTreeStore(key, { api, storage: memoryStorage(), ...timers });
+    await store.start();
+    const gets = () => rec.calls.filter((c) => c.method === 'GET').length;
+    const g0 = gets();
+    store.touch();
+    await timers.advance(59000);
+    expect(gets()).toBe(g0);
+    await timers.advance(1000);
+    expect(gets()).toBe(g0 + 1);
+    await timers.advance(3000);
+    await Promise.all([store.refresh(), store.refresh()]);
+    expect(gets()).toBe(g0 + 2);
+  });
+
+  it('M1/V3: an edit the server rejects is named on screen, never shown as saved, and the tree is refreshed', async () => {
+    const { make, timers, api, key } = await setup();
+    const a = make();
+    const b = make();
+    await a.start();
+    await b.start();
+    a.apply(addPersonEdits(a.getState().view!, fields('Joy')).edits);
+    await timers.advance(1000);
+    b.touch();
+    await b.refresh(true);
+    const joy = b.getState().view!.people[0];
+    // Phone A removes Joy; phone B, not yet updated, edits Joy's birthday.
+    await api.postEdits(key, 2, [{ op: 'deletePerson', id: joy.id }]);
+    b.apply(updatePersonEdits(b.getState().view!, joy.id, { ...fields('Joy'), birthDate: '1964-08-14' }));
+    const savedBefore = b.getState().lastSavedAt;
+    await timers.advance(1000);
+    const s = b.getState();
+    expect(s.flash?.text).toBe("Couldn't save the change to Joy: someone removed them.");
+    expect(s.flash?.kind).toBe('warn');
+    expect(s.lastSavedAt).toBe(savedBefore);
+    expect(s.pendingCount).toBe(0);
+    expect(s.view!.people).toHaveLength(0);
+  });
+
+  it('M1: a child linked to a parent someone removed names the parent', async () => {
+    const { make, timers, api, key } = await setup();
+    const b = make();
+    await b.start();
+    b.apply(addPersonEdits(b.getState().view!, fields('Joy')).edits);
+    await timers.advance(1000);
+    const joy = b.getState().view!.people[0];
+    await api.postEdits(key, 2, [{ op: 'deletePerson', id: joy.id }]);
+    b.apply(addPersonEdits(b.getState().view!, fields('Appu'), joy.id, 'son').edits);
+    await timers.advance(1000);
+    expect(b.getState().flash?.text).toBe("Couldn't link Appu to Joy: someone removed Joy.");
+  });
+
+  for (const status of [401, 403, 404, 405, 429]) {
+    it(`M2/V3: a ${status} from the platform keeps every queued change, says "Couldn't save", and backs off`, async () => {
+      const server = new MockServer();
+      let block = true;
+      const rec = recording(server, (method) => (block && method === 'POST' && server.db.trees ? new Response('<html>blocked</html>', { status, headers: { 'Content-Type': 'text/html' } }) : null));
+      const api = createApi(rec.f);
+      const { key } = await createApi(server.fetch()).createTree('Kokkad');
+      const timers = manualTimers();
+      const store = new RemoteTreeStore(key, { api, storage: memoryStorage(), ...timers });
+      await store.start();
+      store.apply(addPersonEdits(store.getState().view!, fields('Joy')).edits);
+      store.apply(addPersonEdits(store.getState().view!, fields('Mini')).edits);
+      await timers.advance(1000);
+      expect(store.getState().pendingCount).toBe(2);
+      expect(store.getState().sync).toBe('failed');
+      const posts = () => rec.calls.filter((c) => c.method === 'POST').length;
+      const p1 = posts();
+      await timers.advance(10000);
+      expect(posts()).toBe(p1 + 1); // first retry after 10 s
+      await timers.advance(10000);
+      expect(posts()).toBe(p1 + 1); // then 20 s
+      await timers.advance(10000);
+      expect(posts()).toBe(p1 + 2);
+      block = false;
+      await timers.advance(40000);
+      expect(server.db.trees[key].people.map((p) => p.calledName).sort()).toEqual(['Joy', 'Mini']);
+      expect(store.getState().pendingCount).toBe(0);
+    });
+  }
+
+  it('M4: two tabs offline at once both keep their changes, even after one tab closes', async () => {
+    const { make, timers, setOffline, server, key } = await setup();
+    const storage = memoryStorage();
+    const a = make(storage);
+    const b = make(storage);
+    await a.start();
+    await b.start();
+    setOffline(true);
+    a.apply(addPersonEdits(a.getState().view!, fields('Joy')).edits);
+    a.apply(addPersonEdits(a.getState().view!, fields('Mini')).edits);
+    a.apply(addPersonEdits(a.getState().view!, fields('Tony')).edits);
+    await a.settled();
+    b.apply(addPersonEdits(b.getState().view!, fields('Tina')).edits);
+    await b.settled();
+    a.stop();
+    b.stop();
+    expect(JSON.parse(storage.data.get(cacheKey(key))!).pending).toHaveLength(4);
+    setOffline(false);
+    const c = make(storage);
+    await c.start();
+    await timers.advance(10);
+    expect(server.db.trees[key].people.map((p) => p.calledName).sort()).toEqual(['Joy', 'Mini', 'Tina', 'Tony']);
+    await c.settled();
+    expect(JSON.parse(storage.data.get(cacheKey(key))!).pending).toHaveLength(0);
+  });
+
+  it('M8: add a wife, then edit the husband from a form opened before that save landed: no "someone else changed"', async () => {
+    const { make, timers } = await setup();
+    const a = make();
+    await a.start();
+    a.apply(addPersonEdits(a.getState().view!, fields('Joy')).edits);
+    await timers.advance(1000);
+    const joy = a.getState().view!.people[0];
+    // Add Mini as Joy's wife; the form for Joy opens while that save is still pending.
+    a.apply(addPersonEdits(a.getState().view!, { ...fields('Mini'), gender: 'f' }, joy.id, 'wife').edits);
+    const base = a.serverPerson(joy.id)!.updatedAt;
+    expect(a.getState().view!.people.find((p) => p.id === joy.id)!.updatedAt).toBe(base); // no client stamp
+    await timers.advance(1000);
+    // The form compares against our own save's stamp, not the old one.
+    expect(a.ownStamp(joy.id, base)).toBe(a.serverPerson(joy.id)!.updatedAt);
+    a.apply(updatePersonEdits(a.getState().view!, joy.id, { ...fields('Joy'), legalName: 'Joseph' }, base));
+    await timers.advance(1000);
+    expect(a.getState().overwritten).toEqual([]);
+  });
+
+  it('M8: offline, the same flow sends both saves in one request and the server reports no conflict', async () => {
+    const { make, timers, setOffline } = await setup();
+    const a = make();
+    await a.start();
+    a.apply(addPersonEdits(a.getState().view!, fields('Joy')).edits);
+    await timers.advance(1000);
+    const joy = a.getState().view!.people[0];
+    setOffline(true);
+    a.apply(addPersonEdits(a.getState().view!, { ...fields('Mini'), gender: 'f' }, joy.id, 'wife').edits);
+    const base = a.serverPerson(joy.id)!.updatedAt;
+    a.apply(updatePersonEdits(a.getState().view!, joy.id, { ...fields('Joy'), legalName: 'Joseph' }, base));
+    await timers.advance(1000);
+    setOffline(false);
+    await timers.advance(10000);
+    expect(a.getState().pendingCount).toBe(0);
+    expect(a.getState().overwritten).toEqual([]);
   });
 });

@@ -1,11 +1,15 @@
-import { mergePerson } from '@/beta/model/edits';
-import type { Edit, Family, Person, Snapshot } from '@/beta/model/types';
+import type { Edit, Family, Snapshot } from '@/beta/model/types';
+
+import { applyEdits as serverApplyEdits } from '../../api/_lib/applyEdits';
+import type { TreeDoc } from '../../api/_lib/types';
+import { checkEditsRequest } from '../../api/_lib/validate';
+import { personFromWire } from './api';
 
 /**
  * An in-memory stand-in for the Veedu API, following the refined wire
  * contract (architecture-beta-shared-tree.md). Used by the tests and, with
  * EXPO_PUBLIC_MOCK_API=1, by the web build so the app runs with no server.
- * It is not the real server: it has no keys HMAC, no Blob and no limits.
+ * It uses the real server's merge (`api/_lib/applyEdits`) but has no key HMAC and no Blob.
  */
 
 interface StoredTree extends Snapshot {
@@ -32,7 +36,8 @@ function randomKey(): string {
 }
 
 const publicSnapshot = (t: StoredTree): Snapshot => ({ tree: t.tree, version: t.version, families: t.families, people: t.people });
-const etagOf = (t: StoredTree) => `"v${t.version}"`;
+/** The same ETag form as the real server. */
+const etagOf = (t: StoredTree) => `"s${t.version}"`;
 
 export class MockServer {
   constructor(
@@ -50,7 +55,7 @@ export class MockServer {
     if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string });
     if (method === 'GET' && (m = /^\/api\/trees\/([^/]+)$/.exec(path))) return this.get(decodeURIComponent(m[1]), headers['if-none-match'] ?? headers['If-None-Match']);
     if (method === 'POST' && (m = /^\/api\/trees\/([^/]+)\/edits$/.exec(path))) return this.edits(decodeURIComponent(m[1]), body as { baseVersion: number; edits: Edit[] });
-    return { status: 404, body: { error: 'Not found' } };
+    return { status: 404, body: { error: 'not-found' } };
   }
 
   private create(body: { name?: string; familyName?: string }): MockResponse {
@@ -73,91 +78,37 @@ export class MockServer {
 
   private get(key: string, ifNoneMatch?: string): MockResponse {
     const t = this.db.trees[key];
-    if (!t) return { status: 404, body: { error: 'Not found' } };
+    if (!t) return { status: 404, body: { error: 'not-found' } };
     if (ifNoneMatch && ifNoneMatch === etagOf(t)) return { status: 304, headers: { ETag: etagOf(t) } };
     return { status: 200, body: publicSnapshot(t), headers: { ETag: etagOf(t) } };
   }
 
   private edits(key: string, body: { baseVersion: number; edits: Edit[] }): MockResponse {
     const t = this.db.trees[key];
-    if (!t) return { status: 404, body: { error: 'Not found' } };
-    if (this.readOnly) return { status: 423, body: { error: 'Read only' } };
-    if (!body || !Array.isArray(body.edits)) return { status: 400, body: { error: 'edits are needed' } };
-    const overwritten: string[] = [];
-    const rejected: { index: number; reason: string }[] = [];
-    let people = t.people.slice();
-    let families = t.families.slice();
-    const find = (id: string) => people.find((p) => p.id === id);
-    const replace = (p: Person) => {
-      people = people.some((x) => x.id === p.id) ? people.map((x) => (x.id === p.id ? p : x)) : [...people, p];
+    if (!t) return { status: 404, body: { error: 'not-found' } };
+    if (this.readOnly) return { status: 423, body: { error: 'read-only' } };
+    const checked = checkEditsRequest(body);
+    if (!checked.ok) return { status: 400, body: { error: 'bad-request', message: checked.reason } };
+    // The real server's merge, so the mock never drifts from it (code review V4).
+    const doc: TreeDoc = {
+      schemaVersion: 1,
+      tree: t.tree,
+      version: t.version,
+      families: t.families as TreeDoc['families'],
+      people: t.people as unknown as TreeDoc['people'],
+      deleted: t.deleted,
+      stats: { month: '', writes: 0 },
     };
-    body.edits.forEach((e, index) => {
-      switch (e.op) {
-        case 'putPerson': {
-          const patch = e.person;
-          if (t.deleted[patch.id]) {
-            rejected.push({ index, reason: 'deleted' });
-            return;
-          }
-          const old = find(patch.id);
-          if (old && e.baseUpdatedAt && e.baseUpdatedAt !== old.updatedAt) overwritten.push(patch.id);
-          const base: Person = old ?? { id: patch.id, familyId: null, calledName: '', inMemory: false, spouseIds: [], updatedAt: '' };
-          const next = mergePerson(base, { ...patch, updatedAt: iso() });
-          // Parent links to missing people or to oneself are dropped.
-          for (const k of ['fatherId', 'motherId'] as const) if (next[k] && (next[k] === next.id || !find(next[k]!))) next[k] = null;
-          // Spouse links are kept two-way: the written side wins.
-          const before = new Set(old?.spouseIds ?? []);
-          const after = new Set(next.spouseIds.filter((id) => id !== next.id && !!find(id)));
-          next.spouseIds = [...after];
-          replace(next);
-          for (const id of after) {
-            const s = find(id)!;
-            if (!s.spouseIds.includes(next.id)) replace({ ...s, spouseIds: [...s.spouseIds, next.id] });
-          }
-          for (const id of before) {
-            if (after.has(id)) continue;
-            const s = find(id);
-            if (s) replace({ ...s, spouseIds: s.spouseIds.filter((x) => x !== next.id) });
-          }
-          return;
-        }
-        case 'deletePerson': {
-          if (!find(e.id)) return;
-          people = people
-            .filter((p) => p.id !== e.id)
-            .map((p) =>
-              p.fatherId === e.id || p.motherId === e.id || p.spouseIds.includes(e.id)
-                ? { ...p, fatherId: p.fatherId === e.id ? null : p.fatherId, motherId: p.motherId === e.id ? null : p.motherId, spouseIds: p.spouseIds.filter((x) => x !== e.id) }
-                : p,
-            );
-          t.deleted[e.id] = iso();
-          return;
-        }
-        case 'putFamily': {
-          const f = { ...e.family, updatedAt: iso() };
-          families = families.some((x) => x.id === f.id) ? families.map((x) => (x.id === f.id ? f : x)) : [...families, f];
-          return;
-        }
-        case 'deleteFamily': {
-          if (people.some((p) => p.familyId === e.id)) {
-            rejected.push({ index, reason: 'family not empty' });
-            return;
-          }
-          families = families.filter((f) => f.id !== e.id);
-          return;
-        }
-        case 'renameTree':
-          t.tree = { ...t.tree, name: e.name };
-          return;
-        default:
-          rejected.push({ index, reason: 'unknown op' });
-      }
-    });
-    t.people = people;
-    t.families = families;
-    t.version += 1;
-    this.onChange(this.db);
-    return { status: 200, body: { snapshot: publicSnapshot(t), overwritten, rejected } };
+    const r = serverApplyEdits(doc, checked.value.edits, iso());
+    if (r.changed) {
+      t.tree = r.doc.tree;
+      t.people = r.doc.people.map((p) => personFromWire(p as unknown as Record<string, unknown>));
+      t.families = r.doc.families;
+      t.deleted = r.doc.deleted;
+      t.version += 1;
+      this.onChange(this.db);
+    }
+    return { status: 200, body: { snapshot: publicSnapshot(t), overwritten: r.overwritten, rejected: r.rejected }, headers: { ETag: etagOf(t) } };
   }
 
   /** A fetch that answers /api/* from this mock and passes anything else through. */

@@ -4,8 +4,10 @@ import { newId, RELATION_GENDER, type Edit, type Family, type Id, type Person, t
 
 /**
  * Edits: the client applies them at once (optimistic) and the server merges
- * them per record, last writer wins per person. Every link is written on both
- * people in one batch.
+ * them per field, last writer wins per field. Parent links are single fields;
+ * husband-and-wife links go as linkSpouse / unlinkSpouse ops, never as whole
+ * lists, so two phones adding links at once both keep theirs. `updatedAt` is
+ * the server's: the client never stamps its own time (code review M8).
  */
 
 /** The server's merge: fields present replace, null clears, missing fields are kept. */
@@ -30,8 +32,26 @@ export function applyEdits(s: Snapshot, edits: Edit[]): Snapshot {
         break;
       }
       case 'deletePerson':
-        people = people.filter((p) => p.id !== e.id);
+        // As the server does: the person goes, and every link to them is cleared.
+        people = people
+          .filter((p) => p.id !== e.id)
+          .map((p) =>
+            p.fatherId === e.id || p.motherId === e.id || p.spouseIds.includes(e.id)
+              ? { ...p, fatherId: p.fatherId === e.id ? null : p.fatherId, motherId: p.motherId === e.id ? null : p.motherId, spouseIds: p.spouseIds.filter((x) => x !== e.id) }
+              : p,
+          );
         break;
+      case 'linkSpouse':
+      case 'unlinkSpouse': {
+        const a = people.find((p) => p.id === e.id);
+        const b = people.find((p) => p.id === e.spouseId);
+        if (e.op === 'linkSpouse' && (!a || !b)) break;
+        const link = e.op === 'linkSpouse';
+        const fix = (p: Person, other: Id) =>
+          link ? (p.spouseIds.includes(other) ? p : { ...p, spouseIds: [...p.spouseIds, other] }) : { ...p, spouseIds: p.spouseIds.filter((x) => x !== other) };
+        people = people.map((p) => (p.id === e.id ? fix(p, e.spouseId) : p.id === e.spouseId ? fix(p, e.id) : p));
+        break;
+      }
       case 'putFamily': {
         const i = families.findIndex((f) => f.id === e.family.id);
         families = i >= 0 ? families.map((f, j) => (j === i ? e.family : f)) : [...families, e.family];
@@ -79,13 +99,12 @@ function formFields(fields: PersonFields): Partial<Person> {
   };
 }
 
-const now = () => new Date().toISOString();
-
 /** Collects changed records so links land on both sides in one batch. */
 class Batch {
   private changed = new Map<Id, Person>();
   private order: Id[] = [];
   private deleted: Id[] = [];
+  private links: Edit[] = [];
   constructor(private index: TreeIndex) {}
 
   get(id: Id | null | undefined): Person | undefined {
@@ -95,7 +114,7 @@ class Batch {
 
   put(p: Person) {
     if (!this.changed.has(p.id)) this.order.push(p.id);
-    this.changed.set(p.id, { ...p, updatedAt: now() });
+    this.changed.set(p.id, p);
   }
 
   update(id: Id, patch: Partial<Person>) {
@@ -113,8 +132,11 @@ class Batch {
     const pa = this.get(a);
     const pb = this.get(b);
     if (!pa || !pb || a === b) return;
+    if (pa.spouseIds.includes(b) && pb.spouseIds.includes(a)) return;
+    // The local copies follow (later steps of this batch read them); the server gets one link op.
     if (!pa.spouseIds.includes(b)) this.update(a, { spouseIds: [...pa.spouseIds, b] });
     if (!pb.spouseIds.includes(a)) this.update(b, { spouseIds: [...pb.spouseIds, a] });
+    this.links.push({ op: 'linkSpouse', id: a, spouseId: b });
   }
 
   /** Children of a parent as this batch sees them. */
@@ -133,38 +155,46 @@ class Batch {
   /**
    * putPerson edits carry only the fields that changed (a new person carries
    * every field), so two phones editing different fields of one person both
-   * land. Cleared fields are sent as null.
+   * land. Cleared fields are sent as null. Husband-and-wife links follow as
+   * link ops; removals come last.
    */
   edits(base?: Record<Id, string>): Edit[] {
     const puts: Edit[] = [];
     for (const id of this.order) {
       const next = this.changed.get(id)!;
       const old = this.index.get(id);
-      const person = old ? diffPerson(old, next) : next;
+      let person: (Partial<Person> & { id: Id }) | null;
+      if (old) person = diffPerson(old, next);
+      else {
+        const { spouseIds: _s, updatedAt: _u, ...rest } = next;
+        person = rest;
+      }
       if (!person) continue;
       puts.push(base?.[id] ? { op: 'putPerson', person, baseUpdatedAt: base[id] } : { op: 'putPerson', person });
     }
-    return [...puts, ...this.deleted.filter((id) => this.index.byId.has(id)).map((id) => ({ op: 'deletePerson' as const, id }))];
+    const links = this.links.filter((l) => l.op !== 'linkSpouse' || (!this.deleted.includes(l.id) && !this.deleted.includes(l.spouseId)));
+    return [...puts, ...links, ...this.deleted.filter((id) => this.index.byId.has(id)).map((id) => ({ op: 'deletePerson' as const, id }))];
   }
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** The changed fields of a person plus its id and updatedAt, or null when nothing changed. */
+/**
+ * The changed fields of a person plus its id, or null when nothing changed.
+ * Never `updatedAt` (the server's) and never `spouseIds` (links go as ops).
+ */
 export function diffPerson(old: Person, next: Person): (Partial<Person> & { id: Id }) | null {
   const out: Partial<Person> & { id: Id } = { id: next.id };
   let changed = false;
   const keys = new Set([...Object.keys(old), ...Object.keys(next)] as (keyof Person)[]);
   for (const k of keys) {
-    if (k === 'id' || k === 'updatedAt') continue;
+    if (k === 'id' || k === 'updatedAt' || k === 'spouseIds') continue;
     if (!same(old[k], next[k])) {
       (out as Record<string, unknown>)[k] = next[k] === undefined ? null : next[k];
       changed = true;
     }
   }
-  if (!changed) return null;
-  out.updatedAt = next.updatedAt;
-  return out;
+  return changed ? out : null;
 }
 
 export function newPerson(fields: PersonFields, id: Id = newId()): Person {
@@ -177,7 +207,7 @@ export function newPerson(fields: PersonFields, id: Id = newId()): Person {
     fatherId: null,
     motherId: null,
     spouseIds: [],
-    updatedAt: now(),
+    updatedAt: '',
   };
 }
 
@@ -186,10 +216,13 @@ export function defaultFamilyFor(index: TreeIndex, anchor: Person | undefined, r
   if (!anchor || !relation) return null;
   if (relation === 'mother' || relation === 'husband' || relation === 'wife') return null;
   if (relation === 'son' || relation === 'daughter') {
-    // A child takes the father's family when the father is known.
-    const father = anchor.gender === 'f' ? index.spouses(anchor).find((s) => !s.isPlaceholder && s.gender !== 'f') : anchor;
-    const fromFather = father ? birthFamilyId(index, father) : null;
-    return fromFather ?? birthFamilyId(index, anchor);
+    // A child takes the father's family. Added from a mother: her husband's family when he is in
+    // the tree, else "Not sure yet" (her own family is the wrong guess: QA walkthrough issue 7).
+    if (anchor.gender === 'f') {
+      const husband = index.spouses(anchor).find((s) => !s.isPlaceholder && s.gender !== 'f');
+      return husband ? birthFamilyId(index, husband) : null;
+    }
+    return birthFamilyId(index, anchor);
   }
   return birthFamilyId(index, anchor);
 }
@@ -272,7 +305,7 @@ function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id) 
           motherId: null,
           spouseIds: [],
           isPlaceholder: true,
-          updatedAt: now(),
+          updatedAt: '',
         };
         b.put(placeholder);
         b.update(anchorId, { fatherId: placeholder.id });
@@ -308,14 +341,42 @@ export function linkExistingEdits(snapshot: Pick<Snapshot, 'people' | 'families'
   return b.edits();
 }
 
-/** Save the S5 form over a person. Filling in a placeholder makes it a real person. */
-export function updatePersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id, fields: PersonFields, baseUpdatedAt?: string): Edit[] {
+/**
+ * Save the S5 form over a person. Filling in a placeholder makes it a real person.
+ * With `initial` (the form's starting values), only the fields this user changed are sent, so a
+ * field someone else changed meanwhile is kept (true field merge, code review minor 3).
+ */
+export function updatePersonEdits(
+  snapshot: Pick<Snapshot, 'people' | 'families'>,
+  id: Id,
+  fields: PersonFields,
+  baseUpdatedAt?: string,
+  initial?: PersonFields,
+): Edit[] {
   const index = new TreeIndex(snapshot);
   const p = index.get(id);
   if (!p) return [];
   const b = new Batch(index);
-  b.put({ ...p, ...formFields(fields), isPlaceholder: p.isPlaceholder ? false : p.isPlaceholder });
+  let patch = formFields(fields);
+  if (initial) {
+    const before = formFields(initial);
+    const mine: Partial<Person> = {};
+    for (const k of Object.keys(patch) as (keyof Person)[]) {
+      if (k === 'ageRecordedOn') continue;
+      if (!same(patch[k], before[k])) (mine as Record<string, unknown>)[k] = patch[k];
+    }
+    if ('ageRecorded' in mine) mine.ageRecordedOn = patch.ageRecordedOn;
+    patch = mine;
+  }
+  b.put({ ...p, ...patch, isPlaceholder: p.isPlaceholder ? false : p.isPlaceholder });
   return b.edits(baseUpdatedAt ? { [id]: baseUpdatedAt } : undefined);
+}
+
+/** The form fields that differ between two versions of a person (for the conflict message). */
+export function changedFieldNames(a: Person | undefined, b: Person | undefined): string[] {
+  if (!a || !b) return [];
+  const keys: (keyof Person)[] = ['calledName', 'legalName', 'gender', 'birthDate', 'ageRecorded', 'inMemory', 'deathDate', 'familyId'];
+  return keys.filter((k) => !same(a[k], b[k]));
 }
 
 /** Who stays when a person is removed: their husband or wife and children. */
@@ -332,12 +393,8 @@ export function removePersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'
   const p = index.get(id);
   if (!p) return [];
   const b = new Batch(index);
-  for (const c of index.children(p)) {
-    b.update(c.id, { ...(c.fatherId === id ? { fatherId: null } : {}), ...(c.motherId === id ? { motherId: null } : {}) });
-  }
-  for (const other of index.people) {
-    if (other.id !== id && other.spouseIds.includes(id)) b.update(other.id, { spouseIds: b.get(other.id)!.spouseIds.filter((x) => x !== id) });
-  }
+  // No link clears: the server's deletePerson clears every link to the person itself, and clears
+  // computed from this phone's possibly stale view could undo another phone's change (M3).
   for (const parent of index.parents(p)) {
     if (parent.isPlaceholder && index.children(parent).length === 1) b.remove(parent.id);
   }

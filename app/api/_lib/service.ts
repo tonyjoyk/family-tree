@@ -100,9 +100,12 @@ export async function getTree(req: Request, deps: Deps): Promise<Response> {
   const key = keyFrom(req);
   if (!verifyKey(deps.secret, key)) return notFound();
   const ifNoneMatch = req.headers.get('if-none-match') ?? undefined;
+  // `?v=<version>`: the version the phone already has, a hint so a cold instance probes from there.
+  const v = Number(new URL(req.url).searchParams.get('v'));
+  const versionHint = Number.isInteger(v) && v > 0 && v < 1e9 ? v : undefined;
   let res;
   try {
-    res = await deps.store.read(treePath(key), { fresh: false, ifNoneMatch });
+    res = await deps.store.read(treePath(key), { fresh: false, ifNoneMatch, versionHint });
   } catch (err) {
     deps.log?.('read failed', { err: String(err) });
     return unavailable();

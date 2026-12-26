@@ -198,8 +198,9 @@ const check = (ok, what) => {
   await tap("Wife. Joy's wife");
   await fill('Name the family uses', 'Mini');
   await birthday('5', 'January', '1967');
-  await vis(page.getByRole('button', { name: /^Family they were born in/ })).click();
-  await tap('Add a family');
+  check(await see('Her family before she married'), 'adding a wife asks for her family before she married');
+  await vis(page.getByRole('button', { name: /^Her family before she married/ })).click();
+  await tap('A new family');
   await fill('What is this family called?', 'Chempakamattom');
   await tap('Add family');
   await shot('s4-add-wife');
@@ -259,6 +260,21 @@ const check = (ok, what) => {
   check(await see('Joseph Ouseph Kokkad'), 'full name shows on the person page');
   await shot('s3-after-edit');
 
+  // ---- Leaving an edit with changes asks first (QA walkthrough issue 3) ----
+  console.log('Discard prompt');
+  await page.waitForTimeout(10500); // the "Saved" line expires
+  await tap("Edit Joy's details");
+  await fill('Full name (if you know it)', 'Joseph Changed');
+  await tap('Back');
+  check(await see('Discard your changes to Joy?'), 'Back with changes asks "Discard your changes to Joy?"');
+  await shot('s5-discard-prompt');
+  await tap('Keep editing');
+  check((await vis(page.getByLabel('Full name (if you know it)', { exact: true })).inputValue()) === 'Joseph Changed', 'Keep editing keeps what was typed');
+  await tap('Back');
+  await tap('Discard');
+  check(await see('Joseph Ouseph Kokkad'), 'Discard leaves the saved name');
+  check(!(await see("Saved Joy's details.")), 'no stale "Saved" line after discarding');
+
   // ---- Remove ----
   console.log('Remove');
   await tap('Remove Joy from the tree');
@@ -289,7 +305,25 @@ const check = (ok, what) => {
   await tap('Families', 'tab');
   check(await see('Anyone with the link can see and change this tree. Please share it only with family.'), 'S1 beta banner (acceptance 3)');
   check(await see('Chempakamattom family'), 'S1 shows the second family');
+  check(await see('Share'), 'the home Share button has the word "Share"');
   await shot('s1-home');
+
+  // ---- Text size, remembered on the phone (QA walkthrough issue 1) ----
+  console.log('Text size');
+  await tap('Text size', 'link');
+  await shot('s1-text-size-sheet');
+  await tap('Larger');
+  const titleSize = async () => page.evaluate(() => parseFloat(getComputedStyle([...document.querySelectorAll('[role="heading"]')].find((h) => / tree$/.test(h.textContent))).fontSize));
+  const big = await titleSize();
+  check((await page.evaluate(() => localStorage.getItem('veedu/textScale'))) === '2', 'the text size choice is stored on the phone');
+  await page.reload();
+  await page.waitForTimeout(1500);
+  check(Math.abs((await titleSize()) - big) < 1, 'the larger text is still on after a reload');
+  await shot('s1-home-larger');
+  await tap('Text size', 'link');
+  await tap('Normal');
+  await page.waitForTimeout(600);
+  check((await titleSize()) < big, 'Normal makes the text smaller again');
 
   // ---- S7 offline ----
   console.log('S7 offline');
@@ -327,7 +361,8 @@ const check = (ok, what) => {
   await phone2.goto(`${treeUrl}/person/does-not-exist`);
   check(await see('This person is no longer in the tree.', phone2), 'link to a removed person');
   await phone2.goto(`${BASE}/t/AAAAAAAAAAAAAAAAAAAAAAAAAAA`);
-  check(await see("We couldn't find this family tree. Check the link, or ask the person who sent it.", phone2), 'bad link message');
+  check(await see("We couldn't find this family tree.", phone2), 'bad link message');
+  check(await see('Ask the person who sent you the link to send it again.', phone2), 'bad link says to ask for the link again');
   await shot('s7-bad-link', false, phone2);
 
   // ---- 200% text on a 360px screen ----

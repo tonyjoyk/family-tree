@@ -121,7 +121,7 @@ async function serveApi(req, res, r, url) {
 function serveStatic(req, res, pathname) {
   const rel = decodeURIComponent(pathname).replace(/^\/+/, '');
   let file = path.resolve(distDir, rel);
-  if (!file.startsWith(distDir)) file = distDir;
+  if (file !== distDir && !file.startsWith(distDir + path.sep)) file = distDir;
   if (!rel || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(distDir, 'index.html');
   if (!fs.existsSync(file)) {
     res.writeHead(503, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain' });
@@ -151,6 +151,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, () => {
+server.listen(port, '127.0.0.1', () => {
   console.log(`Veedu dev server on http://localhost:${port}  (dist: ${distDir}, data: ${dataDir})`);
 });

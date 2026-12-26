@@ -125,7 +125,7 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
       <Trail onFamilies={() => goFamilies(key)} items={items} current={name} onMore={() => setHowOpen(true)} />
       {overwritten ? (
         <View style={{ backgroundColor: t.color.warnTint, borderRadius: t.radius.card, padding: 14, marginTop: 4 }} accessibilityLiveRegion="polite">
-          <Txt variant="meta">{`Someone else changed ${name} while you were editing. Your changes were saved over theirs.`}</Txt>
+          <Txt variant="meta">{`Someone else also changed ${name} while you were editing. Both changes were kept; where you both changed the same detail, yours was saved.`}</Txt>
         </View>
       ) : null}
 
@@ -140,15 +140,19 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
               <Tag kind="memory" />
             </View>
           ) : null}
-          <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 2 }}>
-            {[headerRelationLine(index, p)].filter(Boolean).join('')}
-            {headerRelationLine(index, p) ? ' · ' : ''}
-            {fam ? (
-              <TextLink inline label={familyLabel(fam.name)} onPress={() => nav.openFamily(fam.id)} />
-            ) : (
-              'Family not added'
-            )}
-          </Txt>
+          {headerRelationLine(index, p) ? (
+            <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 2 }}>
+              {headerRelationLine(index, p)}
+            </Txt>
+          ) : null}
+          {/* Its own line, so the link is a full 48 px target at any text size (QA walkthrough issue 12). */}
+          {fam ? (
+            <TextLink label={familyLabel(fam.name)} onPress={() => nav.openFamily(fam.id)} />
+          ) : (
+            <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 2 }}>
+              Family not added
+            </Txt>
+          )}
         </View>
       </View>
 

@@ -56,6 +56,8 @@ export interface Snapshot {
   version: number;
   families: Family[];
   people: Person[];
+  /** The server reached its monthly write limit: changes are refused until next month. */
+  readOnly?: boolean;
 }
 
 export type Edit =
@@ -64,7 +66,10 @@ export type Edit =
   | { op: 'deletePerson'; id: Id }
   | { op: 'putFamily'; family: Family }
   | { op: 'deleteFamily'; id: Id }
-  | { op: 'renameTree'; name: string };
+  | { op: 'renameTree'; name: string }
+  /** Add or remove one husband-or-wife link, on both people (never a whole list, code review M3). */
+  | { op: 'linkSpouse'; id: Id; spouseId: Id }
+  | { op: 'unlinkSpouse'; id: Id; spouseId: Id };
 
 /** The relations a person can be added as, from S3 "Add a relative". */
 export type Relation = 'father' | 'mother' | 'husband' | 'wife' | 'son' | 'daughter' | 'brother' | 'sister';

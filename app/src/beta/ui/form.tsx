@@ -176,17 +176,38 @@ export function DateFields({ value, onChange, label, invalid }: { value: DateInp
             }}
           />
         ) : null}
-        {MONTHS.map((m, i) => (
-          <SheetRow
-            key={m}
-            title={m}
-            current={value.month === i + 1}
-            onPress={() => {
-              onChange({ ...value, month: i + 1 });
-              setMonthOpen(false);
-            }}
-          />
-        ))}
+        {/* A grid, so all twelve months show at once (QA walkthrough issue 9). */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 8, paddingBottom: 8 }}>
+          {MONTHS.map((m, i) => {
+            const on = value.month === i + 1;
+            return (
+              <Pressable
+                key={m}
+                accessibilityRole="button"
+                accessibilityLabel={m}
+                accessibilityState={{ selected: on }}
+                onPress={() => {
+                  onChange({ ...value, month: i + 1 });
+                  setMonthOpen(false);
+                }}
+                style={({ pressed }) => ({
+                  width: large ? '48%' : '31.5%',
+                  minHeight: t.size.target,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: t.radius.sm,
+                  borderWidth: on ? 2 : 1,
+                  borderColor: on ? t.color.ink : t.color.hairline,
+                  backgroundColor: pressed ? t.color.surface : t.color.bg,
+                  paddingVertical: 8,
+                })}>
+                <Txt variant="body" weight={on ? 'bold' : 'medium'}>
+                  {m}
+                </Txt>
+              </Pressable>
+            );
+          })}
+        </View>
       </Sheet>
     </View>
   );

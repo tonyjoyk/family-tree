@@ -30,7 +30,7 @@
       "description": "One family tree that your whole family builds together."
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "asyncRoutes": false }],
       [
         "expo-splash-screen",
         {

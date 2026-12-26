@@ -267,7 +267,7 @@ describe('merge semantics', () => {
     expect(e.baseUpdatedAt).toBe('2026-01-01');
     expect(e.person.legalName).toBeNull();
     expect(e.person.fatherId).toBeUndefined();
-    expect(Object.keys(e.person).sort()).toEqual(['id', 'legalName', 'updatedAt']);
+    expect(Object.keys(e.person).sort()).toEqual(['id', 'legalName']);
     const after = applyEdits(s, edits).people.find((p) => p.id === 'joy')!;
     expect(after.legalName).toBeNull();
     expect(after.fatherId).toBe('mathew');
@@ -329,5 +329,48 @@ describe('search', () => {
     // Family names match from the start of a word only.
     expect(searchPeople(index, 'mattom')).toEqual([]);
     expect(searchPeople(index, 'kokkad family').length).toBeGreaterThan(0);
+  });
+});
+
+describe('edits after the code review (M3, M8, minor 3)', () => {
+  const f = (calledName: string, over: Partial<PersonFields> = {}): PersonFields => ({ calledName, gender: 'f', inMemory: false, familyId: null, ...over });
+
+  it('adding a wife sends one linkSpouse op and never a whole spouse list or a client time', () => {
+    const s = snap([person('joy', { gender: 'm' })]);
+    const r = addPersonEdits(s, f('Mini'), 'joy', 'wife');
+    expect(r.edits.some((e) => e.op === 'putPerson' && 'spouseIds' in e.person)).toBe(false);
+    expect(r.edits.some((e) => e.op === 'putPerson' && 'updatedAt' in e.person)).toBe(false);
+    expect(r.edits).toContainEqual({ op: 'linkSpouse', id: 'joy', spouseId: r.personId });
+    const after = applyEdits(s, r.edits);
+    expect(after.people.find((p) => p.id === 'joy')!.spouseIds).toEqual([r.personId]);
+    expect(after.people.find((p) => p.id === 'joy')!.updatedAt).toBe('2026-01-01');
+  });
+
+  it('removing a person sends only the removal; the view still clears every link to them', () => {
+    const s = kokkad();
+    const edits = removePersonEdits(s, 'joy');
+    expect(edits.every((e) => e.op === 'deletePerson')).toBe(true);
+    const after = applyEdits(s, edits);
+    expect(after.people.find((p) => p.id === 'mini')!.spouseIds).toEqual([]);
+    expect(after.people.filter((p) => p.fatherId === 'joy')).toEqual([]);
+  });
+
+  it('a form save sends only the fields this user changed, so another phone\u2019s change to another field stays', () => {
+    const s = snap([person('tina', { gender: 'f', birthDate: '2010-02-02', legalName: 'Tina Joy' })]);
+    const initial = f('Tina', { birthDate: '2010-02-02', legalName: 'Tina Joy', familyId: 'kok' });
+    // Meanwhile someone else changed the full name; this user changed only the birthday.
+    const theirs = applyEdits(s, [{ op: 'putPerson', person: { id: 'tina', legalName: 'Tina Mol' } }]);
+    const edits = updatePersonEdits(theirs, 'tina', { ...initial, birthDate: '2010-02-12' }, '2026-01-01', initial);
+    expect(edits).toHaveLength(1);
+    const e = edits[0] as { person: Record<string, unknown> };
+    expect(Object.keys(e.person).sort()).toEqual(['birthDate', 'id']);
+  });
+
+  it('a child added from a mother takes her husband\u2019s family, or none when no husband is known', async () => {
+    const { defaultFamilyFor } = await import('../edits');
+    const withHusband = new TreeIndex(snap([person('lissy', { gender: 'f', spouseIds: ['bibin'] }), person('bibin', { gender: 'm', familyId: 'che', spouseIds: ['lissy'] })]));
+    expect(defaultFamilyFor(withHusband, withHusband.get('lissy'), 'son')).toBe('che');
+    const alone = new TreeIndex(snap([person('lissy', { gender: 'f' })]));
+    expect(defaultFamilyFor(alone, alone.get('lissy'), 'daughter')).toBeNull();
   });
 });

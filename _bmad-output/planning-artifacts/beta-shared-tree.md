@@ -186,7 +186,7 @@ One status line under the top bar. Changes show at once.
 | Failed | "Couldn't save. We'll try again." with **Try again** | Retries every 10 seconds. The change stays on screen |
 | Offline | "You're offline. Your changes will be sent when you're back online." | The tree stays readable |
 | Loading | "Opening the family tree…" | First load only |
-| Fresh data | "Updated just now." | Reloads on reopening and every 30 seconds |
+| Fresh data | "Updated just now." | Reloads on reopening and about every minute while in use |
 | Bad link | "We couldn't find this family tree. Check the link, or ask the person who sent it." | Button **Start a family tree** |
 
 ### Edge cases
@@ -225,5 +225,5 @@ Body 16px or larger. Targets 48px or taller. Works at 200% text on a 360px scree
 11. Edit changes every field in one form and shows "Saved Joy's details."
 12. Remove needs confirmation and names the wife and children that stay. They are still in the tree afterwards.
 13. Dates lists birthdays and ormmas in date order, with no birthday rows for people in memory.
-14. With the network off, a save shows the failed or offline line and is sent when the network returns. A change on phone A appears on phone B within 30 seconds or on reopening.
+14. With the network off, a save shows the failed or offline line and is sent when the network returns. A change on phone A appears on phone B within a couple of minutes or on reopening (changed from 30 seconds; see the architecture "As built" section).
 15. At 200% text on a 360px screen: no sideways scroll, no cut text, targets 48px or taller, and the trail collapses.

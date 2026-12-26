@@ -29,7 +29,12 @@ export function keyFrom(req: Request): string | null {
   const q = url.searchParams.get('key');
   if (q) return q;
   const m = url.pathname.match(/^\/api\/trees\/([^/]+)/);
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return null; // Malformed percent-encoding: treat as no key (404), not a crash.
+  }
 }
 
 export type Body = { ok: true; value: unknown } | { ok: false; response: Response };

@@ -74,14 +74,25 @@ trees/<key>/backup/<version>.json  every 50th version (allowOverwrite:false)
 
 **Read path:** `get(path, {access:'public', ifNoneMatch})`, served from CDN cache. Other viewers see a change within about 60 to 90 s. The writer gets the fresh snapshot in the POST response.
 
-> **UX deviation:** acceptance check 14 says "within 30 seconds". Meeting it would mean bypassing the cache on every poll, which is about 2 ops per minute per viewer and over the budget. Proposed copy: "within a minute".
+> **UX deviation:** acceptance check 14 says "within 30 seconds". Meeting it would mean bypassing the cache on every poll, which is over the budget. Copy now: "within a couple of minutes" (60 s client poll plus up to 60 s server window; see "As built" below).
 
 **Client** (`RemoteFamilyRepository implements FamilyRepository`):
 - Keeps the wire snapshot. A pure adapter (`wire ↔ FamilyData`) maps `fatherId`/`motherId` to `ParentOf`, spouse pairs to `Union` with id `u:<a>:<b>` (sorted), `familyId` to `houseId` and `birthOrder` to `birthRank`. The engine and the 286 tests are unchanged.
 - `apply(change)` → new FamilyData → back to wire → diffed field by field against the previous wire state → edits. These go into a pending queue saved in `localStorage`.
 - Flushes 1 s after the last change. Retries every 10 s on failure (S7).
 - Accepts a server snapshot only if its `version` is greater than the local one, then replays the pending edits on top.
-- Polls every 30 s, only while visible and touched in the last 5 minutes. Refetches on focus.
+- Polls every 60 s (was 30 s; changed after the code review, C1), only while visible and touched in the last 5 minutes. Refetches on focus.
+
+## As built (supersedes "Decision" and "Storage layout" above; updated after the code review, 26 Dec 2026)
+`ifMatch` turned out unusable on the public store, so storage uses **immutable versioned files** with a create-only put as compare-and-swap:
+```
+trees/<key>/s/<seq>.json   seq == snapshot version; put(..., {allowOverwrite:false}), cacheControlMaxAge 86400
+```
+- **CAS:** a writer reads version `n` and puts `s/<n+1>.json`. If it already exists, the put fails and the writer re-reads and retries (at most 5 attempts). **Verified atomic on production** (M5): 3 runs of 10 parallel create-only puts each gave exactly 1 success and 9 "already exists" errors, and the winner matched `head()`.
+- **Finding the latest version without `list()`:** `head()` probes (simple ops). The client sends its last version as `If-None-Match: "s<n>"` and `?v=<n>`; the server probes `n+1` upward. A warm instance remembers the latest per tree for a 60 s window (reads only; re-verified every 10 min; writes always verify). A steady-state poll costs at most about 1 `head()`; a cold instance with a hint costs 2; a hintless cold load gallops over the anchors (about 10 to 16 heads).
+- **Retention (M7):** every 50th version is kept forever (the backups). The latest 20 are kept. Older versions are deleted in one batched `del()` every 10 writes, after the response (`waitUntil`), best-effort. So the existing set is always {50k} plus a contiguous run ending at the latest, at least 20 long, which is what the probing relies on.
+- **Ops per month (estimate):** advanced: 1 put per batch, plus 1 batched del per 10 writes (pricing of `del` not verified; worst case about 10% extra). Simple: about 1 head per active-viewer poll per minute, shared by warm instances; version files are immutable and CDN-cached for a day.
+- **Spouse edits** are `linkSpouse` / `unlinkSpouse` ops merged additively on the server (M3); the old full-list `spouseIds` form is still accepted. `updatedAt` is stamped by the server (M8).
 
 ## Vercel layout
 The project root for the deploy is `app/`. Either run `vercel deploy --prod` from `app/`, or set the project `rootDirectory` to `app`.

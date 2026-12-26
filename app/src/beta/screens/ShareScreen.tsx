@@ -61,6 +61,10 @@ export function ShareScreen() {
             top={<TopBar right="close" onRight={close} rightLabel="Close" />}
             dock={
               <View style={{ gap: 8 }}>
+                {/* In the dock so it is never cut off by the fold (QA walkthrough issue 5). */}
+                <Muted center style={{ marginBottom: 4 }}>
+                  Anyone with this link can see and change this tree.
+                </Muted>
                 <Button
                   icon={copied === 'yes' ? 'check' : 'copy'}
                   label={copied === 'yes' ? 'Link copied' : 'Copy link'}
@@ -81,8 +85,8 @@ export function ShareScreen() {
                 />
               </View>
             }>
-            <View style={{ alignItems: 'center', paddingTop: 36, paddingBottom: 16 }}>
-              <SvgPicture svg={ILLO_SUCCESS} width={220} height={140} />
+            <View style={{ alignItems: 'center', paddingTop: 20, paddingBottom: 12 }}>
+              <SvgPicture svg={ILLO_SUCCESS} width={190} height={121} />
             </View>
             <Txt variant="title" style={{ textAlign: 'center' }} accessibilityRole="header" aria-level={1}>
               {isNew ? 'Your family tree is ready' : 'Share the family tree'}
@@ -111,9 +115,6 @@ export function ShareScreen() {
                 {"Couldn't copy. Press and hold the link to copy it."}
               </Txt>
             ) : null}
-            <Muted center style={{ marginTop: 12 }}>
-              Anyone with this link can see and change this tree.
-            </Muted>
           </Screen>
         );
       }}

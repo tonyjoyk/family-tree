@@ -14,6 +14,18 @@ const DATE_RE = /^(\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?|--(0[1-9]|1
 const PHOTO_RE = /photo|image|avatar|picture|thumbnail/i;
 const EXTRA_KEY_RE = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
 
+/** False for a day the month does not have (2023-02-31, --04-31). A year-less 29 February is allowed. */
+function realDay(v: string): boolean {
+  const m = v.match(/^(\d{4}|-)-(\d\d)-(\d\d)$/);
+  if (!m) return true;
+  const year = m[1] === '-' ? 2000 : Number(m[1]);
+  const days = new Date(Date.UTC(year, Number(m[2]), 0)).getUTCDate();
+  return Number(m[3]) <= days;
+}
+
+/** Names that would shadow object methods if stored as fields. */
+const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
+
 export function isId(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0 && v.length <= LIMITS.maxIdLength && ID_RE.test(v);
 }
@@ -67,7 +79,8 @@ function checkField(key: string, kind: FieldKind, v: unknown): string | null {
     case 'gender':
       return v === 'm' || v === 'f' ? null : `${key} must be 'm', 'f' or null`;
     case 'date':
-      return typeof v === 'string' && DATE_RE.test(v) ? null : `${key} must be YYYY, YYYY-MM, YYYY-MM-DD or --MM-DD`;
+      if (typeof v !== 'string' || !DATE_RE.test(v)) return `${key} must be YYYY, YYYY-MM, YYYY-MM-DD or --MM-DD`;
+      return realDay(v) ? null : `${key} is not a real date`;
     case 'bool':
       return typeof v === 'boolean' ? null : `${key} must be true or false`;
     case 'int':
@@ -87,7 +100,7 @@ function checkPersonPatch(raw: unknown): Checked<Partial<Person> & { id: string 
   for (const [key, v] of Object.entries(raw)) {
     if (key === 'id' || IGNORED_FIELDS.has(key) || v === undefined) continue;
     if (PHOTO_RE.test(key)) return { ok: false, reason: `photo fields are not stored in the beta (${key})` };
-    const kind = PERSON_FIELDS[key];
+    const kind = Object.hasOwn(PERSON_FIELDS, key) ? PERSON_FIELDS[key] : undefined;
     if (kind) {
       if (kind === 'date' && v === '') {
         out[key] = null; // An emptied date field clears the date.
@@ -99,7 +112,7 @@ function checkPersonPatch(raw: unknown): Checked<Partial<Person> & { id: string 
       continue;
     }
     // Unknown fields: keep small primitives so a newer client loses nothing; refuse anything else.
-    if (!EXTRA_KEY_RE.test(key)) return { ok: false, reason: `unknown field ${JSON.stringify(key.slice(0, 40))}` };
+    if (!EXTRA_KEY_RE.test(key) || RESERVED_KEYS.has(key)) return { ok: false, reason: `unknown field ${JSON.stringify(key.slice(0, 40))}` };
     if (++extras > LIMITS.maxExtraFields) return { ok: false, reason: 'too many unknown fields' };
     const ok =
       v === null ||
@@ -136,6 +149,11 @@ export function checkEdit(raw: unknown): Checked<Edit> {
       if (!name.ok) return name;
       return { ok: true, value: { op: 'putFamily', family: { id: f.id, name: name.value } } };
     }
+    case 'linkSpouse':
+    case 'unlinkSpouse':
+      if (!isId(raw.id) || !isId(raw.spouseId)) return { ok: false, reason: 'id or spouseId is missing or invalid' };
+      if (raw.id === raw.spouseId) return { ok: false, reason: 'a person cannot be their own husband or wife' };
+      return { ok: true, value: { op: raw.op, id: raw.id, spouseId: raw.spouseId } };
     case 'renameTree': {
       const name = checkName(raw.name, 'name');
       if (!name.ok) return name;

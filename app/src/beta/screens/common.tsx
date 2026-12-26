@@ -51,15 +51,25 @@ function Opening() {
   );
 }
 
-/** S7 "Bad link". */
-export function BadLink({ text = "We couldn't find this family tree. Check the link, or ask the person who sent it." }: { text?: string }) {
+/** S7 "Bad link". A link cut short in a message is the usual cause, so asking again comes first. */
+export function BadLink({ text = "We couldn't find this family tree." }: { text?: string }) {
+  const tree = text === "We couldn't find this family tree.";
   return (
-    <Screen top={<TopBar />} dock={<Button label="Start a family tree" onPress={() => router.replace({ pathname: '/', params: { new: '1' } })} />}>
-      <View style={{ alignItems: 'center', paddingTop: 72, gap: 20 }}>
+    <Screen
+      top={<TopBar />}
+      dock={
+        tree ? (
+          <Button kind="secondary" label="Start a new family tree" onPress={() => router.replace({ pathname: '/', params: { new: '1' } })} />
+        ) : (
+          <Button kind="secondary" label="Back to Families" onPress={() => router.replace(treeHomePath() as never)} />
+        )
+      }>
+      <View style={{ alignItems: 'center', paddingTop: 72, gap: 12 }}>
         <SvgPicture svg={ILLO_EMPTY} width={200} height={132} />
         <Txt variant="heading" style={{ textAlign: 'center' }} accessibilityRole="header">
           {text}
         </Txt>
+        {tree ? <Muted center>Ask the person who sent you the link to send it again. A link copied only in part does not work.</Muted> : null}
       </View>
     </Screen>
   );
@@ -71,11 +81,58 @@ function CouldNotOpen({ onRetry }: { onRetry: () => void }) {
       <View style={{ alignItems: 'center', paddingTop: 72, gap: 12 }}>
         <SvgPicture svg={ILLO_EMPTY} width={200} height={132} />
         <Txt variant="heading" style={{ textAlign: 'center' }} accessibilityRole="header">
-          {"We couldn't open the family tree."}
+          {"Can't reach Veedu right now."}
         </Txt>
-        <Muted center>Check your connection and try again.</Muted>
+        <Muted center>Check your connection, then try again.</Muted>
       </View>
     </Screen>
+  );
+}
+
+/** The tree home for the page we are on, if it is a tree page (works even when the router failed). */
+function treeHomePath(): string {
+  const path = typeof window !== 'undefined' ? window.location.pathname : '';
+  const m = path.match(/^\/t\/([^/]+)/);
+  return m ? `/t/${m[1]}` : '/';
+}
+
+/**
+ * Expo Router error boundary for every route (QA walkthrough issue 2): nothing ever renders as a
+ * blank white page. Plain views only, so it works even outside the theme and safe-area providers.
+ */
+export function AppErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  const t = useVeedu();
+  const home = treeHomePath();
+  return (
+    <View style={{ flex: 1, backgroundColor: t.color.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <View style={{ width: '100%', maxWidth: 480, alignItems: 'center', gap: 12 }}>
+        <SvgPicture svg={ILLO_EMPTY} width={200} height={132} />
+        <Txt variant="heading" style={{ textAlign: 'center' }} accessibilityRole="header">
+          {"Can't reach Veedu right now."}
+        </Txt>
+        <Muted center>Check your connection. Your changes are kept on this phone.</Muted>
+        <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 12 }}>
+          <Button
+            label="Try again"
+            onPress={() => {
+              retry().catch(() => {
+                if (typeof window !== 'undefined') window.location.reload();
+              });
+            }}
+          />
+          {home !== '/' ? (
+            <Button
+              kind="secondary"
+              label="Back to Families"
+              onPress={() => {
+                if (typeof window !== 'undefined') window.location.assign(home);
+                else router.replace(home as never);
+              }}
+            />
+          ) : null}
+        </View>
+      </View>
+    </View>
   );
 }
 

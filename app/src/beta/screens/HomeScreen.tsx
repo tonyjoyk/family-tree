@@ -5,13 +5,13 @@ import { View } from 'react-native';
 import { addFamilyEdit } from '@/beta/model/edits';
 import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
-import { useVeedu } from '@/theme/veedu';
+import { TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
 import { familyHref, searchHref, shareHref } from '../nav';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
-import { Banner, Button, FamilyCard, GroupHeader, SearchButton } from '../ui/kit';
-import { Sheet } from '../ui/overlay';
+import { Banner, Button, FamilyCard, GroupHeader, SearchButton, TextLink } from '../ui/kit';
+import { Sheet, SheetRow } from '../ui/overlay';
 import { TreeGate, type TreeCtx } from './common';
 
 /** S1 Tree home: every family, the same for everyone. */
@@ -22,10 +22,11 @@ export function HomeScreen() {
 function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const [adding, setAdding] = useState(false);
+  const [sizing, setSizing] = useState(false);
   const cards = familyCards(index);
   const real = cards.filter((c) => c.family);
   return (
-    <Screen top={<TopBar right="share" onRight={() => router.push(shareHref(key))} rightLabel="Share" />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
+    <Screen top={<TopBar right="share" onRight={() => router.push(shareHref(key))} rightLabel="Share" rightText="Share" />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
       <Title>{`${familyLabel(state.view!.tree.name)} tree`}</Title>
       <View style={{ marginTop: 16 }}>
         <Banner>Anyone with the link can see and change this tree. Please share it only with family.</Banner>
@@ -58,8 +59,32 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
           setAdding(false);
         }}
       />
+      <View style={{ marginTop: 24, alignItems: 'flex-start' }}>
+        <TextLink label="Aa  Text size" accessibilityLabel="Text size" onPress={() => setSizing(true)} />
+      </View>
+      <TextSizeSheet visible={sizing} onClose={() => setSizing(false)} />
       <View style={{ height: t.space[4] }} />
     </Screen>
+  );
+}
+
+/** Normal, Large or Larger text, remembered on this phone (QA walkthrough issue 1). */
+export function TextSizeSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { scale, setScale } = useTextScale();
+  return (
+    <Sheet visible={visible} title="Text size" onClose={onClose}>
+      {TEXT_SIZES.map((o) => (
+        <SheetRow
+          key={o.label}
+          title={o.label}
+          current={Math.abs(scale - o.scale) < 0.01}
+          onPress={() => {
+            setScale(o.scale);
+            onClose();
+          }}
+        />
+      ))}
+    </Sheet>
   );
 }
 

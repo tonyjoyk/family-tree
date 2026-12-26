@@ -81,3 +81,46 @@ export function useVeedu(): VeeduTheme {
 export function useLargeText(): boolean {
   return useVeedu().textScale >= 1.5;
 }
+
+/** The text sizes offered in the app (code review QA 1): Normal, Large, Larger. */
+export const TEXT_SIZES = [
+  { scale: 1, label: 'Normal' },
+  { scale: 1.5, label: 'Large' },
+  { scale: 2, label: 'Larger' },
+] as const;
+
+export const TEXT_SCALE_KEY = 'veedu/textScale';
+
+const TextScaleContext = createContext<{ scale: number; setScale: (s: number) => void }>({ scale: 1, setScale: () => undefined });
+
+export function TextScaleProvider({ value, children }: { value: { scale: number; setScale: (s: number) => void }; children: ReactNode }) {
+  return createElement(TextScaleContext.Provider, { value }, children);
+}
+
+/** The text size chosen on this phone, and a way to change it (remembered on the phone). */
+export function useTextScale() {
+  return useContext(TextScaleContext);
+}
+
+/** Web: `?textScale=` on the link wins (and is remembered), else what this phone chose before. */
+export function initialTextScale(): number {
+  if (typeof window === 'undefined') return 1;
+  try {
+    const q = Number(new URLSearchParams(window.location.search).get('textScale'));
+    if (q > 0) {
+      window.localStorage?.setItem(TEXT_SCALE_KEY, String(q));
+      return q;
+    }
+    return Number(window.localStorage?.getItem(TEXT_SCALE_KEY)) || 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function saveTextScale(scale: number) {
+  try {
+    if (typeof window !== 'undefined') window.localStorage?.setItem(TEXT_SCALE_KEY, String(scale));
+  } catch {
+    // Private mode: the choice lasts for this visit only.
+  }
+}

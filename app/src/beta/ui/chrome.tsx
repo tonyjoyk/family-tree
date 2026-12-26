@@ -54,7 +54,7 @@ export function Screen({
   );
 }
 
-function Slot({ icon, label, onPress }: { icon?: IconName; label?: string; onPress?: () => void }) {
+function Slot({ icon, label, onPress, text }: { icon?: IconName; label?: string; onPress?: () => void; text?: string }) {
   const t = useVeedu();
   if (!icon || !onPress) return <View style={{ width: t.size.target, height: t.size.target }} />;
   return (
@@ -62,8 +62,17 @@ function Slot({ icon, label, onPress }: { icon?: IconName; label?: string; onPre
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.slot, { width: t.size.target, height: t.size.target, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      style={({ pressed }) => [
+        styles.slot,
+        { minWidth: t.size.target, height: t.size.target, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surface : 'transparent' },
+        text ? { flexDirection: 'row', gap: 6, paddingHorizontal: 8 } : null,
+      ]}>
       <Icon name={icon} />
+      {text ? (
+        <Txt variant="meta" weight="semibold" numberOfLines={1} style={{ fontSize: 16, lineHeight: 20 }}>
+          {text}
+        </Txt>
+      ) : null}
     </Pressable>
   );
 }
@@ -75,6 +84,7 @@ export function TopBar({
   right,
   onRight,
   rightLabel,
+  rightText,
 }: {
   left?: IconName;
   onLeft?: () => void;
@@ -82,13 +92,17 @@ export function TopBar({
   right?: IconName;
   onRight?: () => void;
   rightLabel?: string;
+  /** A word shown beside the right icon (the home screen's "Share"). */
+  rightText?: string;
 }) {
   const t = useVeedu();
   return (
     <View style={[styles.topbar, { minHeight: t.size.topBar }]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+        <Brand />
+      </View>
       <Slot icon={left} label={leftLabel ?? (left === 'close' ? 'Close' : 'Back')} onPress={onLeft} />
-      <Brand />
-      <Slot icon={right} label={rightLabel} onPress={onRight} />
+      <Slot icon={right} label={rightLabel} onPress={onRight} text={rightText} />
     </View>
   );
 }
@@ -132,8 +146,13 @@ function useFocusedSince(): number {
   return since;
 }
 
-const FLASH_MS = 20000;
+/** Status lines expire (QA walkthrough issues 3 and 4). */
+const FLASH_MS = 10000;
+const WARN_MS = 20000;
+const SAVED_MS = 10000;
 const FRESH_MS = 10000;
+/** A line made just before navigating (the save, then back) still shows on the screen we land on. */
+const CARRY_MS = 2500;
 
 /**
  * S7, one line under the top bar. Changes show at once; this line says
@@ -144,9 +163,13 @@ export function StatusLine({ state, onRetry }: { state: TreeState; onRetry: () =
   const since = useFocusedSince();
   const now = Date.now();
   const pending = state.pendingCount > 0;
-  const flashOn = !!state.flash && now - state.flash.at < FLASH_MS;
+  const flash = state.flash;
+  const warnFlash = flash?.kind === 'warn';
+  // A line belongs to the screen it was made on (or landed on right after); leaving clears it.
+  const flashOn = !!flash && now - flash.at < (warnFlash ? WARN_MS : FLASH_MS) && (warnFlash || flash.at >= since - CARRY_MS);
   const freshOn = !!state.lastRemoteChangeAt && now - state.lastRemoteChangeAt < FRESH_MS;
-  useTick(pending || flashOn || freshOn);
+  const savedOn = !!state.lastSavedAt && state.lastSavedAt >= since - CARRY_MS && now - state.lastSavedAt < SAVED_MS && !pending;
+  useTick(pending || flashOn || freshOn || savedOn);
 
   let kind: 'ok' | 'muted' | 'warn' = 'muted';
   let text: string | null = null;
@@ -163,10 +186,15 @@ export function StatusLine({ state, onRetry }: { state: TreeState; onRetry: () =
     retry = true;
   } else if (pending && state.pendingSince != null && now - state.pendingSince >= 1000) {
     text = 'Saving…';
+  } else if (flashOn && warnFlash) {
+    text = flash!.text;
+    kind = 'warn';
+  } else if (freshOn && (!state.lastSavedAt || state.lastRemoteChangeAt! > state.lastSavedAt) && (!flash || state.lastRemoteChangeAt! > flash.at)) {
+    text = 'Updated just now.';
   } else if (flashOn) {
-    text = state.flash!.text;
+    text = flash!.text;
     kind = 'ok';
-  } else if (state.lastSavedAt && state.lastSavedAt >= since && !pending) {
+  } else if (savedOn) {
     text = 'Saved';
     kind = 'ok';
   } else if (freshOn) {

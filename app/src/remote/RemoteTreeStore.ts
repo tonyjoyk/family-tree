@@ -1,5 +1,5 @@
 import { applyEdits } from '@/beta/model/edits';
-import type { Edit, Id, Snapshot } from '@/beta/model/types';
+import type { Edit, Id, Person, Snapshot } from '@/beta/model/types';
 
 import { ApiError, isNetworkError, type Api } from './api';
 
@@ -11,9 +11,15 @@ import { ApiError, isNetworkError, type Api } from './api';
  * - Pending edits are saved on the phone and sent 1 s after the last change,
  *   retried every 10 s on failure, and sent when the phone is back online.
  * - A server snapshot is accepted only when its version is higher than the
- *   one we have (polls can be up to a minute stale).
- * - Polls every 30 s while the page is visible and someone touched it in the
- *   last 5 minutes; refetches on focus.
+ *   one we have (polls can be a couple of minutes stale).
+ * - Polls every 60 s while the page is visible and someone touched it in the
+ *   last 5 minutes; refetches on focus. Every poll sends the ETag and version
+ *   it has, so the server usually answers 304 for one Blob head() (code review C1).
+ * - The queue is safe across tabs: every write merges with what the other tab
+ *   saved (by batch id) instead of overwriting it (M4).
+ * - Only a definite "this edit is bad" (400 from our server, after sending
+ *   saves one at a time) drops a save; any other refusal keeps it and retries
+ *   with backoff (M2). Edits the server rejected are named on screen (M1).
  */
 
 export interface KeyValue {
@@ -48,7 +54,7 @@ export interface TreeState {
   overwrittenAt: number | null;
   /** People added in this visit (the NEW tag). */
   newIds: ReadonlySet<Id>;
-  flash: { text: string; at: number } | null;
+  flash: { text: string; at: number; kind?: 'ok' | 'warn' } | null;
 }
 
 export interface StoreOptions {
@@ -74,12 +80,29 @@ interface Cached {
 }
 
 let batchSeq = 0;
+const tabId = Math.random().toString(36).slice(2, 8);
+
+/** The longest wait between retries of a failed save. */
+const MAX_RETRY_MS = 5 * 60 * 1000;
 
 export class RemoteTreeStore {
   private server: Snapshot | null = null;
   private etag: string | null = null;
   private pending: PendingBatch[] = [];
   private inflight = false;
+  private refreshing: Promise<void> | null = null;
+  private lastRefreshAt = 0;
+  /** Failed sends in a row, for the retry backoff. */
+  private failures = 0;
+  /** Batches this tab sent or dropped: never put back from storage. */
+  private done = new Set<string>();
+  /** Persist calls run one after another, so a merge never races this tab's own write. */
+  private persisting: Promise<void> = Promise.resolve();
+  /**
+   * Our own saves move a person's server `updatedAt`. Maps `<id>|<before>` to `<after>` so neither
+   * the server check nor the form's check calls our own earlier save "someone else" (M8).
+   */
+  private ownStamps = new Map<string, string>();
   private flushTimer: unknown = null;
   /** After a refused request: send one save at a time until one goes through. */
   private isolate = false;
@@ -101,7 +124,7 @@ export class RemoteTreeStore {
       clearTimeout: (t) => globalThis.clearTimeout(t as ReturnType<typeof setTimeout>),
       debounceMs: 1000,
       retryMs: 10000,
-      pollMs: 30000,
+      pollMs: 60000,
       activeWindowMs: 5 * 60 * 1000,
       ...options,
     };
@@ -162,12 +185,13 @@ export class RemoteTreeStore {
           this.server = c.server;
           this.etag = c.etag;
         }
+        // Saves another tab left unsent are taken over too (sending one twice is harmless: ids are fixed).
         this.pending = Array.isArray(c.pending) ? c.pending : [];
       }
     } catch {
       // A broken cache is ignored; the server has the tree.
     }
-    if (this.server) this.recompute({ phase: 'ready' });
+    if (this.server) this.recompute({ phase: 'ready', ...(this.server.readOnly ? { sync: 'readonly' as const } : {}) });
     this.listen();
     await this.refresh(true);
     if (this.pending.length) this.flush();
@@ -236,9 +260,20 @@ export class RemoteTreeStore {
 
   // ---- reading ----
 
-  async refresh(first = false): Promise<void> {
+  /** One request at a time; a focus and a visibility change together send one GET. */
+  refresh(first = false): Promise<void> {
+    if (this.refreshing) return this.refreshing;
+    if (!first && this.opts.now() - this.lastRefreshAt < 2000) return Promise.resolve();
+    this.refreshing = this.doRefresh(first).finally(() => {
+      this.refreshing = null;
+      this.lastRefreshAt = this.opts.now();
+    });
+    return this.refreshing;
+  }
+
+  private async doRefresh(first: boolean): Promise<void> {
     try {
-      const res = await this.opts.api.getTree(this.key, this.server ? this.etag : null);
+      const res = await this.opts.api.getTree(this.key, this.server ? this.etag : null, this.server?.version ?? null);
       if (res.notModified) {
         if (this.state.phase !== 'ready' && this.server) this.recompute({ phase: 'ready' });
         return;
@@ -246,7 +281,7 @@ export class RemoteTreeStore {
       this.acceptServer(res.snapshot, res.etag, !first);
       if (this.state.phase !== 'ready') this.recompute({ phase: 'ready' });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404 && !this.server) {
+      if (e instanceof ApiError && e.status === 404 && e.code === 'not-found' && !this.server) {
         this.set({ phase: 'notFound' });
         return;
       }
@@ -255,14 +290,38 @@ export class RemoteTreeStore {
     }
   }
 
-  /** Take a server snapshot only when it is newer; replay pending edits on top. */
+  /** Take a server snapshot only when it is newer; replay pending edits on top. Always keep its ETag. */
   private acceptServer(snapshot: Snapshot, etag: string | null, fromPoll: boolean) {
-    if (this.server && snapshot.version <= this.server.version) return;
+    if (this.server && snapshot.version <= this.server.version) {
+      // Same version (the seed after create, or our own save): keep the ETag so polls are conditional.
+      if (snapshot.version === this.server.version && etag && etag !== this.etag) {
+        this.etag = etag;
+        this.persist();
+      }
+      return;
+    }
     const hadServer = !!this.server;
     this.server = snapshot;
-    if (etag !== undefined) this.etag = etag;
+    this.etag = etag ?? null;
     this.persist();
-    this.recompute(fromPoll && hadServer ? { lastRemoteChangeAt: this.opts.now() } : {});
+    const readonly = snapshot.readOnly ? { sync: 'readonly' as const } : this.state.sync === 'readonly' ? { sync: 'idle' as const } : {};
+    this.recompute({ ...(fromPoll && hadServer ? { lastRemoteChangeAt: this.opts.now() } : {}), ...readonly });
+  }
+
+  /** A person as the server last sent them (no unsent changes on top). */
+  serverPerson(id: Id): Person | undefined {
+    return this.server?.people.find((p) => p.id === id);
+  }
+
+  /** Follows `updatedAt` through this phone's own saves: the stamp the server now has if only we changed it. */
+  ownStamp(id: Id, stamp: string): string {
+    let s = stamp;
+    for (let i = 0; i < 50; i++) {
+      const next = this.ownStamps.get(`${id}|${s}`);
+      if (!next) break;
+      s = next;
+    }
+    return s;
   }
 
   // ---- writing ----
@@ -299,44 +358,70 @@ export class RemoteTreeStore {
     }
     this.inflight = true;
     const batches = this.isolate ? this.pending.slice(0, 1) : takeBatches(this.pending);
-    const edits = batches.flatMap((b) => b.edits);
+    // A save made after an earlier save of ours to the same person checks against that save's stamp.
+    const edits = batches.flatMap((b) => b.edits).map((e) => (e.op === 'putPerson' && e.baseUpdatedAt ? { ...e, baseUpdatedAt: this.ownStamp(e.person.id, e.baseUpdatedAt) } : e));
     this.set({ sync: 'saving' });
     try {
+      const before = this.server;
       const res = await this.opts.api.postEdits(this.key, this.server.version, edits);
       const sent = new Set(batches.map((b) => b.id));
+      for (const id of sent) this.done.add(id);
       this.pending = this.pending.filter((b) => !sent.has(b.id));
       this.isolate = false;
+      this.failures = 0;
+      // Only our save happened in between: the stamps it moved are ours, not someone else's.
+      if (before && res.snapshot.version === before.version + 1) {
+        const old = new Map(before.people.map((p) => [p.id, p.updatedAt]));
+        for (const p of res.snapshot.people) {
+          const was = old.get(p.id);
+          if (was && was !== p.updatedAt) this.ownStamps.set(`${p.id}|${was}`, p.updatedAt);
+        }
+      }
       // The writer's response is fresh: take it unless a newer one already came in.
       if (!this.server || res.snapshot.version >= this.server.version) {
         this.server = res.snapshot;
-        this.etag = null;
+        this.etag = res.etag ?? this.etag;
       }
       this.persist();
       const overwritten = res.overwritten.length ? { overwritten: res.overwritten, overwrittenAt: this.opts.now() } : {};
-      this.recompute({ sync: 'idle', lastSavedAt: this.opts.now(), online: true, ...overwritten });
+      const note = res.rejected.length ? rejectedMessage(edits, res.rejected, before, res.snapshot) : null;
+      const flash = note ? { flash: { text: note, at: this.opts.now(), kind: 'warn' as const } } : {};
+      this.recompute({ sync: 'idle', lastSavedAt: note ? this.state.lastSavedAt : this.opts.now(), online: true, ...overwritten, ...flash });
+      if (note) {
+        this.inflight = false;
+        this.lastRefreshAt = 0;
+        await this.refresh();
+      }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 423) {
+      const api = e instanceof ApiError ? e : null;
+      if (api && api.status === 423) {
         this.recompute({ sync: 'readonly' });
-      } else if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429 && batches.length > 1) {
+      } else if (api && isBadEdit(api) && batches.length > 1) {
         // One of several saves was refused: send them one at a time to find it, keeping the rest.
         this.isolate = true;
         this.inflight = false;
         this.scheduleFlush(0);
         return;
-      } else if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) {
-        // The server will never take this save: drop it rather than block every later change.
+      } else if (api && isBadEdit(api)) {
+        // Our server says this one save can never be taken: drop it alone, and say so.
         const sent = new Set(batches.map((b) => b.id));
+        for (const id of sent) this.done.add(id);
         this.pending = this.pending.filter((b) => !sent.has(b.id));
+        this.isolate = false;
         this.persist();
-        this.recompute({ sync: 'failed' });
+        this.recompute({ sync: 'idle', flash: { text: "Couldn't save one change. It was not accepted, so it was left out.", at: this.opts.now(), kind: 'warn' } });
         this.inflight = false;
+        this.lastRefreshAt = 0;
         await this.refresh();
         if (this.pending.length) this.scheduleFlush(0);
         return;
       } else {
+        // Offline, 5xx, or a refusal that is not about the edit (401/403/404 from the platform, 429):
+        // keep every save and try again later, waiting longer each time.
         const online = browserOnline();
+        this.failures++;
         this.recompute({ sync: online ? 'failed' : 'offline', online });
-        this.scheduleFlush(this.opts.retryMs);
+        this.scheduleFlush(Math.min(this.opts.retryMs * 2 ** Math.min(this.failures - 1, 5), MAX_RETRY_MS));
       }
     } finally {
       this.inflight = false;
@@ -344,9 +429,34 @@ export class RemoteTreeStore {
     if (this.pending.length && this.state.sync === 'idle') this.scheduleFlush(0);
   }
 
+  /**
+   * Save the snapshot and this tab's queue, merged with what is stored now: saves another tab
+   * queued are kept (by batch id), so two tabs never overwrite each other's offline changes (M4).
+   */
   private persist() {
-    const c: Cached = { server: this.server, etag: this.etag, pending: this.pending };
-    this.opts.storage.setItem(cacheKey(this.key), JSON.stringify(c)).catch(() => undefined);
+    const k = cacheKey(this.key);
+    this.persisting = this.persisting
+      .then(async () => {
+        let stored: Cached | null = null;
+        try {
+          const raw = await this.opts.storage.getItem(k);
+          stored = raw ? (JSON.parse(raw) as Cached) : null;
+        } catch {
+          stored = null;
+        }
+        const mine = new Set(this.pending.map((b) => b.id));
+        const theirs = (Array.isArray(stored?.pending) ? stored!.pending : []).filter((b) => b && !mine.has(b.id) && !this.done.has(b.id));
+        const pending = [...this.pending, ...theirs].sort((a, b) => a.at - b.at);
+        const newer = stored?.server && (!this.server || stored.server.version > this.server.version);
+        const c: Cached = newer ? { server: stored!.server, etag: stored!.etag, pending } : { server: this.server, etag: this.etag, pending };
+        await this.opts.storage.setItem(k, JSON.stringify(c));
+      })
+      .catch(() => undefined);
+  }
+
+  /** Resolves when the last persist has been written (tests). */
+  settled(): Promise<void> {
+    return this.persisting;
   }
 
   // ---- visit-only UI state ----
@@ -357,13 +467,60 @@ export class RemoteTreeStore {
     this.set({ newIds: next });
   }
 
-  showFlash(text: string) {
-    this.set({ flash: { text, at: this.opts.now() } });
+  showFlash(text: string, kind: 'ok' | 'warn' = 'ok') {
+    this.set({ flash: { text, at: this.opts.now(), kind } });
+  }
+
+  clearFlash() {
+    if (this.state.flash) this.set({ flash: null });
   }
 
   clearOverwritten() {
     this.set({ overwritten: [], overwrittenAt: null });
   }
+}
+
+/** A 400 from our own server about the edits themselves (not a platform page, which has no code). */
+function isBadEdit(e: ApiError): boolean {
+  return (e.status === 400 && (e.code === 'bad-request' || e.code === 'bad-json')) || (e.status === 413 && e.code === 'too-large');
+}
+
+/**
+ * A calm, specific line for edits the server rejected (M1), for example
+ * "Couldn't save the change to Joy: someone removed them." Names come from the
+ * snapshot before the save (the person may be gone after it).
+ */
+export function rejectedMessage(edits: Edit[], rejected: { index: number; reason: string }[], before: Snapshot | null, after?: Snapshot | null): string {
+  const nameOf = (id: Id | null | undefined): string | null => {
+    if (!id) return null;
+    const p = before?.people.find((x) => x.id === id) ?? after?.people.find((x) => x.id === id);
+    if (p?.calledName) return p.calledName;
+    for (const e of edits) if (e.op === 'putPerson' && e.person.id === id && e.person.calledName) return e.person.calledName;
+    return null;
+  };
+  const gone = (id: Id) => !!after && !after.people.some((p) => p.id === id);
+  const more = rejected.length > 1 ? ` (and ${rejected.length - 1} more)` : '';
+  const r = rejected[0];
+  const e = edits[r.index];
+  if (e?.op === 'putPerson') {
+    const who = nameOf(e.person.id);
+    if (/removed from the tree/.test(r.reason)) return `Couldn't save the change to ${who ?? 'this person'}: someone removed them.${more}`;
+    const field = r.reason.match(/^(fatherId|motherId): no such person/)?.[1] as 'fatherId' | 'motherId' | undefined;
+    if (field) {
+      const target = nameOf(e.person[field] as Id | undefined);
+      return `Couldn't link ${who ?? 'this person'} to ${target ?? 'their parent'}: someone removed ${target ?? 'that person'}.${more}`;
+    }
+    if (/^familyId: no such family/.test(r.reason)) return `Couldn't put ${who ?? 'this person'} in that family: someone removed the family.${more}`;
+    if (/loop/.test(r.reason)) return `Couldn't save the change to ${who ?? 'this person'}: it would make someone their own ancestor.${more}`;
+    return `Couldn't save the change to ${who ?? 'this person'}.${more}`;
+  }
+  if (e?.op === 'linkSpouse') {
+    const [a, b] = gone(e.spouseId) && !gone(e.id) ? [e.id, e.spouseId] : [e.spouseId, e.id];
+    if (/removed|no such person/.test(r.reason)) return `Couldn't link ${nameOf(a) ?? 'them'} to ${nameOf(b) ?? 'that person'}: someone removed ${nameOf(b) ?? 'them'}.${more}`;
+    return `Couldn't link ${nameOf(e.id) ?? 'them'} and ${nameOf(e.spouseId) ?? 'that person'} as husband and wife.${more}`;
+  }
+  if (e?.op === 'deleteFamily') return `Couldn't remove the family: it still has people in it.${more}`;
+  return `Couldn't save a change.${more}`;
 }
 
 function browserOnline(): boolean {

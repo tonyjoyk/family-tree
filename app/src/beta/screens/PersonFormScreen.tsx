@@ -1,11 +1,11 @@
-import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { router, useNavigation } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { ageOn, dateProblem, formatDateWords, formatPartial, isRoughAge, parsePartial, type DateParts } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
-import { addFamilyEdit, addPersonEdits, defaultFamilyFor, linkExistingEdits, updatePersonEdits, type PersonFields } from '@/beta/model/edits';
-import { addedMessage, familyCardLine, familyLabel, familyNameOf, headerRelationLine } from '@/beta/model/labels';
+import { addFamilyEdit, addPersonEdits, changedFieldNames, defaultFamilyFor, linkExistingEdits, updatePersonEdits, type PersonFields } from '@/beta/model/edits';
+import { addedMessage, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine } from '@/beta/model/labels';
 import { RELATION_GENDER, RELATIONS, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -48,7 +48,16 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const relation = mode === 'add' && relParam && (RELATIONS as string[]).includes(relParam) ? (relParam as Relation) : undefined;
   const anchor = anchorId ? index.get(anchorId) : undefined;
   const editing = mode === 'edit' && editId ? index.get(editId) : undefined;
-  const baseUpdatedAt = useRef(editing?.updatedAt);
+  // The person as the server last sent them: unsent changes on this phone are never "someone else" (M8).
+  const basePerson = useRef(editing ? (store.serverPerson(editing.id) ?? editing) : undefined);
+  const baseUpdatedAt = useRef(basePerson.current?.updatedAt || undefined);
+  const navigation = useNavigation() as unknown as {
+    addListener: (event: 'beforeRemove', cb: (e: { preventDefault: () => void; data: { action: unknown } }) => void) => () => void;
+    dispatch: (action: unknown) => void;
+  };
+  const leaving = useRef(false);
+  const familyTouched = useRef(false);
+  const [confirmLeave, setConfirmLeave] = useState<null | (() => void)>(null);
 
   const initial = useMemo(() => {
     if (editing) {
@@ -86,6 +95,27 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const [famOpen, setFamOpen] = useState(false);
   const [addFamOpen, setAddFamOpen] = useState(false);
 
+  /** The values in comparable form (dates as typed, so an unfinished date still counts as a change). */
+  const snapshotOf = (v: typeof initial) =>
+    JSON.stringify([v.calledName.trim(), v.legalName.trim(), v.gender, v.rough ? null : v.birth, v.rough ? v.roughAge : null, v.inMemory, v.inMemory ? v.death : null, v.familyId]);
+  const dirty = snapshotOf({ calledName, legalName, gender, birth, rough, roughAge, inMemory, death, familyId }) !== snapshotOf(initial);
+
+  // Leaving with unsaved changes asks first (QA walkthrough issue 3): the top-bar Back, the phone's back, a tab.
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  useEffect(() => {
+    return navigation.addListener('beforeRemove', (e) => {
+      if (leaving.current || !dirtyRef.current) return;
+      e.preventDefault();
+      setConfirmLeave(() => () => {
+        leaving.current = true;
+        navigation.dispatch(e.data.action);
+      });
+    });
+  }, [navigation]);
+
   if (mode === 'edit' && !editing) return <BadLink text="This person is no longer in the tree." />;
 
   const impliedGender = relation ? RELATION_GENDER[relation] : null;
@@ -122,6 +152,22 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     return found;
   };
 
+  /** Form values as the fields the edit builders take (used for the form's starting values). */
+  const fieldsOf = (v: typeof initial): PersonFields => {
+    const bp = toParts(v.birth);
+    const dp = toParts(v.death);
+    return {
+      calledName: v.calledName.trim(),
+      legalName: v.legalName.trim() || null,
+      gender: impliedGender ?? v.gender,
+      birthDate: v.rough ? null : (formatPartial(bp) ?? null),
+      ageRecorded: v.rough ? Number(v.roughAge) : null,
+      inMemory: v.inMemory,
+      deathDate: v.inMemory ? (formatPartial(dp) ?? null) : null,
+      familyId: v.familyId,
+    };
+  };
+
   const save = () => {
     const e: Record<string, string | null> = {};
     if (!calledName.trim()) e.name = 'Please enter the name the family uses.';
@@ -147,11 +193,23 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       familyId,
     };
 
+    leaving.current = true;
     if (mode === 'edit' && editing) {
-      const changedElsewhere = !!baseUpdatedAt.current && editing.updatedAt !== baseUpdatedAt.current;
-      store.apply(updatePersonEdits(state.view!, editing.id, fields, baseUpdatedAt.current));
+      const initialFields = fieldsOf(initial);
+      const current = store.serverPerson(editing.id);
+      const base = baseUpdatedAt.current;
+      // Someone else changed this person if the server's stamp moved beyond our own saves' stamps.
+      const changedElsewhere = !!base && !!current && store.ownStamp(editing.id, base) !== current.updatedAt;
+      const theirs = changedElsewhere ? changedFieldNames(basePerson.current, current) : [];
+      const mine = (Object.keys(fields) as (keyof PersonFields)[]).filter((k) => JSON.stringify(fields[k] ?? null) !== JSON.stringify(initialFields[k] ?? null));
+      const clash = theirs.some((k) => (mine as string[]).includes(k));
+      store.apply(updatePersonEdits(state.view!, editing.id, fields, base, initialFields));
       store.showFlash(
-        changedElsewhere ? `Someone else changed ${fields.calledName} while you were editing. Your changes were saved over theirs.` : `Saved ${fields.calledName}'s details.`,
+        !changedElsewhere
+          ? `Saved ${fields.calledName}'s details.`
+          : clash
+            ? `Someone else changed ${fields.calledName} while you were editing. Where you both changed the same detail, yours was saved.`
+            : `Someone else also changed ${fields.calledName}. Both changes were saved.`,
       );
     } else {
       const r = addPersonEdits(state.view!, fields, anchor?.id, relation);
@@ -163,6 +221,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   };
 
   const sameAs = (p: Person) => {
+    leaving.current = true;
     if (anchor && relation) {
       store.apply(linkExistingEdits(state.view!, p.id, anchor.id, relation));
       store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${relation}.`);
@@ -172,12 +231,48 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     }
   };
 
+  /** The top-bar Back: ask first when something was typed. */
+  const leave = () => {
+    if (!dirty) {
+      leaving.current = true;
+      return goBack(fallback);
+    }
+    setConfirmLeave(() => () => {
+      leaving.current = true;
+      goBack(fallback);
+    });
+  };
+
   const families = index.families;
-  const familyText = familyId ? familyLabel(index.family(familyId)?.name ?? '') : 'Not sure yet';
+  const marriedIn = relation === 'wife' || relation === 'husband' || relation === 'mother';
+  const familyQuestion = relation === 'wife' || relation === 'mother' ? 'Her family before she married' : relation === 'husband' ? 'His family' : 'Family they were born in';
+  const familyText = familyId ? familyLabel(index.family(familyId)?.name ?? '') : marriedIn ? 'Not sure yet (you can skip this)' : 'Not sure yet';
+  const chooseFamily = (id: string | null) => {
+    familyTouched.current = true;
+    setFamilyId(id);
+  };
+  /** A full name that includes a family's name suggests that family ("Mini Chempakamattom"). */
+  const suggestFamily = (full: string) => {
+    if (familyTouched.current || mode !== 'add' || !marriedIn) return;
+    const words = full.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = families.find((f) => {
+      const n = cleanFamilyName(f.name).toLowerCase();
+      return n.length > 1 && words.includes(n);
+    });
+    if (hit && hit.id !== familyId) setFamilyId(hit.id);
+  };
+
+  const familyBlock = (
+    <FieldBlock label={familyQuestion} hint={marriedIn ? 'Pick one, or add a new family. You can leave it for now.' : undefined}>
+      <View style={{ marginTop: 8 }}>
+        <SelectButton label={familyQuestion} value={familyText} onPress={() => setFamOpen(true)} />
+      </View>
+    </FieldBlock>
+  );
   const dupLine = (p: Person) => [p.calledName, headerRelationLine(index, p), familyNameOf(index, p)].filter(Boolean).join(', ');
 
   return (
-    <Screen top={<TopBar left="back" onLeft={() => goBack(fallback)} />} dock={<Button label="Save" onPress={save} />}>
+    <Screen top={<TopBar left="back" onLeft={leave} />} dock={<Button label="Save" onPress={save} />}>
       <Title overline={overline}>{title}</Title>
 
       <FieldBlock label="Name the family uses" hint="The name everyone calls them, like Joy or Annu." error={errors.name}>
@@ -224,8 +319,19 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         </View>
       ) : null}
 
+      {mode === 'add' ? familyBlock : null}
+
       <FieldBlock label="Full name (if you know it)">
-        <Input label="Full name (if you know it)" value={legalName} onChangeText={setLegalName} autoCapitalize="words" placeholder="Full name" />
+        <Input
+          label="Full name (if you know it)"
+          value={legalName}
+          onChangeText={(v) => {
+            setLegalName(v);
+            suggestFamily(v);
+          }}
+          autoCapitalize="words"
+          placeholder="Full name"
+        />
       </FieldBlock>
 
       {impliedGender ? null : (
@@ -276,21 +382,17 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         </FieldBlock>
       ) : null}
 
-      <FieldBlock label="Family they were born in">
-        <View style={{ marginTop: 8 }}>
-          <SelectButton label="Family they were born in" value={familyText} onPress={() => setFamOpen(true)} />
-        </View>
-      </FieldBlock>
+      {mode === 'edit' ? familyBlock : null}
       {Object.values(errors).some(Boolean) ? <ErrorText text="Please check the fields above." /> : null}
 
-      <Sheet visible={famOpen} title="Family they were born in" onClose={() => setFamOpen(false)}>
+      <Sheet visible={famOpen} title={familyQuestion} onClose={() => setFamOpen(false)}>
         {families.map((f) => (
           <SheetRow
             key={f.id}
             title={familyLabel(f.name)}
             current={familyId === f.id}
             onPress={() => {
-              setFamilyId(f.id);
+              chooseFamily(f.id);
               setFamOpen(false);
             }}
           />
@@ -299,13 +401,13 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
           title="Not sure yet"
           current={familyId === null}
           onPress={() => {
-            setFamilyId(null);
+            chooseFamily(null);
             setFamOpen(false);
           }}
         />
         <SheetRow
           icon="plus"
-          title="Add a family"
+          title={marriedIn ? 'A new family' : 'Add a family'}
           onPress={() => {
             setFamOpen(false);
             setAddFamOpen(true);
@@ -318,10 +420,27 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         onAdd={(name) => {
           const { family, edit } = addFamilyEdit(name);
           store.apply([edit]);
-          setFamilyId(family.id);
+          chooseFamily(family.id);
           setAddFamOpen(false);
         }}
       />
+      <Sheet visible={!!confirmLeave} title={editing ? `Discard your changes to ${editing.calledName || 'this person'}?` : 'Discard this new person?'} onClose={() => setConfirmLeave(null)}>
+        <Txt variant="body" style={{ marginTop: 4 }}>
+          {"What you typed here hasn't been saved."}
+        </Txt>
+        <View style={{ gap: 8, marginTop: 20 }}>
+          <Button label="Keep editing" onPress={() => setConfirmLeave(null)} />
+          <Button
+            kind="secondary"
+            label="Discard"
+            onPress={() => {
+              const go = confirmLeave;
+              setConfirmLeave(null);
+              go?.();
+            }}
+          />
+        </View>
+      </Sheet>
     </Screen>
   );
 }

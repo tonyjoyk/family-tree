@@ -13,6 +13,9 @@ import { checkEdit } from './validate';
  * 5. deleteFamily is rejected while anyone still has that familyId.
  * 6. A parent link to a missing person, or one that makes a loop, is dropped and reported.
  * 7. At most LIMITS.maxDeletesPerBatch deletes per batch; further deletes are rejected.
+ * 8. linkSpouse / unlinkSpouse add or remove one link on both people, so two phones adding links
+ *    at once both keep theirs (code review M3). A whole `spouseIds` list in putPerson still works
+ *    (older clients) and replaces the list.
  * Links to records created later in the same batch are allowed: they are checked at the end.
  */
 
@@ -192,6 +195,30 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         doc.tree.name = edit.name;
         changed = true;
         return;
+
+      case 'linkSpouse':
+      case 'unlinkSpouse': {
+        const a = people.get(edit.id);
+        const b = people.get(edit.spouseId);
+        if (edit.op === 'unlinkSpouse') {
+          const linked = !!(a?.spouseIds.includes(edit.spouseId) || b?.spouseIds.includes(edit.id));
+          if (!linked) return; // Already unlinked (or removed): nothing to do.
+          unlinkSpouse(edit.id, edit.spouseId);
+          unlinkSpouse(edit.spouseId, edit.id);
+          changed = true;
+          return;
+        }
+        if (!a || !b) {
+          const gone = deleted[edit.id] || deleted[edit.spouseId];
+          return reject(index, gone ? 'this person was removed from the tree' : 'no such person');
+        }
+        if (a.spouseIds.includes(b.id) && b.spouseIds.includes(a.id)) return;
+        if (a.spouseIds.length >= LIMITS.maxSpouses || b.spouseIds.length >= LIMITS.maxSpouses) return reject(index, 'too many husbands or wives');
+        linkSpouse(b.id, a.id);
+        linkSpouse(a.id, b.id);
+        changed = true;
+        return;
+      }
     }
   });
 

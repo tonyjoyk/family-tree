@@ -166,9 +166,9 @@ export function Tag({ kind }: { kind: 'beta' | 'new' | 'memory' }) {
 export function Banner({ children }: { children: ReactNode }) {
   const t = useVeedu();
   return (
-    <View style={[styles.banner, { backgroundColor: t.color.bannerBg, borderRadius: t.radius.card }]}>
+    <View style={[styles.banner, { backgroundColor: t.color.bannerBg, borderRadius: t.radius.card }, t.textScale >= 1.5 ? { flexDirection: 'column', alignItems: 'flex-start' } : null]}>
       <Tag kind="beta" />
-      <Txt variant="meta" style={{ flex: 1, color: t.color.ink }}>
+      <Txt variant="meta" style={[{ color: t.color.ink }, t.textScale >= 1.5 ? null : { flex: 1 }]}>
         {children}
       </Txt>
     </View>
@@ -366,7 +366,7 @@ export function SearchButton({ onPress }: { onPress: () => void }) {
   const t = useVeedu();
   return (
     <Pressable
-      accessibilityRole="search"
+      accessibilityRole="button"
       accessibilityLabel="Search for a person"
       onPress={onPress}
       style={[styles.search, { borderColor: t.color.hairline, borderRadius: t.radius.field, minHeight: t.size.field }]}>

@@ -75,7 +75,11 @@ export type Edit =
   | { op: 'deletePerson'; id: Id }
   | { op: 'putFamily'; family: { id: Id; name?: string } }
   | { op: 'deleteFamily'; id: Id }
-  | { op: 'renameTree'; name: string };
+  | { op: 'renameTree'; name: string }
+  /** Add one husband-or-wife link, on both people. Concurrent additions from two phones both survive. */
+  | { op: 'linkSpouse'; id: Id; spouseId: Id }
+  /** Remove one husband-or-wife link, on both people. */
+  | { op: 'unlinkSpouse'; id: Id; spouseId: Id };
 
 export interface Rejection {
   index: number;

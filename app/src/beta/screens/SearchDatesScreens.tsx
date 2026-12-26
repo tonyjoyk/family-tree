@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { findDuplicates } from '@/beta/model/duplicates';
 import { searchLine } from '@/beta/model/labels';
 import { searchPeople } from '@/beta/model/search';
 import { groupDates, upcomingDates } from '@/beta/model/upcoming';
@@ -23,6 +24,8 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const [q, setQ] = useState('');
   const results = searchPeople(index, q);
+  // No match: offer names one letter away ("Lisy" finds Lissy), as the duplicate check does.
+  const near = q.trim() && results.length === 0 ? findDuplicates(index, { calledName: q.trim() }).slice(0, 5) : [];
   return (
     <Screen
       top={<TopBar />}
@@ -56,7 +59,22 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
         ))}
       </View>
       {q.trim() && results.length === 0 ? (
-        <Txt variant="body" style={{ marginTop: 16 }}>{`No one called "${q.trim()}" yet.`}</Txt>
+        <Txt variant="body" style={{ marginTop: 16 }}>{near.length ? `No one called "${q.trim()}". Did you mean:` : `No one called "${q.trim()}" yet.`}</Txt>
+      ) : null}
+      {near.length ? (
+        <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>
+          {near.map((p, i) => (
+            <PersonRow
+              key={p.id}
+              name={p.calledName}
+              line={searchLine(index, p)}
+              tintIndex={tintIndexOf(index, p.familyId)}
+              inMemory={p.inMemory}
+              divider={i > 0}
+              onPress={() => router.push(personHref(key, p.id))}
+            />
+          ))}
+        </View>
       ) : null}
       {!q.trim() ? <Muted style={{ marginTop: 16 }}>Type a name or a family name.</Muted> : null}
     </Screen>

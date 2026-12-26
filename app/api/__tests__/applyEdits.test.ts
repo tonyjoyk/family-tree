@@ -306,3 +306,64 @@ describe('families and tree', () => {
     expect(r.changed).toBe(false);
   });
 });
+
+describe('linkSpouse and unlinkSpouse (code review M3)', () => {
+  it('links both people, and two phones adding links at once both keep theirs', () => {
+    const start = doc([person('joy', { gender: 'm' }), person('mini', { gender: 'f' }), person('z')]);
+    const a = applyEdits(start, [{ op: 'linkSpouse', id: 'joy', spouseId: 'mini' }], NOW);
+    expect(get(a.doc, 'joy')!.spouseIds).toEqual(['mini']);
+    expect(get(a.doc, 'mini')!.spouseIds).toEqual(['joy']);
+    const b = applyEdits(a.doc, [{ op: 'linkSpouse', id: 'joy', spouseId: 'z' }], NOW);
+    expect(get(b.doc, 'joy')!.spouseIds.sort()).toEqual(['mini', 'z']);
+  });
+
+  it('a stale removal batch from another phone does not unlink a wife added in between', () => {
+    // Phone B saw Joy married to Z only; phone A has since linked Mini.
+    const start = doc([person('joy', { spouseIds: ['z', 'mini'] }), person('z', { spouseIds: ['joy'] }), person('mini', { spouseIds: ['joy'] })]);
+    const r = applyEdits(start, [{ op: 'unlinkSpouse', id: 'joy', spouseId: 'z' }], NOW);
+    expect(get(r.doc, 'joy')!.spouseIds).toEqual(['mini']);
+    expect(get(r.doc, 'mini')!.spouseIds).toEqual(['joy']);
+    expect(get(r.doc, 'z')!.spouseIds).toEqual([]);
+  });
+
+  it('deletePerson alone clears every link to the person, so the client sends no stale link clears', () => {
+    const start = doc([person('x'), person('y'), person('joy', { spouseIds: ['x'] }), person('x2', { spouseIds: ['joy'] }), person('kid', { fatherId: 'y' })]);
+    // The child was re-parented to y by phone A; phone B removes x with a bare delete.
+    const r = applyEdits(start, [{ op: 'deletePerson', id: 'x' }], NOW);
+    expect(get(r.doc, 'kid')!.fatherId).toBe('y');
+  });
+
+  it('linking a removed or unknown person is rejected; unlinking twice is a no-op', () => {
+    const start = doc([person('joy')], { deleted: { gone: T0 } });
+    const r = applyEdits(start, [
+      { op: 'linkSpouse', id: 'joy', spouseId: 'gone' },
+      { op: 'linkSpouse', id: 'joy', spouseId: 'nobody' },
+      { op: 'linkSpouse', id: 'joy', spouseId: 'joy' },
+    ], NOW);
+    expect(r.rejected.map((x) => x.reason)).toEqual(['this person was removed from the tree', 'no such person', 'a person cannot be their own husband or wife']);
+    const u = applyEdits(start, [{ op: 'unlinkSpouse', id: 'joy', spouseId: 'nobody' }], NOW);
+    expect(u.changed).toBe(false);
+  });
+
+  it('links to a person created earlier in the same batch work', () => {
+    const r = applyEdits(doc([person('joy')]), [
+      { op: 'putPerson', person: { id: 'mini', calledName: 'Mini' } },
+      { op: 'linkSpouse', id: 'mini', spouseId: 'joy' },
+    ], NOW);
+    expect(get(r.doc, 'joy')!.spouseIds).toEqual(['mini']);
+    expect(r.rejected).toEqual([]);
+  });
+});
+
+describe('server-side checks (code review minor 7 and 16)', () => {
+  it('rejects impossible dates and field names that shadow object methods', () => {
+    const r = applyEdits(doc([person('joy')]), [
+      { op: 'putPerson', person: { id: 'joy', birthDate: '2023-02-31' } },
+      { op: 'putPerson', person: { id: 'joy', birthDate: '--04-31' } },
+      { op: 'putPerson', person: { id: 'joy', constructor: 'x' } },
+      { op: 'putPerson', person: { id: 'joy', birthDate: '--02-29' } },
+    ], NOW);
+    expect(r.rejected.map((x) => x.index)).toEqual([0, 1, 2]);
+    expect(get(r.doc, 'joy')!.birthDate).toBe('--02-29');
+  });
+});
