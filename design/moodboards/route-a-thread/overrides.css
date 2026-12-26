@@ -1,0 +1,23 @@
+/* Route A. Thread. Overrides: the small set of treatments that tokens cannot express.
+   Everything is scoped under .route-a. Do not edit shared/phone.css or shared/board.css. */
+
+/* Section headers: a 6 px teal dot before the text (decorative) */
+.route-a .sh-glyph { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-1); }
+
+/* Breadcrumb trail: the separators become a short teal line, so the trail reads as the thread */
+.route-a .crumbs .sep { font-size: 0; display: inline-block; width: 12px; height: 2.5px; border-radius: 2px; background: var(--accent-1); flex: none; }
+
+/* FocusCard: ink block, full bleed, square top, a 3 px teal line along its bottom edge */
+.route-a .focus { border-bottom: 3px solid var(--accent-1); }
+.route-a .focus .avatar .cam { border-color: transparent; }
+
+/* Details: "How you are related" is the thread. Teal-tint number circles joined by a 2.5 px teal line */
+.route-a .steps .n { --step-bg: var(--tint-1); }
+.route-a .steps li:not(:last-child)::before {
+  content: ""; position: absolute; left: 24px; top: calc(50% + 12px); bottom: calc(-50% + 12px);
+  width: 2.5px; margin-left: -1.25px; background: var(--accent-1); border-radius: 2px;
+}
+
+/* Dates: the "Next" row is the only tinted row */
+.route-a .result.is-next { background: var(--tint-1); border-radius: var(--radius); border-bottom: 0; padding: 12px; margin: 8px -4px 4px; }
+.route-a .result.is-next .avatar { background: var(--bg); }

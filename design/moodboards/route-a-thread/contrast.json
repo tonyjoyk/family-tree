@@ -1,0 +1,13 @@
+[
+  { "label": "Ink on background (quoted)", "fg": "--ink", "bg": "--bg", "min": 7, "claimed": 18.9 },
+  { "label": "Ink on surface (quoted)", "fg": "--ink", "bg": "--surface", "min": 7, "claimed": 17.5 },
+  { "label": "Border on background (quoted)", "fg": "--border", "bg": "--bg", "min": 3, "claimed": 3.4 },
+  { "label": "Muted on background (quoted)", "fg": "--muted", "bg": "--bg", "min": 7, "claimed": 7.8 },
+  { "label": "Muted on surface (quoted)", "fg": "--muted", "bg": "--surface", "min": 7, "claimed": 7.2 },
+  { "label": "Teal text on background (quoted)", "fg": "--accent-1-text", "bg": "--bg", "min": 4.5, "claimed": 6.4 },
+  { "label": "Blue on background (quoted)", "fg": "--accent-2", "bg": "--bg", "min": 4.5, "claimed": 5.8 },
+  { "label": "Ink on yellow (quoted)", "fg": "--ink", "bg": "--accent-3", "min": 7, "claimed": 13.1 },
+  { "label": "Ink on teal tint (quoted)", "fg": "--ink", "bg": "--tint-1", "min": 7, "claimed": 16.8 },
+  { "label": "Ink on In memory fill (quoted)", "fg": "--ink", "bg": "--mem-fill", "min": 7, "claimed": 16.4 },
+  { "label": "Slate icon on In memory fill (quoted)", "fg": "--mem-icon", "bg": "--mem-fill", "min": 3, "claimed": 4.6 }
+]

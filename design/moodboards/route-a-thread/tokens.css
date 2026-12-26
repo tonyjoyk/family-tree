@@ -1,0 +1,34 @@
+/* Route A. Thread. Tokens only: every value from brand-strategy.md, Route A. */
+.route-a {
+  --font: "Hanken Grotesk", "Noto Sans Malayalam", sans-serif;
+  --ink: #111111;
+  --bg: #FFFFFF;
+  --surface: #F5F6F8;
+  --border: #878B93;
+  --hairline: #E3E5E9;
+  --muted: #4F5259;  /* spec #55585F gave 6.59:1 on surface, below the 7:1 bar; darkened slightly */
+  --on-ink: #FFFFFF;
+  --accent-1: #14B8A6;       /* teal: the thread, success fills */
+  --accent-1-text: #0A6B63;  /* teal, text version */
+  --accent-2: #1F5AE0;       /* blue: focus ring, "you" dot */
+  --accent-3: #FFD23F;       /* yellow: birthday, NEW */
+  --accent-4: #FF6B5E;       /* coral: sparkles and small fills only */
+  --tint-1: #E2F6F3;         /* teal tint */
+  --tint-2: #FFF6D6;         /* yellow tint */
+  --tint-3: #E8EFFF;         /* blue tint */
+  --mem-fill: #ECEFF5;
+  --mem-icon: #5B6B8C;
+  --focus-bg: #111111;
+  --focus-fg: #FFFFFF;
+  --btn-bg: #111111;
+  --btn-fg: #FFFFFF;
+  --card-title-bg: #F5F6F8;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-btn: 12px;
+  --radius-field: 12px;
+  --card-bw: 1.5px;
+  --icon-w: 2;
+  --icon-w-active: 2.5;
+  --title-ls: -0.01em;
+}

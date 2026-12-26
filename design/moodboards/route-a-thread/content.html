@@ -1,0 +1,218 @@
+<!-- Route A. Thread. Board content. Sections 1 to 9 in the fixed order. Placeholders are filled by build.js (see its header). -->
+<section class="b-sec" id="s1">
+  <div class="b-hero-top"><span class="b-n">01</span><span class="b-label">Hero</span><span class="b-route">Route {{r:letter}} · {{r:name}}</span></div>
+  <div class="b-hero-grid">
+    <div class="b-lockup">
+      {{svg:assets/mark.svg|class=hero-mark}}
+      <div><div class="hero-word">Bandham</div><div class="hero-descr">the Kokkad family</div></div>
+    </div>
+    <div>
+      <p class="b-idea">One unbroken line runs from you to every relative.</p>
+      <ul class="b-adj"><li>Clear</li><li>Connected</li><li>Bright</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="b-sec" id="s2">
+  <header class="b-h"><span class="b-n">02</span><h2>Palette</h2><p class="b-note">Cool white with bright accents. The bright colours are decoration; text stays ink.</p></header>
+  <div class="b-swatches">
+    <div class="b-sw"><div class="b-chip" style="background:var(--ink)"></div><b>Ink</b><span class="hex">#111111</span><span class="role">Text, primary button</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--bg)"></div><b>Background</b><span class="hex">#FFFFFF</span><span class="role">The page</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--surface)"></div><b>Surface</b><span class="hex">#F5F6F8</span><span class="role">Inputs, grouped areas</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--border)"></div><b>Border</b><span class="hex">#878B93</span><span class="role">Cards, inputs, 1.5 px</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--hairline)"></div><b>Hairline</b><span class="hex">#E3E5E9</span><span class="role">Dividers only</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--muted)"></div><b>Muted text</b><span class="hex">#4F5259</span><span class="role">Secondary text</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--mem-fill)"></div><b>In memory</b><span class="hex">#ECEFF5</span><span class="role">Tag fill, icon #5B6B8C</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--accent-1)"></div><b>Teal</b><span class="hex">#14B8A6</span><span class="role">The thread. Text #0A6B63</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--accent-2)"></div><b>Blue</b><span class="hex">#1F5AE0</span><span class="role">Focus ring, the "you" dot</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--accent-3)"></div><b>Yellow</b><span class="hex">#FFD23F</span><span class="role">Birthday, NEW</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--accent-4)"></div><b>Coral</b><span class="hex">#FF6B5E</span><span class="role">Sparkles, small fills</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--tint-1)"></div><b>Teal tint</b><span class="hex">#E2F6F3</span><span class="role">Next row, avatars</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--tint-2)"></div><b>Yellow tint</b><span class="hex">#FFF6D6</span><span class="role">Avatars</span></div>
+    <div class="b-sw"><div class="b-chip" style="background:var(--tint-3)"></div><b>Blue tint</b><span class="hex">#E8EFFF</span><span class="role">Avatars</span></div>
+  </div>
+  <p class="b-sub">Text pairs and their contrast</p>
+  <div class="b-pairs">
+    <div class="b-pair" style="background:var(--bg);color:var(--ink);"><span class="aa">Aa</span><span class="cap">Ink on white <span>18.9:1</span></span></div>
+    <div class="b-pair" style="background:var(--bg);color:var(--muted);"><span class="aa">Aa</span><span class="cap">Muted on white <span>7.8:1</span></span></div>
+    <div class="b-pair" style="background:var(--surface);color:var(--muted);"><span class="aa">Aa</span><span class="cap">Muted on surface <span>7.2:1</span></span></div>
+    <div class="b-pair" style="background:var(--bg);color:var(--accent-1-text);"><span class="aa">Aa</span><span class="cap">Teal text on white <span>6.4:1</span></span></div>
+    <div class="b-pair" style="background:var(--tint-1);color:var(--ink);"><span class="aa">Aa</span><span class="cap">Ink on teal tint <span>16.8:1</span></span></div>
+    <div class="b-pair" style="background:var(--accent-3);color:var(--ink);"><span class="aa">Aa</span><span class="cap">Ink on yellow <span>13.1:1</span></span></div>
+    <div class="b-pair" style="background:var(--ink);color:var(--on-ink);"><span class="aa">Aa</span><span class="cap">White on ink <span>18.9:1</span></span></div>
+    <div class="b-pair" style="background:var(--bg);color:var(--ink);border:1.5px solid var(--border);"><span class="aa">Aa</span><span class="cap">Border on white <span>3.4:1</span></span></div>
+  </div>
+  <p class="b-sub">In memory, at real size</p>
+  <div class="b-mem-row ui">
+    <span class="tag mem"><svg class="ico xs" aria-hidden="true"><use href="#i-remembrance"/></svg>In memory</span>
+    <p>Cool slate fill with a small candle. Always the words, never colour alone. Same card, same size, same position as everyone else.</p>
+  </div>
+</section>
+
+<section class="b-sec" id="s3">
+  <header class="b-h"><span class="b-n">03</span><h2>Type specimen</h2><p class="b-note">Hanken Grotesk with Noto Sans Malayalam. Weights 400 and 700 only. Body never under 17.</p></header>
+  <div class="b-type">
+    <div>
+      <h3>Latin · Hanken Grotesk</h3>
+      <div class="b-big">Annu Chechi's family</div>
+      <div class="b-alpha"><b>ABCDEFGHIJKLMNOPQRSTUVWXYZ</b><br>abcdefghijklmnopqrstuvwxyz<br><b>0123456789</b> 9:41 12 January</div>
+      <div class="b-scale">
+        <div><span class="px">Display · 28 / 700</span><span style="font-size:28px;font-weight:700;letter-spacing:-0.01em">Kunjoottan</span></div>
+        <div><span class="px">Name · 22 / 700</span><span style="font-size:22px;font-weight:700;letter-spacing:-0.01em">Annu Chechi's family</span></div>
+        <div><span class="px">Large · 20</span><span style="font-size:20px">You call her <b>Annu Chechi</b></span></div>
+        <div><span class="px">Body · 18</span><span style="font-size:18px">Annu Chechi's younger son, age 5</span></div>
+        <div><span class="px">Secondary · 16</span><span style="font-size:16px">Full name: Ann Mary Jose</span></div>
+        <div><span class="px">Caps tag · 14 / 700</span><span style="font-size:14px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">Edit</span></div>
+      </div>
+    </div>
+    <div>
+      <h3>Malayalam · Noto Sans Malayalam</h3>
+      <div class="b-big">കൊക്കാട് കുടുംബം</div>
+      <div class="b-ml-row" style="font-size:28px"><span class="px">28</span><span class="w">അപ്പച്ചൻ</span><span class="w">അമ്മച്ചി</span><span class="w">ചേച്ചി</span><span class="w">ചേട്ടൻ</span><span class="w">കുഞ്ഞമ്മ</span><span class="w">ഓർമ്മ</span></div>
+      <div class="b-ml-row" style="font-size:22px"><span class="px">22</span><span class="w">അപ്പച്ചൻ</span><span class="w">അമ്മച്ചി</span><span class="w">ചേച്ചി</span><span class="w">ചേട്ടൻ</span><span class="w">കുഞ്ഞമ്മ</span><span class="w">ഓർമ്മ</span></div>
+      <div class="b-ml-row" style="font-size:18px"><span class="px">18</span><span class="w">അപ്പച്ചൻ</span><span class="w">അമ്മച്ചി</span><span class="w">ചേച്ചി</span><span class="w">ചേട്ടൻ</span><span class="w">കുഞ്ഞമ്മ</span><span class="w">ഓർമ്മ</span></div>
+      <div class="b-mixed">You call her <b>അന്നു ചേച്ചി</b></div>
+      <div class="b-mixed" style="font-size:22px;color:var(--muted);margin-top:8px">Titles run at -0.01em. The two faces share one baseline.</div>
+    </div>
+  </div>
+</section>
+
+<section class="b-sec" id="s4">
+  <header class="b-h"><span class="b-n">04</span><h2>Illustration set</h2><p class="b-note">People joined by one teal thread. Offset flat fills, a few sparkles, nothing more.</p></header>
+  <div class="b-illos">
+    <figure class="b-illo"><div class="frame">{{svg:assets/illo-1.svg}}</div><figcaption>Empty <span>No one here yet</span></figcaption></figure>
+    <figure class="b-illo"><div class="frame">{{svg:assets/illo-2.svg}}</div><figcaption>Welcome <span>Onboarding hero</span></figcaption></figure>
+    <figure class="b-illo"><div class="frame">{{svg:assets/illo-3.svg}}</div><figcaption>Added <span>Success</span></figcaption></figure>
+    <figure class="b-illo"><div class="frame">{{svg:assets/illo-4.svg}}</div><figcaption>Ormma <span>Remembrance</span></figcaption></figure>
+    <figure class="b-illo"><div class="frame">{{svg:assets/illo-5.svg}}</div><figcaption>Birthday <span>Bunting on the thread</span></figcaption></figure>
+    <div class="b-rules">
+      <div class="sparkles">
+        <figure><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12h10M12 7v10"/></svg>Plus</figure>
+        <figure><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500"/></svg>Ring</figure>
+        <figure><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15C6 4 11 22 15 11C17 6 20 8 22 5" stroke="#14B8A6" stroke-width="2.500"/></svg>Thread</figure>
+      </div>
+      <p>Ink 2 px outline. One teal thread, 2.5 px, never broken. Flat fills sit 2 px down and right of the line, three at most. Heads are plain circles. Two to four sparkles, in ink, in the empty corners.</p>
+    </div>
+  </div>
+</section>
+
+<section class="b-sec" id="s5">
+  <header class="b-h"><span class="b-n">05</span><h2>Icons and components</h2><p class="b-note">Outline, 2 px, round caps and joins on a 24 grid. The active tab goes to 2.5 px, not filled.</p></header>
+  <div class="b-icons">
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-home"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-home"/></svg></div><span>Home</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-people"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-people"/></svg></div><span>People</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-search"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-search"/></svg></div><span>Search</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-calendar"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-calendar"/></svg></div><span>Calendar</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-back"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-back"/></svg></div><span>Back</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-camera"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-camera"/></svg></div><span>Camera</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-plus"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-plus"/></svg></div><span>Plus</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-tick"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-tick"/></svg></div><span>Tick</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-edit"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-edit"/></svg></div><span>Edit</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-close"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-close"/></svg></div><span>Close</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-warning"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-warning"/></svg></div><span>Warning</span></div>
+    <div class="b-icon"><div class="pair"><svg class="ico " aria-hidden="true"><use href="#i-remembrance"/></svg><svg class="ico xl" aria-hidden="true"><use href="#i-remembrance"/></svg></div><span>Remembrance</span></div>
+  </div>
+  <div class="b-comps" style="margin-top:32px">
+    <div class="b-comp"><span class="b-label">Buttons</span>
+      <div class="btnrow"><a class="btn primary">Save</a><a class="btn secondary">View or edit details</a></div>
+      <p style="font-size:16px;color:var(--b-muted)">Ink fill, 56 tall, radius 12, one per screen. Secondary is a 2 px ink outline.</p></div>
+    <div class="b-comp"><span class="b-label">Tags and chips</span>
+      <div class="inline"><span class="tag mem"><svg class="ico xs" aria-hidden="true"><use href="#i-remembrance"/></svg>In memory</span><span class="tag new">New</span><span class="tag chip">Dad's side</span></div>
+      <span class="b-label" style="margin-top:8px">Avatars</span>
+      <div class="avrow">
+        <figure><span class="photo-av"><svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" fill="#BFE3F5"/><circle cx="40" cy="16" r="7" fill="#FFD23F"/><path d="M0 44C14 30 30 34 56 40V56H0Z" fill="#7BC47F"/><path d="M0 50C20 42 36 48 56 46V56H0Z" fill="#4FA36B"/></svg></span>Photo</figure>
+        <figure><span class="avatar" data-t="1">A</span>Initials</figure>
+        <figure><span class="avatar" data-t="2">B</span>Initials</figure>
+        <figure><span class="avatar" data-t="3">C</span>Initials</figure>
+        <figure><span class="avatar placeholder"><svg class="ico " aria-hidden="true"><use href="#i-person"/></svg></span>Not added</figure>
+      </div></div>
+    <div class="b-comp"><span class="b-label">Breadcrumb trail</span>
+      <div class="strip"><nav class="crumbs" aria-label="How you got here"><a class="crumb home"><svg class="ico " aria-hidden="true"><use href="#i-home"/></svg>My family</a><span class="sep" role="img" aria-label="then">&rsaquo;</span><a class="crumb more">2 more</a><span class="sep" role="img" aria-label="then">&rsaquo;</span><span class="crumb current">Annu Chechi</span></nav></div>
+      <span class="b-label" style="margin-top:8px">Section header</span>
+      <div class="strip"><div class="sec-head"><h2><i class="sh-glyph" aria-hidden="true"></i>Her children</h2></div><div style="height:8px"></div></div></div>
+    <div class="b-comp panel" style="grid-column:1 / span 3;padding:28px 28px 28px"><span class="b-label">Tab bar</span>
+      <div class="strip" style="max-width:420px"><nav class="nav"><a class="nav-item is-current"><span class="pill"><svg class="ico " aria-hidden="true"><use href="#i-people"/></svg></span>My family</a><a class="nav-item"><span class="pill"><svg class="ico " aria-hidden="true"><use href="#i-search"/></svg></span>Search</a><a class="nav-item"><span class="pill"><svg class="ico " aria-hidden="true"><use href="#i-calendar"/></svg></span>Dates</a></nav></div></div>
+  </div>
+  <p class="b-sub">PersonCard</p>
+  <div class="b-cards">
+    <figure><div class="person"><span class="avatar" data-t="1">K</span><div class="p-text"><div class="p-name">Kunjoottan</div><div class="p-call">You call him <b>Kunjoottan</b></div><div class="p-rel"><span>Annu Chechi's elder son, age 8</span></div></div></div><figcaption>Normal</figcaption></figure>
+    <figure><div class="person is-new"><span class="avatar" data-t="2">C</span><div class="p-text"><div class="p-name">Chikku</div><div class="p-call">You call him <b>Chikku</b></div><div class="p-rel"><span>Annu Chechi's younger son, age 5</span> <span class="tag new">New</span></div></div></div><figcaption>New: 3 px ink border</figcaption></figure>
+    <figure><div class="person"><span class="avatar" data-t="3">J</span><div class="p-text"><div class="p-name">Joymon</div><div class="p-call">You call him <b>Appa</b></div><div class="p-rel"><span>Your father</span> <span class="tag mem"><svg class="ico xs" aria-hidden="true"><use href="#i-remembrance"/></svg>In memory</span></div></div></div><figcaption>In memory</figcaption></figure>
+    <figure><div class="person is-placeholder"><span class="avatar placeholder"><svg class="ico " aria-hidden="true"><use href="#i-person"/></svg></span><div class="p-text"><div class="p-name">Name not added</div><div class="p-call">You call her <b>Ammachi</b></div><div class="p-rel"><span>Dad's mother</span> <span class="tag mem"><svg class="ico xs" aria-hidden="true"><use href="#i-remembrance"/></svg>In memory</span></div></div></div><figcaption>Placeholder</figcaption></figure>
+  </div>
+</section>
+
+<section class="b-sec" id="s6">
+  <header class="b-h"><span class="b-n">06</span><h2>Screens</h2><p class="b-note">Layout, copy and sizes are the wireframes'. Only colour, type, shape and decoration change.</p></header>
+  <div class="b-phones">
+    <figure class="b-phone-col">{{phone:A1}}<figcaption><span class="cap-c">A1</span><span class="cap-t">Home</span><span class="cap-n">Teal dots lead each group. Initials on soft tints.</span></figcaption></figure>
+    <figure class="b-phone-col">{{phone:A5}}<figcaption><span class="cap-c">A5</span><span class="cap-t">Annu Chechi's family</span><span class="cap-n">Ink centre block with a teal thread along its edge.</span></figcaption></figure>
+    <figure class="b-phone-col">{{phone:A7}}<figcaption><span class="cap-c">A7</span><span class="cap-t">Details: Kunjoottan</span><span class="cap-n">"How you are related" becomes the thread.</span></figcaption></figure>
+    <figure class="b-phone-col">{{phone:D2}}<figcaption><span class="cap-c">D2</span><span class="cap-t">Add her son</span><span class="cap-n">Filled fields, a 2 px ink underline, one ink button.</span></figcaption></figure>
+    <figure class="b-phone-col">{{phone:E3}}<figcaption><span class="cap-c">E3</span><span class="cap-t">Dates</span><span class="cap-n">A candle for Ormma, a flag for birthdays. Only the next row is tinted.</span></figcaption></figure>
+  </div>
+  <div class="b-hard">
+    <figure class="b-phone-col">{{phone:A9}}<figcaption><span class="cap-c">A9</span><span class="cap-t">Home at 200% text</span><span class="cap-n">Mariakutty's Home, double text.</span></figcaption></figure>
+    <figure class="b-phone-col">{{phone:E2}}<figcaption><span class="cap-c">E2</span><span class="cap-t">In memory: Appa, details</span><span class="cap-n">Same header, never greyed.</span></figcaption></figure>
+    <div class="b-panel">
+      <h3>The hard cases</h3>
+      <p>Two screens that prove the system holds when it is pushed.</p>
+      <ul>
+        <li>At 200% text the chrome grows with the content. Nothing is cut, nothing scrolls sideways, and the decoration stays out of the way of the words.</li>
+        <li>For someone in memory the card, the header and the position rules are the same as for anyone else. The slate "In memory" tag with its candle carries the meaning, never a grey photo or a heavy border.</li>
+        <li>On Dates the Ormma day uses the same row as a birthday, at the same size.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="b-sec" id="s7">
+  <header class="b-h"><span class="b-n">07</span><h2>In the world</h2><p class="b-note">The icon on a home screen, the first thing you see on launch, and what a shared link looks like.</p></header>
+  <div class="b-world">
+    <figure>
+      <div class="b-device b-home"><span class="time">9:41</span>
+        <div class="grid">
+          <div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div>
+          <div class="app"><i></i><em></em></div><div class="app ours">{{svg:assets/app-icon.svg}}Bandham</div><div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div>
+          <div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div>
+          <div class="app"><i></i><em></em></div><div class="app"><i></i><em></em></div><div class="app ours">{{svg:assets/app-icon-dark.svg}}Dark mode</div><div class="app"><i></i><em></em></div>
+        </div>
+        <div class="dock"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <figcaption><b>Android home screen.</b> The light icon, and the version reversed on ink for dark home screens.</figcaption>
+    </figure>
+    <figure>
+      <div class="b-device b-splash">{{svg:assets/mark.svg|class=mark}}<div><div class="name">Bandham</div><div class="descr">the Kokkad family</div></div><span class="bar"></span></div>
+      <figcaption><b>Splash.</b> The mark, the wordmark, the family name. The thread draws itself once.</figcaption>
+    </figure>
+    <figure>
+      <div class="b-device b-share">
+        <div class="msg">Add yourself to the family?</div>
+        <div class="bubble"><div class="art">{{svg:assets/illo-2.svg}}</div><div class="meta"><b>Bandham, the Kokkad family</b><span>Join the family. See who is who, and what to call them.</span><u>bandham.app</u></div></div>
+        <div class="msg mine">Opening it now</div>
+      </div>
+      <figcaption><b>Share preview.</b> A chat link card with the welcome picture.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="b-sec" id="s8">
+  <header class="b-h"><span class="b-n">08</span><h2>Voice</h2><p class="b-note">Plain, quick, a little bright. The same lines, set as real screens.</p></header>
+  <div class="b-voice">
+    <figure><div class="b-vp"><div class="v-top"><h3>Her children</h3></div><div class="v-art" style="margin-top:12px">{{svg:assets/illo-1.svg}}</div><div class="v-body"><p class="v">No one added here yet. Add the first person and the thread starts.</p></div><div class="v-foot"><a class="btn primary">Add the first person</a></div></div><figcaption>Empty state</figcaption></figure>
+    <figure><div class="b-vp dim"><div class="ghost"><i></i><i></i><i></i></div><div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="v-art" style="width:78%;margin:0 auto">{{svg:assets/illo-3.svg}}</div><p class="v" style="margin:2px 0 18px"><b>Chikku is added.</b> He is now linked to Annu Chechi.</p><a class="btn primary">Show his family</a></div></div><figcaption>Success sheet</figcaption></figure>
+    <figure><div class="b-vp dim"><div class="lock"><div class="clock">9:41</div><div class="date">Monday, 12 January</div></div>
+      <div class="notif">{{svg:assets/app-icon.svg|class=ic}}<div><span class="n-app">Bandham · now</span><span class="n-title">Ormma today</span><span class="n-body">12 January is Appa's Ormma day. We remember him.</span></div></div>
+      <div class="v-art" style="width:70%;margin:auto auto 28px">{{svg:assets/illo-4.svg}}</div></div><figcaption>Ormma notification</figcaption></figure>
+    <figure><div class="b-vp"><div class="v-top"><h3>Search</h3></div><a class="search-btn searchbar" style="width:auto"><svg class="ico " aria-hidden="true"><use href="#i-search"/></svg>Anu</a><p class="v echo">We could not find 'Anu'. Try another spelling, or the word you call them.</p><div class="v-foot"><a class="btn secondary">Clear search</a></div></div><figcaption>No results</figcaption></figure>
+  </div>
+</section>
+
+<section class="b-sec" id="s9">
+  <header class="b-h"><span class="b-n">09</span><h2>Notes</h2></header>
+  <div class="b-notes">
+    <div><h3>Risk and trade-off</h3><p>Closest to the references, so it may feel the least "ours". The thread needs care so it never reads as a network diagram.</p></div>
+    <div><h3>Who it suits</h3><p>Tony, if he wants the look he already likes with the least surprise. The younger and overseas family.</p></div>
+    <div><h3>What it gives up</h3><p>Less obviously Malayali than the other routes. The warmth comes from the people, the names and the Malayalam words.</p></div>
+  </div>
+</section>
