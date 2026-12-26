@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Family",
+    "name": "Veedu",
     "slug": "family-tree",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -21,7 +21,13 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "Veedu",
+      "shortName": "Veedu",
+      "lang": "en",
+      "themeColor": "#FFFFFF",
+      "backgroundColor": "#FFFFFF",
+      "description": "One family tree that your whole family builds together."
     },
     "plugins": [
       "expo-router",

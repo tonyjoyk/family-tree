@@ -1,0 +1,333 @@
+import { describe, expect, it } from 'vitest';
+
+import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
+import { findDuplicates, withinOneLetter } from '../duplicates';
+import { addPersonEdits, applyEdits, linkExistingEdits, relationsFor, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
+import { ageView, familyCards, familyCount, seniorityView } from '../familyPage';
+import { generationsFor } from '../generations';
+import { TreeIndex } from '../graph';
+import { cleanFamilyName, familyCardLine, familyLabel, roleLine, searchLine } from '../labels';
+import { searchPeople } from '../search';
+import type { Person, Snapshot } from '../types';
+import { groupDates, upcomingDates } from '../upcoming';
+
+const today = new Date('2026-12-26T12:00:00');
+
+function person(id: string, over: Partial<Person> = {}): Person {
+  return { id, familyId: 'kok', calledName: id[0].toUpperCase() + id.slice(1), inMemory: false, spouseIds: [], updatedAt: '2026-01-01', ...over };
+}
+
+function snap(people: Person[], families = [{ id: 'kok', name: 'Kokkad' }, { id: 'che', name: 'Chempakamattom' }]): Snapshot {
+  return { tree: { key: 'k', name: 'Kokkad', createdAt: '' }, version: 1, families, people };
+}
+
+/** Mathew (b. 1935) and Annamma; Joy (1964) married Mini (Chempakamattom); Tony (1990) and Tina (1993). */
+function kokkad(): Snapshot {
+  return snap([
+    person('mathew', { gender: 'm', birthDate: '1935', spouseIds: ['annamma'], inMemory: true, deathDate: '2015-03-02' }),
+    person('annamma', { gender: 'f', familyId: null, spouseIds: ['mathew'], ageRecorded: 86, ageRecordedOn: '2026-01-01' }),
+    person('joy', { gender: 'm', birthDate: '1964-08-14', fatherId: 'mathew', motherId: 'annamma', spouseIds: ['mini'] }),
+    person('mini', { gender: 'f', familyId: 'che', birthDate: '1967-01-05', spouseIds: ['joy'] }),
+    person('tony', { gender: 'm', birthDate: '1990-12-26', fatherId: 'joy', motherId: 'mini' }),
+    person('tina', { gender: 'f', birthDate: '1993', fatherId: 'joy', motherId: 'mini' }),
+  ]);
+}
+
+const fields = (over: Partial<PersonFields> = {}): PersonFields => ({ calledName: 'Appu', gender: 'm', inMemory: false, familyId: 'kok', ...over });
+
+describe('dates', () => {
+  it('parses and formats partial dates, including a day with no year', () => {
+    expect(parsePartial('1964-08-14')).toEqual({ year: 1964, month: 8, day: 14 });
+    expect(parsePartial('--08-14')).toEqual({ month: 8, day: 14 });
+    expect(parsePartial('1964')).toEqual({ year: 1964 });
+    expect(formatPartial({ month: 8, day: 14 })).toBe('--08-14');
+    expect(formatPartial({ year: 1964, month: 8, day: 14 })).toBe('1964-08-14');
+    expect(formatDateWords('1964-08-14')).toBe('14 August 1964');
+    expect(formatDateWords('--08-14')).toBe('14 August');
+  });
+  it('refuses future dates and impossible days', () => {
+    expect(dateProblem({ year: 2027 }, today)).toMatch(/future/);
+    expect(dateProblem({ year: 2026, month: 12, day: 27 }, today)).toMatch(/future/);
+    expect(dateProblem({ year: 2026, month: 12, day: 26 }, today)).toBeNull();
+    expect(dateProblem({ day: 31, month: 2 }, today)).toMatch(/not in that month/);
+    expect(dateProblem({ day: 3 }, today)).toMatch(/month/);
+  });
+  it('ages: exact, rough, in memory', () => {
+    expect(ageOn({ birthDate: '1964-08-14' }, today)).toBe(62);
+    expect(ageOn({ birthDate: '1964-12-27' }, today)).toBe(61);
+    expect(ageText({ ageRecorded: 70, ageRecordedOn: '2026-12-26', inMemory: false }, today)).toBe('about 70');
+    expect(ageText({ birthDate: '1956', inMemory: true }, today)).toBeNull();
+    // A rough age typed a year ago has grown by one.
+    expect(ageText({ ageRecorded: 70, ageRecordedOn: '2025-12-01', inMemory: false }, today)).toBe('about 71');
+  });
+  it('elder first: full date, then year, then rough age; unknown last', () => {
+    const list = [
+      person('u'),
+      person('r', { ageRecorded: 66, ageRecordedOn: '2026-06-01' }),
+      person('y', { birthDate: '1960' }),
+      person('d', { birthDate: '1960-05-01' }),
+      person('o', { birthDate: '1950-12-01' }),
+    ];
+    const sorted = [...list].sort(compareElder).map((p) => p.id);
+    expect(sorted).toEqual(['o', 'd', 'y', 'r', 'u']);
+  });
+});
+
+describe('generation rule (acceptance 6 and 7)', () => {
+  it('grandfather, son, son\'s wife and grandchild are 1, 2, 2, 3; the wife sits under her husband', () => {
+    const index = new TreeIndex(kokkad());
+    const sections = seniorityView(index, 'kok');
+    expect(sections.map((s) => s.title)).toEqual(['Generation 1 · the eldest', 'Generation 2', 'Generation 3']);
+    expect(sections[0].rows.map((r) => r.person.id)).toEqual(['mathew', 'annamma']);
+    expect(sections[1].rows.map((r) => r.person.id)).toEqual(['joy', 'mini']);
+    expect(sections[1].rows[1].partner?.id).toBe('joy');
+    expect(familyCardLine(index, sections[1].rows[1].person, 'kok', today, sections[1].rows[1].partner)).toBe("Joy's wife · from the Chempakamattom family");
+    expect(sections[2].rows.map((r) => r.person.id)).toEqual(['tony', 'tina']);
+  });
+  it('an unlinked person goes under "Not linked yet"', () => {
+    const s = kokkad();
+    s.people.push(person('stray', { birthDate: '1920' }));
+    const sections = seniorityView(new TreeIndex(s), 'kok');
+    const last = sections[sections.length - 1];
+    expect(last.title).toBe('Not linked yet');
+    expect(last.hint).toBe('Add a parent, husband, wife or child to place them.');
+    expect(last.rows.map((r) => r.person.id)).toEqual(['stray']);
+  });
+  it('contradictory links break nothing: the first level given wins', () => {
+    // a is b's father, b is c's father, and c is a's father: a cycle.
+    const s = snap([person('a', { fatherId: 'c' }), person('b', { fatherId: 'a' }), person('c', { fatherId: 'b' }), person('d', { spouseIds: ['a'], fatherId: 'd' })]);
+    const index = new TreeIndex(s);
+    const r = generationsFor(index, ['a', 'b', 'c', 'd']);
+    expect(r.notLinked).toEqual([]);
+    expect(Math.min(...r.generation.values())).toBe(1);
+    expect(() => seniorityView(index, 'kok')).not.toThrow();
+  });
+  it('picks the group with the most people on the page', () => {
+    const s = snap([person('x1'), person('x2', { fatherId: 'x1' }), person('y1', { birthDate: '1900' })]);
+    const r = generationsFor(new TreeIndex(s), ['x1', 'x2', 'y1']);
+    expect(r.notLinked).toEqual(['y1']);
+    expect(r.generation.get('x1')).toBe(1);
+    expect(r.generation.get('x2')).toBe(2);
+  });
+  it('people linked only through someone off the page still get generations', () => {
+    // Mini's brother is on the Chempakamattom page, linked through their placeholder father.
+    const s = snap([
+      person('ph', { isPlaceholder: true, calledName: '', familyId: 'che' }),
+      person('mini', { familyId: 'che', fatherId: 'ph' }),
+      person('bro', { familyId: 'che', fatherId: 'ph' }),
+    ]);
+    const sections = seniorityView(new TreeIndex(s), 'che');
+    expect(sections).toHaveLength(1);
+    expect(sections[0].title).toBe('Generation 1 · the eldest');
+    expect(sections[0].rows).toHaveLength(2);
+  });
+});
+
+describe('by age (acceptance 8)', () => {
+  it('one flat list oldest first, unknown years last under "Age not added", A to Z', () => {
+    const s = kokkad();
+    s.people.push(person('zed'), person('abe'));
+    const sections = ageView(new TreeIndex(s), 'kok');
+    expect(sections[0].rows.map((r) => r.person.id)).toEqual(['mathew', 'annamma', 'joy', 'mini', 'tony', 'tina']);
+    expect(sections[1].title).toBe('Age not added');
+    expect(sections[1].rows.map((r) => r.person.id)).toEqual(['abe', 'zed']);
+  });
+});
+
+describe('families and counts (acceptance 3)', () => {
+  it('counts born-in people plus husbands and wives married in, most people first', () => {
+    const index = new TreeIndex(kokkad());
+    expect(familyCount(index, 'kok')).toBe(6); // 4 born in + Annamma + Mini
+    expect(familyCount(index, 'che')).toBe(2); // Mini, and Joy under her
+    const cards = familyCards(index);
+    expect(cards.map((c) => c.family?.name ?? null)).toEqual(['Kokkad', 'Chempakamattom', null]);
+    expect(cards[2].count).toBe(1); // Annamma has no birth family
+  });
+  it('family names are not doubled', () => {
+    expect(familyLabel('Kokkad')).toBe('Kokkad family');
+    expect(familyLabel('Kokkad family')).toBe('Kokkad family');
+    expect(cleanFamilyName('  Kokkad Family ')).toBe('Kokkad');
+  });
+});
+
+describe('labels relative to a person', () => {
+  const index = new TreeIndex(kokkad());
+  const g = (id: string) => index.get(id)!;
+  it('card lines', () => {
+    expect(familyCardLine(index, g('joy'), 'kok', today)).toBe("Mathew's son · age 62");
+    expect(familyCardLine(index, g('mathew'), 'kok', today)).toBe('Kokkad family');
+    expect(familyCardLine(index, g('annamma'), 'kok', today, g('mathew'))).toBe("Mathew's wife · about 86");
+    expect(familyCardLine(index, g('mini'), 'kok', today, g('joy'), true)).toBe("Joy's wife · age 59");
+    expect(searchLine(index, g('tony'))).toBe("Joy's son · Kokkad family");
+  });
+  it('role lines on a person page', () => {
+    expect(roleLine(index, g('joy'), g('mathew'), 'parent', today)).toBe('Father');
+    expect(roleLine(index, g('joy'), g('mini'), 'spouse', today)).toBe('Wife · from the Chempakamattom family');
+    expect(roleLine(index, g('joy'), g('tony'), 'child', today)).toBe('Son · age 36');
+    expect(roleLine(index, g('tony'), g('tina'), 'sibling', today)).toBe('Younger sister · age 33');
+    expect(roleLine(index, g('tina'), g('tony'), 'sibling', today)).toBe('Elder brother · age 36');
+  });
+  it('siblings are derived from shared parents', () => {
+    expect(index.siblings(g('tony')).map((p) => p.id)).toEqual(['tina']);
+    expect(index.siblings(g('joy'))).toEqual([]);
+  });
+});
+
+describe('duplicates (acceptance 10)', () => {
+  const index = new TreeIndex(kokkad());
+  it('same name ignoring case and spaces, or one letter different', () => {
+    expect(withinOneLetter('tony', 'tonny')).toBe(true);
+    expect(withinOneLetter('tony', 'tina')).toBe(false);
+    expect(findDuplicates(index, { calledName: ' TONY ' }).map((p) => p.id)).toEqual(['tony']);
+    expect(findDuplicates(index, { calledName: 'Tonny' }).map((p) => p.id)).toEqual(['tony']);
+    expect(findDuplicates(index, { calledName: 'Appu' })).toEqual([]);
+    expect(findDuplicates(index, { calledName: 'Tony' }, ['tony'])).toEqual([]);
+  });
+  it('"Yes, it\'s the same" links the existing person and adds no one', () => {
+    const s = kokkad();
+    s.people.push(person('appu', { gender: 'm' }));
+    const edits = linkExistingEdits(s, 'appu', 'tony', 'son');
+    const after = applyEdits(s, edits);
+    expect(after.people).toHaveLength(s.people.length);
+    expect(after.people.find((p) => p.id === 'appu')!.fatherId).toBe('tony');
+  });
+});
+
+describe('adding relatives (acceptance 5)', () => {
+  const add = (s: Snapshot, rel: Parameters<typeof addPersonEdits>[3], anchor = 'tony', f: Partial<PersonFields> = {}) => {
+    const r = addPersonEdits(s, fields(f), anchor, rel);
+    return { s: applyEdits(s, r.edits), id: r.personId, edits: r.edits };
+  };
+  it('a son gets the person and their wife as parents', () => {
+    let s = kokkad();
+    ({ s } = add(s, 'wife', 'tony', { calledName: 'Riya', familyId: null }));
+    const riya = s.people.find((p) => p.calledName === 'Riya')!;
+    expect(riya.gender).toBe('f');
+    expect(s.people.find((p) => p.id === 'tony')!.spouseIds).toEqual([riya.id]);
+    expect(riya.spouseIds).toEqual(['tony']);
+    const r = add(s, 'son', 'tony', { calledName: 'Appu' });
+    const appu = r.s.people.find((p) => p.id === r.id)!;
+    expect(appu.fatherId).toBe('tony');
+    expect(appu.motherId).toBe(riya.id);
+    expect(new TreeIndex(r.s).children(r.s.people.find((p) => p.id === 'tony')!).map((p) => p.id)).toEqual([r.id]);
+  });
+  it('a daughter added from the mother gets the father as second parent', () => {
+    const r = add(kokkad(), 'daughter', 'mini', { calledName: 'Tessa' });
+    const t = r.s.people.find((p) => p.id === r.id)!;
+    expect(t.motherId).toBe('mini');
+    expect(t.fatherId).toBe('joy');
+    expect(t.gender).toBe('f');
+  });
+  it('a brother shares the parents', () => {
+    const r = add(kokkad(), 'brother', 'tony', { calledName: 'Tom' });
+    const tom = r.s.people.find((p) => p.id === r.id)!;
+    expect([tom.fatherId, tom.motherId]).toEqual(['joy', 'mini']);
+    expect(new TreeIndex(r.s).siblings(tom).map((p) => p.id)).toEqual(['tony', 'tina']);
+  });
+  it('a sister of someone with no parents makes one "Name not added" father', () => {
+    const s = snap([person('solo', { gender: 'm' })]);
+    const r = add(s, 'sister', 'solo', { calledName: 'Sis' });
+    expect(r.s.people).toHaveLength(3);
+    const ph = r.s.people.find((p) => p.isPlaceholder)!;
+    expect(ph.gender).toBe('m');
+    expect(r.s.people.find((p) => p.id === 'solo')!.fatherId).toBe(ph.id);
+    expect(r.s.people.find((p) => p.id === r.id)!.fatherId).toBe(ph.id);
+    // Placeholders are left out of counts and search.
+    const index = new TreeIndex(r.s);
+    expect(familyCount(index, 'kok')).toBe(2);
+    expect(searchPeople(index, 'name')).toEqual([]);
+    // Adding the real father replaces the placeholder for both children.
+    const f = add(r.s, 'father', 'solo', { calledName: 'Dad' });
+    expect(f.s.people.some((p) => p.isPlaceholder)).toBe(false);
+    expect(f.s.people.filter((p) => p.fatherId === f.id)).toHaveLength(2);
+  });
+  it('a father and mother added one after the other become husband and wife', () => {
+    let s = snap([person('kid', { gender: 'f' })]);
+    const f = add(s, 'father', 'kid', { calledName: 'Pa' });
+    s = f.s;
+    const m = add(s, 'mother', 'kid', { calledName: 'Ma', familyId: null });
+    const pa = m.s.people.find((p) => p.id === f.id)!;
+    expect(pa.spouseIds).toEqual([m.id]);
+  });
+  it('only rows that can apply are offered', () => {
+    const index = new TreeIndex(kokkad());
+    expect(relationsFor(index, index.get('joy')!)).toEqual(['son', 'daughter', 'brother', 'sister']);
+    expect(relationsFor(index, index.get('mathew')!)).toEqual(['father', 'mother', 'son', 'daughter', 'brother', 'sister']);
+    expect(relationsFor(index, index.get('tony')!)).toEqual(['wife', 'son', 'daughter', 'brother', 'sister']);
+  });
+});
+
+describe('merge semantics', () => {
+  it('edits send only changed fields; null clears; missing fields are kept', () => {
+    const s = kokkad();
+    s.people[2] = { ...s.people[2], legalName: 'Joseph' };
+    const edits = updatePersonEdits(s, 'joy', fields({ calledName: 'Joy', familyId: 'kok', birthDate: '1964-08-14' }), '2026-01-01');
+    expect(edits).toHaveLength(1);
+    const e = edits[0] as Extract<typeof edits[number], { op: 'putPerson' }>;
+    expect(e.baseUpdatedAt).toBe('2026-01-01');
+    expect(e.person.legalName).toBeNull();
+    expect(e.person.fatherId).toBeUndefined();
+    expect(Object.keys(e.person).sort()).toEqual(['id', 'legalName', 'updatedAt']);
+    const after = applyEdits(s, edits).people.find((p) => p.id === 'joy')!;
+    expect(after.legalName).toBeNull();
+    expect(after.fatherId).toBe('mathew');
+  });
+  it('a rough age is stored as ageRecorded with today\'s date', () => {
+    const r = addPersonEdits(kokkad(), fields({ calledName: 'Elder', ageRecorded: 80 }));
+    const p = applyEdits(kokkad(), r.edits).people.find((x) => x.id === r.personId)!;
+    expect(p.ageRecorded).toBe(80);
+    expect(p.ageRecordedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(p.birthDate).toBeNull();
+  });
+});
+
+describe('edit and remove (acceptance 11 and 12)', () => {
+  it('edit changes every field and fills in a placeholder', () => {
+    const s = snap([person('ph', { isPlaceholder: true, calledName: '' })]);
+    const after = applyEdits(s, updatePersonEdits(s, 'ph', fields({ calledName: 'Varkey', inMemory: true, deathDate: '2001-02-03', birthDate: '1930' })));
+    const p = after.people[0];
+    expect(p.isPlaceholder).toBe(false);
+    expect(p.calledName).toBe('Varkey');
+    expect(p.deathDate).toBe('2001-02-03');
+  });
+  it('remove takes only that person; wife and children stay, unlinked', () => {
+    const s = kokkad();
+    const impact = removalImpact(s, 'joy');
+    expect(impact.spouses.map((p) => p.id)).toEqual(['mini']);
+    expect(impact.children.map((p) => p.id)).toEqual(['tony', 'tina']);
+    const after = applyEdits(s, removePersonEdits(s, 'joy'));
+    expect(after.people.map((p) => p.id)).toEqual(['mathew', 'annamma', 'mini', 'tony', 'tina']);
+    expect(after.people.find((p) => p.id === 'mini')!.spouseIds).toEqual([]);
+    expect(after.people.find((p) => p.id === 'tony')!.fatherId).toBeNull();
+    expect(after.people.find((p) => p.id === 'tony')!.motherId).toBe('mini');
+  });
+});
+
+describe('dates list (acceptance 13)', () => {
+  it('birthdays for living people and ormmas, soonest first, today first', () => {
+    const index = new TreeIndex(kokkad());
+    const rows = upcomingDates(index, today);
+    expect(rows.map((r) => r.text)).toEqual(['Tony · Birthday · 26 December · turns 36', 'Mini · Birthday · 5 January · turns 60', 'Mathew · Ormma · 2 March · 12 years', 'Joy · Birthday · 14 August · turns 63']);
+    const groups = groupDates(rows);
+    expect(groups.map((g) => g.title)).toEqual(['Today', 'January 2027', 'March 2027', 'August 2027']);
+  });
+  it('no birthday rows for people in memory; no "turns" without a year', () => {
+    const s = snap([person('a', { inMemory: true, birthDate: '1930-01-01' }), person('b', { birthDate: '--02-10' })]);
+    const rows = upcomingDates(new TreeIndex(s), today);
+    expect(rows.map((r) => r.text)).toEqual(['B · Birthday · 10 February']);
+  });
+});
+
+describe('search', () => {
+  it('finds called names, full names and family names', () => {
+    const s = kokkad();
+    s.people[2] = { ...s.people[2], legalName: 'Joseph Mathew' };
+    const index = new TreeIndex(s);
+    expect(searchPeople(index, 'joseph').map((p) => p.id)).toEqual(['joy']);
+    expect(searchPeople(index, 'chempak').map((p) => p.id)).toEqual(['mini']);
+    expect(searchPeople(index, 'ti').map((p) => p.id)).toEqual(['tina']);
+    // Family names match from the start of a word only.
+    expect(searchPeople(index, 'mattom')).toEqual([]);
+    expect(searchPeople(index, 'kokkad family').length).toBeGreaterThan(0);
+  });
+});

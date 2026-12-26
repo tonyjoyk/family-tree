@@ -1,0 +1,411 @@
+import { createElement, type ReactNode } from 'react';
+import { Image, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+
+import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
+
+import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
+
+/**
+ * The Veedu UI kit, matched to design/veedu/comps (veedu.css). Every value
+ * comes from the theme. Components: text, icon, buttons, tags, banner, group
+ * header, avatar, person row, family card, fact row, segmented toggle.
+ */
+
+export function Txt({
+  variant = 'body',
+  weight,
+  color,
+  style,
+  ...rest
+}: TextProps & { variant?: TextVariant; weight?: Weight; color?: string }) {
+  const t = useVeedu();
+  return <Text {...rest} style={[textStyle(t, variant, weight), { color: color ?? t.color.ink }, style]} />;
+}
+
+const svgUri = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+
+/** An SVG picture: a plain <img> on the web (the beta's platform), an Image elsewhere. */
+function SvgImg({ svg, width, height, label }: { svg: string; width: number; height: number; label?: string }) {
+  if (Platform.OS === 'web') {
+    return createElement('img', {
+      src: svgUri(svg),
+      width,
+      height,
+      alt: label ?? '',
+      'aria-hidden': label ? undefined : true,
+      draggable: false,
+      style: { display: 'block', width, height, flexShrink: 0, pointerEvents: 'none' },
+    });
+  }
+  return <Image source={{ uri: svgUri(svg) }} style={{ width, height }} accessibilityLabel={label} accessible={!!label} />;
+}
+
+/** A 24-unit stroke icon from the design set, drawn in `color`. Decorative: always pair with words. */
+export function Icon({ name, color, size = 24, strokeWidth = 2, style }: { name: IconName; color?: string; size?: number; strokeWidth?: number; style?: StyleProp<ViewStyle> }) {
+  const t = useVeedu();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color ?? t.color.ink}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]}</svg>`;
+  return (
+    <View style={[{ width: size, height: size }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      <SvgImg svg={svg} width={size} height={size} />
+    </View>
+  );
+}
+
+/** An inline SVG picture (the mark, spot illustrations). */
+export function SvgPicture({ svg, width, height, label }: { svg: string; width: number; height: number; label?: string }) {
+  return <SvgImg svg={svg} width={width} height={height} label={label} />;
+}
+
+/** The centred brand: mark plus "Veedu". */
+export function Brand() {
+  const t = useVeedu();
+  return (
+    <View style={styles.brand} accessibilityRole="header" aria-label="Veedu">
+      <SvgPicture svg={MARK_SVG} width={26} height={26} />
+      <Text style={[textStyle(t, 'heading'), { fontSize: 18, lineHeight: 24, letterSpacing: -0.36, color: t.color.ink }]}>Veedu</Text>
+    </View>
+  );
+}
+
+export type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'text' | 'danger';
+
+/** Buttons are verbs. Primary is black, 56 high, radius 8. One primary per screen. */
+export function Button({
+  label,
+  onPress,
+  kind = 'primary',
+  icon,
+  disabled,
+  accessibilityLabel,
+  style,
+}: {
+  label: string;
+  onPress?: () => void;
+  kind?: ButtonKind;
+  icon?: IconName;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const t = useVeedu();
+  const c = t.color;
+  const fg = kind === 'primary' ? c.primaryInk : kind === 'danger' ? c.danger : c.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.btn,
+        {
+          minHeight: kind === 'text' || kind === 'danger' ? t.size.target : t.size.button,
+          borderRadius: t.radius.button,
+          backgroundColor:
+            kind === 'primary' ? (disabled ? c.primaryDisabled : pressed ? c.primaryPressed : c.primary) : kind === 'quiet' ? (pressed ? c.surfacePressed : c.surface) : pressed ? c.surface : 'transparent',
+          borderWidth: kind === 'secondary' ? t.border.control : 0,
+          borderColor: c.ink,
+        },
+        kind === 'secondary' && { backgroundColor: pressed ? c.surface : c.bg },
+        style,
+      ]}>
+      {icon ? <Icon name={icon} color={fg} size={20} /> : null}
+      <Txt variant="button" color={fg} style={[{ textAlign: 'center', flexShrink: 1 }, kind === 'danger' && styles.underline]}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+/** A link inside text or on its own: blue, semibold, underlined, 48 tall when standalone. */
+export function TextLink({ label, onPress, accessibilityLabel, variant = 'meta', inline }: { label: string; onPress: () => void; accessibilityLabel?: string; variant?: TextVariant; inline?: boolean }) {
+  const t = useVeedu();
+  const text = (
+    <Txt variant={variant} weight="semibold" color={t.color.link} style={styles.underline}>
+      {label}
+    </Txt>
+  );
+  if (inline) {
+    return (
+      <Text accessibilityRole="link" onPress={onPress} accessibilityLabel={accessibilityLabel} style={[textStyle(t, variant, 'semibold'), { color: t.color.link }, styles.underline]}>
+        {label}
+      </Text>
+    );
+  }
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={{ minHeight: t.size.target, justifyContent: 'center', alignSelf: 'flex-start' }}>
+      {text}
+    </Pressable>
+  );
+}
+
+/** Tags: BETA (ink), NEW (yellow), In memory (slate pill with the lamp). */
+export function Tag({ kind }: { kind: 'beta' | 'new' | 'memory' }) {
+  const t = useVeedu();
+  if (kind === 'memory') {
+    return (
+      <View style={[styles.tagMem, { backgroundColor: t.color.memoryTint, minHeight: Math.round(26 * t.textScale) }]}>
+        <Icon name="lamp" color={t.color.memoryInk} size={14} />
+        <Txt variant="overline" color={t.color.memoryInk} style={{ letterSpacing: 0, fontSize: t.font.scale.tab.fontSize }}>
+          In memory
+        </Txt>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.tag, { backgroundColor: kind === 'new' ? t.color.yellow : t.color.ink, minHeight: Math.round(24 * t.textScale), borderRadius: t.radius.xs }]}>
+      <Txt variant="overline" color={kind === 'new' ? t.color.ink : t.color.inkInverse} style={{ fontSize: Math.round(13 * t.textScale), lineHeight: Math.round(18 * t.textScale) }}>
+        {kind === 'new' ? 'NEW' : 'BETA'}
+      </Txt>
+    </View>
+  );
+}
+
+/** The beta banner (not dismissable). */
+export function Banner({ children }: { children: ReactNode }) {
+  const t = useVeedu();
+  return (
+    <View style={[styles.banner, { backgroundColor: t.color.bannerBg, borderRadius: t.radius.card }]}>
+      <Tag kind="beta" />
+      <Txt variant="meta" style={{ flex: 1, color: t.color.ink }}>
+        {children}
+      </Txt>
+    </View>
+  );
+}
+
+/** "GENERATION 1  the eldest ———". `highlight` draws the title as a yellow tag ("Today" on Dates). */
+export function GroupHeader({ title, sub, first, highlight }: { title: string; sub?: string; first?: boolean; highlight?: boolean }) {
+  const t = useVeedu();
+  return (
+    <View style={[styles.group, { marginTop: first ? 20 : 28 }]} accessibilityRole="header">
+      {highlight ? (
+        <View style={[styles.tag, { backgroundColor: t.color.yellow, minHeight: Math.round(24 * t.textScale), borderRadius: t.radius.xs }]}>
+          <Txt variant="meta" weight="semibold">
+            {title}
+          </Txt>
+        </View>
+      ) : (
+        <Txt variant="overline" style={{ textTransform: 'uppercase' }}>
+          {title}
+        </Txt>
+      )}
+      {sub ? (
+        <Txt variant="meta" weight="semibold" color={t.color.inkMuted} style={{ fontSize: Math.round(15 * t.textScale) }}>
+          {sub}
+        </Txt>
+      ) : null}
+      <View style={[styles.groupRule, { backgroundColor: t.color.hairline }]} />
+    </View>
+  );
+}
+
+/** Initial-letter avatar on the family's tint. A dashed ring for "Name not added". */
+export function Avatar({ name, tintIndex, size = 48, square, placeholder }: { name: string; tintIndex: number; size?: number; square?: boolean; placeholder?: boolean }) {
+  const t = useVeedu();
+  const tint = familyTint(tintIndex);
+  const letter = placeholder ? '?' : (name.trim()[0] ?? '?').toUpperCase();
+  return (
+    <View
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: square ? t.radius.card : size / 2,
+        backgroundColor: placeholder ? t.color.bg : tint.bg,
+        borderWidth: placeholder ? t.border.control : 0,
+        borderStyle: placeholder ? 'dashed' : 'solid',
+        borderColor: t.color.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1,
+      }}>
+      <Text style={[textStyle(t, 'name', 'bold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: placeholder ? t.color.inkMuted : tint.ink }]}>{letter}</Text>
+    </View>
+  );
+}
+
+/**
+ * A person row: avatar, name (with NEW or In memory), the relation line, a
+ * chevron. `thread` draws the 2px teal line joining a married-in partner to
+ * their spouse above. The whole row is one target.
+ */
+export function PersonRow({
+  name,
+  line,
+  tintIndex,
+  onPress,
+  isNew,
+  inMemory,
+  thread,
+  divider,
+  placeholder,
+  action,
+  accessibilityLabel,
+}: {
+  name: string;
+  line: ReactNode;
+  tintIndex: number;
+  onPress?: () => void;
+  isNew?: boolean;
+  inMemory?: boolean;
+  thread?: boolean;
+  divider?: boolean;
+  placeholder?: boolean;
+  action?: ReactNode;
+  accessibilityLabel?: string;
+}) {
+  const t = useVeedu();
+  const label = accessibilityLabel ?? [name, isNew ? 'New' : null, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={label}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.prow, { paddingHorizontal: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
+      {thread ? <View style={[styles.thread, { left: t.space.gutter + 23, backgroundColor: t.color.accent }]} /> : null}
+      <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={styles.nameRow}>
+          <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={{ flexShrink: 1 }}>
+            {name}
+          </Txt>
+          {isNew ? <Tag kind="new" /> : null}
+          {inMemory ? <Tag kind="memory" /> : null}
+        </View>
+        {typeof line === 'string' ? (
+          <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 1 }}>
+            {line}
+          </Txt>
+        ) : (
+          line
+        )}
+        {action}
+      </View>
+      {onPress ? <Icon name="chev" color={t.color.border} size={20} /> : null}
+    </Pressable>
+  );
+}
+
+/** S1 family card: square tint with the initial, the family name, the count. */
+export function FamilyCard({ name, count, tintIndex, onPress }: { name: string; count: string; tintIndex: number; onPress: () => void }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}. ${count}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.fcard, { borderColor: t.color.hairline, borderRadius: t.radius.card, backgroundColor: pressed ? t.color.surface : t.color.bg }]}>
+      <Avatar name={name} tintIndex={tintIndex} square />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="name">{name}</Txt>
+        <Txt variant="meta" color={t.color.inkMuted}>
+          {count}
+        </Txt>
+      </View>
+      <Icon name="chev" color={t.color.border} size={20} />
+    </Pressable>
+  );
+}
+
+/** A fact row on S3: icon, small label, value. */
+export function Fact({ icon, label, children, first }: { icon: IconName; label: string; children: ReactNode; first?: boolean }) {
+  const t = useVeedu();
+  return (
+    <View style={[styles.fact, !first && { borderTopWidth: t.border.hairline, borderTopColor: t.color.hairline }]}>
+      <Icon name={icon} size={22} style={{ marginTop: 2 }} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="meta" color={t.color.inkMuted} style={{ fontSize: Math.round(15 * t.textScale) }}>
+          {label}
+        </Txt>
+        {typeof children === 'string' ? (
+          <Txt variant="body" weight="medium">
+            {children}
+          </Txt>
+        ) : (
+          children
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** Two equal halves; the selected half is black with a tick. */
+export function Segmented<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  const t = useVeedu();
+  return (
+    <View accessibilityRole="radiogroup" aria-label={label} style={[styles.seg, { backgroundColor: t.color.surface, borderRadius: 10 }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={o.label}
+            onPress={() => onChange(o.value)}
+            style={[styles.segItem, { minHeight: t.size.target, borderRadius: 7, backgroundColor: on ? t.color.ink : 'transparent' }]}>
+            {on ? <Icon name="check" color={t.color.inkInverse} size={18} strokeWidth={2.5} /> : null}
+            <Txt variant="label" weight={on ? 'bold' : 'medium'} color={on ? t.color.inkInverse : t.color.inkMuted} style={{ textAlign: 'center', flexShrink: 1 }}>
+              {o.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** "Search for a person": a button that looks like a field (S1). */
+export function SearchButton({ onPress }: { onPress: () => void }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="search"
+      accessibilityLabel="Search for a person"
+      onPress={onPress}
+      style={[styles.search, { borderColor: t.color.hairline, borderRadius: t.radius.field, minHeight: t.size.field }]}>
+      <Icon name="search" size={22} />
+      <Txt variant="body" color={t.color.inkPlaceholder}>
+        Search for a person
+      </Txt>
+    </Pressable>
+  );
+}
+
+/** Body copy paragraph helper with muted colour. */
+export function Muted({ children, style, center }: { children: ReactNode; style?: StyleProp<TextStyle>; center?: boolean }) {
+  const t = useVeedu();
+  return (
+    <Txt variant="meta" color={t.color.inkMuted} style={[center && { textAlign: 'center' }, style]}>
+      {children}
+    </Txt>
+  );
+}
+
+export const webOnly = <T,>(v: T): T | undefined => (Platform.OS === 'web' ? v : undefined);
+
+const styles = StyleSheet.create({
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', paddingHorizontal: 20, paddingVertical: 12 },
+  underline: { textDecorationLine: 'underline' },
+  tag: { justifyContent: 'center', paddingHorizontal: 8, alignSelf: 'flex-start' },
+  tagMem: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingLeft: 8, paddingRight: 10 },
+  banner: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16 },
+  group: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 4, flexWrap: 'wrap' },
+  groupRule: { flex: 1, height: 1, minWidth: 16 },
+  prow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 12, position: 'relative' },
+  prowRule: { position: 'absolute', top: 0, height: 1 },
+  thread: { position: 'absolute', top: -14, height: 28, width: 2, borderRadius: 1 },
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
+  fcard: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1 },
+  fact: { flexDirection: 'row', gap: 14, alignItems: 'flex-start', paddingVertical: 14 },
+  seg: { flexDirection: 'row', gap: 4, padding: 4 },
+  segItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderWidth: 1 },
+});

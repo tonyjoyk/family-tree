@@ -1,0 +1,364 @@
+#!/usr/bin/env node
+/**
+ * Walks the Veedu beta (S0 to S7) in a phone-size browser and saves
+ * screenshots/beta-*.png (375 x 812 at 2x). Runs against the web export with
+ * the in-page mock API, so no server is needed:
+ *
+ *   EXPO_PUBLIC_MOCK_API=1 EXPO_PUBLIC_TODAY=2026-12-26 npx expo export --platform web
+ *   node scripts/beta-screenshots.js
+ *
+ * It also checks the flows as it goes (it exits non-zero on a failed check):
+ * no page errors, no sideways scroll at 200% text, targets 48px or taller.
+ * Uses the Playwright that is already installed; it downloads nothing.
+ *
+ * Against a real server instead (for example scripts/dev-server.js serving a
+ * build made without EXPO_PUBLIC_MOCK_API):
+ *
+ *   BASE_URL=http://127.0.0.1:8787 SHOTS_DIR=/tmp/shots node scripts/beta-screenshots.js
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  const globalRoot = require('child_process').execSync('npm root -g').toString().trim();
+  ({ chromium } = require(path.join(globalRoot, 'playwright')));
+}
+
+const root = path.join(__dirname, '..');
+const dist = path.join(root, 'dist');
+const outDir = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.join(root, 'screenshots');
+const PORT = 8097;
+const BASE = process.env.BASE_URL ? process.env.BASE_URL.replace(/\/$/, '') : `http://127.0.0.1:${PORT}`;
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.txt': 'text/plain' };
+
+function serve() {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent((req.url || '/').split('?')[0]);
+    let file = path.join(dist, url);
+    if (!file.startsWith(dist)) return res.writeHead(403), res.end();
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, 'index.html');
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((r) => server.listen(PORT, '127.0.0.1', () => r(server)));
+}
+
+const failures = [];
+const check = (ok, what) => {
+  if (!ok) {
+    failures.push(what);
+    console.log('  ✗', what);
+  } else console.log('  ✓', what);
+};
+
+(async () => {
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const f of fs.readdirSync(outDir)) if (f.startsWith('beta-')) fs.unlinkSync(path.join(outDir, f));
+  const server = process.env.BASE_URL ? { close() {} } : await serve();
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // A failed fetch while the test has the phone offline is expected, not a bug.
+  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED/.test(m.text()) && errors.push(m.text()));
+
+  let n = 0;
+  const shot = async (name, fullPage = false, p = page) => {
+    await p.waitForTimeout(400);
+    const file = path.join(outDir, `beta-${String(++n).padStart(2, '0')}-${name}.png`);
+    if (fullPage) {
+      // The app scrolls inside a ScrollView: grow the viewport to its content height for a full capture.
+      const h = await p.evaluate(() => {
+        const s = [...document.querySelectorAll('div')].filter((d) => d.scrollHeight > d.clientHeight + 4 && getComputedStyle(d).overflowY !== 'visible');
+        return Math.max(812, ...s.map((d) => d.scrollHeight + (window.innerHeight - d.clientHeight)));
+      });
+      const vp = p.viewportSize();
+      await p.setViewportSize({ width: vp.width, height: Math.min(h, 4000) });
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: file });
+      await p.setViewportSize(vp);
+    } else await p.screenshot({ path: file });
+    console.log('saved', path.relative(root, file));
+  };
+  const vis = (loc) => loc.filter({ visible: true }).last();
+  const tap = async (name, role = 'button', p = page) => {
+    const el = vis(p.getByRole(role, { name, exact: true }));
+    await el.waitFor({ state: 'visible', timeout: 10000 });
+    await el.click();
+    await p.waitForTimeout(250);
+  };
+  /** A person row, by name (its label also holds NEW, In memory and the line). */
+  const tapPerson = async (name, p = page) => {
+    const el = vis(p.getByRole('button', { name: new RegExp(`^${name}\\.`) }));
+    await el.waitFor({ state: 'visible', timeout: 10000 });
+    await el.click();
+    await p.waitForTimeout(250);
+  };
+  const tapText = async (text, p = page) => {
+    const el = vis(p.getByText(text, { exact: true }));
+    await el.waitFor({ state: 'visible', timeout: 10000 });
+    await el.click();
+    await p.waitForTimeout(250);
+  };
+  const fill = async (label, value, p = page) => {
+    const el = vis(p.getByLabel(label, { exact: true }));
+    await el.waitFor({ state: 'visible', timeout: 10000 });
+    await el.fill(value);
+  };
+  const see = async (text, p = page) => {
+    try {
+      await vis(p.getByText(text)).waitFor({ state: 'visible', timeout: 6000 });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const chooseMonth = async (field, month) => {
+    await vis(page.getByRole('button', { name: new RegExp(`^${field}: month`) })).click();
+    await page.waitForTimeout(250);
+    await tap(month);
+  };
+  const birthday = async (d, m, y, field = 'Birthday') => {
+    if (d) await fill(`${field}: day`, d);
+    if (m) await chooseMonth(field, m);
+    if (y) await fill(`${field}: year`, y);
+  };
+  const openRelative = async (person, rel) => {
+    await tap(`Add a relative of ${person}`);
+    await tap(`${rel}. ${person}'s ${rel.toLowerCase()}`);
+  };
+  const wideOrSideways = () =>
+    page.evaluate(() => {
+      const w = window.innerWidth;
+      return [...document.querySelectorAll('body *')].some((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.right > w + 1 && getComputedStyle(e).position !== 'fixed';
+      });
+    });
+  const smallTargets = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role=button],[role=link],[role=tab],[role=radio],input')]
+        .filter((e) => {
+          const r = e.getBoundingClientRect();
+          const inText = e.closest('[dir]') && e.tagName === 'SPAN';
+          return r.width > 0 && r.height > 0 && r.height < 47.5 && !inText;
+        })
+        .map((e) => `${e.getAttribute('aria-label') || e.textContent}`.slice(0, 40)),
+    );
+
+  // ---- S0 Start ----
+  console.log('S0 Start');
+  await page.goto(`${BASE}/`);
+  await see('One family tree that your whole family builds together.');
+  await shot('s0a-start');
+  await tap('Start a family tree');
+  await tap('Start');
+  check(await see('Please type the family name.'), 'S0b empty name shows "Please type the family name."');
+  await shot('s0b-name-needed');
+  await fill('What is your family called?', 'Kokkad');
+  await tap('Start');
+  check(await see('Your family tree is ready'), 'S0c reached in three taps plus typing (acceptance 1)');
+  const treeUrl = page.url().replace(/\/share.*$/, '');
+  const key = treeUrl.split('/t/')[1];
+  check(key && key.length >= 22, `the link has 22 or more characters (${key && key.length})`);
+  await tap('Copy link');
+  check(await see('Link copied'), 'Copy link shows "Link copied"');
+  await shot('s0c-ready');
+
+  // ---- S2 empty, S4 first person ----
+  console.log('S2 and S4');
+  await tap('Open the tree');
+  check(await see('No one has been added to the Kokkad family yet.'), 'Open the tree goes to S2 for the new family');
+  await shot('s2-family-empty');
+  await tap('Add the first person');
+  await tap('Save');
+  check(await see('Please enter the name the family uses.'), 'S4 needs a name');
+  check(await see('Please choose one.'), 'S4 needs Man or Woman');
+  await fill('Name the family uses', 'Joy');
+  await tap('Man', 'radio');
+  await birthday('14', 'August', '1964');
+  check(await see('14 August 1964'), 'birthday echo line "14 August 1964"');
+  await shot('s4-add-first-person');
+  await tap('Save');
+  check(await see('Added Joy.'), 'saved with "Added Joy."');
+  await shot('s2-after-first-add');
+
+  // ---- S3, adding relatives ----
+  console.log('S3 and relatives');
+  await tapPerson('Joy');
+  check(await see('Kokkad family'), 'person page shows the family link');
+  await tap(`Add a relative of Joy`);
+  await shot('s3-add-relative-sheet');
+  await tap("Wife. Joy's wife");
+  await fill('Name the family uses', 'Mini');
+  await birthday('5', 'January', '1967');
+  await vis(page.getByRole('button', { name: /^Family they were born in/ })).click();
+  await tap('Add a family');
+  await fill('What is this family called?', 'Chempakamattom');
+  await tap('Add family');
+  await shot('s4-add-wife');
+  await tap('Save');
+  check(await see("Added Mini as Joy's wife."), "\"Added Mini as Joy's wife.\"");
+  await openRelative('Joy', 'Son');
+  await fill('Name the family uses', 'Tony');
+  await birthday('26', 'December', '1990');
+  await tap('Save');
+  await openRelative('Joy', 'Daughter');
+  await fill('Name the family uses', 'Tina');
+  await birthday('9', 'March', '1993');
+  await tap('Save');
+  await openRelative('Joy', 'Father');
+  await fill('Name the family uses', 'Ouseph');
+  await tapText("Don't know the birthday? Type a rough age.");
+  await fill('Rough age in years', '88');
+  await shot('s4-elder-rough-age');
+  await tap('Save');
+  await openRelative('Joy', 'Mother');
+  await fill('Name the family uses', 'Mariakutty');
+  await tapText("Don't know the birthday? Type a rough age.");
+  await fill('Rough age in years', '84');
+  await tap('In memory', 'radio');
+  await birthday('2', 'March', '2015', 'Ormma day');
+  await tap('Save');
+  check(await see('Mother · about 84') || (await see('Mother')), 'mother shows under Parents');
+  await shot('s3-person-joy', true);
+
+  // ---- Duplicate ----
+  console.log('Duplicate');
+  await openRelative('Joy', 'Son');
+  await fill('Name the family uses', 'Tonny');
+  await page.keyboard.press('Tab');
+  check(await see('Already in the tree?'), 'duplicate panel for one letter different (acceptance 10)');
+  await shot('s4-duplicate');
+  await tap("Yes, it's the same Tony");
+  check(await see("Linked Tony as Joy's son."), 'Yes links the existing person and adds no one');
+
+  // ---- S2 sorts ----
+  console.log('S2 sorts');
+  await tap('Kokkad family', 'link');
+  check(await see('Generation 1'), 'By seniority shows generations');
+  await shot('s2-by-seniority', true);
+  await tap('By age', 'radio');
+  await shot('s2-by-age', true);
+  await tap('By seniority', 'radio');
+
+  // ---- S5 Edit ----
+  console.log('S5 Edit');
+  await tapPerson('Joy');
+  await tap("Edit Joy's details");
+  await fill('Full name (if you know it)', 'Joseph Ouseph Kokkad');
+  await shot('s5-edit');
+  await tap('Save');
+  check(await see("Saved Joy's details."), '"Saved Joy\'s details." (acceptance 11)');
+  check(await see('Joseph Ouseph Kokkad'), 'full name shows on the person page');
+  await shot('s3-after-edit');
+
+  // ---- Remove ----
+  console.log('Remove');
+  await tap('Remove Joy from the tree');
+  check(await see("Joy's wife and 2 children stay in the tree, but will no longer be linked to Joy. It cannot be undone."), 'remove names the wife and children that stay (acceptance 12)');
+  await shot('s3-remove-confirm');
+  await tap('Keep Joy');
+  await tap('Kokkad family', 'link');
+  await tap('Add someone to this family');
+  await fill('Name the family uses', 'Kunjamma');
+  await tap('Woman', 'radio');
+  await tap('Save');
+  check(await see('Not linked yet'), 'an unlinked person shows under "Not linked yet" (acceptance 7)');
+  await shot('s2-not-linked', true);
+  await tapPerson('Kunjamma');
+  await tap('Remove Kunjamma from the tree');
+  await tap('Remove Kunjamma');
+  check(await see('Removed Kunjamma from the tree.'), 'remove confirms and goes back');
+
+  // ---- Search, Dates, Home ----
+  console.log('Search, Dates, Home');
+  await tap('Search', 'tab');
+  await fill('Search for a person', 'to');
+  check(await see("Joy's son · Kokkad family"), 'search row "Joy\'s son · Kokkad family"');
+  await shot('s-search');
+  await tap('Dates', 'tab');
+  check(await see('Today'), 'Dates puts today first');
+  await shot('s6-dates', true);
+  await tap('Families', 'tab');
+  check(await see('Anyone with the link can see and change this tree. Please share it only with family.'), 'S1 beta banner (acceptance 3)');
+  check(await see('Chempakamattom family'), 'S1 shows the second family');
+  await shot('s1-home');
+
+  // ---- S7 offline ----
+  console.log('S7 offline');
+  await tapPerson('Kokkad family');
+  await context.setOffline(true);
+  await page.waitForTimeout(200);
+  await tapPerson('Tina');
+  await tap("Edit Tina's details");
+  await fill('Full name (if you know it)', 'Tina Joy');
+  await tap('Save');
+  await page.waitForTimeout(1600);
+  check(await see("You're offline. Your changes will be sent when you're back online."), 'offline line shows (acceptance 14)');
+  check(await see('Tina Joy'), 'the change stays on screen while offline');
+  await shot('s7-offline');
+  await context.setOffline(false);
+  await page.waitForTimeout(2500);
+  await shot('s7-back-online');
+
+  // ---- Second phone ----
+  console.log('Second phone');
+  const ctx2 = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
+  const db = await page.evaluate(() => localStorage.getItem('veedu-mock-db'));
+  await ctx2.addInitScript((d) => {
+    if (!localStorage.getItem('veedu-mock-db')) localStorage.setItem('veedu-mock-db', d);
+  }, db);
+  const phone2 = await ctx2.newPage();
+  phone2.on('pageerror', (e) => errors.push(e.message));
+  await phone2.goto(treeUrl);
+  check(await see('Kokkad family tree', phone2), 'the same link on a second phone shows the tree (acceptance 2)');
+  check(!(await phone2.getByText(/Using as|Who is using/).count()), 'no screen asks who you are');
+  await shot('s1-second-phone', false, phone2);
+  await tapPerson('Kokkad family', phone2);
+  await tapPerson('Tina', phone2);
+  check(await see('Tina Joy', phone2), 'the change made offline reached the second phone');
+  await phone2.goto(`${treeUrl}/person/does-not-exist`);
+  check(await see('This person is no longer in the tree.', phone2), 'link to a removed person');
+  await phone2.goto(`${BASE}/t/AAAAAAAAAAAAAAAAAAAAAAAAAAA`);
+  check(await see("We couldn't find this family tree. Check the link, or ask the person who sent it.", phone2), 'bad link message');
+  await shot('s7-bad-link', false, phone2);
+
+  // ---- 200% text on a 360px screen ----
+  console.log('200% text');
+  await page.setViewportSize({ width: 360, height: 780 });
+  const joyUrl = await (async () => {
+    await page.goto(`${treeUrl}?textScale=2`);
+    await tapPerson('Kokkad family');
+    await tapPerson('Joy');
+    await tapPerson('Tony');
+    return page.url();
+  })();
+  check(await see('2 more') || (await see('1 more')), 'the trail collapses at 200%');
+  check(!(await wideOrSideways()), 'person page at 200%: nothing scrolls sideways');
+  const small = await smallTargets();
+  check(small.length === 0, `targets 48px or taller at 200% ${small.length ? JSON.stringify(small.slice(0, 5)) : ''}`);
+  await shot('s3-person-200', true);
+  await page.goto(`${treeUrl}?textScale=2`);
+  await tapPerson('Kokkad family');
+  check(!(await wideOrSideways()), 'family page at 200%: nothing scrolls sideways');
+  await shot('s2-family-200', true);
+  await page.goto(`${BASE}/?new=1&textScale=2`);
+  await shot('s0-start-200');
+  console.log('deep link reload', joyUrl);
+
+  check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
+  await browser.close();
+  server.close();
+  console.log(failures.length ? `\n${failures.length} check(s) failed` : '\nAll checks passed');
+  process.exit(failures.length ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(2);
+});

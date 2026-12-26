@@ -1,0 +1,138 @@
+import type { ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useVeedu } from '@/theme/veedu';
+
+import { MAX_WIDTH } from './chrome';
+import { Button, Icon, Txt } from './kit';
+
+/**
+ * Bottom sheet: the only surface with a shadow. Title, Close, then content.
+ * `noClose` is for the remove confirmation: no Close, Back means Keep.
+ */
+export function Sheet({
+  visible,
+  title,
+  onClose,
+  children,
+  noClose,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  noClose?: boolean;
+}) {
+  const t = useVeedu();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.backdrop, { backgroundColor: t.color.scrim }]}>
+        <Pressable accessibilityLabel={noClose ? undefined : 'Close'} accessible={!noClose} style={StyleSheet.absoluteFill} onPress={noClose ? undefined : onClose} />
+        <View
+          accessibilityViewIsModal
+          aria-modal
+          role="dialog"
+          aria-label={title}
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: t.color.bg,
+              borderTopLeftRadius: t.radius.sheet,
+              borderTopRightRadius: t.radius.sheet,
+              paddingBottom: Math.max(insets.bottom, 20),
+              paddingHorizontal: t.space.gutter,
+              shadowColor: t.shadow.sheet.shadowColor,
+              shadowOffset: t.shadow.sheet.shadowOffset,
+              shadowOpacity: t.shadow.sheet.shadowOpacity,
+              shadowRadius: t.shadow.sheet.shadowRadius,
+              elevation: t.shadow.sheet.elevation,
+            },
+          ]}>
+          <View style={[styles.grab, { backgroundColor: t.color.hairline }]} />
+          <View style={styles.head}>
+            <Txt variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
+              {title}
+            </Txt>
+            {noClose ? null : (
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, { width: t.size.target, height: t.size.target }]}>
+                <Icon name="close" />
+              </Pressable>
+            )}
+          </View>
+          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** A row in a sheet: one line, an optional sub-line, a tick when chosen. */
+export function SheetRow({ title, sub, current, onPress, icon }: { title: string; sub?: string; current?: boolean; onPress: () => void; icon?: 'plus' }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={sub ? `${title}. ${sub}` : title}
+      accessibilityState={{ selected: !!current }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, { borderTopColor: t.color.hairline, minHeight: t.size.button, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      {icon ? <Icon name={icon} size={20} /> : null}
+      <View style={{ flex: 1 }}>
+        <Txt variant="body" weight={current ? 'bold' : 'medium'}>
+          {title}
+        </Txt>
+        {sub ? (
+          <Txt variant="meta" color={t.color.inkMuted}>
+            {sub}
+          </Txt>
+        ) : null}
+      </View>
+      {current ? <Icon name="check" size={22} strokeWidth={2.5} /> : null}
+    </Pressable>
+  );
+}
+
+/** A confirmation with two verbs and no Close (S3 Remove). Back means the safe choice. */
+export function Confirm({
+  visible,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onCancel,
+}: {
+  visible: boolean;
+  title: string;
+  body: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const t = useVeedu();
+  return (
+    <Sheet visible={visible} title={title} onClose={onCancel} noClose>
+      <Txt variant="body" style={{ marginBottom: 20 }}>
+        {body}
+      </Txt>
+      <View style={{ gap: 8 }}>
+        <Button label={confirmLabel} onPress={onConfirm} kind="primary" style={{ backgroundColor: t.color.danger }} />
+        <Button label={cancelLabel} onPress={onCancel} kind="secondary" />
+      </View>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
+  sheet: { paddingTop: 8, maxHeight: '90%', width: '100%', maxWidth: MAX_WIDTH },
+  grab: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  close: { alignItems: 'center', justifyContent: 'center', marginRight: -12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, paddingVertical: 10 },
+});

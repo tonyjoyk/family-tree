@@ -1,0 +1,351 @@
+import { TreeIndex } from './graph';
+import { birthFamilyId } from './labels';
+import { newId, RELATION_GENDER, type Edit, type Family, type Id, type Person, type Relation, type Snapshot } from './types';
+
+/**
+ * Edits: the client applies them at once (optimistic) and the server merges
+ * them per record, last writer wins per person. Every link is written on both
+ * people in one batch.
+ */
+
+/** The server's merge: fields present replace, null clears, missing fields are kept. */
+export function mergePerson(old: Person, patch: Partial<Person>): Person {
+  const out = { ...old, ...patch } as Person;
+  if (!Array.isArray(out.spouseIds)) out.spouseIds = [];
+  if (out.calledName == null) out.calledName = '';
+  return out;
+}
+
+export function applyEdits(s: Snapshot, edits: Edit[]): Snapshot {
+  if (edits.length === 0) return s;
+  let people = s.people;
+  let families = s.families;
+  let tree = s.tree;
+  for (const e of edits) {
+    switch (e.op) {
+      case 'putPerson': {
+        const i = people.findIndex((p) => p.id === e.person.id);
+        if (i >= 0) people = people.map((p, j) => (j === i ? mergePerson(p, e.person) : p));
+        else people = [...people, mergePerson({ id: e.person.id, familyId: null, calledName: '', inMemory: false, spouseIds: [], updatedAt: '' }, e.person)];
+        break;
+      }
+      case 'deletePerson':
+        people = people.filter((p) => p.id !== e.id);
+        break;
+      case 'putFamily': {
+        const i = families.findIndex((f) => f.id === e.family.id);
+        families = i >= 0 ? families.map((f, j) => (j === i ? e.family : f)) : [...families, e.family];
+        break;
+      }
+      case 'deleteFamily':
+        families = families.filter((f) => f.id !== e.id);
+        break;
+      case 'renameTree':
+        tree = { ...tree, name: e.name };
+        break;
+    }
+  }
+  return { ...s, tree, people, families };
+}
+
+/** The fields of the S4/S5 form. */
+export interface PersonFields {
+  calledName: string;
+  legalName?: string | null;
+  gender: 'm' | 'f' | null;
+  birthDate?: string | null;
+  /** A rough age, when there is no birth year. */
+  ageRecorded?: number | null;
+  inMemory: boolean;
+  deathDate?: string | null;
+  familyId: Id | null;
+}
+
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** The person fields the form owns, with null for "cleared" so the server's merge clears them. */
+function formFields(fields: PersonFields): Partial<Person> {
+  const rough = fields.ageRecorded != null && !/^\d{4}/.test(fields.birthDate ?? '');
+  return {
+    calledName: fields.calledName.trim(),
+    legalName: fields.legalName?.trim() || null,
+    gender: fields.gender,
+    birthDate: fields.birthDate || null,
+    ageRecorded: rough ? fields.ageRecorded! : null,
+    ageRecordedOn: rough ? todayIso() : null,
+    inMemory: fields.inMemory,
+    deathDate: fields.inMemory ? fields.deathDate || null : null,
+    familyId: fields.familyId,
+  };
+}
+
+const now = () => new Date().toISOString();
+
+/** Collects changed records so links land on both sides in one batch. */
+class Batch {
+  private changed = new Map<Id, Person>();
+  private order: Id[] = [];
+  private deleted: Id[] = [];
+  constructor(private index: TreeIndex) {}
+
+  get(id: Id | null | undefined): Person | undefined {
+    if (!id || this.deleted.includes(id)) return undefined;
+    return this.changed.get(id) ?? this.index.get(id);
+  }
+
+  put(p: Person) {
+    if (!this.changed.has(p.id)) this.order.push(p.id);
+    this.changed.set(p.id, { ...p, updatedAt: now() });
+  }
+
+  update(id: Id, patch: Partial<Person>) {
+    const p = this.get(id);
+    if (p) this.put({ ...p, ...patch });
+  }
+
+  remove(id: Id) {
+    this.deleted.push(id);
+    this.changed.delete(id);
+    this.order = this.order.filter((x) => x !== id);
+  }
+
+  link(a: Id, b: Id) {
+    const pa = this.get(a);
+    const pb = this.get(b);
+    if (!pa || !pb || a === b) return;
+    if (!pa.spouseIds.includes(b)) this.update(a, { spouseIds: [...pa.spouseIds, b] });
+    if (!pb.spouseIds.includes(a)) this.update(b, { spouseIds: [...pb.spouseIds, a] });
+  }
+
+  /** Children of a parent as this batch sees them. */
+  childrenOf(id: Id): Person[] {
+    const ids = new Set<Id>();
+    const out: Person[] = [];
+    for (const p of [...this.changed.values(), ...this.index.people]) {
+      if (ids.has(p.id) || this.deleted.includes(p.id)) continue;
+      ids.add(p.id);
+      const cur = this.get(p.id)!;
+      if (cur.fatherId === id || cur.motherId === id) out.push(cur);
+    }
+    return out;
+  }
+
+  /**
+   * putPerson edits carry only the fields that changed (a new person carries
+   * every field), so two phones editing different fields of one person both
+   * land. Cleared fields are sent as null.
+   */
+  edits(base?: Record<Id, string>): Edit[] {
+    const puts: Edit[] = [];
+    for (const id of this.order) {
+      const next = this.changed.get(id)!;
+      const old = this.index.get(id);
+      const person = old ? diffPerson(old, next) : next;
+      if (!person) continue;
+      puts.push(base?.[id] ? { op: 'putPerson', person, baseUpdatedAt: base[id] } : { op: 'putPerson', person });
+    }
+    return [...puts, ...this.deleted.filter((id) => this.index.byId.has(id)).map((id) => ({ op: 'deletePerson' as const, id }))];
+  }
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** The changed fields of a person plus its id and updatedAt, or null when nothing changed. */
+export function diffPerson(old: Person, next: Person): (Partial<Person> & { id: Id }) | null {
+  const out: Partial<Person> & { id: Id } = { id: next.id };
+  let changed = false;
+  const keys = new Set([...Object.keys(old), ...Object.keys(next)] as (keyof Person)[]);
+  for (const k of keys) {
+    if (k === 'id' || k === 'updatedAt') continue;
+    if (!same(old[k], next[k])) {
+      (out as Record<string, unknown>)[k] = next[k] === undefined ? null : next[k];
+      changed = true;
+    }
+  }
+  if (!changed) return null;
+  out.updatedAt = next.updatedAt;
+  return out;
+}
+
+export function newPerson(fields: PersonFields, id: Id = newId()): Person {
+  return {
+    id,
+    ...formFields(fields),
+    familyId: fields.familyId,
+    calledName: fields.calledName.trim(),
+    inMemory: fields.inMemory,
+    fatherId: null,
+    motherId: null,
+    spouseIds: [],
+    updatedAt: now(),
+  };
+}
+
+/** The family a new relative was born in, by default (S4 "Family"). */
+export function defaultFamilyFor(index: TreeIndex, anchor: Person | undefined, relation: Relation | undefined): Id | null {
+  if (!anchor || !relation) return null;
+  if (relation === 'mother' || relation === 'husband' || relation === 'wife') return null;
+  if (relation === 'son' || relation === 'daughter') {
+    // A child takes the father's family when the father is known.
+    const father = anchor.gender === 'f' ? index.spouses(anchor).find((s) => !s.isPlaceholder && s.gender !== 'f') : anchor;
+    const fromFather = father ? birthFamilyId(index, father) : null;
+    return fromFather ?? birthFamilyId(index, anchor);
+  }
+  return birthFamilyId(index, anchor);
+}
+
+/** Which "Add a relative" rows apply to a person (S4 sheet). */
+export function relationsFor(index: TreeIndex, anchor: Person): Relation[] {
+  const out: Relation[] = [];
+  const father = index.father(anchor);
+  const mother = index.mother(anchor);
+  if (!father || father.isPlaceholder) out.push('father');
+  if (!mother || mother.isPlaceholder) out.push('mother');
+  const hasSpouse = index.spouses(anchor).some((s) => !s.isPlaceholder);
+  if (!hasSpouse) {
+    if (anchor.gender !== 'f') out.push('wife');
+    if (anchor.gender !== 'm') out.push('husband');
+  }
+  out.push('son', 'daughter', 'brother', 'sister');
+  return out;
+}
+
+/** Set `target` as `slot` parent of `anchor`, replacing a "Name not added" placeholder. */
+function setParent(b: Batch, anchorId: Id, slot: 'fatherId' | 'motherId', targetId: Id) {
+  const anchor = b.get(anchorId)!;
+  const old = b.get(anchor[slot]);
+  if (old && old.id !== targetId && old.isPlaceholder) {
+    for (const c of b.childrenOf(old.id)) {
+      if (c[slot] === old.id) b.update(c.id, { [slot]: targetId });
+    }
+    b.remove(old.id);
+  } else {
+    b.update(anchorId, { [slot]: targetId });
+    // Brothers and sisters through the other parent, with this slot empty, share the new parent.
+    const otherSlot = slot === 'fatherId' ? 'motherId' : 'fatherId';
+    const other = anchor[otherSlot];
+    if (other) {
+      for (const c of b.childrenOf(other)) {
+        if (c.id !== anchorId && !c[slot]) b.update(c.id, { [slot]: targetId });
+      }
+    }
+  }
+  // Father and mother of one child are husband and wife when neither has one yet.
+  const a2 = b.get(anchorId)!;
+  const f = b.get(a2.fatherId);
+  const m = b.get(a2.motherId);
+  if (f && m && !f.isPlaceholder && !m.isPlaceholder && f.spouseIds.length === 0 && m.spouseIds.length === 0) b.link(f.id, m.id);
+}
+
+function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id) {
+  const anchor = b.get(anchorId)!;
+  switch (relation) {
+    case 'father':
+      setParent(b, anchorId, 'fatherId', targetId);
+      break;
+    case 'mother':
+      setParent(b, anchorId, 'motherId', targetId);
+      break;
+    case 'husband':
+    case 'wife':
+      b.link(anchorId, targetId);
+      break;
+    case 'son':
+    case 'daughter': {
+      const anchorSlot = anchor.gender === 'f' ? 'motherId' : 'fatherId';
+      const otherSlot = anchorSlot === 'fatherId' ? 'motherId' : 'fatherId';
+      const partner = anchor.spouseIds.map((id) => b.get(id)).find((s) => s && !s.isPlaceholder);
+      b.update(targetId, { [anchorSlot]: anchorId, ...(partner ? { [otherSlot]: partner.id } : {}) });
+      break;
+    }
+    case 'brother':
+    case 'sister': {
+      let a = anchor;
+      if (!a.fatherId && !a.motherId) {
+        const placeholder: Person = {
+          id: newId(),
+          familyId: a.familyId,
+          calledName: '',
+          gender: 'm',
+          inMemory: false,
+          fatherId: null,
+          motherId: null,
+          spouseIds: [],
+          isPlaceholder: true,
+          updatedAt: now(),
+        };
+        b.put(placeholder);
+        b.update(anchorId, { fatherId: placeholder.id });
+        a = b.get(anchorId)!;
+      }
+      b.update(targetId, { fatherId: a.fatherId ?? null, motherId: a.motherId ?? null });
+      break;
+    }
+  }
+}
+
+export interface AddResult {
+  personId: Id;
+  edits: Edit[];
+}
+
+/** Add a new person, linked to `anchorId` as `relation` when given. */
+export function addPersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, fields: PersonFields, anchorId?: Id, relation?: Relation): AddResult {
+  const index = new TreeIndex(snapshot);
+  const b = new Batch(index);
+  const person = newPerson({ ...fields, gender: relation ? RELATION_GENDER[relation] : fields.gender });
+  b.put(person);
+  if (anchorId && relation && index.get(anchorId)) linkRelative(b, anchorId, relation, person.id);
+  return { personId: person.id, edits: b.edits() };
+}
+
+/** "Yes, it's the same Appu": link the existing person, add no one. */
+export function linkExistingEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, existingId: Id, anchorId: Id, relation: Relation): Edit[] {
+  const index = new TreeIndex(snapshot);
+  if (!index.get(existingId) || !index.get(anchorId) || existingId === anchorId) return [];
+  const b = new Batch(index);
+  linkRelative(b, anchorId, relation, existingId);
+  return b.edits();
+}
+
+/** Save the S5 form over a person. Filling in a placeholder makes it a real person. */
+export function updatePersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id, fields: PersonFields, baseUpdatedAt?: string): Edit[] {
+  const index = new TreeIndex(snapshot);
+  const p = index.get(id);
+  if (!p) return [];
+  const b = new Batch(index);
+  b.put({ ...p, ...formFields(fields), isPlaceholder: p.isPlaceholder ? false : p.isPlaceholder });
+  return b.edits(baseUpdatedAt ? { [id]: baseUpdatedAt } : undefined);
+}
+
+/** Who stays when a person is removed: their husband or wife and children. */
+export function removalImpact(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id): { spouses: Person[]; children: Person[] } {
+  const index = new TreeIndex(snapshot);
+  const p = index.get(id);
+  if (!p) return { spouses: [], children: [] };
+  return { spouses: index.spouses(p).filter((s) => !s.isPlaceholder), children: index.children(p) };
+}
+
+/** Remove one person. Others stay, unlinked from them. An unused "Name not added" parent goes too. */
+export function removePersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id): Edit[] {
+  const index = new TreeIndex(snapshot);
+  const p = index.get(id);
+  if (!p) return [];
+  const b = new Batch(index);
+  for (const c of index.children(p)) {
+    b.update(c.id, { ...(c.fatherId === id ? { fatherId: null } : {}), ...(c.motherId === id ? { motherId: null } : {}) });
+  }
+  for (const other of index.people) {
+    if (other.id !== id && other.spouseIds.includes(id)) b.update(other.id, { spouseIds: b.get(other.id)!.spouseIds.filter((x) => x !== id) });
+  }
+  for (const parent of index.parents(p)) {
+    if (parent.isPlaceholder && index.children(parent).length === 1) b.remove(parent.id);
+  }
+  b.remove(id);
+  return b.edits();
+}
+
+export function addFamilyEdit(name: string): { family: Family; edit: Edit } {
+  const family = { id: newId(), name };
+  return { family, edit: { op: 'putFamily', family } };
+}

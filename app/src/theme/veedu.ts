@@ -1,0 +1,83 @@
+import { createContext, createElement, useContext, type ReactNode } from 'react';
+import type { TextStyle } from 'react-native';
+
+import { familyTint as tintAt, veedu as base } from './veeduTokens';
+
+/**
+ * The Veedu theme: the one place for colours, type, radii, spacing and
+ * shadows. Values come from `veeduTokens.ts`, a verbatim copy of
+ * `design/veedu/tokens.ts` (copy it again to take a new version).
+ * Components read roles from here and never hard-code a colour.
+ *
+ * Text scale: the web has no text-size setting, so `?textScale=2` shows 200%
+ * text (as a phone's setting would). Touch targets do not change.
+ */
+
+export type TextVariant = keyof typeof base.font.scale;
+export type Weight = keyof typeof base.font.expoFaces;
+
+type Scale = Record<TextVariant, { fontSize: number; lineHeight: number; fontWeight: string; letterSpacing: number }>;
+
+export interface VeeduTheme {
+  color: typeof base.color;
+  font: { family: string; faces: typeof base.font.expoFaces; scale: Scale };
+  space: typeof base.space;
+  radius: typeof base.radius;
+  border: typeof base.border;
+  size: typeof base.size;
+  shadow: typeof base.shadow;
+  /** 1 by default, 2 at 200% text. */
+  textScale: number;
+}
+
+export function makeTheme(textScale = 1): VeeduTheme {
+  const k = Math.min(3, Math.max(1, textScale || 1));
+  const scale = Object.fromEntries(
+    Object.entries(base.font.scale).map(([name, s]) => [name, { ...s, fontSize: Math.round(s.fontSize * k), lineHeight: Math.round(s.lineHeight * k) }]),
+  ) as Scale;
+  return {
+    color: base.color,
+    font: { family: base.font.family, faces: base.font.expoFaces, scale },
+    space: base.space,
+    radius: base.radius,
+    border: base.border,
+    size: base.size,
+    shadow: base.shadow,
+    textScale: k,
+  };
+}
+
+const weightToFace: Record<string, Weight> = { '400': 'regular', '500': 'medium', '600': 'semibold', '700': 'bold' };
+
+/** A text style for a variant, with the loaded face for its weight. */
+export function textStyle(t: VeeduTheme, variant: TextVariant, weight?: Weight): TextStyle {
+  const s = t.font.scale[variant];
+  const face = weight ?? weightToFace[s.fontWeight] ?? 'regular';
+  return {
+    fontFamily: t.font.faces[face],
+    fontSize: s.fontSize,
+    lineHeight: s.lineHeight,
+    letterSpacing: s.letterSpacing,
+    fontWeight: base.font.weights[face] as TextStyle['fontWeight'],
+  };
+}
+
+/** A family's avatar tint, stable by the family's position in the tree. */
+export function familyTint(index: number) {
+  return index < 0 ? base.familyTints[base.familyTints.length - 1] : tintAt(index);
+}
+
+const ThemeContext = createContext<VeeduTheme>(makeTheme(1));
+
+export function VeeduThemeProvider({ theme, children }: { theme: VeeduTheme; children: ReactNode }) {
+  return createElement(ThemeContext.Provider, { value: theme }, children);
+}
+
+export function useVeedu(): VeeduTheme {
+  return useContext(ThemeContext);
+}
+
+/** True at 150% text and up: rows of fields stack. */
+export function useLargeText(): boolean {
+  return useVeedu().textScale >= 1.5;
+}

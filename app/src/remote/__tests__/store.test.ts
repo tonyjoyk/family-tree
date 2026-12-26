@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+
+import { addPersonEdits, updatePersonEdits } from '@/beta/model/edits';
+
+import { createApi } from '../api';
+import { MockServer } from '../mockServer';
+import { cacheKey, RemoteTreeStore, takeBatches, type KeyValue } from '../RemoteTreeStore';
+
+function memoryStorage(): KeyValue & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: async (k) => data.get(k) ?? null,
+    setItem: async (k, v) => void data.set(k, v),
+    removeItem: async (k) => void data.delete(k),
+  };
+}
+
+/** Manual timers so the test decides when debounce, retry and poll fire. */
+function manualTimers() {
+  let now = 1_000_000;
+  let seq = 0;
+  const timers = new Map<number, { at: number; fn: () => void }>();
+  return {
+    now: () => now,
+    setTimeout: (fn: () => void, ms: number) => {
+      const id = ++seq;
+      timers.set(id, { at: now + ms, fn });
+      return id;
+    },
+    clearTimeout: (id: unknown) => void timers.delete(id as number),
+    async advance(ms: number) {
+      const end = now + ms;
+      for (;;) {
+        const next = [...timers.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next) break;
+        timers.delete(next[0]);
+        now = next[1].at;
+        next[1].fn();
+        await flushPromises();
+      }
+      now = end;
+      await flushPromises();
+    },
+  };
+}
+
+const flushPromises = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+const fields = (calledName: string) => ({ calledName, gender: 'm' as const, inMemory: false, familyId: null });
+
+async function setup() {
+  const server = new MockServer();
+  let offline = false;
+  const api = createApi(server.fetch(undefined, { offline: () => offline }));
+  const { key } = await api.createTree('Kokkad');
+  const timers = manualTimers();
+  const make = (storage = memoryStorage()) => new RemoteTreeStore(key, { api, storage, ...timers });
+  return { server, api, key, timers, make, setOffline: (v: boolean) => (offline = v) };
+}
+
+describe('RemoteTreeStore', () => {
+  it('creates, loads and shows the first family', async () => {
+    const { make } = await setup();
+    const store = make();
+    await store.start();
+    const s = store.getState();
+    expect(s.phase).toBe('ready');
+    expect(s.view!.families.map((f) => f.name)).toEqual(['Kokkad']);
+  });
+
+  it('an unknown key is "not found"', async () => {
+    const { api, timers } = await setup();
+    const store = new RemoteTreeStore('nope', { api, storage: memoryStorage(), ...timers });
+    await store.start();
+    expect(store.getState().phase).toBe('notFound');
+  });
+
+  it('changes show at once and are sent after 1 second', async () => {
+    const { make, server, key, timers } = await setup();
+    const store = make();
+    await store.start();
+    const fam = store.getState().view!.families[0].id;
+    const r = addPersonEdits(store.getState().view!, { ...fields('Joy'), familyId: fam });
+    store.apply(r.edits);
+    expect(store.getState().view!.people.map((p) => p.calledName)).toEqual(['Joy']);
+    expect(store.getState().pendingCount).toBe(1);
+    expect(server.db.trees[key].people).toHaveLength(0);
+    await timers.advance(1000);
+    expect(server.db.trees[key].people.map((p) => p.calledName)).toEqual(['Joy']);
+    expect(store.getState().pendingCount).toBe(0);
+    expect(store.getState().lastSavedAt).not.toBeNull();
+    expect(store.getState().sync).toBe('idle');
+  });
+
+  it('offline: keeps the change, shows offline, retries every 10 s and sends when back (acceptance 14)', async () => {
+    const { make, server, key, timers, setOffline } = await setup();
+    const store = make();
+    await store.start();
+    setOffline(true);
+    store.apply(addPersonEdits(store.getState().view!, fields('Mini')).edits);
+    await timers.advance(1000);
+    expect(['failed', 'offline']).toContain(store.getState().sync);
+    expect(store.getState().view!.people).toHaveLength(1);
+    expect(server.db.trees[key].people).toHaveLength(0);
+    setOffline(false);
+    await timers.advance(10000);
+    expect(server.db.trees[key].people).toHaveLength(1);
+    expect(store.getState().sync).toBe('idle');
+  });
+
+  it('pending edits survive a reload of the page', async () => {
+    const { make, server, key, timers, setOffline } = await setup();
+    const storage = memoryStorage();
+    const a = make(storage);
+    await a.start();
+    setOffline(true);
+    a.apply(addPersonEdits(a.getState().view!, fields('Tina')).edits);
+    await timers.advance(1000);
+    a.stop();
+    expect(JSON.parse(storage.data.get(cacheKey(key))!).pending).toHaveLength(1);
+    setOffline(false);
+    const b = make(storage);
+    await b.start();
+    expect(b.getState().view!.people.map((p) => p.calledName)).toEqual(['Tina']);
+    await timers.advance(10);
+    expect(server.db.trees[key].people).toHaveLength(1);
+  });
+
+  it('a change on phone A reaches phone B on the next poll; older snapshots are ignored', async () => {
+    const { make, timers } = await setup();
+    const a = make();
+    const b = make();
+    await a.start();
+    await b.start();
+    a.apply(addPersonEdits(a.getState().view!, fields('Tony')).edits);
+    await timers.advance(1000);
+    expect(b.getState().view!.people).toHaveLength(0);
+    b.touch();
+    await timers.advance(30000);
+    expect(b.getState().view!.people.map((p) => p.calledName)).toEqual(['Tony']);
+    expect(b.getState().lastRemoteChangeAt).not.toBeNull();
+  });
+
+  it('does not poll when nobody touched the page for 5 minutes', async () => {
+    const { make, timers } = await setup();
+    const a = make();
+    const b = make();
+    await a.start();
+    await b.start();
+    await timers.advance(6 * 60 * 1000);
+    a.apply(addPersonEdits(a.getState().view!, fields('Late')).edits);
+    await timers.advance(31000);
+    expect(b.getState().view!.people).toHaveLength(0);
+    b.touch();
+    await timers.advance(30000);
+    expect(b.getState().view!.people).toHaveLength(1);
+  });
+
+  it('two phones editing different fields of one person both land', async () => {
+    const { make, timers, server, key } = await setup();
+    const a = make();
+    await a.start();
+    const r = addPersonEdits(a.getState().view!, fields('Joy'));
+    a.apply(r.edits);
+    await timers.advance(1000);
+    const b = make();
+    await b.start();
+    const joy = a.getState().view!.people[0];
+    a.apply(updatePersonEdits(a.getState().view!, joy.id, { ...fields('Joy'), legalName: 'Joseph Mathew' }));
+    b.apply(updatePersonEdits(b.getState().view!, joy.id, { ...fields('Joy'), birthDate: '1964-08-14' }));
+    await timers.advance(1000);
+    const stored = server.db.trees[key].people[0];
+    expect(stored.legalName).toBe('Joseph Mathew');
+    expect(stored.birthDate).toBe('1964-08-14');
+  });
+
+  it('reports "someone else changed" from the server', async () => {
+    const { make, timers } = await setup();
+    const a = make();
+    await a.start();
+    const r = addPersonEdits(a.getState().view!, fields('Joy'));
+    a.apply(r.edits);
+    await timers.advance(1000);
+    const joy = a.getState().view!.people[0];
+    a.apply(updatePersonEdits(a.getState().view!, joy.id, { ...fields('Joy'), legalName: 'X' }, 'an-old-stamp'));
+    await timers.advance(1000);
+    expect(a.getState().overwritten).toEqual([joy.id]);
+  });
+
+  it('read-only mode (423) shows "readonly" and keeps the change on the phone', async () => {
+    const { make, timers, server } = await setup();
+    const a = make();
+    await a.start();
+    server.readOnly = true;
+    a.apply(addPersonEdits(a.getState().view!, fields('Joy')).edits);
+    await timers.advance(1000);
+    expect(a.getState().sync).toBe('readonly');
+    expect(a.getState().pendingCount).toBe(1);
+  });
+
+  it('sends at most 200 edits and 10 removals per request, oldest first', () => {
+    const put = (n: number) => ({ edits: Array.from({ length: n }, (_, i) => ({ op: 'putFamily' as const, family: { id: `f${i}`, name: 'X' } })) });
+    const del = (n: number) => ({ edits: Array.from({ length: n }, (_, i) => ({ op: 'deletePerson' as const, id: `p${i}` })) });
+    expect(takeBatches([put(150), put(60), put(1)])).toHaveLength(1);
+    expect(takeBatches([put(100), put(100), put(1)])).toHaveLength(2);
+    expect(takeBatches([del(6), del(6)])).toHaveLength(1);
+    expect(takeBatches([put(300)])).toHaveLength(1); // one big save still goes on its own
+  });
+
+  it('a refused save is dropped on its own; the saves around it still land', async () => {
+    const server = new MockServer();
+    const inner = server.fetch();
+    const refuseBad: typeof fetch = async (input, init) => {
+      if (typeof init?.body === 'string' && init.body.includes('"calledName":"Bad"')) return new Response('{"error":"bad"}', { status: 400 });
+      return inner(input, init);
+    };
+    const api = createApi(refuseBad);
+    const { key } = await api.createTree('Kokkad');
+    const timers = manualTimers();
+    const store = new RemoteTreeStore(key, { api, storage: memoryStorage(), ...timers });
+    await store.start();
+    store.apply(addPersonEdits(store.getState().view!, fields('Joy')).edits);
+    store.apply(addPersonEdits(store.getState().view!, fields('Bad')).edits);
+    store.apply(addPersonEdits(store.getState().view!, fields('Mini')).edits);
+    await timers.advance(5000);
+    expect(server.db.trees[key].people.map((p) => p.calledName).sort()).toEqual(['Joy', 'Mini']);
+    expect(store.getState().pendingCount).toBe(0);
+  });
+});

@@ -1,0 +1,308 @@
+import { describe, expect, it } from 'vitest';
+import { applyEdits } from '../_lib/applyEdits';
+import type { Person, TreeDoc } from '../_lib/types';
+
+const T0 = '2026-12-01T00:00:00.000Z';
+const NOW = '2026-12-26T10:00:00.000Z';
+
+function person(id: string, extra: Partial<Person> = {}): Person {
+  return { id, familyId: 'f1', calledName: id, inMemory: false, spouseIds: [], updatedAt: T0, ...extra };
+}
+
+function doc(people: Person[] = [], extra: Partial<TreeDoc> = {}): TreeDoc {
+  return {
+    schemaVersion: 1,
+    tree: { key: 'k', name: 'Kokkad', createdAt: T0 },
+    version: 1,
+    families: [
+      { id: 'f1', name: 'Kokkad family', updatedAt: T0 },
+      { id: 'f2', name: 'Chiramel family', updatedAt: T0 },
+    ],
+    people,
+    deleted: {},
+    stats: { month: '2026-12', writes: 1 },
+    ...extra,
+  };
+}
+
+const get = (d: TreeDoc, id: string) => d.people.find((p) => p.id === id);
+
+describe('putPerson merge', () => {
+  it('creates a new person with defaults and a server timestamp', () => {
+    const r = applyEdits(doc(), [{ op: 'putPerson', person: { id: 'joy', calledName: 'Joy', gender: 'm', updatedAt: 'client-time' } }], NOW);
+    expect(r.changed).toBe(true);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'joy')).toEqual({ id: 'joy', familyId: null, calledName: 'Joy', gender: 'm', inMemory: false, spouseIds: [], updatedAt: NOW });
+  });
+
+  it('replaces present fields, keeps absent ones and clears nulls', () => {
+    const start = doc([person('joy', { legalName: 'Joseph', birthDate: '1950', gender: 'm', motherId: undefined })]);
+    const r = applyEdits(start, [{ op: 'putPerson', person: { id: 'joy', calledName: 'Joy K', legalName: null, birthDate: '1951-02', gender: null, inMemory: null, familyId: null } }], NOW);
+    const p = get(r.doc, 'joy')!;
+    expect(p.calledName).toBe('Joy K');
+    expect('legalName' in p).toBe(false);
+    expect(p.birthDate).toBe('1951-02');
+    expect(p.gender).toBeNull();
+    expect(p.familyId).toBeNull();
+    expect(p.inMemory).toBe(false);
+    expect(p.updatedAt).toBe(NOW);
+  });
+
+  it('treats an empty date as a clear', () => {
+    const r = applyEdits(doc([person('joy', { birthDate: '1950' })]), [{ op: 'putPerson', person: { id: 'joy', birthDate: '', deathDate: '--03-04', isPlaceholder: true } }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect('birthDate' in get(r.doc, 'joy')!).toBe(false);
+    expect(get(r.doc, 'joy')).toMatchObject({ deathDate: '--03-04', isPlaceholder: true });
+  });
+
+  it('does not mutate the input document', () => {
+    const start = doc([person('joy')]);
+    const copy = structuredClone(start);
+    applyEdits(start, [{ op: 'putPerson', person: { id: 'joy', calledName: 'X' } }, { op: 'deletePerson', id: 'joy' }], NOW);
+    expect(start).toEqual(copy);
+  });
+
+  it('reports a stale baseUpdatedAt in overwritten but still applies it', () => {
+    const start = doc([person('joy', { updatedAt: '2026-12-20T00:00:00.000Z' })]);
+    const r = applyEdits(start, [{ op: 'putPerson', person: { id: 'joy', calledName: 'J' }, baseUpdatedAt: T0 }], NOW);
+    expect(r.overwritten).toEqual(['joy']);
+    expect(get(r.doc, 'joy')!.calledName).toBe('J');
+    const same = applyEdits(start, [{ op: 'putPerson', person: { id: 'joy', calledName: 'J' }, baseUpdatedAt: '2026-12-20T00:00:00.000Z' }], NOW);
+    expect(same.overwritten).toEqual([]);
+  });
+
+  it('applies edits in arrival order, last writer wins per field', () => {
+    const r = applyEdits(doc([person('joy')]), [
+      { op: 'putPerson', person: { id: 'joy', calledName: 'A', legalName: 'L' } },
+      { op: 'putPerson', person: { id: 'joy', calledName: 'B' } },
+    ], NOW);
+    expect(get(r.doc, 'joy')).toMatchObject({ calledName: 'B', legalName: 'L' });
+  });
+
+  it('keeps unknown small fields from the client and the beta field names', () => {
+    const r = applyEdits(doc(), [{ op: 'putPerson', person: { id: 'p', placeholder: true, birthApprox: true, ageRecorded: 70, ageRecordedOn: '2026-12-26', nickname: 'Kuttan' } }], NOW);
+    expect(get(r.doc, 'p')).toMatchObject({ placeholder: true, birthApprox: true, ageRecorded: 70, nickname: 'Kuttan' });
+  });
+
+  it.each([
+    [{ id: 'p', photoUrl: 'x' }, /photo/],
+    [{ id: 'p', gender: 'x' }, /gender/],
+    [{ id: 'p', birthDate: '26/12/1950' }, /birthDate/],
+    [{ id: 'p', calledName: 'x'.repeat(201) }, /200/],
+    [{ id: 'p', spouseIds: 'q' }, /list/],
+    [{ id: 'p', nested: { a: 1 } }, /nested/],
+    [{ id: 'bad id!' }, /person.id/],
+    [{ calledName: 'no id' }, /person.id/],
+  ])('rejects invalid person %j', (p, reason) => {
+    const r = applyEdits(doc(), [{ op: 'putPerson', person: p }], NOW);
+    expect(r.changed).toBe(false);
+    expect(r.rejected).toHaveLength(1);
+    expect(r.rejected[0].index).toBe(0);
+    expect(r.rejected[0].reason).toMatch(reason);
+  });
+
+  it('rejects unknown ops and non-objects without blocking the rest', () => {
+    const r = applyEdits(doc(), [{ op: 'nuke' }, 42, { op: 'putPerson', person: { id: 'ok', calledName: 'Ok' } }], NOW);
+    expect(r.rejected.map((x) => x.index)).toEqual([0, 1]);
+    expect(get(r.doc, 'ok')).toBeDefined();
+  });
+});
+
+describe('spouse links are two-way', () => {
+  it('adding a spouse updates the other person', () => {
+    const r = applyEdits(doc([person('joy'), person('mini')]), [{ op: 'putPerson', person: { id: 'joy', spouseIds: ['mini'] } }], NOW);
+    expect(get(r.doc, 'mini')!.spouseIds).toEqual(['joy']);
+    expect(get(r.doc, 'mini')!.updatedAt).toBe(NOW);
+  });
+
+  it('removing a spouse updates the other person', () => {
+    const r = applyEdits(doc([person('joy', { spouseIds: ['mini'] }), person('mini', { spouseIds: ['joy'] })]), [{ op: 'putPerson', person: { id: 'joy', spouseIds: [] } }], NOW);
+    expect(get(r.doc, 'mini')!.spouseIds).toEqual([]);
+    expect(get(r.doc, 'joy')!.spouseIds).toEqual([]);
+  });
+
+  it('spouseIds null clears all spouses on both sides', () => {
+    const r = applyEdits(doc([person('joy', { spouseIds: ['mini'] }), person('mini', { spouseIds: ['joy'] })]), [{ op: 'putPerson', person: { id: 'joy', spouseIds: null } }], NOW);
+    expect(get(r.doc, 'joy')!.spouseIds).toEqual([]);
+    expect(get(r.doc, 'mini')!.spouseIds).toEqual([]);
+  });
+
+  it('links to a person created later in the same batch', () => {
+    const r = applyEdits(doc([person('joy')]), [
+      { op: 'putPerson', person: { id: 'joy', spouseIds: ['mini'] } },
+      { op: 'putPerson', person: { id: 'mini', calledName: 'Mini' } },
+    ], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'mini')!.spouseIds).toEqual(['joy']);
+  });
+
+  it('drops a spouse link to a missing person and reports it', () => {
+    const r = applyEdits(doc([person('joy')]), [{ op: 'putPerson', person: { id: 'joy', spouseIds: ['ghost'] } }], NOW);
+    expect(get(r.doc, 'joy')!.spouseIds).toEqual([]);
+    expect(r.rejected).toEqual([{ index: 0, reason: 'spouseIds: no such person' }]);
+  });
+
+  it('refuses a person as their own spouse', () => {
+    const r = applyEdits(doc([person('joy')]), [{ op: 'putPerson', person: { id: 'joy', spouseIds: ['joy'] } }], NOW);
+    expect(get(r.doc, 'joy')!.spouseIds).toEqual([]);
+    expect(r.rejected[0].reason).toMatch(/own husband or wife/);
+  });
+});
+
+describe('parent links', () => {
+  it('sets a parent link to an existing person', () => {
+    const r = applyEdits(doc([person('joy'), person('appu')]), [{ op: 'putPerson', person: { id: 'appu', fatherId: 'joy' } }], NOW);
+    expect(get(r.doc, 'appu')!.fatherId).toBe('joy');
+    expect(r.rejected).toEqual([]);
+  });
+
+  it('drops a parent link to a missing person', () => {
+    const r = applyEdits(doc([person('appu')]), [{ op: 'putPerson', person: { id: 'appu', motherId: 'ghost' } }], NOW);
+    expect(get(r.doc, 'appu')!.motherId).toBeNull();
+    expect(r.rejected).toEqual([{ index: 0, reason: 'motherId: no such person' }]);
+  });
+
+  it('allows a parent created later in the same batch', () => {
+    const r = applyEdits(doc([person('appu')]), [
+      { op: 'putPerson', person: { id: 'appu', fatherId: 'dad' } },
+      { op: 'putPerson', person: { id: 'dad', calledName: null, placeholder: true } },
+    ], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'appu')!.fatherId).toBe('dad');
+  });
+
+  it('drops a link that would make a loop and keeps the earlier one', () => {
+    const r = applyEdits(doc([person('a'), person('b'), person('c', { fatherId: 'b' })]), [
+      { op: 'putPerson', person: { id: 'b', fatherId: 'a' } },
+      { op: 'putPerson', person: { id: 'a', fatherId: 'c' } },
+    ], NOW);
+    expect(get(r.doc, 'b')!.fatherId).toBe('a');
+    expect(get(r.doc, 'a')!.fatherId).toBeUndefined();
+    expect(r.rejected).toEqual([{ index: 1, reason: 'fatherId: this link would make a loop' }]);
+  });
+
+  it('drops a loop through a person created later in the batch', () => {
+    const r = applyEdits(doc([person('a')]), [
+      { op: 'putPerson', person: { id: 'a', motherId: 'n' } },
+      { op: 'putPerson', person: { id: 'n', motherId: 'a' } },
+    ], NOW);
+    const loops = [get(r.doc, 'a')!.motherId === 'n', get(r.doc, 'n')!.motherId === 'a'].filter(Boolean);
+    expect(loops).toHaveLength(1);
+    expect(r.rejected).toHaveLength(1);
+    expect(r.rejected[0].reason).toMatch(/loop/);
+  });
+
+  it('refuses a person as their own parent', () => {
+    const r = applyEdits(doc([person('a')]), [{ op: 'putPerson', person: { id: 'a', fatherId: 'a' } }], NOW);
+    expect(get(r.doc, 'a')!.fatherId).toBeUndefined();
+    expect(r.rejected[0].reason).toMatch(/own parent/);
+  });
+
+  it('null clears a parent link', () => {
+    const r = applyEdits(doc([person('joy'), person('appu', { fatherId: 'joy' })]), [{ op: 'putPerson', person: { id: 'appu', fatherId: null } }], NOW);
+    expect(get(r.doc, 'appu')!.fatherId).toBeNull();
+  });
+});
+
+describe('familyId', () => {
+  it('drops a familyId that names no family', () => {
+    const r = applyEdits(doc([person('joy')]), [{ op: 'putPerson', person: { id: 'joy', familyId: 'nope' } }], NOW);
+    expect(get(r.doc, 'joy')!.familyId).toBeNull();
+    expect(r.rejected).toEqual([{ index: 0, reason: 'familyId: no such family' }]);
+  });
+
+  it('accepts a family created later in the same batch', () => {
+    const r = applyEdits(doc([person('joy')]), [
+      { op: 'putPerson', person: { id: 'joy', familyId: 'f3' } },
+      { op: 'putFamily', family: { id: 'f3', name: 'Puthussery family' } },
+    ], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'joy')!.familyId).toBe('f3');
+  });
+});
+
+describe('deletePerson', () => {
+  const family = () =>
+    doc([
+      person('joy', { spouseIds: ['mini'] }),
+      person('mini', { spouseIds: ['joy'] }),
+      person('appu', { fatherId: 'joy', motherId: 'mini' }),
+    ]);
+
+  it('hard-deletes, clears links pointing at the person and keeps a tombstone', () => {
+    const r = applyEdits(family(), [{ op: 'deletePerson', id: 'joy' }], NOW);
+    expect(get(r.doc, 'joy')).toBeUndefined();
+    expect(get(r.doc, 'mini')!.spouseIds).toEqual([]);
+    expect(get(r.doc, 'appu')!.fatherId).toBeNull();
+    expect(get(r.doc, 'appu')!.motherId).toBe('mini');
+    expect(r.doc.deleted.joy).toBe(NOW);
+  });
+
+  it('rejects a later putPerson for a deleted id', () => {
+    const r1 = applyEdits(family(), [{ op: 'deletePerson', id: 'joy' }], NOW);
+    const r2 = applyEdits(r1.doc, [{ op: 'putPerson', person: { id: 'joy', calledName: 'Joy' } }], NOW);
+    expect(r2.changed).toBe(false);
+    expect(r2.rejected[0].reason).toMatch(/removed/);
+    expect(get(r2.doc, 'joy')).toBeUndefined();
+  });
+
+  it('drops new links to a deleted id', () => {
+    const r1 = applyEdits(family(), [{ op: 'deletePerson', id: 'joy' }], NOW);
+    const r2 = applyEdits(r1.doc, [{ op: 'putPerson', person: { id: 'appu', fatherId: 'joy' } }], NOW);
+    expect(get(r2.doc, 'appu')!.fatherId).toBeNull();
+    expect(r2.rejected[0].reason).toMatch(/no such person/);
+  });
+
+  it('is a no-op when repeated (a retried batch) and an error for an unknown id', () => {
+    const r1 = applyEdits(family(), [{ op: 'deletePerson', id: 'joy' }], NOW);
+    const again = applyEdits(r1.doc, [{ op: 'deletePerson', id: 'joy' }], NOW);
+    expect(again.rejected).toEqual([]);
+    expect(again.changed).toBe(false);
+    const unknown = applyEdits(family(), [{ op: 'deletePerson', id: 'nobody' }], NOW);
+    expect(unknown.rejected[0].reason).toBe('no such person');
+  });
+
+  it('allows at most 10 deletes per batch', () => {
+    const many = doc(Array.from({ length: 12 }, (_, i) => person(`p${i}`)));
+    const r = applyEdits(many, Array.from({ length: 12 }, (_, i) => ({ op: 'deletePerson', id: `p${i}` })), NOW);
+    expect(r.doc.people.map((p) => p.id)).toEqual(['p10', 'p11']);
+    expect(r.rejected.map((x) => x.index)).toEqual([10, 11]);
+    expect(r.rejected[0].reason).toMatch(/at most 10/);
+  });
+});
+
+describe('families and tree', () => {
+  it('creates and renames a family', () => {
+    const r = applyEdits(doc(), [
+      { op: 'putFamily', family: { id: 'f3', name: 'Puthussery family' } },
+      { op: 'putFamily', family: { id: 'f1', name: 'Kokkad' } },
+    ], NOW);
+    expect(r.doc.families.find((f) => f.id === 'f3')).toEqual({ id: 'f3', name: 'Puthussery family', updatedAt: NOW });
+    expect(r.doc.families.find((f) => f.id === 'f1')!.name).toBe('Kokkad');
+  });
+
+  it('rejects a new family without a name', () => {
+    const r = applyEdits(doc(), [{ op: 'putFamily', family: { id: 'f9' } }], NOW);
+    expect(r.rejected[0].reason).toMatch(/needs a name/);
+  });
+
+  it('deletes an empty family but not one with people', () => {
+    const r = applyEdits(doc([person('joy', { familyId: 'f1' })]), [
+      { op: 'deleteFamily', id: 'f1' },
+      { op: 'deleteFamily', id: 'f2' },
+    ], NOW);
+    expect(r.rejected).toEqual([{ index: 0, reason: 'this family still has people in it' }]);
+    expect(r.doc.families.map((f) => f.id)).toEqual(['f1']);
+  });
+
+  it('renames the tree', () => {
+    const r = applyEdits(doc(), [{ op: 'renameTree', name: '  Kokkad tree ' }], NOW);
+    expect(r.doc.tree.name).toBe('Kokkad tree');
+  });
+
+  it('rejects an empty or long tree name', () => {
+    const r = applyEdits(doc(), [{ op: 'renameTree', name: '  ' }, { op: 'renameTree', name: 'x'.repeat(201) }], NOW);
+    expect(r.rejected.map((x) => x.index)).toEqual([0, 1]);
+    expect(r.changed).toBe(false);
+  });
+});

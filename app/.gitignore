@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# local tree data from scripts/dev-server.js
+.data/

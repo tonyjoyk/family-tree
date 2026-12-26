@@ -1,0 +1,16 @@
+{
+  "//": "Used by Vercel's Node builder to compile the functions in this folder (CommonJS output, the package has no \"type\").",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+    "types": ["node"]
+  },
+  "include": ["./*.ts", "./_lib/**/*.ts"]
+}

@@ -1,65 +1,41 @@
+import '@/remote/setup';
+
+import { HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold, useFonts } from '@expo-google-fonts/hanken-grotesk';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, type ReactNode } from 'react';
-
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { FamilyProvider, useFamily } from '@/store';
-import { bwKit, ThemeProvider, withTextScale } from '@/theme';
+import { makeTheme, VeeduThemeProvider } from '@/theme/veedu';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-/**
- * Root: theme, family data, then the navigator.
- * EXPO_PUBLIC_TODAY (YYYY-MM-DD) pins "today" for stable screenshots.
- *
- * A phone with no family opens the first run (onboarding/, O1 to O6). Once it
- * is done, the app opens on Home and the first run never shows again.
- * `demo` (the example family) is a development route; see demo.tsx.
- */
-const pinnedToday = process.env.EXPO_PUBLIC_TODAY ? new Date(`${process.env.EXPO_PUBLIC_TODAY}T12:00:00`) : undefined;
-
-/** Web only: `?textScale=2` shows 200% text, as a phone's text-size setting would (see withTextScale). */
+/** Web only: `?textScale=2` shows 200% text, as a phone's text-size setting would. */
 const webTextScale =
-  Platform.OS === 'web' && typeof window !== 'undefined'
-    ? Math.min(3, Math.max(1, Number(new URLSearchParams(window.location.search).get('textScale')) || 1))
-    : 1;
-const tokens = withTextScale(bwKit, webTextScale);
+  Platform.OS === 'web' && typeof window !== 'undefined' ? Number(new URLSearchParams(window.location.search).get('textScale')) || 1 : 1;
+const theme = makeTheme(webTextScale);
 
+/**
+ * The Veedu beta: one shared family tree behind a private link. No viewer,
+ * no accounts. The Round 2 viewer screens are in src/legacy (not routed).
+ */
 export default function RootLayout() {
-  return (
-    <ThemeProvider tokens={tokens}>
-      <FamilyProvider today={pinnedToday}>
-        <WhenReady>
-          <RootStack />
-        </WhenReady>
-      </FamilyProvider>
-    </ThemeProvider>
-  );
-}
-
-function RootStack() {
-  const { onboardingStep } = useFamily();
-  const done = onboardingStep === 'done';
-  return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!done} redirectTo="(tabs)">
-        <Stack.Screen name="onboarding" />
-      </Stack.Protected>
-      <Stack.Protected guard={done} redirectTo="onboarding">
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="who-is-using" options={{ presentation: 'modal' }} />
-      </Stack.Protected>
-      <Stack.Screen name="demo" />
-    </Stack>
-  );
-}
-
-/** Data is local, so this is a few milliseconds. No spinner on read paths (spec 4). */
-function WhenReady({ children }: { children: ReactNode }) {
-  const { ready } = useFamily();
+  const [loaded, error] = useFonts({ HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold });
+  // Never wait more than 2.5 s for fonts: the system font is fine.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setWaited(true), 2500);
+    return () => clearTimeout(id);
+  }, []);
+  const ready = loaded || !!error || waited;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.title = 'Veedu';
   }, [ready]);
-  return ready ? <>{children}</> : null;
+  if (!ready) return null;
+  return (
+    <VeeduThemeProvider theme={theme}>
+      <Stack screenOptions={{ headerShown: false, animation: Platform.OS === 'web' ? 'none' : 'default', contentStyle: { backgroundColor: theme.color.bg } }} />
+    </VeeduThemeProvider>
+  );
 }

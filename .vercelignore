@@ -1,0 +1,13 @@
+# Only app/ is built (project root directory = app). Keep uploads small.
+design
+obsidian
+_bmad
+_bmad-output
+.claude
+app/node_modules
+app/dist
+app/screenshots
+app/.data
+app/.expo
+.env*
+.vercel

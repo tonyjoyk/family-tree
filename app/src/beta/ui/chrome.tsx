@@ -1,0 +1,292 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { TreeState } from '@/remote/RemoteTreeStore';
+import { useVeedu } from '@/theme/veedu';
+
+import { datesHref, goFamilies, searchHref } from '../nav';
+import { Brand, Icon, Txt } from './kit';
+import type { IconName } from './svgs';
+
+/**
+ * Screen chrome: the top bar (left action, centred brand, right action), the
+ * S7 status line, a scrolling body, an optional dock (button at the foot)
+ * and the three tabs. On a wide screen the app sits in a phone-width column.
+ */
+
+export const MAX_WIDTH = 560;
+
+export function Screen({
+  top,
+  status,
+  children,
+  dock,
+  tabs,
+  scroll = true,
+}: {
+  top?: ReactNode;
+  status?: ReactNode;
+  children: ReactNode;
+  dock?: ReactNode;
+  tabs?: ReactNode;
+  scroll?: boolean;
+}) {
+  const t = useVeedu();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: t.color.bg, alignItems: 'center' }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.column, { paddingTop: insets.top }]}>
+        {top}
+        {status}
+        {scroll ? (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: t.space.gutter, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={{ flex: 1, paddingHorizontal: t.space.gutter }}>{children}</View>
+        )}
+        {dock ? <View style={{ paddingHorizontal: t.space.gutter, paddingTop: 12, paddingBottom: tabs ? 8 : Math.max(insets.bottom, 16), backgroundColor: t.color.bg }}>{dock}</View> : null}
+        {tabs}
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function Slot({ icon, label, onPress }: { icon?: IconName; label?: string; onPress?: () => void }) {
+  const t = useVeedu();
+  if (!icon || !onPress) return <View style={{ width: t.size.target, height: t.size.target }} />;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.slot, { width: t.size.target, height: t.size.target, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      <Icon name={icon} />
+    </Pressable>
+  );
+}
+
+export function TopBar({
+  left,
+  onLeft,
+  leftLabel,
+  right,
+  onRight,
+  rightLabel,
+}: {
+  left?: IconName;
+  onLeft?: () => void;
+  leftLabel?: string;
+  right?: IconName;
+  onRight?: () => void;
+  rightLabel?: string;
+}) {
+  const t = useVeedu();
+  return (
+    <View style={[styles.topbar, { minHeight: t.size.topBar }]}>
+      <Slot icon={left} label={leftLabel ?? (left === 'close' ? 'Close' : 'Back')} onPress={onLeft} />
+      <Brand />
+      <Slot icon={right} label={rightLabel} onPress={onRight} />
+    </View>
+  );
+}
+
+/** A screen title, under the top bar. */
+export function Title({ children, sub, overline }: { children: ReactNode; sub?: ReactNode; overline?: string }) {
+  const t = useVeedu();
+  return (
+    <View style={{ marginTop: 8 }}>
+      {overline ? (
+        <Txt variant="meta" weight="medium" color={t.color.inkMuted}>
+          {overline}
+        </Txt>
+      ) : null}
+      <Txt variant="title" accessibilityRole="header" aria-level={1} style={{ overflowWrap: 'anywhere' } as object}>
+        {children}
+      </Txt>
+      {sub ? <View style={{ marginTop: 4 }}>{sub}</View> : null}
+    </View>
+  );
+}
+
+/** Re-render every `ms` while `on`, for time-based copy ("Saving…" after 1 second). */
+function useTick(on: boolean, ms = 500) {
+  const [, set] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const id = setInterval(() => set((n) => n + 1), ms);
+    return () => clearInterval(id);
+  }, [on, ms]);
+}
+
+/** The moment this screen last came into view: "Saved" stays until the user leaves. */
+function useFocusedSince(): number {
+  const [since, setSince] = useState(() => Date.now());
+  useFocusEffect(
+    useCallback(() => {
+      setSince(Date.now());
+    }, []),
+  );
+  return since;
+}
+
+const FLASH_MS = 20000;
+const FRESH_MS = 10000;
+
+/**
+ * S7, one line under the top bar. Changes show at once; this line says
+ * whether they reached everyone.
+ */
+export function StatusLine({ state, onRetry }: { state: TreeState; onRetry: () => void }) {
+  const t = useVeedu();
+  const since = useFocusedSince();
+  const now = Date.now();
+  const pending = state.pendingCount > 0;
+  const flashOn = !!state.flash && now - state.flash.at < FLASH_MS;
+  const freshOn = !!state.lastRemoteChangeAt && now - state.lastRemoteChangeAt < FRESH_MS;
+  useTick(pending || flashOn || freshOn);
+
+  let kind: 'ok' | 'muted' | 'warn' = 'muted';
+  let text: string | null = null;
+  let retry = false;
+  if (!state.online || state.sync === 'offline') {
+    text = "You're offline. Your changes will be sent when you're back online.";
+    kind = 'warn';
+  } else if (state.sync === 'readonly') {
+    text = "This family tree can't be changed right now. You can still look around.";
+    kind = 'warn';
+  } else if (state.sync === 'failed' && pending) {
+    text = "Couldn't save. We'll try again.";
+    kind = 'warn';
+    retry = true;
+  } else if (pending && state.pendingSince != null && now - state.pendingSince >= 1000) {
+    text = 'Saving…';
+  } else if (flashOn) {
+    text = state.flash!.text;
+    kind = 'ok';
+  } else if (state.lastSavedAt && state.lastSavedAt >= since && !pending) {
+    text = 'Saved';
+    kind = 'ok';
+  } else if (freshOn) {
+    text = 'Updated just now.';
+  }
+
+  return (
+    <View accessibilityLiveRegion="polite" aria-live="polite" role="status" style={text ? [styles.status, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: kind === 'warn' ? t.color.warnTint : t.color.bg }] : undefined}>
+      {text ? (
+        <>
+          {kind === 'ok' ? <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} /> : null}
+          <Txt variant="meta" weight={kind === 'ok' ? 'semibold' : kind === 'warn' ? 'medium' : 'regular'} color={kind === 'ok' ? t.color.accentInk : kind === 'warn' ? t.color.ink : t.color.inkMuted} style={{ flex: 1 }}>
+            {text}
+          </Txt>
+          {retry ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onRetry} style={{ minHeight: t.size.target, justifyContent: 'center', paddingHorizontal: 4 }}>
+              <Txt variant="meta" weight="semibold" color={t.color.link} style={{ textDecorationLine: 'underline' }}>
+                Try again
+              </Txt>
+            </Pressable>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+export interface TrailItem {
+  key: string;
+  label: string;
+  onPress: () => void;
+}
+
+/**
+ * The trail: house icon and "Families", then the family and people.
+ * More than two crumbs after the first collapse to "Families › 2 more › Appu".
+ * The current crumb is bold and not a link.
+ */
+export function Trail({ onFamilies, items, current, onMore }: { onFamilies: () => void; items: TrailItem[]; current: string; onMore: () => void }) {
+  const t = useVeedu();
+  const collapsed = items.length >= 2 || (t.textScale >= 1.5 && items.length >= 1);
+  const sep = (k: string) => <Icon key={k} name="chev" color={t.color.border} size={16} />;
+  const crumb = (key: string, label: string, onPress: () => void, icon?: IconName, a11y?: string) => (
+    <Pressable key={key} accessibilityRole="link" accessibilityLabel={a11y ?? label} onPress={onPress} style={[styles.crumb, { minHeight: t.size.target }]}>
+      {icon ? <Icon name={icon} color={t.color.inkMuted} size={18} /> : null}
+      <Txt variant="meta" weight="medium" color={t.color.inkMuted} style={collapsed && key === 'more' ? { textDecorationLine: 'underline' } : undefined}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+  const parts: ReactNode[] = [crumb('home', 'Families', onFamilies, 'home', 'Families. Go to all families')];
+  if (collapsed) {
+    parts.push(sep('s-more'), crumb('more', `${items.length} more`, onMore, undefined, `${items.length} more. How you got here`));
+  } else {
+    for (const it of items) parts.push(sep(`s-${it.key}`), crumb(it.key, it.label, it.onPress));
+  }
+  parts.push(
+    sep('s-cur'),
+    <View key="cur" style={[styles.crumb, { minHeight: t.size.target, flexShrink: 1 }]} aria-current="page">
+      <Txt variant="meta" weight="bold">
+        {current}
+      </Txt>
+    </View>,
+  );
+  return (
+    <View accessibilityRole="navigation" aria-label="How you got here" style={styles.trail}>
+      {parts}
+    </View>
+  );
+}
+
+const TABS: { id: 'families' | 'search' | 'dates'; label: string; icon: IconName }[] = [
+  { id: 'families', label: 'Families', icon: 'home' },
+  { id: 'search', label: 'Search', icon: 'search' },
+  { id: 'dates', label: 'Dates', icon: 'cal' },
+];
+
+/** Three tabs. Families always returns to S1. */
+export function TabBar({ treeKey, active }: { treeKey: string; active?: 'families' | 'search' | 'dates' }) {
+  const t = useVeedu();
+  const insets = useSafeAreaInsets();
+  const go = (id: string) => {
+    if (id === 'families') return goFamilies(treeKey);
+    if (id === active) return;
+    if (active === 'search' || active === 'dates') router.replace(id === 'search' ? searchHref(treeKey) : datesHref(treeKey));
+    else router.push(id === 'search' ? searchHref(treeKey) : datesHref(treeKey));
+  };
+  const k = Math.min(t.textScale, 1.35);
+  return (
+    <View accessibilityRole="tablist" style={[styles.tabs, { borderTopColor: t.color.hairline, backgroundColor: t.color.bg, paddingBottom: insets.bottom }]}>
+      {TABS.map((tab) => {
+        const on = tab.id === active;
+        return (
+          <Pressable
+            key={tab.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={tab.label}
+            onPress={() => go(tab.id)}
+            style={[styles.tab, { minHeight: t.size.tabBar - 8 }]}>
+            {on ? <View style={[styles.tabMark, { backgroundColor: t.color.ink }]} /> : null}
+            <Icon name={tab.icon} color={on ? t.color.ink : t.color.inkMuted} strokeWidth={on ? 2.5 : 2} />
+            <Txt variant="tab" weight={on ? 'bold' : 'medium'} color={on ? t.color.ink : t.color.inkMuted} style={{ fontSize: Math.round(14 * k), lineHeight: Math.round(18 * k) }}>
+              {tab.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  column: { flex: 1, width: '100%', maxWidth: MAX_WIDTH },
+  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
+  slot: { alignItems: 'center', justifyContent: 'center' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingVertical: 8, borderBottomWidth: 1 },
+  trail: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, paddingTop: 4, paddingBottom: 4 },
+  crumb: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tabs: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 6 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, position: 'relative' },
+  tabMark: { position: 'absolute', top: -6, width: 32, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+});

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <!-- Private family link: keep it out of search engines and referrers. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="apple-mobile-web-app-title" content="Veedu" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: #ffffff;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* Visible keyboard focus on every control (the Veedu focus colour). */
+      :focus-visible {
+        outline: 3px solid #1f5ae0;
+        outline-offset: 2px;
+        border-radius: 8px;
+      }
+      input:focus-visible {
+        outline: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Veedu needs JavaScript to open the family tree.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

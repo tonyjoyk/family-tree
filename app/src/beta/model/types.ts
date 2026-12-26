@@ -1,0 +1,105 @@
+/**
+ * The Veedu beta wire model: what the server stores and sends.
+ * One shared tree, no viewer. Brothers and sisters are never stored: they are
+ * the people who share a parent.
+ */
+
+export type Id = string;
+
+/**
+ * A partial date. 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'.
+ * A day and month with no year is '--MM-DD' (ISO 8601 for a date with no year).
+ */
+export type PartialDate = string;
+
+/**
+ * Wire Person (architecture-beta-shared-tree.md, refined contract).
+ * Optional fields may arrive as null: the server's putPerson merge treats
+ * null as "clear" and a missing field as "keep".
+ */
+export interface Person {
+  id: Id;
+  familyId: Id | null;
+  /** '' for a "Name not added" placeholder (null on the wire). */
+  calledName: string;
+  legalName?: string | null;
+  gender?: 'm' | 'f' | null;
+  birthDate?: PartialDate | null;
+  /** A rough age ("about 70") and the day it was typed ('YYYY-MM-DD'). Used when there is no birth year. */
+  ageRecorded?: number | null;
+  ageRecordedOn?: string | null;
+  deathDate?: PartialDate | null;
+  inMemory: boolean;
+  birthOrder?: number | null;
+  fatherId?: Id | null;
+  motherId?: Id | null;
+  spouseIds: Id[];
+  /** "Name not added": made so a brother or sister can share a parent. */
+  isPlaceholder?: boolean | null;
+  updatedAt: string;
+}
+
+export interface Family {
+  id: Id;
+  name: string;
+  updatedAt?: string;
+}
+
+export interface TreeInfo {
+  key: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface Snapshot {
+  tree: TreeInfo;
+  version: number;
+  families: Family[];
+  people: Person[];
+}
+
+export type Edit =
+  /** Merge: fields present replace, null clears, missing fields are kept. */
+  | { op: 'putPerson'; person: Partial<Person> & { id: Id }; baseUpdatedAt?: string }
+  | { op: 'deletePerson'; id: Id }
+  | { op: 'putFamily'; family: Family }
+  | { op: 'deleteFamily'; id: Id }
+  | { op: 'renameTree'; name: string };
+
+/** The relations a person can be added as, from S3 "Add a relative". */
+export type Relation = 'father' | 'mother' | 'husband' | 'wife' | 'son' | 'daughter' | 'brother' | 'sister';
+
+export const RELATIONS: Relation[] = ['father', 'mother', 'wife', 'husband', 'son', 'daughter', 'brother', 'sister'];
+
+export const RELATION_WORD: Record<Relation, string> = {
+  father: 'father',
+  mother: 'mother',
+  husband: 'husband',
+  wife: 'wife',
+  son: 'son',
+  daughter: 'daughter',
+  brother: 'brother',
+  sister: 'sister',
+};
+
+/** The gender a relation implies. */
+export const RELATION_GENDER: Record<Relation, 'm' | 'f'> = {
+  father: 'm',
+  mother: 'f',
+  husband: 'm',
+  wife: 'f',
+  son: 'm',
+  daughter: 'f',
+  brother: 'm',
+  sister: 'f',
+};
+
+/** A new random id. crypto.randomUUID where there is one (https and localhost). */
+export function newId(): Id {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}

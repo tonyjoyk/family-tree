@@ -1,0 +1,109 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { searchLine } from '@/beta/model/labels';
+import { searchPeople } from '@/beta/model/search';
+import { groupDates, upcomingDates } from '@/beta/model/upcoming';
+import { useVeedu } from '@/theme/veedu';
+
+import { addHref, personHref } from '../nav';
+import { getToday } from '../today';
+import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
+import { Input } from '../ui/form';
+import { GroupHeader, Icon, Muted, PersonRow, TextLink, Txt } from '../ui/kit';
+import { TreeGate, tintIndexOf, type TreeCtx } from './common';
+
+/** Search tab: called names, full names and family names. The trail starts fresh. */
+export function SearchScreen() {
+  return <TreeGate>{(ctx) => <Search {...ctx} />}</TreeGate>;
+}
+
+function Search({ treeKey: key, state, index, status }: TreeCtx) {
+  const t = useVeedu();
+  const [q, setQ] = useState('');
+  const results = searchPeople(index, q);
+  return (
+    <Screen
+      top={<TopBar />}
+      status={status}
+      tabs={<TabBar treeKey={key} active="search" />}
+      dock={
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, justifyContent: 'center' }}>
+          <Muted>{"Can't find them?"}</Muted>
+          <TextLink label="Add a person" onPress={() => router.push(addHref(key))} />
+        </View>
+      }>
+      <Title>Search</Title>
+      <View style={{ marginTop: 8 }}>
+        <View style={{ position: 'absolute', left: 16, top: 8, bottom: 0, justifyContent: 'center', zIndex: 1 }} pointerEvents="none">
+          <Icon name="search" size={22} />
+        </View>
+        <Input label="Search for a person" value={q} onChangeText={setQ} autoFocus placeholder="Search for a person" style={{ paddingLeft: 50 }} returnKeyType="search" />
+      </View>
+      <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }} accessibilityLiveRegion="polite">
+        {results.map((p, i) => (
+          <PersonRow
+            key={p.id}
+            name={p.calledName}
+            line={searchLine(index, p)}
+            tintIndex={tintIndexOf(index, p.familyId)}
+            inMemory={p.inMemory}
+            isNew={state.newIds.has(p.id)}
+            divider={i > 0}
+            onPress={() => router.push(personHref(key, p.id))}
+          />
+        ))}
+      </View>
+      {q.trim() && results.length === 0 ? (
+        <Txt variant="body" style={{ marginTop: 16 }}>{`No one called "${q.trim()}" yet.`}</Txt>
+      ) : null}
+      {!q.trim() ? <Muted style={{ marginTop: 16 }}>Type a name or a family name.</Muted> : null}
+    </Screen>
+  );
+}
+
+/** S6 Dates: the whole tree, next 12 months, soonest first. */
+export function DatesScreen() {
+  return <TreeGate>{(ctx) => <Dates {...ctx} />}</TreeGate>;
+}
+
+function Dates({ treeKey: key, index, status }: TreeCtx) {
+  const t = useVeedu();
+  const groups = groupDates(upcomingDates(index, getToday()));
+  return (
+    <Screen top={<TopBar />} status={status} tabs={<TabBar treeKey={key} active="dates" />}>
+      <Title sub={<Muted>Birthdays and ormmas in the next 12 months.</Muted>}>Dates</Title>
+      {groups.length === 0 ? <Txt variant="body" style={{ marginTop: 24 }}>{"No dates yet. Add a birthday on a person's page."}</Txt> : null}
+      {groups.map((g) => (
+        <View key={g.key}>
+          <GroupHeader title={g.title} highlight={g.key === 'today'} first={g === groups[0]} />
+          <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
+            {g.rows.map((r, i) => {
+              const [, kind, ...rest] = r.text.split(' · ');
+              return (
+                <PersonRow
+                  key={`${r.person.id}-${r.kind}`}
+                  name={r.person.calledName}
+                  accessibilityLabel={r.text}
+                  inMemory={r.kind === 'ormma'}
+                  line={
+                    <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 1 }}>
+                      <Txt variant="meta" weight="semibold" color={t.color.ink}>
+                        {kind}
+                      </Txt>
+                      {` · ${rest.join(' · ')}`}
+                    </Txt>
+                  }
+                  tintIndex={tintIndexOf(index, r.person.familyId)}
+                  divider={i > 0}
+                  onPress={() => router.push(personHref(key, r.person.id))}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </Screen>
+  );
+}

@@ -1,0 +1,92 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { addFamilyEdit } from '@/beta/model/edits';
+import { countText, familyCards } from '@/beta/model/familyPage';
+import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
+import { useVeedu } from '@/theme/veedu';
+
+import { familyHref, searchHref, shareHref } from '../nav';
+import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
+import { FieldBlock, Input } from '../ui/form';
+import { Banner, Button, FamilyCard, GroupHeader, SearchButton } from '../ui/kit';
+import { Sheet } from '../ui/overlay';
+import { TreeGate, type TreeCtx } from './common';
+
+/** S1 Tree home: every family, the same for everyone. */
+export function HomeScreen() {
+  return <TreeGate>{(ctx) => <Home {...ctx} />}</TreeGate>;
+}
+
+function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
+  const t = useVeedu();
+  const [adding, setAdding] = useState(false);
+  const cards = familyCards(index);
+  const real = cards.filter((c) => c.family);
+  return (
+    <Screen top={<TopBar right="share" onRight={() => router.push(shareHref(key))} rightLabel="Share" />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
+      <Title>{`${familyLabel(state.view!.tree.name)} tree`}</Title>
+      <View style={{ marginTop: 16 }}>
+        <Banner>Anyone with the link can see and change this tree. Please share it only with family.</Banner>
+      </View>
+      <View style={{ marginTop: 16 }}>
+        <SearchButton onPress={() => router.push(searchHref(key))} />
+      </View>
+      <GroupHeader title="Families" sub={String(real.length)} />
+      <View style={{ gap: 8, marginTop: 8 }}>
+        {cards.map((c) => (
+          <FamilyCard
+            key={c.family?.id ?? 'none'}
+            name={c.family ? familyLabel(c.family.name) : 'No family yet'}
+            count={countText(c.count)}
+            tintIndex={c.family ? index.families.indexOf(c.family) : -1}
+            onPress={() => router.push(familyHref(key, c.family?.id ?? null))}
+          />
+        ))}
+      </View>
+      <View style={{ marginTop: 16 }}>
+        <Button kind="secondary" icon="plus" label="Add a family" onPress={() => setAdding(true)} />
+      </View>
+      <AddFamilySheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        onAdd={(name) => {
+          const { family, edit } = addFamilyEdit(name);
+          store.apply([edit]);
+          store.showFlash(`Added the ${familyLabel(family.name)}.`);
+          setAdding(false);
+        }}
+      />
+      <View style={{ height: t.space[4] }} />
+    </Screen>
+  );
+}
+
+export function AddFamilySheet({ visible, onClose, onAdd }: { visible: boolean; onClose: () => void; onAdd: (name: string) => void }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    const clean = cleanFamilyName(name);
+    if (!clean) return setError('Please type the family name.');
+    setName('');
+    setError(null);
+    onAdd(clean);
+  };
+  return (
+    <Sheet
+      visible={visible}
+      title="Add a family"
+      onClose={() => {
+        setError(null);
+        onClose();
+      }}>
+      <FieldBlock label="What is this family called?" error={error} first>
+        <Input label="What is this family called?" value={name} onChangeText={setName} autoFocus autoCapitalize="words" onSubmitEditing={submit} invalid={!!error} placeholder="Family name" />
+      </FieldBlock>
+      <View style={{ marginTop: 20 }}>
+        <Button label="Add family" onPress={submit} />
+      </View>
+    </Sheet>
+  );
+}
