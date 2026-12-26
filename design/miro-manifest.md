@@ -115,3 +115,18 @@ All 42 screens and the kit are on the board as of 26 Dec.
 - Start here (3458764692585799566): the "How to read" box now links every Round 2 frame and states the deep-path routes.
 - Connectors were NOT added. canvas_update_from_svg skipped them all ("endpoint unresolved"): the images must be in the same SVG document. Tony now prefers the Obsidian board, so they are left out.
 - About 81 Miro calls were used on 26 Dec.
+
+## Round 3 (26 Dec onward)
+| Item | Id | Notes |
+|---|---|---|
+| Round 3 title | 3458764694331004286 | board 0, 24000 |
+| Round 3 intro | 3458764694331004287 | board 0, 24150 |
+| R3 Brand routes frame | 3458764694331004276 | board 0, 24400, 4260 × 4400 |
+| Comparison page (index) | 3458764694331058959 | 1100 wide |
+| Route A Kinline | 3458764694331058972 | 700 wide |
+| Route B Hearth | 3458764694331058981 | 700 wide |
+| Route C circles | 3458764694331058988 | 700 wide |
+| Route D Canopy | 3458764694331059002 | 700 wide |
+
+Next (tomorrow's quota): frames below y = 29000 for "R3 First run (O1 to O10)", "R3 Updated screens" and "R3 App v1", then a Start here link to Round 3.
+Uploaded images are 1600-wide JPEG copies of `design/moodboards/png/*.png` (Miro max is 6 MB per image).
