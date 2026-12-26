@@ -63,3 +63,20 @@ Built in `app/`, following kickoff decision D18: React Native + Expo + TypeScrip
 - **Verification.** Tests pass. The Expo web build renders each main screen in Playwright, and the PNGs are compared with the wireframes.
 - **Model use.** **Opus** builds the data model, the kinship engine and the app skeleton (correctness-critical). **Sonnet** builds the screens from the wireframes. **Opus** reviews.
 - **Later, not in v1:** PowerSync / Supabase sync, sign-in, and photo upload to a server.
+
+## QA notes from step 6 (Opus, 26 Dec)
+
+All four boards and the comparison page are built, and I checked each one section by section in the renders.
+
+| Route | Verdict | Watch |
+|---|---|---|
+| A Thread (Bandham) | Polished; the thread illustrations are charming | Closest to the references, so it may feel least "ours" |
+| B Veedu (Kokkad Family) | The warmest and most Malayali; the house and lamp illustrations are strong | Serif titles need a check at 200% with elders. The 28 px Malayalam row wraps |
+| C Circles (nammal) | The cleanest; the brand is the concept | Abstract. The ormma illustration (a ring with a dot) is very quiet |
+| D Canopy (Thanal) | Fresh and gentle | The mark reads a bit like a table lamp or mushroom at large size. Jasmine can look like berries |
+
+Builders changed some tokens, each to meet the 7:1 text bar. All changes are listed in each route's README:
+- **All four routes:** muted text darkened slightly.
+- **Route B:** laterite darkened, and a separate gold for the NEW tag.
+
+Two contrast "fails" in the shared checker (B: NEW tag, D: accent 2) are false alarms. The checker assumes a different accent mapping from the one those routes use. Each route's `contrast.json` checks the real pairs, and they pass.
