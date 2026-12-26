@@ -615,3 +615,30 @@ body.t200 {
    title bar (.topbar) and trail (.crumbs) stay; the centre block (.focus) scrolls away whole with the content.
    Nothing is pinned in its place: no black name line, no half block, no button-only block. The title bar
    already carries the name. Do not add a pinned-name class to this kit or to a screen. */
+
+/* ---------- First run (O1 to O10). Added 26 Dec 2026 for onboarding-first-family.md ----------
+   New patterns only. Nothing above this block is changed. Grayscale only.
+   Step bar:     <header class="topbar"><a class="back">..Back</a><span class="step">Step 2 of 4</span></header>
+                 The step is said in words. No progress bar. No tab bar until Home.
+   Page head:    <div class="ob-head"><h1 class="ob-title">Your father</h1><p class="ob-help">...</p></div>
+   Quiet line:   <p class="ob-quiet">Everything stays on this phone.</p>  Regular 16, under the fields.
+   Foot pair:    one .btn.primary (Next), then one .btn.text skip link, centred, in .foot.
+   Choice rows:  .sheet-row placed straight in .body (O5). Selected row is .is-current with .ico-check
+                 on the right. In a .sheet (O9) the same rows need no extra class.
+   Prompt:       .empty holding a sentence, a .btn.secondary.small and a .btn.text.small "Not for me". */
+.topbar .step { flex: 1; text-align: right; font-size: var(--fs-sec); font-weight: 400; }
+.ob-head { margin: 20px 8px 4px; }
+.ob-title { font-size: var(--fs-display); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; }
+.ob-help { font-size: var(--fs-body); line-height: 1.4; margin-top: 8px; }
+.ob-quiet { font-size: var(--fs-sec); font-weight: 400; line-height: 1.4; margin: 16px 8px; }
+.foot .btn.text { margin: 0 auto; min-height: var(--target-sm); padding: 4px 12px; }
+.foot .btn + .btn.text { margin-top: 4px; }
+.body > .sheet-row { padding: 10px 8px; }
+.body > .sheet-row:last-of-type { border-bottom: 1px solid var(--grey-line); }
+.empty .btn.text { display: flex; margin: 4px 0 -6px; min-height: var(--target-sm); padding: 0; }
+.t200 .topbar .step { flex-basis: 100%; text-align: left; font-size: var(--fs-chrome); line-height: 1.25; padding-bottom: 4px; }
+.t200 .ob-head { margin-top: 24px; }
+.t200 .ob-help { line-height: 1.3; }
+.t200 .ob-quiet { line-height: 1.3; }
+.t200 .foot .btn.text { min-height: 64px; }
+/* ---------- end of first run ---------- */

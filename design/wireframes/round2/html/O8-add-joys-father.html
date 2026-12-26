@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=375">
+<meta name="screen:title" content="O8 Add Joy's father">
+<meta name="screen:caption" content="The D2 form, from the Dad's side prompt. The family follows Joy, stated, not asked. Tap Save (tap 1): Ittoop shows under Grandparents with NEW">
+<title>O8 Add Joy's father</title>
+<link rel="stylesheet" href="../kit.css">
+<style>
+/* This screen only. Grayscale. Same layout as D2. */
+.photo-add .avatar.lg { width: 64px; height: 64px; }
+.photo-add { margin-top: 8px; margin-bottom: 0; }
+.field { margin-top: 10px; margin-bottom: 10px; }
+.body { padding-bottom: 12px; }
+.input .unit { font-size: var(--fs-sec); margin-left: 8px; }
+.req { font-weight: 400; }
+</style>
+</head>
+<body class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
+<header class="topbar"><a class="back"><span class="ico ico-back"></span>Back</a><h1>Joy's father</h1></header>
+
+<main class="body">
+  <div class="photo-add"><span class="avatar lg placeholder" aria-hidden="true"></span><a class="btn secondary small" style="width:auto"><span class="ico ico-camera"></span>Add photo</a></div>
+  <div class="field"><label>Name the family uses <span class="req">(needed)</span></label><div class="input">Ittoop</div></div>
+  <div class="field"><label>Full name <span class="opt">(if you know it)</span></label><div class="input is-empty"></div></div>
+  <div class="field"><span class="f-label">How old is he? <span class="opt">(if you know it)</span></span>
+    <div class="toggle" role="radiogroup"><span class="opt-btn on" role="radio" aria-checked="true"><span class="ico sm ico-check"></span>Age</span><span class="opt-btn" role="radio" aria-checked="false">Date of birth</span></div>
+    <div class="input is-empty"><span class="unit">years old</span></div><div class="hint">A rough age is fine. For a new baby, type 0.</div>
+  </div>
+  <div class="field"><p class="stated">He is with us. <a>Change</a></p>
+    <p class="stated" id="family"><span>Family: <b>Kokkad</b>.</span> <a>Change</a></p>
+    <p class="stated" id="call"><span>You will call him <b>Appachan</b>.</span> <a>Change</a></p></div>
+</main>
+<div class="foot"><a class="btn primary tapped">Save<span class="tap">1</span></a></div>
+
+</body>
+</html>

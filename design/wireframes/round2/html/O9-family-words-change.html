@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=375">
+<meta name="screen:title" content="O9 Family words, change">
+<meta name="screen:caption" content="Opened from Family words, Change on Home. A tap on a row changes every You call line. Words he typed himself are kept">
+<meta name="scroll-to" content="#words">
+<title>O9 Family words, change</title>
+<link rel="stylesheet" href="../kit.css">
+<style>
+/* This screen only. Grayscale. */
+#words { margin-top: 20px; }
+.sheet-row { padding: 10px 0; }
+.sheet-row .s-sub { line-height: 1.35; margin-top: 2px; }
+.sheet-row.is-current .s-sub { font-weight: 400; }
+</style>
+</head>
+<body class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i></i><i></i><i class="full"></i></span></div>
+<header class="topbar"><h1>My family</h1><a class="viewer own-row" aria-label="Using the app as Tony. Change."><span class="avatar" aria-hidden="true">T</span><span class="v-who">Using as <b>Tony</b></span><span class="v-dot" aria-hidden="true">&middot;</span><span class="v-change">Change</span></a></header>
+<main class="body">
+  <p class="note saved">Your family has started. Add people when you are ready.</p>
+  <a class="search-btn"><span class="ico ico-search"></span>Search by name or relation</a>
+  <div class="sec-head"><h2>My household</h2></div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">J</span>
+    <div class="p-text">
+      <div class="p-name">Joy</div>
+      <div class="p-call">You call him <b>Appa</b></div>
+      <div class="p-rel"><span>Your father</span></div>
+    </div>
+  </div>
+  <div class="person" role="button">
+    <span class="avatar" aria-hidden="true">M</span>
+    <div class="p-text">
+      <div class="p-name">Mini</div>
+      <div class="p-call">You call her <b>Amma</b></div>
+      <div class="p-rel"><span>Your mother</span></div>
+    </div>
+  </div>
+  <div class="empty"><p>Do you have brothers or sisters?</p><a class="btn secondary small">Add a brother or sister</a><a class="btn text small">Not for me</a></div>
+  <div class="sec-head" id="grandparents"><h2>Grandparents</h2></div>
+  <div class="empty"><p>Joy's parents, the Kokkad family, are not added yet.</p><a class="btn secondary small">Add Joy's parents</a><a class="btn text small">Not for me</a></div>
+  <div class="empty"><p>Mini's parents, the Chempakamattom family, are not added yet.</p><a class="btn secondary small">Add Mini's parents</a><a class="btn text small">Not for me</a></div>
+  <p class="stated" id="words"><span>Family words: Malayalam, Kerala Christian.</span> <a>Change</a></p>
+  <p class="sync-line">Saved on this phone only.</p>
+</main>
+
+<nav class="nav"><a class="nav-item is-current"><span class="pill"><span class="ico ico-family"></span></span>My family</a><a class="nav-item"><span class="pill"><span class="ico ico-search"></span></span>Search</a><a class="nav-item"><span class="pill"><span class="ico ico-dates"></span></span>Dates</a></nav>
+<div class="scrim"></div>
+<section class="sheet" role="dialog" aria-label="Family words">
+  <div class="sheet-head"><h2>Family words</h2><a class="close"><span class="ico sm ico-close"></span>Close</a></div>
+  <p class="sheet-sub">Pick the words your family uses.</p>
+  <div role="radiogroup" aria-label="Family words">
+  <a class="sheet-row is-current" role="radio" aria-checked="true"><span class="s-text">Appa and Amma<span class="s-sub">Malayalam words, Kerala Christian. Also Appachan, Ammachi, Chettan, Chechi.</span></span><span class="ico ico-check" aria-label="Chosen"></span></a>
+  <a class="sheet-row" role="radio" aria-checked="false"><span class="s-text">Dad and Mom<span class="s-sub">English words. Also Grandpa, Grandma, Uncle, Aunt.</span></span></a>
+  <a class="sheet-row" role="radio" aria-checked="false"><span class="s-text">Something else<span class="s-sub">Type your own words for them.</span></span></a>
+  </div>
+</section>
+</body>
+</html>

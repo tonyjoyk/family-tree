@@ -130,3 +130,42 @@ All 42 screens and the kit are on the board as of 26 Dec.
 
 Next (tomorrow's quota): frames below y = 29000 for "R3 First run (O1 to O10)", "R3 Updated screens" and "R3 App v1", then a Start here link to Round 3.
 Uploaded images are 1600-wide JPEG copies of `design/moodboards/png/*.png` (Miro max is 6 MB per image).
+
+## Round 3 (pending upload)
+First run and first family (O1 to O10), from `_bmad-output/planning-artifacts/onboarding-first-family.md`. Built 26 Dec 2026, not yet on the board. Sizes are the framed PNGs in `design/wireframes/round2/png/` (width x height in pixels, @2x). Display size on the board is half: width 443, height = pixel height ÷ 2.
+
+**New screens (12).** Proposed frame "R3 First run", one row in this order, laid out with the rule above (index 0 to 11).
+| Index | File | Pixels |
+|---|---|---|
+| 0 | O1-welcome.png | 886 x 1988 |
+| 1 | O2-you.png | 886 x 1988 |
+| 2 | O3-father.png | 886 x 1988 |
+| 3 | O3b-father-in-memory.png | 886 x 1988 |
+| 4 | O4-mother.png | 886 x 1988 |
+| 5 | O4b-same-family-name.png | 886 x 1988 |
+| 6 | O5-family-words.png | 886 x 1988 |
+| 7 | O6-family-started.png | 886 x 1988 |
+| 8 | O7-home-day-one.png | 886 x 3068 |
+| 9 | O8-add-joys-father.png | 886 x 2032 |
+| 10 | O9-family-words-change.png | 886 x 1988 |
+| 11 | O10-father-200.png | 886 x 2804 |
+
+Frame size: about 12 x 533 = 6400 wide, and 240 + 1534 (O7) + 120 = about 1900 tall.
+
+**Changed Round 2 screens (replace the placed image, same frame and index).**
+| File | Pixels | Placed image id | What changed |
+|---|---|---|---|
+| A2-home-dads-side.png | 886 x 1944 | 3458764694329650917 | Header "Dad's side · Kokkad family" |
+| A9-home-200.png | 886 x 4932 | 3458764694330190563 | Family words foot line. Taller (was 886 x 4700) |
+| A10-home-bibin.png | 886 x 2776 | 3458764694329696097 | Headers name the family, foot line. Taller (was 886 x 2592) |
+| D2-add-form-filled.png | 886 x 1944 | 3458764694330054943 | "Family: Puthenpurakkal. Change" |
+| D4-name-missing.png | 886 x 1944 | 3458764694330054952 | "Family: Puthenpurakkal. Change" |
+| G4-add-form-200.png | 886 x 3684 | 3458764694330299053 | "Family: Chempakamattom. Change". Taller (was 886 x 3380) |
+| D6-chikku-details.png | 886 x 3368 | 3458764694330055035 | Caption only |
+| E2-appa-in-memory.png | 886 x 3300 | 3458764694329887651 | Caption only |
+| E3-dates.png | 886 x 2120 | 3458764694329887657 | Caption only |
+| F1-who-is-using.png | 886 x 2120 | 3458764694329696230 | Caption only |
+
+A1 needs no new upload: its first screenful is unchanged (the new headers and foot line are below the fold in the HTML). Taller images need their y re-centred: y = 240 + (new display height ÷ 2).
+
+Budget: 12 new uploads plus 10 replacements, at 3 calls each, is about 66 Miro calls, plus the frame and its title.

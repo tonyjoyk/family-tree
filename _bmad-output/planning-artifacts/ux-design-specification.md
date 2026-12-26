@@ -3,7 +3,7 @@ title: "UX design specification: Kokkad family app, Round 2"
 template: ux-epic
 status: draft
 created: "2026-12-06"
-updated: "2026-12-06"
+updated: "2026-12-26"
 supersedes_in_part: decision-record-round2-usability.md
 sources:
   - kickoff-brief.md
@@ -27,7 +27,7 @@ sources:
 4. States and edge cases
 5. Component and visual deltas (B&W kit tokens)
 6. Microcopy and accessibility (UI principles checklist)
-7. Mockups and visual references (per-screen spec, 42 screens plus the kit sheet)
+7. Mockups and visual references (per-screen spec, 54 screens plus the kit sheet)
 8. System impact and deferred
 9. Open questions
 
@@ -283,7 +283,7 @@ Three steps. One required field.
 | **Search, no result** | "No one matches 'shaji'." plus two suggestions and the Add footer |
 | **200% text** | Content scales. Bars cap at about 130%. Nothing scrolls sideways. A9 shows Home at 200% |
 | **Viewer changed** | Home reloads for the new viewer with the saved line "Now showing Mariakutty's family." |
-| **First open** | Opens on the last saved Home. No loading state. Sign-in waits on Tony (Q2, Q3). Not drawn |
+| **First open** | A phone with no family data opens O1 (first run). A phone with data opens Home, or F1 if the phone is shared. No loading state. See "First run (O1 to O10)" in section 7 |
 | **After remove** | The view shows the saved line "Removed Chikku. An admin can bring him back." Not drawn this round |
 | **Permission (member vs. admin)** | Waits on Tony (Q2). Until ruled, EDIT shows for all signed-in members; Remove shows for admins only |
 
@@ -420,7 +420,7 @@ Every wireframe is checked against this list before it goes on the board.
 
 ## 7. Mockups and visual references: per-screen spec
 
-Files: `design/wireframes/round2/html/<ID>-<slug>.html`, rendered to `png/`. 42 screens plus the kit sheet. Each block lists purpose, content top to bottom, and the onward action. Every re-centred view uses the button "View or edit details" and shows "Add photo" under an avatar with no photo.
+Files: `design/wireframes/round2/html/<ID>-<slug>.html`, rendered to `png/`. 54 screens plus the kit sheet (42 from Round 2, 12 first-run screens O1 to O10 from Round 3). Each block lists purpose, content top to bottom, and the onward action. Every re-centred view uses the button "View or edit details" and shows "Add photo" under an avatar with no photo.
 
 ### Flow A: deep traversal
 
@@ -590,11 +590,23 @@ Files: `design/wireframes/round2/html/<ID>-<slug>.html`, rendered to `png/`. 42 
 - Purpose: a form at large text.
 - Content: one thing per row. One field is needed: the name the family uses. Then Save.
 
+
+### First run (O1 to O10)
+
+The approved strategy is `_bmad-output/planning-artifacts/onboarding-first-family.md`. It holds the copy, the flow, the variations, the app build notes and the acceptance tests. Where this section and the strategy differ, the strategy wins.
+
+- **Flow:** O1 Welcome, O2 First, you (Step 1 of 4), O3 Your father (Step 2), O4 Your mother (Step 3), O5 What do you call them? (Step 4), O6 Your family has started, then Home on day one (O7).
+- **Variants:** O3b (father in memory, with the optional date), O4b (same family name sheet), O10 (O3 at 200% text).
+- **After the first run:** O7 Home with three "add next" prompts and the foot line "Family words: Malayalam, Kerala Christian. Change"; O8 the add form from a prompt, with "Family: Kokkad. Change"; O9 the family-words sheet over Home.
+- **Changed Round 2 screens:** side headers name the family ("Dad's side · Kokkad family") on A1, A2 and A10; the family-words foot line on A1, A2, A9 and A10; the "Family" stated line on the add form (D2, D4, G4). Captions on D6, E2, E3 and F1 note the Born into edit, the pack word for the remembrance day, and the first-run viewer list.
+- **Sample data:** Tony, son of Joy (Kokkad family) and Mini (born into the Chempakamattom family). The Round 2 screens keep their names (Joymon).
+- **Kit:** the patterns added for these screens are in the "First run" block at the end of `kit.css` and in `KIT-NOTES.md`.
+
 ---
 
 ## 8. System impact and deferred
 
-- **Deferred screens:** first run (it reuses the F1 list as a full screen), offline detail, sync conflict, birth-order editor, merge duplicates, admin history.
+- **Deferred screens:** offline detail, sync conflict, birth-order editor, merge duplicates, admin history.
 - **Deferred features (per MVP scope):** Malayalam voice and script, Call, step and adoptive relations in the UI.
 - **Kit debt:** no colour or brand layer yet. Tokens are named so a colour pass can map onto them.
 
