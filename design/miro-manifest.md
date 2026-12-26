@@ -92,3 +92,26 @@ Tony paused this on 6 Dec so he can check the screens in Miro himself. **Ask Ton
 | D5 | 3458764694330055005 |
 | D6 | 3458764694330055035 |
 | D7 | 3458764694330055078 |
+| D8 | 3458764694330129858 |
+| D9 | 3458764694330189961 |
+| D10 | 3458764694330190522 |
+| D11 | 3458764694330190543 |
+| A9 (Large text) | 3458764694330190563 |
+| G1 | 3458764694330190570 |
+| G2 | 3458764694330190578 |
+| G3 | 3458764694330239886 |
+| G4 | 3458764694330299053 |
+| kit1 | 3458764694330299084 |
+| kit2 | 3458764694330299120 |
+| kit3 | 3458764694330299207 |
+| kit4 | 3458764694330299238 |
+| kit5 | 3458764694330299290 |
+| kit6 | 3458764694330340570 |
+| kit7 | 3458764694330340606 |
+
+All 42 screens and the kit are on the board as of 26 Dec.
+
+## 26 Dec close-out
+- Start here (3458764692585799566): the "How to read" box now links every Round 2 frame and states the deep-path routes.
+- Connectors were NOT added. canvas_update_from_svg skipped them all ("endpoint unresolved"): the images must be in the same SVG document. Tony now prefers the Obsidian board, so they are left out.
+- About 81 Miro calls were used on 26 Dec.
