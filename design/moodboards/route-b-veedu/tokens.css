@@ -1,0 +1,39 @@
+/* Route B. Veedu. Tokens only: every value from brand-strategy.md, Route B. */
+.route-b {
+  --font: "DM Sans", "Noto Sans Malayalam", sans-serif;
+  --font-display: "Fraunces", "Noto Serif Malayalam", serif;   /* 20 px and above only (titles, names, page headers) */
+  --display-weight: 600;
+  --ink: #1F1A17;
+  --bg: #FDFBF7;
+  --surface: #F6F0E6;
+  --border: #8C8172;
+  --hairline: #E6DECF;
+  --muted: #554C43;  /* spec #5A5148 gave 6.85:1 on surface, below the 7:1 bar; darkened slightly */
+  --on-ink: #FDFBF7;
+  --accent-1: #C9972B;       /* kasavu gold: stripes, lamp, highlights */
+  --accent-1-text: #75560C;  /* kasavu gold, text version */
+  --accent-2: #BE4F36;       /* laterite: roof tiles, small fills. Not for errors. Spec #C4553B was 4.31:1 on bg, below the 4.5:1 floor; darkened slightly */
+  --gold-tag: #D6A935;       /* NEW tag fill only: kasavu gold lifted so ink text reaches 7:1 (ink on #C9972B is 6.52:1) */
+  --accent-3: #2F7D4F;       /* banana-leaf green: success fills, leaves */
+  --accent-4: #2C6E9B;       /* backwater blue: focus ring, sky and water fills */
+  --tint-1: #F6F0E6;         /* avatar fills (no photo): the surface, plus two near neighbours */
+  --tint-2: #F3EAD3;
+  --tint-3: #F0E6DC;
+  --mem-fill: #F3EAD3;
+  --mem-icon: #75560C;
+  --focus-bg: #F6F0E6;
+  --focus-fg: #1F1A17;
+  --btn-bg: #1F1A17;
+  --btn-fg: #FDFBF7;
+  --card-bg: #FFFFFF;
+  --card-title-bg: #FFFFFF;
+  --step-bg: transparent;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-btn: 6px;
+  --radius-field: 6px;
+  --card-bw: 1.5px;
+  --icon-w: 1.75;
+  --icon-w-active: 2.25;
+  --title-ls: 0;
+}

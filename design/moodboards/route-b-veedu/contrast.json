@@ -1,0 +1,17 @@
+[
+  { "label": "Ink on background (quoted)", "fg": "--ink", "bg": "--bg", "min": 7, "claimed": 16.7 },
+  { "label": "Ink on surface (quoted)", "fg": "--ink", "bg": "--surface", "min": 7, "claimed": 15.2 },
+  { "label": "Border on background (quoted)", "fg": "--border", "bg": "--bg", "min": 3, "claimed": 3.7 },
+  { "label": "Muted on background (quoted)", "fg": "--muted", "bg": "--bg", "min": 7, "claimed": 7.5 },
+  { "label": "Muted on surface (quoted)", "fg": "--muted", "bg": "--surface", "min": 7, "claimed": 6.9 },
+  { "label": "Gold text on background (quoted)", "fg": "--accent-1-text", "bg": "--bg", "min": 4.5, "claimed": 6.6 },
+  { "label": "Blue on background (quoted)", "fg": "--accent-4", "bg": "--bg", "min": 4.5, "claimed": 5.3 },
+  { "label": "Green on background (quoted)", "fg": "--accent-3", "bg": "--bg", "min": 4.5, "claimed": 4.9 },
+  { "label": "Ink on gold NEW tag fill", "fg": "--ink", "bg": "--gold-tag", "min": 7 },
+  { "label": "Ink on In memory fill (quoted)", "fg": "--ink", "bg": "--mem-fill", "min": 7, "claimed": 14.4 },
+  { "label": "Lamp icon on In memory fill (quoted)", "fg": "--mem-icon", "bg": "--mem-fill", "min": 3, "claimed": 5.7 },
+  { "label": "Ink on white card", "fg": "--ink", "bg": "--card-bg", "min": 7 },
+  { "label": "Muted on white card", "fg": "--muted", "bg": "--card-bg", "min": 7 },
+  { "label": "Gold text on white card", "fg": "--accent-1-text", "bg": "--card-bg", "min": 4.5 },
+  { "label": "Gold text on surface (step numerals in FocusCard-tone areas)", "fg": "--accent-1-text", "bg": "--surface", "min": 4.5 }
+]

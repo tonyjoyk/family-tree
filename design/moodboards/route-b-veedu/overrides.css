@@ -1,0 +1,66 @@
+/* Route B. Veedu. Overrides: the small set of treatments that tokens cannot express.
+   Everything is scoped under .route-b. Do not edit shared/phone.css or shared/board.css.
+   The kasavu double stripe is always 3 px over 1.5 px with a 3 px gap: --kasavu below. */
+.route-b {
+  --kasavu: linear-gradient(var(--accent-1) 0 3px, transparent 3px 6px, var(--accent-1) 6px 7.5px);
+  --kasavu-up: linear-gradient(var(--accent-1) 0 1.5px, transparent 1.5px 4.5px, var(--accent-1) 4.5px 7.5px);
+}
+
+/* Icons: slightly more formal. Square caps, mitred joins (the sprite draws the 1 px corner radii). */
+.route-b .ui .ico { stroke-linecap: square; stroke-linejoin: miter; }
+
+/* Page background: the page and board sit on the lime-washed wall */
+.route-b .b-illo .frame { background: var(--bg); }
+
+/* Section headers: a 24 px kasavu double stripe beneath the first word (decorative, takes no layout space) */
+.route-b .sec-head h2 { position: relative; padding-bottom: 8px; }
+.route-b .sh-glyph { display: block; position: absolute; left: 0; bottom: 0; width: 24px; height: 7.5px; background: var(--kasavu); transform-origin: 0 100%; }
+.route-b .t200 .sh-glyph { transform: scale(1.5); }
+
+/* Dates: month headers in Fraunces 20/600 with the same short stripe */
+.route-b .group-head { font-family: var(--font-display); font-weight: 600; font-size: 20px; position: relative; padding-bottom: 8px; }
+.route-b .group-head::after { content: ""; position: absolute; left: 8px; bottom: 0; width: 24px; height: 7.5px; background: var(--kasavu); }
+
+/* Details cards: Fraunces 20/600 titles, hairline beneath (kept from the kit) */
+.route-b .sect-title h3 { font-family: var(--font-display); font-weight: 600; font-size: 20px; }
+
+/* FocusCard: the cream full-bleed block, a kasavu double stripe along its top and bottom edges (thick edge outward) */
+.route-b .focus::before, .route-b .focus::after { content: ""; position: absolute; left: 0; right: 0; height: 7.5px; z-index: 2; pointer-events: none; }
+.route-b .focus::before { top: 0; background: var(--kasavu); }
+.route-b .focus::after { bottom: 0; background: var(--kasavu-up); }
+.route-b .focus .avatar .cam { border-color: var(--ink); }
+
+/* Avatar: a 2 px gold ring outside a 2 px white gap, like a framed photo on the wall. Placeholder keeps its dashed ink ring. */
+.route-b .avatar:not(.placeholder) { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--accent-1); }
+.route-b .avatar.sm, .route-b .viewer .avatar { box-shadow: 0 0 0 1.5px #FFFFFF, 0 0 0 3px var(--accent-1); }
+.route-b .avatar { font-family: var(--font-display); font-weight: 600; }
+.route-b .avatar .cam { font-family: var(--font); }
+
+/* NEW tag: gold, ink text (fill lifted a touch so the text clears 7:1) */
+.route-b .tag.new { background: var(--gold-tag); }
+
+/* Tab bar: the kasavu double stripe is the top border in place of the hairline */
+.route-b .nav { border-top: 0; position: relative; padding-top: 7.5px; }
+.route-b .nav::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7.5px; background: var(--kasavu); }
+.route-b .t200 .nav { padding-top: 16px; }
+
+/* Details: "How you are related". Plain Fraunces numerals in gold-dark, no circles, no line */
+.route-b .steps .n { background: none; color: var(--accent-1-text); font-family: var(--font-display); font-weight: 600; font-size: var(--fs-lg); }
+
+/* Fields: white, 1.5 px border all round, the underline becomes the 2 px ink bottom edge */
+.route-b .input { background: #FFFFFF; border: var(--card-bw) solid var(--border); border-bottom: 2px solid var(--ink); border-radius: var(--radius-field); }
+.route-b .search-btn { background: #FFFFFF; }
+
+/* Dates: the "Next" row is the white card with a 3 px gold left edge */
+.route-b .result.is-next { background: #FFFFFF; border: var(--card-bw) solid var(--border); border-left: 3px solid var(--accent-1); border-radius: var(--radius); padding: 12px 8px; margin: 6px 0 4px; }
+.route-b .result.is-next .avatar { background: var(--tint-1); }
+.route-b .photo-av { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--accent-1); }
+
+/* Type specimen: the px labels stay in the body face even inside a serif row */
+.route-b .b-ml-row .px, .route-b .b-scale .px { font-family: var(--font); font-weight: 400; }
+
+/* FocusCard: a few px more air inside the stripes so the avatar ring never touches them */
+.route-b .focus { padding-top: 16px; padding-bottom: 18px; }
+
+/* 200% text: the stripe under a header grows with the text, so give it room */
+.route-b .t200 .sec-head h2 { padding-bottom: 14px; }
