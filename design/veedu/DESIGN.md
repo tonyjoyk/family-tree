@@ -1,0 +1,155 @@
+---
+name: Veedu
+description: A white, near-black, hairline-quiet system for a shared family tree, read by ages 10 to 80+.
+status: final for the beta. Tokens in tokens.ts and tokens.json are the source of truth.
+colors:
+  bg: '#FFFFFF'
+  surface: '#F5F6F8'
+  ink: '#111111'
+  ink-muted: '#4A4D55'
+  ink-placeholder: '#6B6F78'
+  hairline: '#E4E6EA'
+  border: '#868A93'
+  primary: '#111111'
+  primary-ink: '#FFFFFF'
+  accent: '#14B8A6'
+  accent-ink: '#085C55'
+  accent-tint: '#E2F6F3'
+  link: '#1746B0'
+  focus: '#1F5AE0'
+  yellow: '#FFD23F'
+  yellow-tint: '#FFF6D6'
+  coral: '#FF6B5E'
+  danger: '#931C17'
+  memory-tint: '#ECEFF5'
+  memory-ink: '#3F4C68'
+typography:
+  display: { fontFamily: Hanken Grotesk, fontSize: 32px, fontWeight: 700, lineHeight: 38px }
+  title: { fontSize: 26px, fontWeight: 700, lineHeight: 32px }
+  heading: { fontSize: 20px, fontWeight: 700, lineHeight: 26px }
+  name: { fontSize: 19px, fontWeight: 600, lineHeight: 24px }
+  body: { fontSize: 17px, fontWeight: 400, lineHeight: 26px }
+  meta: { fontSize: 16px, fontWeight: 400, lineHeight: 22px }
+  button: { fontSize: 17px, fontWeight: 600, lineHeight: 24px }
+  overline: { fontSize: 14px, fontWeight: 700, letterSpacing: 0.8px }
+rounded: { xs: 4px, sm: 8px, md: 12px, lg: 16px, full: 9999px }
+spacing: { '1': 4px, '2': 8px, '3': 12px, '4': 16px, '5': 20px, '6': 24px, '8': 32px, gutter: 20px }
+components:
+  button-primary: { background: '{colors.primary}', color: '{colors.primary-ink}', height: 56px, radius: '{rounded.sm}' }
+  button-secondary: { background: '{colors.bg}', border: '1.5px {colors.ink}', height: 56px, radius: '{rounded.sm}' }
+  text-field: { border: '1.5px {colors.border}', height: 56px, radius: '{rounded.sm}' }
+  family-card: { border: '1px {colors.hairline}', radius: '{rounded.md}', minHeight: 80px }
+  person-row: { minHeight: 76px, avatar: 48px }
+---
+
+# Veedu design system
+
+## Brand and style
+
+Veedu means home. The interface is a clean white room: the family is the only decoration. We take the qualities of the owner's Plaid references (white canvas, near-black type, one solid black button, grey hairlines, small line-art illustrations with a few flat fills) and make them ours with two motifs: the **roof line** (the mark) and the **thread** (a teal line that joins people).
+
+Five principles:
+
+1. **White first.** Every screen is white. Grey is for hairlines and one quiet surface. No cream, beige, rust, terracotta or gold.
+2. **Black does the work.** One black primary button per screen. Type is near-black.
+3. **Colour is a guest.** Teal, blue, yellow and coral appear only in avatars, the thread, tags and spot illustrations. Never as a ground.
+4. **Big and calm.** 17px body, 56px controls, 20px gutters, generous gaps. An 80-year-old reads it without glasses panic.
+5. **One flourish.** The success state gets the illustration. Everything else stays quiet.
+
+## Colors
+
+| Role | Hex | On | Ratio | Use |
+|---|---|---|---|---|
+| `bg` | #FFFFFF | | | Every screen ground |
+| `surface` | #F5F6F8 | | | Banner, toggle track, link box |
+| `ink` | #111111 | bg / surface | 18.9 / 17.5 | Text, icons, primary button |
+| `inkMuted` | #4A4D55 | bg / surface | 8.5 / 7.8 | Second lines, hints |
+| `inkPlaceholder` | #6B6F78 | bg | 5.0 | Placeholder only, never information |
+| `hairline` | #E4E6EA | | | Dividers, card and search borders (decorative) |
+| `border` | #868A93 | bg | 3.5 | Field and choice borders |
+| `primary` / `primaryInk` | #111111 / #FFFFFF | | 18.9 | Primary button |
+| `accent` | #14B8A6 | | graphic | The thread, the mark's dot, the success tick |
+| `accentInk` / `success` | #085C55 | bg / tint | 7.9 / 7.0 | "Saved" line, date echo |
+| `link` | #1746B0 | bg / surface | 8.3 / 7.7 | Inline links, always underlined |
+| `focus` | #1F5AE0 | bg | 5.8 | 3px focus ring |
+| `yellow` / `yellowTint` | #FFD23F / #FFF6D6 | ink on it | 13.1 / 17.5 | NEW and Today tags, duplicate panel |
+| `coral` | #FF6B5E | | graphic | Illustration fills only |
+| `danger` | #931C17 | bg | 8.7 | Remove link, error text |
+| `memoryTint` / `memoryInk` | #ECEFF5 / #3F4C68 | | 7.5 | "In memory" tag |
+
+All text pairs meet 7:1. Run `node design/veedu/check-contrast.js`.
+
+**Family tints** (`familyTints`): mint #E2F6F3, blue #E8EFFF, yellow #FFF3C4, coral #FFE7E3, lilac #EEE9FF, slate #ECEFF5. Each family takes the next tint in the order it was created. A person's avatar uses the tint of their birth family, so a married-in person is visibly from another house. No family: slate. Ink on every tint is 16:1.
+
+## Typography
+
+**Hanken Grotesk**, weights 400, 500, 600, 700 (`@expo-google-fonts/hanken-grotesk`, already installed in the app). Why: it is the closest free match to the confident grotesque in the references, it has open shapes and a tall x-height that survive small sizes and old eyes, clear 1/l/I, and it was the Route A face the owner preferred. Malayalam falls back to Noto Sans Malayalam.
+
+| Style | Size / line | Weight | Use |
+|---|---|---|---|
+| display | 32 / 38 | 700 | Person's name on S3, "Veedu" on S0 |
+| title | 26 / 32 | 700 | Screen title, first thing under the top bar |
+| heading | 20 / 26 | 700 | Panel and sheet titles |
+| name | 19 / 24 | 600 | Called name in rows and cards |
+| body | 17 / 26 | 400 | Sentences |
+| meta | 16 / 22 | 400 | Relation lines, hints, counts |
+| button | 17 / 24 | 600 | All buttons |
+| overline | 14 / 18 | 700, +0.8 | Group headers (caps), tags, tab labels |
+
+Nothing that carries meaning is below 16px. Sentence case everywhere except overlines. Negative tracking only on display and title.
+
+## Layout and spacing
+
+4/8 grid: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Gutter 20. Sections are 28 to 32 apart, a field and its label 8, stacked buttons 8. Targets are 48 or taller; buttons and fields are 56. One column only. At 200% text everything wraps: rows grow, the trail collapses to "Families › 1 more › Joy", avatars and icons keep their size (see `png/s3-person-200.png`).
+
+## Elevation and depth
+
+Flat. Structure comes from 1px hairlines and white space. The only shadow is `shadow.sheet` under a bottom sheet, with a 45% scrim. Cards never have shadows.
+
+## Shapes
+
+Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4. Avatars are circles for people and rounded squares (12) for families, so the two are never confused.
+
+## Components
+
+**Top bar.** 56 high, white, no border. Centre: the mark (26) and "Veedu" in 18/700. Left: Back arrow on inner screens. Right: one action (Share on S1, Close on S0c). The screen title sits below, in `title`, left aligned.
+
+**Mark.** A black roof line with a teal dot under it: one person at home. Files in `assets/`. Keep clear space of half its width. The app icon reverses it: white roof on black.
+
+**Person row.** Min height 76, padding 12 × 20. Avatar 48 with the first letter (19/700 ink) on the family tint. Line 1 `name`, with the yellow NEW tag or the slate "In memory" tag and lamp icon beside it. Line 2 `meta` in `inkMuted`. Chevron 20 in `border`. Rows are divided by a hairline that starts at the text, not the avatar. **Married in:** the row sits under the partner, no divider, and a 2px teal thread joins the two avatars.
+
+**Family card.** White, 1px hairline, radius 12, min height 80, padding 14 × 16. Square tinted avatar, name in `name`, count in `meta`, chevron. 8 between cards.
+
+**Segmented toggle.** `surface` track, radius 10, 4 padding, two equal halves 48 high. Selected: black fill, white 700 text and a tick, so state is not colour alone. Unselected: `inkMuted` 500.
+
+**Group header.** Overline caps in ink, an optional lower-case note in `inkMuted` ("the eldest"), then a hairline that runs to the right edge. 28 above, 4 below.
+
+**Primary button.** Black, white 17/600, 56 high, radius 8, full width. Pressed #2E3036. Disabled #C9CCD2 (Save is never disabled). One per screen.
+
+**Secondary button.** White, 1.5px ink border, same size. **Text button:** ink 600, 48 high. **Destructive:** `danger` text, underlined, placed last.
+
+**Text field.** Label 16/600 above, hint in `meta`, box 56 high, 1.5px `border`, radius 8, 18px text. Focus: 2px ink border and a 3px `focus` ring. Error: `danger` 2px border and a message that starts with an icon. Day, Month and Year sit in one row and stack at 200%.
+
+**Choice pair** (Man/Woman, With us/In memory). Two equal boxes with a radio dot. Selected: 2px ink border, filled dot, 700 text.
+
+**Search field.** 56 high, 1px hairline, radius 8, magnifier in ink, placeholder "Search for a person".
+
+**Status line (S7).** One line under the top bar, 40 min height, hairline below, announced as a status. Saving and loading: `inkMuted`. Saved: `accentInk` 600 with a tick. Failed and offline: ink text on `yellowTint` with **Try again** as a link. Never a toast.
+
+**Beta banner.** `surface` fill, radius 12, padding 14 × 16. A black BETA tag, then the sentence in 16px ink. Not dismissable.
+
+**Duplicate panel.** `yellowTint` fill, radius 12, padding 16, directly under the name field. Heading, sentence, the found person as a white mini row, then primary "Yes, it's the same Tony" and secondary "No, add a new Tony".
+
+**Empty state.** Spot illustration, one sentence in `body`, centred, then the primary button. No second paragraph.
+
+**Tab bar.** White, hairline on top, three tabs 56 high. Active: ink icon, 700 label and a 3px black bar above. Inactive: `inkMuted`.
+
+**Spot illustrations.** Three only: S0 hero, empty family, tree ready. Rules: at most 260 wide; 1.5px ink line with a 3px roof; a ground line; flat fills from teal, blue, yellow and coral, at most three fills per drawing; two or three sparkles (+, o, -). Subjects are ours: roofs, doors, circles for people, a dotted thread between them. No faces, no gradients, no shadows.
+
+## Do's and don'ts
+
+- Do keep every ground white. Don't tint a screen.
+- Do use one black button per screen. Don't colour a button teal or yellow.
+- Do underline links. Don't rely on blue alone.
+- Do let text wrap. Don't truncate a name.
+- Don't add shadows, gradients, rust, cream or gold.
