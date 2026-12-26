@@ -136,7 +136,7 @@ describe('English pack, Tony', () => {
 
 describe('a viewer with two family houses', () => {
   it('Tony: Kokkad on Dad\'s side, Chempakamattom on Mom\'s side', () => {
-    expect(viewerFamilies(graph, 'tony').map((f) => f.label)).toEqual(['Kokkad (Dad\'s side)', 'Chempakamattom (Mom\'s side)']);
+    expect(viewerFamilies(graph, 'tony').map((f) => f.label)).toEqual(["Dad's side · Kokkad family", "Mom's side · Chempakamattom family"]);
     const home = buildHome(graph, relationsFor('tony', graph));
     expect(home.families.map((f) => [f.houseId, f.via])).toEqual([['kokkad', 'dad'], ['chempakamattom', 'mom']]);
   });
@@ -144,11 +144,11 @@ describe('a viewer with two family houses', () => {
     expect(viewerFamilies(graph, 'tinu').map((f) => f.name)).toEqual(['Kokkad', 'Chempakamattom']);
   });
   it('Mini: born a Chempakamattom, joined the Kokkad family by marriage', () => {
-    expect(viewerFamilies(graph, 'mini').map((f) => f.label)).toEqual(["Chempakamattom (Dad's side)", 'Kokkad (by marriage)']);
+    expect(viewerFamilies(graph, 'mini').map((f) => f.label)).toEqual(["Dad's side · Chempakamattom family", 'By marriage · Kokkad family']);
     expect(isMarriedInViewer(graph, 'mini')).toBe(true);
   });
   it('Bibin: his own house, then the family he married into', () => {
-    expect(viewerFamilies(graph, 'bibin').map((f) => f.label)).toEqual(['Puthenpurakkal', 'Kokkad (by marriage)']);
+    expect(viewerFamilies(graph, 'bibin').map((f) => f.label)).toEqual(['Puthenpurakkal family', 'By marriage · Kokkad family']);
   });
   it('Annu Chechi is not married in: more of her own family is recorded than Bibin\'s', () => {
     expect(isMarriedInViewer(graph, 'annu')).toBe(false);
@@ -160,9 +160,9 @@ describe('a viewer with two family houses', () => {
     const h = g.house('chempakamattom');
     if (!h) throw new Error('missing house');
     h.name = 'Thottathil';
-    expect(viewerFamilies(g, 'tony')[1].label).toBe("Thottathil (Mom's side)");
+    expect(viewerFamilies(g, 'tony')[1].label).toBe("Mom's side · Thottathil family");
     const home = buildHome(g, relationsFor('tony', g));
-    expect(home.sections.find((s) => s.key === 'momsSide')?.title).toBe("Thottathil (Mom's side)");
+    expect(home.sections.find((s) => s.key === 'momsSide')?.title).toBe("Mom's side · Thottathil family");
   });
   it('no house recorded: plain "Dad\'s side"', () => {
     const g = tinyFamily((b) => b.person('dad', 'male').person('me', 'male').kids('dad', null, ['me']));

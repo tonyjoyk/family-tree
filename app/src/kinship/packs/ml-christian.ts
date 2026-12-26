@@ -14,6 +14,11 @@ export const mlChristianPack: TermPack = {
   id: 'ml-christian',
   name: 'Malayalam (Kerala Christian)',
   description: 'Appa, Amma, Achachan, Chechi and so on. From the sample family; not yet checked by elders.',
+  label: 'Malayalam, Kerala Christian',
+  wordsLine: 'Malayalam words, Kerala Christian',
+  languages: ['ml'],
+  preview: { father: 'Appa', mother: 'Amma', more: ['Appachan', 'Ammachi', 'Chettan', 'Chechi'] },
+  remembranceDay: 'Ormma',
   table: {
     F: 'Appa',
     M: 'Amma',

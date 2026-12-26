@@ -41,8 +41,9 @@ Nothing relative to a viewer is stored. "Married in", "Dad's side" and the
 
 **Families are data.** A person is born into one house and can join another by
 marriage. `kinship/families.ts` works out a viewer's families from their
-parents' houses: Tony sees "Kokkad (Dad's side)" and "Chempakamattom (Mom's
-side)"; Mini sees "Chempakamattom (Dad's side)" and "Kokkad (by marriage)". A
+parents' houses: Tony sees "Dad's side · Kokkad family" and "Mom's side ·
+Chempakamattom family"; Mini sees "Dad's side · Chempakamattom family" and
+"By marriage · Kokkad family". A
 married-in viewer is someone whose spouse is of another house and whose
 spouse's birth family has more people recorded than their own (shared children
 not counted). No family name appears in code, config or UI strings; a test
@@ -58,7 +59,14 @@ father, ...), edit a person, remove (soft delete), and the duplicate check.
 
 `seed.ts` is the sample family from the wireframes: 35 people, 4 generations,
 7 houses. Tony's Dad's side is Kokkad; his mother Mini was born a
-Chempakamattom.
+Chempakamattom. It is a test and demo fixture only (`/demo`): a fresh install
+starts with `emptyFamilyData()` and the first run.
+
+Houses: `findHouseByName` matches family names ignoring case and spaces. A
+match is never merged silently; the screen asks "Is this the same family?".
+`addRelativeWithFamily` is the add form's write: the default family for the
+slot (`defaultHouseFor`: a child takes the father's, a brother, sister or
+father the centre person's), or a typed name resolved to a house.
 
 ## 2. Kinship engine (`src/kinship/`)
 
@@ -103,9 +111,18 @@ turns a kin code into a word. Two packs ship:
   Achachan, Annu Chechi). This is the sample family's default.
 - `en.ts`: English (Dad, Grandpa (Dad's side), Uncle Josekutty).
 
-Which pack is used: the phone setting (`PhoneSettings.termPackId`, chosen on
-"Who is using the app?" for now), else the family's `meta.defaultTermPackId`,
-else English.
+Which pack is used: the choice of the person using the phone
+(`PhoneSettings.termPackByViewer`, set on the first run's "What do you call
+them?" and later from "Family words: ... Change" on Home), else the phone's
+default (the first choice made on it), else the family's
+`meta.defaultTermPackId`, else English. Words a viewer typed for one person
+("Something else") are `ownWordsByViewer`, passed to the engine as
+`overrides.byPerson`, and are kept when the pack changes.
+
+Each pack also carries what the choice screen shows: `label`, `wordsLine`,
+`languages` (packs in the phone's language are listed first; nothing is
+preselected), `preview` (its words for a father and a mother and four more)
+and `remembranceDay` (Ormma, Remembrance day).
 
 The rules that stay the same in every pack (`terms.ts`):
 
@@ -158,8 +175,8 @@ write family data: `load`, `getData` (a snapshot in memory), `subscribe`,
 
 v1 is `MemoryFamilyRepository`: the whole family as one JSON document, saved
 through AsyncStorage (local storage on the web) under
-`family-tree/data/v1`. Writes are saved in order. Unreadable data falls back to
-the sample family.
+`family-tree/data/v1`. Writes are saved in order. A fresh install, or
+unreadable data, starts empty (nothing is written until the next change).
 
 **Replacing it with PowerSync and SQLite later:** write a
 `PowerSyncFamilyRepository` that implements the same interface. Keep
@@ -167,26 +184,42 @@ the sample family.
 whole graph in memory anyway; 3,000 people is small). Turn writes into queued
 operations that sync when online. Nothing above `src/store/` changes.
 
-`settings.ts` holds per-phone settings: who is using the app, who has used
-this phone (at most 7), and the term pack.
+`settings.ts` holds per-phone settings (`PhoneSettingsStore`, saved in order
+under `family-tree/settings/v1`): who is using the app, who has used this
+phone (at most 7), the first-run step, the pack per viewer, the viewer's own
+words, and the Home prompts removed with "Not for me" (`viewerId:promptKey`).
+
+## 4b. First run (`src/onboarding/`)
+
+`flow.ts` holds each step as a pure function on `{ data, settings }`:
+`saveMe`, `saveParent` (with the same-family question), `skipParent`,
+`saveWords`, `skipWords`, `finish`. Back then Next updates the saved person;
+it never inserts a second one. `OnboardingController` saves a step's family
+data once and then its settings once; a step that is invalid or waiting for an
+answer saves nothing. `reconcile` repairs a step whose data was saved but whose
+settings were not (the app closed in between). `reveal.ts` is the model for O6.
+`kinship/prompts.ts` builds the "add next" prompts on Home (at most three).
 
 `FamilyProvider.tsx` gives screens `useFamily()`: `data`, `graph`,
 `viewerId`, `relations`, `termPack`, `setViewer`, `setTermPack`, `repo`,
-`today`, and the saved line ("Now showing Mini's family.").
+`today`, the saved line ("Now showing Mini's family."), the first-run step and
+controller, the Home prompts removed, and the NEW person.
 
 ## 5. Screens and navigation (`src/app/`)
 
 Expo Router; every file under `src/app/` is a route.
 
 ```
-_layout.tsx                 providers, root stack
+_layout.tsx                 providers, root stack; the first run until it is done, then the tabs
+onboarding/                 O1 index (welcome), O2 you, O3 father, O4 mother, O5 words, O6 started  WORKING
+demo.tsx                    "See an example family" (development, or EXPO_PUBLIC_DEMO=1)
 who-is-using.tsx            modal: switch viewer, words for relatives
 (tabs)/_layout.tsx          tabs with our TabBar: My family, Search, Dates
 (tabs)/(family)/_layout.tsx stack inside the My family tab
 (tabs)/(family)/index.tsx   Home (A1)                       WORKING
 (tabs)/(family)/person/[id] Family page (A3 to A6, C1 to C5) WORKING
 (tabs)/(family)/details/[id] Details (A7)                   STUB
-(tabs)/(family)/add/[centreId] Add a relative (D1 to D5)    STUB
+(tabs)/(family)/add/[centreId] Add a relative (D1, D2, O8)  PARTLY: rows, name, family, in memory
 (tabs)/search.tsx           Search (B1 to B6)               STUB
 (tabs)/dates.tsx            Birthdays and Ormma days (E3)   STUB
 ```
@@ -229,7 +262,7 @@ never raw values. To try a brand route from the mood boards, write another
 | Stub | What is left | Suggested owner |
 | --- | --- | --- |
 | Details (`details/[id].tsx`) | Section cards, one-fact edit sheets, photo sheet, "Add her name", remove with confirmation, "(by his name)", "Annu calls him" row | Screen builder |
-| Add a relative (`add/[centreId].tsx`) | Relationship sheet, one form, duplicate check, saved line, NEW tag | Screen builder |
+| Add a relative (`add/[centreId].tsx`) | Age or date of birth, photo, "You will call him X. Change", duplicate check, D1 as a bottom sheet | Screen builder |
 | Search (`search.tsx`) | Name, word and phrase search, grouped results, "Can't find them? Add a person". Pure matching in `src/search/` with tests; word search must use the current pack | Lead engineer for matching, screen builder for UI |
 | Dates (`dates.tsx`) | Next date, months, Birthday and Ormma rows | Screen builder |
 | Who is using (`who-is-using.tsx`) | Bottom-sheet look, full page at 200% text, "Someone else" | Screen builder |

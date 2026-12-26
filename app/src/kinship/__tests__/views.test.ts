@@ -229,7 +229,7 @@ describe('A1, A2 Home for Tony', () => {
   const home = buildHome(graph, tony);
   const byKey = (k: string) => home.sections.find((s) => s.key === k);
   it('section order', () => {
-    expect(home.sections.map((s) => s.title)).toEqual(['My household', 'Grandparents', "Kokkad (Dad's side)", "Chempakamattom (Mom's side)"]);
+    expect(home.sections.map((s) => s.title)).toEqual(['My household', 'Grandparents', "Dad's side · Kokkad family", "Mom's side · Chempakamattom family"]);
     expect(home.marriedInViewer).toBe(false);
   });
   it('My household: parents then sister (Tony has no spouse or children)', () => {

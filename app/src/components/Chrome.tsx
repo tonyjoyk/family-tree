@@ -67,17 +67,17 @@ export function ViewerControl({ name, initial, onPress }: { name: string; initia
       onPress={onPress}
       style={{ minHeight: t.targetSmall, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Avatar initial={initial} size={t.avatar.small} />
-      <Txt variant="secondary">
-        Using as{' '}
+      <Txt variant="secondary" style={{ flexShrink: 1 }}>
+        {'Using as '}
         <Txt variant="secondary" bold>
           {name}
         </Txt>
-      </Txt>
-      <Txt variant="secondary" bold style={{ marginHorizontal: 2 }}>
-        ·
-      </Txt>
-      <Txt variant="secondary" bold underline>
-        Change
+        <Txt variant="secondary" bold>
+          {'  ·  '}
+        </Txt>
+        <Txt variant="secondary" bold underline>
+          Change
+        </Txt>
       </Txt>
     </Pressable>
   );

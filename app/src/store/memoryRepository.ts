@@ -1,5 +1,4 @@
-import { addRelative, removePerson, updatePerson, type NewPersonInput, type PersonPatch, type RelativeSlot } from '../model/operations';
-import { createSeedData } from '../model/seed';
+import { addRelative, emptyFamilyData, removePerson, updatePerson, type NewPersonInput, type PersonPatch, type RelativeSlot } from '../model/operations';
 import type { FamilyData, PersonId } from '../model/types';
 import type { FamilyRepository, KeyValueStore } from './repository';
 
@@ -8,6 +7,10 @@ export const FAMILY_STORAGE_KEY = 'family-tree/data/v1';
 /**
  * v1 repository: the whole family in memory, saved as one JSON document.
  * Writes are serialised so two quick saves cannot overwrite each other.
+ *
+ * A fresh install starts empty (the first run, O1). `initial` is what an
+ * empty or unreadable store starts from: empty in the app, the sample family
+ * (`createSeedData`) in tests and in the demo.
  */
 export class MemoryFamilyRepository implements FamilyRepository {
   private data: FamilyData;
@@ -16,7 +19,7 @@ export class MemoryFamilyRepository implements FamilyRepository {
 
   constructor(
     private readonly store: KeyValueStore | null,
-    private readonly seed: () => FamilyData = createSeedData,
+    private readonly seed: () => FamilyData = emptyFamilyData,
     private readonly key: string = FAMILY_STORAGE_KEY,
   ) {
     this.data = seed();
@@ -35,7 +38,8 @@ export class MemoryFamilyRepository implements FamilyRepository {
         }
       }
     } catch {
-      // Unreadable data: fall back to the seed rather than block reading (spec: no blocking states).
+      // Unreadable data: fall back to the initial data rather than block reading (spec: no blocking states).
+      // Nothing is written until the next change, so the unreadable copy is not lost by opening the app.
     }
     this.data = this.seed();
     this.emit();
@@ -71,6 +75,12 @@ export class MemoryFamilyRepository implements FamilyRepository {
   async apply(change: (data: FamilyData) => FamilyData): Promise<void> {
     // Apply in memory at once (the UI updates immediately), then save in order.
     this.data = change(this.data);
+    this.emit();
+    await this.save();
+  }
+
+  async replaceData(data: FamilyData): Promise<void> {
+    this.data = data;
     this.emit();
     await this.save();
   }

@@ -20,6 +20,7 @@ export function PersonCard({
   isNew,
 }: {
   card: PersonCardModel;
+  /** Without it the card is not a button (the first-run reveal, O6). */
   onPress?: (personId: string) => void;
   bare?: boolean;
   isNew?: boolean;
@@ -28,7 +29,7 @@ export function PersonCard({
   const a11y = [
     card.name,
     card.call?.text,
-    card.isViewer ? 'This is you. Takes you back to My family' : card.relationshipLine,
+    card.isViewer ? (onPress ? 'This is you. Takes you back to My family' : 'This is you') : card.relationshipLine,
     card.inMemory ? 'In memory' : null,
     card.hint,
   ]
@@ -36,8 +37,10 @@ export function PersonCard({
     .join('. ');
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessible
       accessibilityLabel={a11y}
+      disabled={!onPress}
       onPress={() => onPress?.(card.personId)}
       style={({ pressed }) => [
         styles.card,
@@ -60,7 +63,7 @@ export function PersonCard({
         {card.isViewer ? (
           <>
             <Txt variant="body">This is you</Txt>
-            <Txt variant="secondary">Takes you back to My family</Txt>
+            {onPress ? <Txt variant="secondary">Takes you back to My family</Txt> : null}
           </>
         ) : (
           <>

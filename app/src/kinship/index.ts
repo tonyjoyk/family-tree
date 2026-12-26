@@ -18,3 +18,4 @@ export * from './labels';
 export * from './cards';
 export * from './familyView';
 export * from './home';
+export * from './prompts';

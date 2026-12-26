@@ -90,3 +90,15 @@ export const bwKit: ThemeTokens = {
 
 /** Line height in points for a font size. */
 export const lh = (t: ThemeTokens, size: number) => Math.round(size * t.lineHeight);
+
+/**
+ * The same tokens with every text size multiplied, as the phone's text-size
+ * setting does on Android and iOS (font scaling is always on). The web has no
+ * such setting, so the web build reads `?textScale=2` once at start to show
+ * 200% text (O10, kit `body.t200`). Touch targets and avatars stay the same.
+ */
+export function withTextScale(t: ThemeTokens, scale: number): ThemeTokens {
+  if (!scale || scale === 1) return t;
+  const size = Object.fromEntries(Object.entries(t.size).map(([k, v]) => [k, Math.round(v * scale)])) as ThemeTokens['size'];
+  return { ...t, name: `${t.name}, text ${Math.round(scale * 100)}%`, size };
+}

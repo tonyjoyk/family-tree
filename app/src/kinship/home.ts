@@ -2,6 +2,7 @@ import type { FamilyGraph } from '../model/graph';
 import type { Person, PersonId } from '../model/types';
 import { householdCount, peopleCount, personCard, type CardContext, type PersonCardModel } from './cards';
 import { isMarriedInViewer, sideTitle, viewerFamilies, type ViewerFamily } from './families';
+import { buildHomePrompts, type HomePrompt, type PromptPlace } from './prompts';
 import type { RelationsTable } from './relations';
 
 /**
@@ -14,7 +15,7 @@ import type { RelationsTable } from './relations';
  *     A child with their own family appears once, in section 2.
  *   2 My children's families     3 My brothers' and sisters' families
  *   4 My parents (if not in 1)   5 Grandparents (Dad's side, then Mom's)
- *   6 "Kokkad (Dad's side)", "Chempakamattom (Mom's side)": house names
+ *   6 "Dad's side · Kokkad family", "Mom's side · Chempakamattom family": house names
  *     come from the parents' houses in the data
  *   7 "<Spouse>'s family" (spouse's parents)
  *   8 Further family (collapsed)
@@ -22,6 +23,9 @@ import type { RelationsTable } from './relations';
  * holding 4 to 6.
  *
  * No hint lines on Home (P2); household cards end with a "See ... family" row (P3).
+ *
+ * With `prompts`, the "add next" prompts (prompts.ts) are placed in their
+ * sections, and a section that holds only a prompt is shown (day one, O7).
  */
 
 export interface HouseholdModel {
@@ -42,6 +46,8 @@ export type HomeSection =
       /** Starts collapsed with a count and "Show". */
       collapsed: boolean;
       countLabel: string;
+      /** "Add next" prompts shown after the cards. */
+      prompts?: HomePrompt[];
     }
   | {
       kind: 'households';
@@ -50,6 +56,7 @@ export type HomeSection =
       households: HouseholdModel[];
       collapsed: boolean;
       countLabel: string;
+      prompts?: HomePrompt[];
     }
   | {
       kind: 'group';
@@ -65,15 +72,22 @@ export interface HomeModel {
   viewerId: PersonId;
   viewerName: string;
   marriedInViewer: boolean;
-  /** "Kokkad (Dad's side)", "Chempakamattom (Mom's side)" (see families.ts). */
+  /** "Dad's side · Kokkad family", "Mom's side · Chempakamattom family" (see families.ts). */
   families: ViewerFamily[];
   sections: HomeSection[];
+  /** Every prompt placed in `sections` (at most three). Empty unless asked for. */
+  prompts: HomePrompt[];
+}
+
+export interface HomeOptions {
+  /** Place the "add next" prompts. The set holds the keys the viewer removed with "Not for me". */
+  prompts?: { dismissed: ReadonlySet<string> };
 }
 
 const FLAT_THRESHOLD = 6;
 const HOUSEHOLD_THRESHOLD = 4;
 
-export function buildHome(graph: FamilyGraph, relations: RelationsTable): HomeModel {
+export function buildHome(graph: FamilyGraph, relations: RelationsTable, opts: HomeOptions = {}): HomeModel {
   const viewerId = relations.viewerId;
   const viewer = graph.require(viewerId);
   const ctx: CardContext = { graph, relations };
@@ -93,6 +107,17 @@ export function buildHome(graph: FamilyGraph, relations: RelationsTable): HomeMo
     const rows = [headCard, ...graph.spousesOf(head.id).slice(0, 1).map(card)];
     const count = householdCount(graph, head.id);
     return { headId: head.id, rows, count, seeLabel: `See ${headCard.familyWord}'s family, ${peopleCount(count)}` };
+  };
+
+  const prompts = opts.prompts ? buildHomePrompts(graph, viewerId, opts.prompts.dismissed) : [];
+  const promptsAt = (place: PromptPlace) => prompts.filter((p) => p.place === place);
+  const withPrompts = (sec: HomeSection | null, key: string, title: string, place: PromptPlace, kind: 'people' | 'households'): HomeSection | null => {
+    const here = promptsAt(place);
+    if (!here.length) return sec;
+    if (sec && sec.kind !== 'group') return { ...sec, prompts: here };
+    return kind === 'people'
+      ? { kind: 'people', key, title, cards: [], collapsed: false, countLabel: peopleCount(0), prompts: here }
+      : { kind: 'households', key, title, households: [], collapsed: false, countLabel: peopleCount(0), prompts: here };
   };
 
   const peopleSection = (key: string, title: string, people: Person[], neverCollapse = false): HomeSection | null =>
@@ -121,7 +146,7 @@ export function buildHome(graph: FamilyGraph, relations: RelationsTable): HomeMo
   // 1. My household. A child with a family of their own is shown once, in section 2 (as on A9).
   const ownHousehold =
     spouses.length || children.length ? [...spouses, ...children.filter((c) => !hasFamily(c))] : [...parents, ...siblings];
-  const s1 = peopleSection('household', 'My household', ownHousehold, true);
+  const s1 = withPrompts(peopleSection('household', 'My household', ownHousehold, true), 'household', 'My household', 'household', 'people');
   // 2, 3
   const s2 = householdSection('childrenFamilies', "My children's families", children.filter(hasFamily));
   const s3 = householdSection('siblingFamilies', "My brothers' and sisters' families", siblings.filter(hasFamily));
@@ -136,10 +161,12 @@ export function buildHome(graph: FamilyGraph, relations: RelationsTable): HomeMo
     ...(mother ? graph.parentsOf(mother.id) : []),
     ...parents.filter((p) => p !== father && p !== mother).flatMap((p) => graph.parentsOf(p.id)),
   ];
-  const s5 = peopleSection('grandparents', 'Grandparents', uniq(grandparents), true);
+  const s5 = withPrompts(peopleSection('grandparents', 'Grandparents', uniq(grandparents), true), 'grandparents', 'Grandparents', 'grandparents', 'people');
   // 6. Dad's side, Mom's side: one household card per sibling of that parent
-  const s6dad = father ? householdSection('dadsSide', sideTitle(graph, father, "Dad's side"), graph.siblingsOf(father.id)) : null;
-  const s6mom = mother ? householdSection('momsSide', sideTitle(graph, mother, "Mom's side"), graph.siblingsOf(mother.id)) : null;
+  const dadTitle = sideTitle(graph, father, "Dad's side");
+  const momTitle = sideTitle(graph, mother, "Mom's side");
+  const s6dad = withPrompts(father ? householdSection('dadsSide', dadTitle, graph.siblingsOf(father.id)) : null, 'dadsSide', dadTitle, 'dadsSide', 'households');
+  const s6mom = withPrompts(mother ? householdSection('momsSide', momTitle, graph.siblingsOf(mother.id)) : null, 'momsSide', momTitle, 'momsSide', 'households');
   // 7. Spouse's family: the spouse's parents
   let s7: HomeSection | null = null;
   if (spouse) {
@@ -191,7 +218,7 @@ export function buildHome(graph: FamilyGraph, relations: RelationsTable): HomeMo
     sections = present([s1, s2, s3, s4, s5, s6dad, s6mom, s7, s8]);
   }
 
-  return { viewerId, viewerName: viewer.calledName ?? '', marriedInViewer, families: viewerFamilies(graph, viewerId), sections };
+  return { viewerId, viewerName: viewer.calledName ?? '', marriedInViewer, families: viewerFamilies(graph, viewerId), sections, prompts };
 }
 
 function uniq(people: Person[]): Person[] {

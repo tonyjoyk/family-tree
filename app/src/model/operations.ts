@@ -1,5 +1,5 @@
 import { FamilyGraph } from './graph';
-import type { BirthInfo, DeathInfo, FamilyData, Gender, LifeStatus, ParentOf, Person, PersonId, Union } from './types';
+import type { BirthInfo, DeathInfo, FamilyData, Gender, House, HouseId, LifeStatus, ParentOf, Person, PersonId, Union } from './types';
 
 /**
  * Edits, as pure functions: FamilyData in, new FamilyData out. The repository
@@ -204,4 +204,141 @@ export function findPossibleDuplicates(graph: FamilyGraph, calledName: string): 
 
 export function normaliseName(name: string): string {
   return name.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+// ---------- First run and houses ----------
+
+/** A phone with no family yet (first run). The sample family is a test and demo fixture only. */
+export function emptyFamilyData(): FamilyData {
+  return { schemaVersion: 1, meta: {}, people: [], parentOf: [], unions: [], houses: [] };
+}
+
+/**
+ * The first person on a phone: "me" (O2). The one exception to "every person
+ * joins through a relationship slot": there is no one to join yet.
+ */
+export function addFirstPerson(
+  data: FamilyData,
+  input: { calledName: string; gender?: Gender },
+  opts: OperationOptions = {},
+): { data: FamilyData; personId: PersonId } {
+  const error = validateNewPerson(input);
+  if (error) throw new Error(error);
+  const now = opts.now ?? new Date().toISOString();
+  const id = opts.id ?? newId();
+  const person: Person = {
+    id,
+    calledName: input.calledName.trim(),
+    gender: input.gender ?? 'unknown',
+    lifeStatus: 'living',
+    createdAt: now,
+    updatedAt: now,
+  };
+  return { data: { ...data, people: [...data.people, person] }, personId: id };
+}
+
+/** Family names match ignoring case and spaces: "kokkad " is "Kokkad", "Chempaka mattom" is "Chempakamattom". */
+export function houseNameKey(name: string): string {
+  return normaliseName(name).replace(/\s/g, '');
+}
+
+/**
+ * Houses with this family name (or alias), ignoring case and spaces. A match
+ * is never merged silently: the screen asks "Is this the same family?" (O4b).
+ */
+export function findHouseByName(data: FamilyData, name: string): House[] {
+  const key = houseNameKey(name);
+  if (!key) return [];
+  return data.houses.filter((h) => [h.name, ...(h.aliases ?? [])].some((n) => houseNameKey(n) === key));
+}
+
+/** Insert a house. Returns the new id. */
+export function addHouse(data: FamilyData, name: string, opts: { id?: HouseId } = {}): { data: FamilyData; houseId: HouseId } {
+  const houseId = opts.id ?? newId('h');
+  return { data: { ...data, houses: [...data.houses, { id: houseId, name: name.trim() }] }, houseId };
+}
+
+export function renameHouse(data: FamilyData, houseId: HouseId, name: string): FamilyData {
+  return { ...data, houses: data.houses.map((h) => (h.id === houseId ? { ...h, name: name.trim() } : h)) };
+}
+
+/** Drop a house no living record points at (after a family name was changed or cleared). */
+export function dropHouseIfUnused(data: FamilyData, houseId: HouseId | undefined): FamilyData {
+  if (!houseId || data.people.some((p) => p.houseId === houseId)) return data;
+  return { ...data, houses: data.houses.filter((h) => h.id !== houseId) };
+}
+
+/** People (not removed) whose birth family is this house. */
+export function houseMembers(data: FamilyData, houseId: HouseId): Person[] {
+  return data.people.filter((p) => p.houseId === houseId && !p.deletedAt);
+}
+
+// ---------- Add form with a family name (D2, O8) ----------
+
+/**
+ * The family a new relative takes by default (onboarding-first-family.md 4.3):
+ * a child takes the father's, a brother, sister or father takes the centre
+ * person's. A wife, husband or mother has none by default: the form asks for
+ * the family she was born into.
+ */
+export function defaultHouseFor(graph: FamilyGraph, centreId: PersonId, slot: RelativeSlot): HouseId | undefined {
+  const centre = graph.require(centreId);
+  switch (slot) {
+    case 'son':
+    case 'daughter': {
+      const spouse = graph.currentSpouse(centreId);
+      const father = centre.gender === 'male' ? centre : spouse?.gender === 'male' ? spouse : undefined;
+      return father?.houseId ?? centre.houseId;
+    }
+    case 'father':
+    case 'brother':
+    case 'sister':
+      return centre.houseId;
+    default:
+      return undefined;
+  }
+}
+
+export type AddWithFamilyResult =
+  | { kind: 'saved'; data: FamilyData; personId: PersonId; houseName: string | undefined }
+  /** The typed family name matches a saved family: ask (O4b) before saving anything. */
+  | { kind: 'ask'; houseId: HouseId; houseName: string };
+
+/**
+ * Add a relative with a family name typed or kept on the form. The default
+ * family is used as is. A typed name that matches a saved family is never
+ * merged silently: the caller asks, then calls again with the answer.
+ */
+export function addRelativeWithFamily(
+  data: FamilyData,
+  centreId: PersonId,
+  slot: RelativeSlot,
+  input: Omit<NewPersonInput, 'houseId'>,
+  family: { keepDefault: true } | { name: string; answer?: 'same' | 'different' },
+  opts: OperationOptions = {},
+): AddWithFamilyResult {
+  const graph = new FamilyGraph(data);
+  let next = data;
+  let houseId: HouseId | undefined;
+  if ('keepDefault' in family) {
+    houseId = defaultHouseFor(graph, centreId, slot);
+  } else {
+    const name = family.name.trim().replace(/\s+/g, ' ');
+    if (name) {
+      const fallback = defaultHouseFor(graph, centreId, slot);
+      const match = findHouseByName(data, name)[0];
+      if (match && match.id === fallback) houseId = match.id;
+      else if (match && !family.answer) return { kind: 'ask', houseId: match.id, houseName: match.name };
+      else if (match && family.answer === 'same') houseId = match.id;
+      else ({ data: next, houseId } = addHouse(data, name));
+    }
+  }
+  const result = addRelative(next, centreId, slot, { ...input, houseId }, opts);
+  // An emptied family name means "not known": keep it empty rather than the slot's default.
+  let out = result.data;
+  if (houseId === undefined && !('keepDefault' in family)) {
+    out = updatePerson(out, result.personId, { houseId: undefined }, opts);
+  }
+  const savedHouse = out.people.find((p) => p.id === result.personId)?.houseId;
+  return { kind: 'saved', data: out, personId: result.personId, houseName: out.houses.find((h) => h.id === savedHouse)?.name };
 }

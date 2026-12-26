@@ -51,7 +51,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             <View style={[styles.pill, focused && { backgroundColor: t.color.tabActiveBackground }]}>
               <tab.Icon color={fg} size={22} />
             </View>
-            <Txt variant="secondary" bold={focused} style={{ lineHeight: 19 }}>
+            <Txt variant="secondary" bold={focused} style={{ textAlign: 'center' }}>
               {tab.label}
             </Txt>
           </Pressable>

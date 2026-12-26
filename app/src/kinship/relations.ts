@@ -87,7 +87,9 @@ function build(graph: FamilyGraph, viewerId: PersonId, opts: BuildOptions, withS
     ? (spouseId: PersonId, targetId: PersonId) => {
         let t = spouseTables.get(spouseId);
         if (!t) {
-          t = build(graph, spouseId, opts, false);
+          // The viewer's own words are theirs alone; the spouse's table uses only family-wide words.
+          const spouseOpts = { ...opts, overrides: opts.overrides?.byCode ? { byCode: opts.overrides.byCode } : undefined };
+          t = build(graph, spouseId, spouseOpts, false);
           spouseTables.set(spouseId, t);
         }
         return t.get(targetId)?.term;

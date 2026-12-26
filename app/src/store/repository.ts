@@ -13,7 +13,7 @@ import type { FamilyData, PersonId } from '../model/types';
  * operations that sync when online. Nothing above this file needs to change.
  */
 export interface FamilyRepository {
-  /** Load saved data, or the seed on first run. Call once at start. */
+  /** Load saved data, or the initial data (empty on a fresh install). Call once at start. */
   load(): Promise<void>;
   /** Current snapshot. Treat as immutable; every write produces a new object. */
   getData(): FamilyData;
@@ -28,7 +28,9 @@ export interface FamilyRepository {
   removePerson(id: PersonId): Promise<void>;
   /** Any other pure change from model/operations.ts. */
   apply(change: (data: FamilyData) => FamilyData): Promise<void>;
-  /** Back to the sample family. For development and demos. */
+  /** Replace everything, e.g. with the example family (dev route /demo). */
+  replaceData(data: FamilyData): Promise<void>;
+  /** Back to the initial data the repository was made with (empty in the app, the sample family in tests). */
   resetToSeed(): Promise<void>;
 }
 

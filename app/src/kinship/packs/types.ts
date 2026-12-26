@@ -17,6 +17,24 @@ export interface TermPack {
   name: string;
   /** One line on what the pack covers and who checked it. */
   description: string;
+  /** Short name for the Home foot line: "Family words: Malayalam, Kerala Christian". */
+  label: string;
+  /** First half of the O5 sub-line: "Malayalam words, Kerala Christian". */
+  wordsLine: string;
+  /**
+   * Language codes (BCP 47 primary tags, e.g. "ml", "en"). Used only to order
+   * the choices on "What do you call them?": packs matching the phone's
+   * language come first. Nothing is ever preselected from it.
+   */
+  languages: readonly string[];
+  /**
+   * The words shown when choosing a pack (O5): the pack's word for a father
+   * and a mother ("Appa and Amma"), and four more ("Also Appachan, Ammachi,
+   * Chettan, Chechi."). A new pack adds a row with no screen change.
+   */
+  preview: { father: string; mother: string; more: readonly string[] };
+  /** The word for the day someone passed away (Ormma, Remembrance day). */
+  remembranceDay: string;
   /**
    * Kin code to word. `{name}` is replaced by the person's called name
    * ("Uncle {name}" gives "Uncle Josekutty"). A code without e/y matches

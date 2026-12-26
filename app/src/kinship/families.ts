@@ -7,8 +7,10 @@ import type { HouseId, Person, PersonId } from '../model/types';
  * comes from the user's data.
  *
  * A viewer's families come from their parents' houses: Tony sees
- * "Kokkad (Dad's side)" and "Chempakamattom (Mom's side)". A married-in
- * viewer also sees the family they joined: "Kokkad (by marriage)".
+ * "Dad's side · Kokkad family" and "Mom's side · Chempakamattom family". A
+ * married-in viewer also sees the family they joined: "By marriage · Kokkad
+ * family". The father's and mother's houses are derived, never stored on the
+ * viewer (Person.houseId stays "born into").
  */
 
 export type FamilyVia = 'dad' | 'mom' | 'own' | 'marriage';
@@ -18,7 +20,7 @@ export interface ViewerFamily {
   /** "Kokkad". */
   name: string;
   via: FamilyVia;
-  /** "Kokkad (Dad's side)". */
+  /** "Dad's side · Kokkad family". */
   label: string;
 }
 
@@ -26,8 +28,15 @@ const VIA_WORDS: Record<FamilyVia, string | null> = {
   dad: "Dad's side",
   mom: "Mom's side",
   own: null,
-  marriage: 'by marriage',
+  marriage: 'By marriage',
 };
+
+/** "Dad's side · Kokkad family", "Kokkad family", or "Dad's side" with no name. */
+export function familyHeader(side: string | null, houseName: string | undefined): string {
+  if (side && houseName) return `${side} · ${houseName} family`;
+  if (houseName) return `${houseName} family`;
+  return side ?? '';
+}
 
 export function viewerFamilies(graph: FamilyGraph, viewerId: PersonId): ViewerFamily[] {
   const viewer = graph.require(viewerId);
@@ -36,7 +45,7 @@ export function viewerFamilies(graph: FamilyGraph, viewerId: PersonId): ViewerFa
     const name = graph.house(houseId)?.name;
     if (!houseId || !name || out.some((f) => f.houseId === houseId)) return;
     const words = VIA_WORDS[via];
-    out.push({ houseId, name, via, label: words ? `${name} (${words})` : name });
+    out.push({ houseId, name, via, label: familyHeader(words, name) });
   };
   add(graph.fatherOf(viewerId)?.houseId, 'dad');
   add(graph.motherOf(viewerId)?.houseId, 'mom');
@@ -45,10 +54,9 @@ export function viewerFamilies(graph: FamilyGraph, viewerId: PersonId): ViewerFa
   return out;
 }
 
-/** "Kokkad (Dad's side)", or just "Dad's side" when the parent's house is not recorded. */
-export function sideTitle(graph: FamilyGraph, parent: Person, side: "Dad's side" | "Mom's side"): string {
-  const name = graph.house(parent.houseId)?.name;
-  return name ? `${name} (${side})` : side;
+/** "Dad's side · Kokkad family", or just "Dad's side" when the parent's house is not recorded. */
+export function sideTitle(graph: FamilyGraph, parent: Person | undefined, side: "Dad's side" | "Mom's side"): string {
+  return familyHeader(side, graph.house(parent?.houseId)?.name);
 }
 
 /**

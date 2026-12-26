@@ -14,6 +14,7 @@ export function Button({
   kind = 'secondary',
   inverse,
   small,
+  disabled,
   accessibilityLabel,
 }: {
   label: string;
@@ -21,6 +22,8 @@ export function Button({
   kind?: 'primary' | 'secondary';
   inverse?: boolean;
   small?: boolean;
+  /** Off until the screen has what it needs (O5 before a row is chosen). */
+  disabled?: boolean;
   accessibilityLabel?: string;
 }) {
   const t = useTheme();
@@ -33,6 +36,8 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.btn,
@@ -42,7 +47,7 @@ export function Button({
           borderColor: border,
           borderWidth: t.border.strong,
           backgroundColor: bg,
-          opacity: pressed ? 0.7 : 1,
+          opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
         },
       ]}>
       <Txt variant={small ? 'body' : 'large'} bold color={fg} style={{ textAlign: 'center' }}>
