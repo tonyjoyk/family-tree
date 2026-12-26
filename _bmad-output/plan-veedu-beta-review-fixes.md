@@ -78,6 +78,15 @@ All done:
 - Validation bug found on the way: `PERSON_FIELDS[key]` accepted `constructor` and other prototype names. Fixed with `Object.hasOwn` and a reserved-key list.
 - The tree screens load in one JS bundle (`asyncRoutes:false`): the offline blank screen came from a lazy route chunk failing to load.
 
+## Final round: e2e QA report (qa-report-veedu-beta.md)
+
+- **BUG-5:** standalone links shrink to the column (`maxWidth: 100%`, `flexShrink: 1`) and long single words break (`overflowWrap: anywhere`), so "Chempakamattom family" wraps in the S3 header at 200% text.
+- **BUG-2:** radios (Segmented, ChoicePair) send `aria-checked`; tabs send `aria-selected` (`accessibilityState` is not mapped to ARIA by react-native-web 0.21).
+- **BUG-3:** a row you can't open is now a plain container, not a disabled Pressable. Enter now opens every link-role element (TextLink, inline links, trail crumbs): react-native-web leaves Enter on `role="link"` to the browser, which only acts on a real `<a href>`.
+- **BUG-4:** illustrations shrink to the screen width; Day/Month/Year and two-choice rows stack below 300px wide.
+- **BUG-6:** not fixable on our side. The function already sends the privacy headers on its 304, but Vercel's edge strips every non-cache header from a 304 (even its own Strict-Transport-Security). A 304 has no body, and the 200 it revalidates carries all of them. The e2e test stays marked expected-to-fail on production only, with that reason. The alternative (answering 200 with a "not modified" body) would change the wire contract and break clients with old JS still open.
+- e2e test fix: the BUG-2 test matched `name: 'Man'` as a substring, so it read "Woman"; now `exact: true`.
+
 ## Plan Change Log
 
 - None to the approved intent. The QA walkthrough list was added mid-run by the lead and is folded into Tasks.

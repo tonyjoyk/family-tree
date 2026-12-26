@@ -7,7 +7,7 @@ import type { TreeState } from '@/remote/RemoteTreeStore';
 import { useVeedu } from '@/theme/veedu';
 
 import { datesHref, goFamilies, searchHref } from '../nav';
-import { Brand, Icon, Txt } from './kit';
+import { Brand, enterPresses, Icon, Txt } from './kit';
 import type { IconName } from './svgs';
 
 /**
@@ -238,7 +238,7 @@ export function Trail({ onFamilies, items, current, onMore }: { onFamilies: () =
   const collapsed = items.length >= 2 || (t.textScale >= 1.5 && items.length >= 1);
   const sep = (k: string) => <Icon key={k} name="chev" color={t.color.border} size={16} />;
   const crumb = (key: string, label: string, onPress: () => void, icon?: IconName, a11y?: string) => (
-    <Pressable key={key} accessibilityRole="link" accessibilityLabel={a11y ?? label} onPress={onPress} style={[styles.crumb, { minHeight: t.size.target }]}>
+    <Pressable key={key} accessibilityRole="link" accessibilityLabel={a11y ?? label} onPress={onPress} {...enterPresses(onPress)} style={[styles.crumb, { minHeight: t.size.target }]}>
       {icon ? <Icon name={icon} color={t.color.inkMuted} size={18} /> : null}
       <Txt variant="meta" weight="medium" color={t.color.inkMuted} style={collapsed && key === 'more' ? { textDecorationLine: 'underline' } : undefined}>
         {label}
@@ -292,6 +292,7 @@ export function TabBar({ treeKey, active }: { treeKey: string; active?: 'familie
             key={tab.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            aria-selected={on}
             accessibilityLabel={tab.label}
             onPress={() => go(tab.id)}
             style={[styles.tab, { minHeight: t.size.tabBar - 8 }]}>

@@ -92,14 +92,11 @@ async function sweep(label, contextOpts, query = '') {
   return problems;
 }
 
-const BUG5 = /^S3( sheet)?: scrolls sideways \(div "Chempakamattom family"/;
-
 test('200% text on a 360px screen: no sideways scroll, targets 48px or taller, no console errors', T, async () => {
-  // The S3 header overflow is BUG-5 and has its own test below.
-  assert.deepEqual((await sweep('text200', { viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 }, 'textScale=2')).filter((p) => !BUG5.test(p)), []);
+  assert.deepEqual(await sweep('text200', { viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 }, 'textScale=2'), []);
 });
 
-test('200% text: a long family name in the person header wraps instead of being cut off (BUG-5)', { ...T, todo: 'BUG-5: "Chempakamattom family" runs past the right edge of S3 at 200% text on 360px (new in b8a8799)' }, async () => {
+test('200% text: a long family name in the person header wraps instead of being cut off (BUG-5)', T, async () => {
   const context = await h.phone(browser, { viewport: { width: 360, height: 780 } });
   const page = await context.newPage();
   const u = h.ui(page);
@@ -134,7 +131,7 @@ test('320px wide (WCAG reflow width): nothing scrolls sideways', T, async () => 
   assert.deepEqual(problems, []);
 });
 
-test('200% browser zoom on a phone (a 188px-wide page): nothing scrolls sideways (BUG-4)', { ...T, todo: 'BUG-4: illustrations and the Day/Month/Year and With us/In memory rows are wider than 188px and are cut off' }, async () => {
+test('200% browser zoom on a phone (a 188px-wide page): nothing scrolls sideways (BUG-4)', T, async () => {
   const problems = (await sweep('zoom200', { viewport: { width: 188, height: 406 }, deviceScaleFactor: 4 })).filter((p) => !/targets under 48px/.test(p));
   assert.deepEqual(problems, []);
 });
@@ -205,7 +202,7 @@ test('Every control has a spoken name; the status line is a live region', T, asy
   }
 });
 
-test('Choices expose their state to screen readers (By seniority/By age, Man/Woman, tabs) (BUG-2)', { ...T, todo: 'BUG-2: radios and tabs have no aria-checked / aria-selected; accessibilityState is not mapped on web' }, async () => {
+test('Choices expose their state to screen readers (By seniority/By age, Man/Woman, tabs) (BUG-2)', T, async () => {
   const context = await h.phone(browser);
   const page = await context.newPage();
   const u = h.ui(page);
@@ -215,7 +212,7 @@ test('Choices expose their state to screen readers (By seniority/By age, Man/Wom
     const seg = await page.getByRole('radio', { name: 'By seniority' }).filter({ visible: true }).last().getAttribute('aria-checked');
     await page.goto(`${h.BASE}/t/${tree.key}/edit/joy`);
     await u.expectText("Edit Joy's details");
-    const man = await page.getByRole('radio', { name: 'Man' }).filter({ visible: true }).last().getAttribute('aria-checked');
+    const man = await page.getByRole('radio', { name: 'Man', exact: true }).filter({ visible: true }).last().getAttribute('aria-checked');
     await page.goto(`${h.BASE}/t/${tree.key}/dates`);
     await u.expectText('Birthdays and ormmas in the next 12 months.');
     const tab = await page.getByRole('tab', { name: 'Dates' }).filter({ visible: true }).last().getAttribute('aria-selected');
@@ -225,7 +222,7 @@ test('Choices expose their state to screen readers (By seniority/By age, Man/Wom
   }
 });
 
-test('"Add his name" on a "Name not added" father works from the keyboard and is not announced as disabled (BUG-3)', { ...T, todo: 'BUG-3: the link sits inside an aria-disabled row; Enter does nothing' }, async () => {
+test('"Add his name" on a "Name not added" father works from the keyboard and is not announced as disabled (BUG-3)', T, async () => {
   const context = await h.phone(browser);
   const page = await context.newPage();
   const u = h.ui(page);

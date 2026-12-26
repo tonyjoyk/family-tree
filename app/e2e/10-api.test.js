@@ -63,7 +63,7 @@ test('GET /api/trees/:key → 200 with an ETag and privacy headers; If-None-Matc
   assert.equal(r2.text, '');
 });
 
-test('The 304 answer carries the same privacy headers (BUG-6 on production)', { ...T, todo: h.LIVE ? 'BUG-6: on Vercel the 304 has no X-Robots-Tag, Referrer-Policy or X-Content-Type-Options' : false }, async () => {
+test('The 304 answer carries the same privacy headers (BUG-6 on production)', { ...T, todo: h.LIVE ? 'BUG-6: platform limit. The function sends these headers on its 304, but Vercel\'s edge strips every non-cache header from a 304 (even its own Strict-Transport-Security). A 304 has no body; the 200 it revalidates carries all of them.' : false }, async () => {
   const r = await h.api('GET', `/api/trees/${tree.key}`);
   const r2 = await h.api('GET', `/api/trees/${tree.key}`, undefined, { 'if-none-match': r.headers.get('etag') });
   assert.equal(r2.status, 304);

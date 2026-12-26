@@ -58,32 +58,32 @@ Timings seen on production: a change from one phone appeared on the other phone,
 
 ### Still open on `b8a8799` (production)
 
-**BUG-5: at 200% text, a long family name in the person header is cut off.** Severity: **major**. Status: **new in `b8a8799`**; it passed on `111f79d`.
+**BUG-5: at 200% text, a long family name in the person header is cut off.** Severity: **major**. Status: **fixed in the final round** (deployed as `dpl_BxnjXYaQ53o4xULFze69WhTmipHn`); it was new in `b8a8799`.
 - Repro: open any person born in a family with a long name (for example "Chempakamattom") at `/t/<key>/person/<id>?textScale=2` on a 360 × 780 screen.
 - Expected: "Chempakamattom family" wraps inside the screen (acceptance 15: "no sideways scroll, no cut text").
 - Actual: the link runs to x = 376px on a 360px screen. "Chempakamattom" is cut off at the right edge, and the 200% zoom check shows the same. Chempakamattom is one of the owner's own family names.
 - Screenshots: `app/e2e/artifacts/local-bug-5-s3-header-200.png`, `app/e2e/artifacts/live-bug-5-s3-header-200.png`.
 - Test: `09-a11y-phones.test.js`, "a long family name in the person header wraps instead of being cut off (BUG-5)".
 
-**BUG-2: choices don't tell screen readers which option is selected.** Severity: minor (WCAG 4.1.2). Status: still reproduces.
+**BUG-2: choices don't tell screen readers which option is selected.** Severity: minor (WCAG 4.1.2). Status: **fixed in the final round**.
 - Repro: open a family page, the edit form or Dates, and inspect the "By seniority / By age" radios, the "Man / Woman" and "With us / In memory" radios, and the bottom tabs.
 - Expected: the selected radio has `aria-checked="true"` and the current tab has `aria-selected="true"`.
 - Actual: neither attribute is set (`accessibilityState` is not mapped to ARIA on web). The choice is visible (a black fill and a tick), but a screen reader can't tell which one is chosen.
 - Screenshot: none (the bug is in the markup). Test: `09-a11y-phones.test.js` (BUG-2).
 
-**BUG-3: "Add his name" on a "Name not added" father doesn't work from the keyboard and is announced as disabled.** Severity: minor. Status: still reproduces.
+**BUG-3: "Add his name" on a "Name not added" father doesn't work from the keyboard and is announced as disabled.** Severity: minor. Status: **fixed in the final round**.
 - Repro: add a brother to someone with no parents, open that person, press Tab until "Add the name of X's father" has focus, then press Enter.
 - Expected: the form "X's father" opens.
 - Actual: nothing happens. The link sits inside the row, and the row is a disabled Pressable (`aria-disabled="true"`). A mouse or touch tap works.
 - Screenshots: `app/e2e/artifacts/local-bug-3-add-his-name-keyboard.png`, `app/e2e/artifacts/live-bug-3-add-his-name-keyboard.png`. Test: `09-a11y-phones.test.js` (BUG-3).
 
-**BUG-4: at 200% browser zoom on a phone (a page 188px wide), some content is cut off.** Severity: minor. This is narrower than the WCAG reflow width; 320px passes. Status: still reproduces.
+**BUG-4: at 200% browser zoom on a phone (a page 188px wide), some content is cut off.** Severity: minor. This is narrower than the WCAG reflow width; 320px passes. Status: **fixed in the final round**.
 - Repro: use a 188 × 406 viewport, or zoom a 375px phone page to 200%. Open `/?new=1`, `/t/<key>/add?anchor=<id>&relation=daughter`, or `/t/<key>/edit/<id>`.
 - Expected: nothing wider than the screen.
 - Actual: the Start illustration is 224px wide. The Day / Month / Year row ends at 208px, and "With us / In memory" at 209px, so the Year field and "In memory" are cut off. On `b8a8799` the S3 header overflows too (BUG-5).
 - Screenshots: `app/e2e/artifacts/local-fail-zoom200-start.png`, `local-fail-zoom200-s4.png`, `local-fail-zoom200-s5.png`, `local-fail-zoom200-s3.png`. Test: `09-a11y-phones.test.js` (BUG-4).
 
-**BUG-6: on production, the API's 304 answer has no privacy headers.** Severity: minor (a 304 has no body to index). Status: production only; the local server sends the headers.
+**BUG-6: on production, the API's 304 answer has no privacy headers.** Severity: minor (a 304 has no body to index). Status: production only; the local server sends the headers. **Won't fix for the beta:** Vercel's edge strips every non-cache header from a 304 (even its own Strict-Transport-Security), so nothing the function sets survives. The only workaround changes the API contract.
 - Repro: `GET /api/trees/<key>` and read the ETag (it comes back as `W/"s1"`). Then `GET` again with `If-None-Match: W/"s1"`.
 - Expected: the 304 has `X-Robots-Tag: noindex, nofollow` and `Referrer-Policy: no-referrer`, as every API answer should.
 - Actual: the 200 has both. The 304 has `X-Robots-Tag: null`, `Referrer-Policy: null` and `X-Content-Type-Options: null`; only `Cache-Control: private, no-cache` and `ETag: "s1"` are present.
@@ -124,3 +124,8 @@ BASE_URL=https://veedu-family.vercel.app npm run test:e2e # production (makes ~1
 npm run test:e2e:cleanup                                  # delete trees an interrupted run left behind
 node --test e2e/06-two-phones.test.js                     # one suite
 ```
+
+
+## Final round (after `8eb148d`)
+
+BUG-2, 3, 4 and 5 are fixed. Enter now opens every link in the app, not only "Add his name". Results: vitest 461/461; e2e locally 90/90 pass; e2e on production 89 pass, 0 fail, 1 expected failure (BUG-6). All 12 live test trees were deleted.

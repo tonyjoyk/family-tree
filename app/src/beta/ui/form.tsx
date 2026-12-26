@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { MONTHS } from '@/beta/model/dates';
 import { textStyle, useLargeText, useVeedu } from '@/theme/veedu';
@@ -76,10 +76,17 @@ export function Input({ invalid, label, style, ...rest }: TextInputProps & { inv
   );
 }
 
+/** Rows of fields stack at large text, and on very narrow screens such as a phone at 200% browser zoom (QA BUG-4). */
+function useStacked(): boolean {
+  const large = useLargeText();
+  const { width } = useWindowDimensions();
+  return large || width < 300;
+}
+
 /** Two choices side by side (Man / Woman, With us / In memory). Stacks at large text. */
 export function ChoicePair<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T | null; onChange: (v: T) => void; label: string }) {
   const t = useVeedu();
-  const stack = useLargeText();
+  const stack = useStacked();
   return (
     <View accessibilityRole="radiogroup" aria-label={label} style={[styles.pair, { flexDirection: stack ? 'column' : 'row' }]}>
       {options.map((o) => {
@@ -89,6 +96,7 @@ export function ChoicePair<T extends string>({ options, value, onChange, label }
             key={o.value}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
+            aria-checked={on}
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
             style={[
@@ -143,7 +151,7 @@ export const emptyDate: DateInput = { day: '', month: null, year: '' };
 /** Day, Month, Year in one row (stacked at large text). */
 export function DateFields({ value, onChange, label, invalid }: { value: DateInput; onChange: (v: DateInput) => void; label: string; invalid?: boolean }) {
   const t = useVeedu();
-  const large = useLargeText();
+  const large = useStacked();
   const [monthOpen, setMonthOpen] = useState(false);
   const small = (s: string) => (
     <Txt variant="meta" weight="semibold" color={t.color.inkMuted} style={{ fontSize: Math.round(15 * t.textScale), marginTop: 8 }}>

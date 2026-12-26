@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
@@ -53,7 +53,11 @@ export function Icon({ name, color, size = 24, strokeWidth = 2, style }: { name:
 
 /** An inline SVG picture (the mark, spot illustrations). */
 export function SvgPicture({ svg, width, height, label }: { svg: string; width: number; height: number; label?: string }) {
-  return <SvgImg svg={svg} width={width} height={height} label={label} />;
+  // Illustrations shrink to fit very narrow screens, such as a phone at 200% browser zoom (QA BUG-4).
+  const { width: screen } = useWindowDimensions();
+  const room = Math.max(48, screen - 48);
+  const k = width > room ? room / width : 1;
+  return <SvgImg svg={svg} width={Math.round(width * k)} height={Math.round(height * k)} label={label} />;
 }
 
 /** The centred brand: mark plus "Veedu". */
@@ -118,23 +122,39 @@ export function Button({
   );
 }
 
+/**
+ * Enter opens a link from the keyboard. react-native-web leaves Enter on role="link" to the browser,
+ * which only acts on a real <a href>, so our links did nothing from the keyboard (QA BUG-3).
+ */
+export function enterPresses(onPress: () => void): object {
+  if (Platform.OS !== 'web') return {};
+  return {
+    onKeyDown: (e: { nativeEvent?: { key?: string }; key?: string; preventDefault?: () => void }) => {
+      if ((e.nativeEvent?.key ?? e.key) === 'Enter') {
+        e.preventDefault?.();
+        onPress();
+      }
+    },
+  };
+}
+
 /** A link inside text or on its own: blue, semibold, underlined, 48 tall when standalone. */
 export function TextLink({ label, onPress, accessibilityLabel, variant = 'meta', inline }: { label: string; onPress: () => void; accessibilityLabel?: string; variant?: TextVariant; inline?: boolean }) {
   const t = useVeedu();
   const text = (
-    <Txt variant={variant} weight="semibold" color={t.color.link} style={styles.underline}>
+    <Txt variant={variant} weight="semibold" color={t.color.link} style={[styles.underline, styles.wrapAnywhere]}>
       {label}
     </Txt>
   );
   if (inline) {
     return (
-      <Text accessibilityRole="link" onPress={onPress} accessibilityLabel={accessibilityLabel} style={[textStyle(t, variant, 'semibold'), { color: t.color.link }, styles.underline]}>
+      <Text accessibilityRole="link" onPress={onPress} {...enterPresses(onPress)} accessibilityLabel={accessibilityLabel} style={[textStyle(t, variant, 'semibold'), { color: t.color.link }, styles.underline]}>
         {label}
       </Text>
     );
   }
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={{ minHeight: t.size.target, justifyContent: 'center', alignSelf: 'flex-start' }}>
+    <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} {...enterPresses(onPress)} style={{ minHeight: t.size.target, justifyContent: 'center', alignSelf: 'flex-start', maxWidth: '100%', flexShrink: 1 }}>
       {text}
     </Pressable>
   );
@@ -260,13 +280,8 @@ export function PersonRow({
 }) {
   const t = useVeedu();
   const label = accessibilityLabel ?? [name, isNew ? 'New' : null, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
-  return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={label}
-      onPress={onPress}
-      disabled={!onPress}
-      style={({ pressed }) => [styles.prow, { paddingHorizontal: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+  const body = (
+    <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View style={[styles.thread, { left: t.space.gutter + 23, backgroundColor: t.color.accent }]} /> : null}
       <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} />
@@ -288,6 +303,18 @@ export function PersonRow({
         {action}
       </View>
       {onPress ? <Icon name="chev" color={t.color.border} size={20} /> : null}
+    </>
+  );
+  // A row you can't open is a plain container, not a disabled button, so a link inside it
+  // ("Add his name") works from the keyboard and is not announced as disabled (QA BUG-3).
+  if (!onPress) return <View style={[styles.prow, { paddingHorizontal: t.space.gutter }]}>{body}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.prow, { paddingHorizontal: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      {body}
     </Pressable>
   );
 }
@@ -347,6 +374,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
             key={o.value}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
+            aria-checked={on}
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
             style={[styles.segItem, { minHeight: t.size.target, borderRadius: 7, backgroundColor: on ? t.color.ink : 'transparent' }]}>
@@ -394,6 +422,8 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', paddingHorizontal: 20, paddingVertical: 12 },
   underline: { textDecorationLine: 'underline' },
+  // Long single words (family names such as "Chempakamattom") break instead of running off the screen at large text (QA BUG-5).
+  wrapAnywhere: { overflowWrap: 'anywhere' } as object,
   tag: { justifyContent: 'center', paddingHorizontal: 8, alignSelf: 'flex-start' },
   tagMem: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingLeft: 8, paddingRight: 10 },
   banner: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16 },
