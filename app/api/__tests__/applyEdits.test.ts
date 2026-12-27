@@ -367,3 +367,47 @@ describe('server-side checks (code review minor 7 and 16)', () => {
     expect(get(r.doc, 'joy')!.birthDate).toBe('--02-29');
   });
 });
+
+describe('joinedFamilyId (married-in flow)', () => {
+  it('stores it, keeps it when missing from a patch and clears it with null', () => {
+    let r = applyEdits(doc([person('mini', { familyId: 'f2' })]), [{ op: 'putPerson', person: { id: 'mini', joinedFamilyId: 'f1' } }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'mini')!.joinedFamilyId).toBe('f1');
+    r = applyEdits(r.doc, [{ op: 'putPerson', person: { id: 'mini', calledName: 'Mini K' } }], NOW);
+    expect(get(r.doc, 'mini')!.joinedFamilyId).toBe('f1');
+    r = applyEdits(r.doc, [{ op: 'putPerson', person: { id: 'mini', joinedFamilyId: null } }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect('joinedFamilyId' in get(r.doc, 'mini')!).toBe(false);
+  });
+
+  it('old records without the field still merge', () => {
+    const r = applyEdits(doc([person('joy')]), [{ op: 'putPerson', person: { id: 'joy', legalName: 'Joseph' } }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect('joinedFamilyId' in get(r.doc, 'joy')!).toBe(false);
+  });
+
+  it('refuses a value that is not an id', () => {
+    const r = applyEdits(doc([person('mini')]), [{ op: 'putPerson', person: { id: 'mini', joinedFamilyId: 42 } }], NOW);
+    expect(r.rejected).toEqual([{ index: 0, reason: 'joinedFamilyId is not a valid id' }]);
+    expect('joinedFamilyId' in get(r.doc, 'mini')!).toBe(false);
+  });
+
+  it('drops a family that does not exist, and reports it', () => {
+    const r = applyEdits(doc([person('mini')]), [{ op: 'putPerson', person: { id: 'mini', joinedFamilyId: 'nope' } }], NOW);
+    expect(r.rejected).toEqual([{ index: 0, reason: 'joinedFamilyId: no such family' }]);
+    expect('joinedFamilyId' in get(r.doc, 'mini')!).toBe(false);
+  });
+
+  it('accepts a family created later in the same batch', () => {
+    const r = applyEdits(doc([person('mini')]), [{ op: 'putPerson', person: { id: 'mini', joinedFamilyId: 'f3' } }, { op: 'putFamily', family: { id: 'f3', name: 'Puthenpurakkal' } }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'mini')!.joinedFamilyId).toBe('f3');
+  });
+
+  it('removing a family clears it from the people added from it', () => {
+    const r = applyEdits(doc([person('mini', { familyId: 'f1', joinedFamilyId: 'f2' })]), [{ op: 'deleteFamily', id: 'f2' }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect('joinedFamilyId' in get(r.doc, 'mini')!).toBe(false);
+    expect(get(r.doc, 'mini')!.updatedAt).toBe(NOW);
+  });
+});

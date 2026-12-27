@@ -47,6 +47,8 @@ type FieldKind = 'id|null' | 'name|null' | 'gender' | 'date' | 'bool' | 'int' | 
 /** Known person fields. `null` clears every one of them. */
 const PERSON_FIELDS: Record<string, FieldKind> = {
   familyId: 'id|null',
+  /** The family a person was added from when it is not their birth family (married-in flow). */
+  joinedFamilyId: 'id|null',
   calledName: 'name|null',
   legalName: 'name|null',
   gender: 'gender',

@@ -25,7 +25,7 @@ type ParentField = 'fatherId' | 'motherId';
 interface PendingLink {
   index: number;
   personId: Id;
-  kind: ParentField | 'spouse' | 'familyId';
+  kind: ParentField | 'spouse' | 'familyId' | 'joinedFamilyId';
   target: Id;
 }
 
@@ -121,7 +121,7 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
             pending.push({ index, personId: id, kind: key, target });
             continue;
           }
-          if (key === 'familyId') pending.push({ index, personId: id, kind: 'familyId', target: value as Id });
+          if (key === 'familyId' || key === 'joinedFamilyId') pending.push({ index, personId: id, kind: key, target: value as Id });
           person[key] = value;
         }
         if ('spouseIds' in patch) {
@@ -187,6 +187,13 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
           }
         }
         families.delete(id);
+        // Nobody stays "added from" a family that is gone.
+        for (const p of people.values()) {
+          if (p.joinedFamilyId === id) {
+            delete p.joinedFamilyId;
+            touch(p);
+          }
+        }
         changed = true;
         return;
       }
@@ -230,6 +237,11 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       if (p.familyId === link.target && !families.has(link.target)) {
         p.familyId = null;
         reject(link.index, 'familyId: no such family');
+      }
+    } else if (link.kind === 'joinedFamilyId') {
+      if (p.joinedFamilyId === link.target && !families.has(link.target)) {
+        delete p.joinedFamilyId;
+        reject(link.index, 'joinedFamilyId: no such family');
       }
     } else if (link.kind === 'spouse') {
       if (!p.spouseIds.includes(link.target)) continue;

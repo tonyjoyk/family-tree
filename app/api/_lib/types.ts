@@ -10,6 +10,8 @@ export type Id = string;
 export interface Person {
   id: Id;
   familyId: Id | null;
+  /** The family the person was added from when it is not their birth family. Missing means none. */
+  joinedFamilyId?: Id | null;
   calledName: string | null;
   legalName?: string;
   gender?: 'm' | 'f' | null;
