@@ -300,7 +300,7 @@ const FLOWS = {
       { id: 'binu', calledName: 'Binu', gender: 'm', familyId: put, birthDate: '1993', fatherId: 'saji', motherId: 'annu' },
     ]);
     const label = "Children: Bibin, Binu. Puthenpurakkal family. Opens Annu's children.";
-    const names = async () => (await u.outline()).filter((x) => x.p && /^(Ouseph|Joy|Annu|Saji|Tony)\./.test(x.p)).map((x) => x.p.split('.')[0]);
+    const names = async () => (await u.outline()).filter((x) => x.p && /^(Ouseph|Joy|Annu|Saji|Tony)[.,]/.test(x.p)).map((x) => x.p.split(/[.,]/)[0]);
     await k.open(tree.url, 'The Kokkad family page: one order, eldest first');
     await k.screen('Eldest first');
     assert.equal(await page.getByRole('radio', { name: 'By age' }).count(), 0, 'no sort switch');
