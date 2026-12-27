@@ -25,7 +25,7 @@ When an item starts, move it to a plan file and mark it here with the date.
     3. a chevron on head rows only.
     Remember the fold state per phone, and never hide anyone from Search.
 
-- [ ] **Search first when adding a relative, from the person page and the family page.** (Tony, 27 Dec 2026) **Plan drafted, waiting for Tony's review:** `planning-artifacts/search-first-add-relative.md`.
+- [x] **Search first when adding a relative, from the person page and the family page.** (Tony, 27 Dec 2026) **Live 27 Dec 2026** (plan `planning-artifacts/search-first-add-relative.md`; review fixes b688b7d; live e2e and QA passed).
   Connecting people is the app's main job. As the tree grows, the brother, father or wife being added is usually in it already, so an add row should open a search, not an empty form: likely people listed first (best guess at the top, each with its reason), type to search the whole tree, and "Add a new person" always in reach above the keyboard. Tapping a person shows what the link will change, in sentences, before it is saved. The app does what a link means and says so; it asks before changing anyone else; it never replaces a real parent. The family page gets quiet add rows on its lines ("Add a son or daughter of Joy", "Add Ouseph's father or mother") that open the same flow, and its black button becomes an add row, which would settle the open question below. Seven open questions for Tony are in the plan. Builds on ideas B, C and H below.
 
 - [x] **One fixed order on the family page; remove the "By seniority / By age" switch.** (Tony, 27 Dec 2026) **Done 27 Dec 2026** with the thread lines (Concept 4) below; `plan-relations-slots-and-thread-lines.md`, RULES.md 5.5.
@@ -54,11 +54,17 @@ When an item starts, move it to a plan file and mark it here with the date.
   Second wave: F, open parent places on the profile ("Add Joy's father"). Later: H, suggestions from names and ages. Not now: a drawn mini map or a full tree view.
   Open questions for Tony are in the note.
 
-- [ ] **The family page's black "Add someone to this family" button.** After the profile redesign, it's the only page you read that still has a black button. Decide whether it becomes an add row too.
+- [x] **The family page's black "Add someone to this family" button.** After the profile redesign, it's the only page you read that still has a black button. Decide whether it becomes an add row too.
 
 - [ ] **"Not linked yet" label for a whole household.** The label and its hint were written for one person who married in. Covered by idea A above.
 
 ## Fixes
+
+- [ ] **Search-first QA follow-ups (live QA, 27 Dec 2026).** All 14 key flows passed; these are smaller points to decide or polish:
+  - Linking a brother or sister whose parents are only a few years older than the person is accepted with no word (Rosa 1955 gets parents born 1948 and 1950). No limits is the rule, but a soft warning on the status line may help. Decide with Tony.
+  - The typed add row reads `New person: "Babu"`, which looks like a label. Try "Add Babu as a new person" (check it stays one line, RULES 6.7).
+  - "Added as a man · can't be linked" is stiff when a man is typed as a sister. Plainer: "Joy is a man".
+  - A person with no age and no links is not guessed as a child; typing finds them. Fine for now.
 
 - [x] **Linking someone as a brother or sister can replace their real parents.** **Fixed 27 Dec 2026**, first step of the relations build: a placeholder gives way, two placeholders merge, different real parents are refused with a status line, and the server refuses it too (rule 9). When linking an existing person as a sibling, `linkRelative` in `app/src/beta/model/edits.ts` copies the first person's parents onto the second with no check. It should refuse, as other links do, when the second person already has a real father or mother. Must be fixed before idea B or C ships.
 - [ ] **Two Remove sheet sentences say the same thing.** "Joy's wife stays in the tree, but will no longer be linked to Joy" and "Mini stays in the Kokkad family, not linked" repeat each other.
