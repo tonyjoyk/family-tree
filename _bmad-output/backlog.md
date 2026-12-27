@@ -12,6 +12,15 @@ When an item starts, move it to a plan file and mark it here with the date.
   - people with no birthday or age at the bottom of their group.
   Remove the switch and its "By age" view. Check the Children row and "Not linked yet" still read well, and update RULES.md and the tests.
 
+- [ ] **Man and woman icons in place of the first letter in avatars.** (Tony, 27 Dec 2026)
+  Today a person's avatar is a circle in a light family tint with their first letter. Tony wants a simple man or woman figure instead. His sample (a health app's patient list) shows a head-and-shoulders outline: blue for men, pink for women, with short hair on the woman. Make our own version that fits the Veedu design system, not a copy.
+  - **Source:** start from Health Icons (healthicons.org), an open-source set made for health apps. Their person and gender icons are a good base. Check the licence before shipping and record it in `design/veedu/DESIGN.md`. Use SVG, one outline weight that matches our other icons, and draw it in a 48 or 72 circle.
+  - **Colour:** keep our palette, with no new blue and pink. Options to compare: the figure in `ink` on today's family tint, or two quiet tints from our tokens. Colour must not be the only cue: the figure's shape and the screen-reader text ("Joy, man") carry it too.
+  - **States:** unknown gender gets a neutral figure; "Name not added" placeholders get a faint dashed figure (today they use a muted letter); "In memory" keeps its tag; the add row keeps its plus.
+  - **Photos come first.** Order: photo, then figure, then letter as a last fallback. The figure is what shows until someone adds a photo (see `photos-plan.md`).
+  - **Trade-off to check:** the letter helps tell apart two rows with the same tint, for example Tony and Tina. Test lists of siblings with figures and see whether names alone are enough.
+  - **Where:** `Avatar` in `app/src/beta/ui/kit.tsx` (person rows, person heading, pickers, search, dates), `DESIGN.md` avatar entry, screenshots and tests. Draw one wireframe sheet (rows, heading, placeholder, 200% text) for Tony before building.
+
 - [ ] **Make relations as clear as a tree.** (Fable's ideas, 27 Dec 2026; full note in the private data repo, `design-notes/ux-ideas-adding-relations.md`)
   Recommended first:
   - A. Split "Not linked yet" into named households ("X, Y and Z · not linked to the rest of the family yet").
