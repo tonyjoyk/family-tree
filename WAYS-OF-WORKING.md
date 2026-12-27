@@ -41,6 +41,7 @@ A model or agent knows only what is in its context window. Switching costs token
 
 - **Agents share one checkout and one git index.** Commit only your own files with an explicit pathspec (`git commit -m "…" -- <paths>`), never `git add` then a bare `git commit`, which sweeps in another agent's staged work.
 - **Deploy only a tested commit, from a clean checkout** (`git worktree add <dir> <commit>`, copy `.vercel/`, deploy from there). Never deploy the shared working folder: another agent's unfinished work may be in it.
+- **Live tests use the real storage quota.** The production Blob store is on the free plan; on 27 Dec repeated full live e2e runs (each creates and deletes many trees and photos) exceeded its monthly operation limit and Vercel suspended the store, taking every tree offline, the owner's included. Run the full live suite at most once per release; during fix rounds run only the affected suites; prefer local e2e for everything else; never run live photo suites repeatedly.
 - **Never run `e2e/cleanup.js` while another live test run is going.** It deletes every open tree in the shared ledger, including trees a running suite still needs. QA agents clean up only after all other runs have finished.
 
 ## 4. Process per feature (unchanged)
