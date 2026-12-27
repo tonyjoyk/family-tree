@@ -488,6 +488,15 @@ describe('Undo and counts (search first)', () => {
     expect(runs).toBe(1);
   });
 
+  it('remembers when this phone last made a change, for "Saved" on that screen only (code review minor 1)', async () => {
+    const { make, timers } = await setup();
+    const store = make();
+    await store.start();
+    expect(store.getState().lastAppliedAt).toBeNull();
+    store.apply(addPersonEdits(store.getState().view!, fields('Jojy')).edits);
+    expect(store.getState().lastAppliedAt).toBe(timers.now());
+  });
+
   it('sends the kinds of change with the save, no names', async () => {
     const server = new MockServer();
     const bodies: string[] = [];

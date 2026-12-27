@@ -10,7 +10,7 @@ import { useLargeText, useVeedu } from '@/theme/veedu';
 import { linkWithUndo } from '../linking';
 import { addHref, goBack, personHref } from '../nav';
 import { getToday } from '../today';
-import { MAX_WIDTH, Screen, Title, TopBar } from '../ui/chrome';
+import { MAX_WIDTH, Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
 import { Button, GroupHeader, Muted, PersonRow, QuietAddRow, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
@@ -53,7 +53,7 @@ function useKeyboardHeight(): number | null {
   return h;
 }
 
-function Find({ treeKey: key, store, state, index, status }: TreeCtx) {
+function Find({ treeKey: key, store, state, index }: TreeCtx) {
   const t = useVeedu();
   const large = useLargeText();
   const today = getToday();
@@ -149,7 +149,8 @@ function Find({ treeKey: key, store, state, index, status }: TreeCtx) {
   return (
     <Screen
       top={<TopBar left="back" onLeft={() => goBack(fallback)} />}
-      status={status}
+      // Warnings only (UX audit M2): never "Saved" or a line carried from the page before.
+      status={<StatusLine state={state} onRetry={() => store.retryNow()} warningsOnly />}
       // The first scroll closes the keyboard; the rows stay where they are (B-req 8, 12).
       onScroll={() => field.current?.isFocused() && field.current.blur()}>
       <Title overline={`Add to ${a}'s family`}>{title}</Title>

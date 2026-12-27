@@ -8,6 +8,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { datesHref, goFamilies, searchHref } from '../nav';
 import { Brand, enterPresses, Icon, Txt } from './kit';
+import { CARRY_MS, statusOf } from './status';
 import type { IconName } from './svgs';
 
 /**
@@ -182,14 +183,6 @@ function useFocusedSince(): number {
   return since;
 }
 
-/** Status lines expire (QA walkthrough issues 3 and 4). */
-const FLASH_MS = 10000;
-const WARN_MS = 20000;
-const SAVED_MS = 10000;
-const FRESH_MS = 10000;
-/** A line made just before navigating (the save, then back) still shows on the screen we land on. */
-const CARRY_MS = 2500;
-
 /** Bring a row into view on landing (audit B-req 1, 21): PersonRow's `row-<id>` on the web. */
 function revealRow(id: string) {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -208,7 +201,20 @@ function revealRow(id: string) {
  * instead of replacing it. Undo is a 48 px target with 8 px clear above it, so it never crowds
  * Edit in the top bar.
  */
-export function StatusLine({ state, onRetry, onUndo, onLeavePage }: { state: TreeState; onRetry: () => void; onUndo?: () => void; onLeavePage?: (page: string) => void }) {
+export function StatusLine({
+  state,
+  onRetry,
+  onUndo,
+  onLeavePage,
+  warningsOnly,
+}: {
+  state: TreeState;
+  onRetry: () => void;
+  onUndo?: () => void;
+  onLeavePage?: (page: string) => void;
+  /** The find screen: warnings only (status.ts). */
+  warningsOnly?: boolean;
+}) {
   const t = useVeedu();
   const since = useFocusedSince();
   const page = useRoute().key;
@@ -220,59 +226,16 @@ export function StatusLine({ state, onRetry, onUndo, onLeavePage }: { state: Tre
       return () => leave.current?.(page);
     }, [page]),
   );
-  const undo = state.undo && state.undo.page === page ? state.undo : null;
   const revealed = useRef(0);
-  const reveal = undo?.reveal ? { id: undo.reveal, at: undo.at } : state.flash?.reveal ? { id: state.flash.reveal, at: state.flash.at } : null;
+  const lineUndo = !warningsOnly && state.undo && state.undo.page === page ? state.undo : null;
+  const reveal = warningsOnly ? null : lineUndo?.reveal ? { id: lineUndo.reveal, at: lineUndo.at } : state.flash?.reveal ? { id: state.flash.reveal, at: state.flash.at } : null;
   useEffect(() => {
     if (!reveal || revealed.current === reveal.at || reveal.at < since - CARRY_MS) return;
     revealed.current = reveal.at;
     revealRow(reveal.id);
   }, [reveal?.id, reveal?.at, since]);
-  const now = Date.now();
-  const pending = state.pendingCount > 0;
-  const flash = state.flash;
-  const warnFlash = flash?.kind === 'warn';
-  // A line belongs to the screen it was made on (or landed on right after); leaving clears it.
-  const flashOn = !!flash && now - flash.at < (warnFlash ? WARN_MS : FLASH_MS) && (warnFlash || flash.at >= since - CARRY_MS);
-  const freshOn = !!state.lastRemoteChangeAt && now - state.lastRemoteChangeAt < FRESH_MS;
-  const savedOn = !!state.lastSavedAt && state.lastSavedAt >= since - CARRY_MS && now - state.lastSavedAt < SAVED_MS && !pending;
-  useTick(pending || flashOn || freshOn || savedOn);
-
-  let kind: 'ok' | 'muted' | 'warn' = 'muted';
-  let text: string | null = null;
-  let retry = false;
-  if (!state.online || state.sync === 'offline') {
-    text = "You're offline. Your changes will be sent when you're back online.";
-    kind = 'warn';
-  } else if (state.sync === 'readonly') {
-    text = "This family tree can't be changed right now. You can still look around.";
-    kind = 'warn';
-  } else if (state.sync === 'failed' && pending) {
-    text = "Couldn't save. We'll try again.";
-    kind = 'warn';
-    retry = true;
-  } else if (pending && state.pendingSince != null && now - state.pendingSince >= 1000) {
-    text = 'Saving…';
-  } else if (flashOn && warnFlash) {
-    text = flash!.text;
-    kind = 'warn';
-  } else if (freshOn && (!state.lastSavedAt || state.lastRemoteChangeAt! > state.lastSavedAt) && (!flash || state.lastRemoteChangeAt! > flash.at)) {
-    text = 'Updated just now.';
-  } else if (flashOn) {
-    text = flash!.text;
-    kind = 'ok';
-  } else if (savedOn) {
-    text = 'Saved';
-    kind = 'ok';
-  } else if (freshOn) {
-    text = 'Updated just now.';
-  }
-
-  // With Undo, only a warning still shows, under the result line; "Saving…" and the like wait.
-  if (undo && kind !== 'warn') text = null;
-  // A result ("Undone. …", "Added …") made while a warning shows sits above the warning, as the
-  // Undo line does, instead of being hidden by it.
-  const resultAbove = !undo && kind === 'warn' && flashOn && !warnFlash && flash!.text !== text ? flash!.text : null;
+  const { text, kind, retry, undo, resultAbove, ticking } = statusOf(state, { now: Date.now(), since, page, warningsOnly });
+  useTick(ticking);
 
   const undoLine = undo ? (
     <View style={[styles.status, styles.undoLine, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: t.color.bg }]}>

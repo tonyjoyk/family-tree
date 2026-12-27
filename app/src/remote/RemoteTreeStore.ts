@@ -78,6 +78,8 @@ export interface TreeState {
   /** When the oldest unsent change was made, for "Saving…" after 1 second. */
   pendingSince: number | null;
   lastSavedAt: number | null;
+  /** When this phone last made a change: "Saved" shows only on the screen it was made on (code review minor 1). */
+  lastAppliedAt: number | null;
   /** When someone else's change last arrived. */
   lastRemoteChangeAt: number | null;
   online: boolean;
@@ -178,6 +180,7 @@ export class RemoteTreeStore {
       pendingCount: 0,
       pendingSince: null,
       lastSavedAt: null,
+      lastAppliedAt: null,
       lastRemoteChangeAt: null,
       online: browserOnline(),
       overwritten: [],
@@ -378,7 +381,7 @@ export class RemoteTreeStore {
     const id = `${this.opts.now()}-${++batchSeq}`;
     this.pending.push(kind ? { id, edits, at: this.opts.now(), kind } : { id, edits, at: this.opts.now() });
     this.persist();
-    this.recompute({ undo: null });
+    this.recompute({ undo: null, lastAppliedAt: this.opts.now() });
     this.scheduleFlush(this.opts.debounceMs);
     return id;
   }
