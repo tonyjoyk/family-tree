@@ -14,7 +14,7 @@ sources:
 # First run and first family
 
 **Scope.** From the first open of the app to "My family" (A1) with both parents' sides started.
-**Audience.** Opus builders of the wireframes (O1 to O10) and of the app.
+**Audience.** Build agents making the wireframes (O1 to O10) and the app.
 **Worked example.** Tony Joy. Dad is Joy, of the Kokkad family. Mom is Mini, born into the Chempakamattom family. The design must work for any family.
 
 **What changes from Round 2.** The app is now general purpose. No family, house or word list is hard-coded. The Kokkad data becomes a test fixture, and a fresh install starts empty.

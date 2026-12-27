@@ -22,16 +22,16 @@ All four are simple, calm and minimal, with the touch of playfulness from Tony's
 
 The strongest agent is used only for strategy. A second agent does the review and the final QA. A lighter agent does the build work.
 
-| # | Step | Model | Output |
+| # | Step | Agent | Output |
 |---|---|---|---|
 | 1 | Brand strategy: foundation, naming, four routes, board spec | **Strategy agent** (done) | `brand-strategy.md` |
-| 2 | Review the strategy against Tony's brief and the tested UX rules, and write this plan | **Opus** (done) | this file |
-| 3 | Shared foundation: local fonts (@fontsource, so it works offline), `shared/board.css`, `shared/phone.css` with the five screens driven by CSS variables, a contrast checker and a render script. Build route A end to end as the reference | **Sonnet** | `shared/`, `route-a-thread/`, `render-moodboards.js`, `check-contrast.js` |
-| 4 | Routes B, C and D in parallel, each copying route A's structure | **Sonnet** x3 | `route-b-veedu/`, `route-c-circles/`, `route-d-canopy/` |
-| 5 | Comparison page, PNG exports (2x), screens exported one by one for Miro | **Sonnet** | `index.html`, `png/` |
-| 6 | Visual QA of every board PNG against the spec and section 0 rules, with targeted fixes | **Opus** | fixes, and the QA notes appended here |
+| 2 | Review the strategy against Tony's brief and the tested UX rules, and write this plan | **Review agent** (done) | this file |
+| 3 | Shared foundation: local fonts (@fontsource, so it works offline), `shared/board.css`, `shared/phone.css` with the five screens driven by CSS variables, a contrast checker and a render script. Build route A end to end as the reference | **Build agent** | `shared/`, `route-a-thread/`, `render-moodboards.js`, `check-contrast.js` |
+| 4 | Routes B, C and D in parallel, each copying route A's structure | **Build agent** x3 | `route-b-veedu/`, `route-c-circles/`, `route-d-canopy/` |
+| 5 | Comparison page, PNG exports (2x), screens exported one by one for Miro | **Build agent** | `index.html`, `png/` |
+| 6 | Visual QA of every board PNG against the spec and section 0 rules, with targeted fixes | **Review agent** | fixes, and the QA notes appended here |
 
-## Review notes from step 2 (Opus)
+## Review notes from step 2 (review agent)
 
 - The strategy keeps the tested layout frozen (section 0), so the routes change only the brand layer. That is right: usability tested on the wireframes carries over.
 - The four routes really are different: Thread is close to the references, Veedu is Kerala-home warm, Circles is the concept as brand, Canopy is botanical. Each stays inside "calm, white space, black button, a wink".
@@ -61,10 +61,10 @@ Built in `app/`, following kickoff decision D18: React Native + Expo + TypeScrip
 - **Styling.** The B&W kit tokens, kept in one theme file, so the chosen mood board route can be applied later by swapping tokens.
 - **Kinship engine.** Unit-tested: viewer-relative "You call" terms, side, relationship line and married-in.
 - **Verification.** Tests pass. The Expo web build renders each main screen in Playwright, and the PNGs are compared with the wireframes.
-- **Model use.** **Opus** builds the data model, the kinship engine and the app skeleton (correctness-critical). **Sonnet** builds the screens from the wireframes. **Opus** reviews.
+- **Agent use.** A **senior build agent** builds the data model, the kinship engine and the app skeleton (correctness-critical). A **build agent** builds the screens from the wireframes. A **review agent** reviews.
 - **Later, not in v1:** PowerSync / Supabase sync, sign-in, and photo upload to a server.
 
-## QA notes from step 6 (Opus, 26 Dec)
+## QA notes from step 6 (review agent, 26 Dec)
 
 All four boards and the comparison page are built, and I checked each one section by section in the renders.
 
