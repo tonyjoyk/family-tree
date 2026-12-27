@@ -1,5 +1,7 @@
 # Avatar figures, version 2: spec
 
+> **Decision (27 Dec 2026, lead's call at Tony's request "take a call and proceed"):** option **B**, the figure on a light tint circle, with the **lighter pair**: `manInk` **#1F5AE0** on `manTint` #DCE7FF (4.70:1), `womanInk` **#C2185B** on `womanTint` #FFDDE8 (4.69:1); on white 5.84:1 and 5.87:1. Why B: every avatar keeps one shape (photo, figure, letter, placeholder are all 48 circles), the couple thread joins circle to circle, and blue or pink reads from arm's length. Why the lighter pair: closer to Tony's sample, still well above 3:1. Tony can switch to A later; the SVGs for both exist in `design/wireframes/avatar-v2/svg/`.
+
 > **Correction from the lead after checking Tony's sample screenshot (27 Dec 2026). This overrides the icon description below where they differ.**
 > Tony's sample (a health app's patient list) shows:
 > - **Man:** head outline with **short hair drawn as a solid fill** across the top of the head, and a shoulder arc under it.
