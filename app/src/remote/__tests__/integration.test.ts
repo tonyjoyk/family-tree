@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addPersonEdits, removePersonEdits } from '@/beta/model/edits';
+import { addFamilyEdit, addPersonEdits, removePersonEdits } from '@/beta/model/edits';
 
 import { type BlobApi, BlobTreeStore } from '../../../api/_lib/blobStore';
 import { MemoryTreeStore } from '../../../api/_lib/memoryStore';
@@ -144,6 +144,23 @@ for (const kind of ['memory', 'blob'] as const) {
       A.s.apply(addPersonEdits(A.s.getState().view!, fields('Appu'), joy.id, 'son').edits);
       await timers.advance(1000);
       expect(A.s.getState().flash).toMatchObject({ kind: 'warn', text: "Couldn't link Appu to Joy: someone removed Joy." });
+    });
+
+    it('code review 4: a family removed meanwhile drops only joinedFamilyId; the phone says she was saved', async () => {
+      const store = kind === 'memory' ? new MemoryTreeStore() : new BlobTreeStore(new FakeBlob(), 'public');
+      const { timers, phone, api, key } = await world(store);
+      const A = phone(true);
+      await A.start();
+      const che = addFamilyEdit('Chempakamattom');
+      A.s.apply([che.edit]);
+      await timers.advance(1000);
+      await api.postEdits(key, A.s.getState().view!.version, [{ op: 'deleteFamily', id: che.family.id }]);
+      A.s.apply(addPersonEdits(A.s.getState().view!, { ...fields('Mini', 'f'), joinedFamilyId: che.family.id }).edits);
+      await timers.advance(1000);
+      expect(A.s.getState().flash).toMatchObject({ kind: 'warn', text: 'Saved Mini, but someone removed the Chempakamattom family, so Mini is not shown there.' });
+      const mini = A.s.getState().view!.people.find((p) => p.calledName === 'Mini')!;
+      expect(mini).toBeTruthy();
+      expect(mini.joinedFamilyId).toBeUndefined();
     });
   });
 }

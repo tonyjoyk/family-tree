@@ -4,7 +4,7 @@ import { addPersonEdits, updatePersonEdits } from '@/beta/model/edits';
 
 import { createApi } from '../api';
 import { MockServer } from '../mockServer';
-import { cacheKey, RemoteTreeStore, takeBatches, type KeyValue } from '../RemoteTreeStore';
+import { cacheKey, rejectedMessage, RemoteTreeStore, takeBatches, type KeyValue } from '../RemoteTreeStore';
 
 function memoryStorage(): KeyValue & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -418,5 +418,20 @@ describe('RemoteTreeStore after the code review', () => {
     await timers.advance(10000);
     expect(a.getState().pendingCount).toBe(0);
     expect(a.getState().overwritten).toEqual([]);
+  });
+});
+
+describe('rejectedMessage', () => {
+  it('code review 4: only joinedFamilyId refused says she was saved, not "Couldn\'t save"', () => {
+    const before = {
+      tree: { key: 'k', name: 'Kokkad', createdAt: '' },
+      version: 1,
+      families: [{ id: 'kok', name: 'Kokkad' }],
+      people: [],
+    };
+    const edits = [{ op: 'putPerson' as const, person: { id: 'mini', calledName: 'Mini', familyId: null, joinedFamilyId: 'kok' } }];
+    const text = rejectedMessage(edits, [{ index: 0, reason: 'joinedFamilyId: no such family' }], before, { ...before, families: [] });
+    expect(text).toBe('Saved Mini, but someone removed the Kokkad family, so Mini is not shown there.');
+    expect(rejectedMessage(edits, [{ index: 0, reason: 'joinedFamilyId: no such family' }], null)).toBe('Saved Mini, but someone removed that family, so Mini is not shown there.');
   });
 });

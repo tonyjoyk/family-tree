@@ -1,4 +1,5 @@
 import { applyEdits } from '@/beta/model/edits';
+import { familyLabel } from '@/beta/model/labels';
 import type { Edit, Id, Person, Snapshot } from '@/beta/model/types';
 
 import { ApiError, isNetworkError, type Api } from './api';
@@ -511,6 +512,11 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
       return `Couldn't link ${who ?? 'this person'} to ${target ?? 'their parent'}: someone removed ${target ?? 'that person'}.${more}`;
     }
     if (/^familyId: no such family/.test(r.reason)) return `Couldn't put ${who ?? 'this person'} in that family: someone removed the family.${more}`;
+    if (/^joinedFamilyId: no such family/.test(r.reason)) {
+      // The person was saved; only the family page they were added to is gone (code review 4).
+      const fam = before?.families.find((f) => f.id === e.person.joinedFamilyId)?.name;
+      return `Saved ${who ?? 'this person'}, but someone removed ${fam ? `the ${familyLabel(fam)}` : 'that family'}, so ${who ?? 'they'} ${who ? 'is' : 'are'} not shown there.${more}`;
+    }
     if (/loop/.test(r.reason)) return `Couldn't save the change to ${who ?? 'this person'}: it would make someone their own ancestor.${more}`;
     return `Couldn't save the change to ${who ?? 'this person'}.${more}`;
   }
