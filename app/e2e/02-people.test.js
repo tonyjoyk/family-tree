@@ -224,7 +224,8 @@ test('Person page layout: Edit in the top bar, details above Parents, the add ro
   const links = await page.evaluate(() =>
     [...document.querySelectorAll('[role=link]')].filter((e) => e.getBoundingClientRect().height > 0 && !e.closest('[role=navigation]')).map((e) => e.getAttribute('aria-label') || e.textContent),
   );
-  assert.deepEqual(links, [], 'no links outside the trail: the family is plain text in the heading');
+  // The photo links under the name (photos-architecture.md) are the only other links.
+  assert.deepEqual(links.filter((l) => !/photo/.test(l)), [], 'no links outside the trail: the family is plain text in the heading');
   await u.expectNoText('Remove Tony from the tree');
   // Remove is reachable from Edit, at the foot of the form, under the fields.
   await u.tap("Edit Tony's details");
