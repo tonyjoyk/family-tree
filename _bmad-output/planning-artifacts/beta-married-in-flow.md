@@ -77,11 +77,14 @@ On Save, if the birth family changed away from family F:
 **Family page (S2), By seniority.**
 - Husband or wife: directly under the partner, same generation. Line 2: "Joy's wife · from the Chempakamattom family". (Today's behaviour.)
 - Mother or father with no partner link: one generation above the child. Under the child's other parent if that parent is on the page. Line 2: "Tony's mother · from the Chempakamattom family".
-- Added here, not linked: under "Not linked yet". Line 2: "from the Chempakamattom family". Under the card, a button **Link Mini to this family**, which opens S4b.
+- Added here, not linked: under "Not linked yet", as a plain person row with no button. The header shows the count ("3 people") when there is more than one. One note under the header: "Tap a person to link them to this family." Tapping a row opens the person's page (S3), where the link button is. Line 2: "from the Chempakamattom family". Born here with no links: "Kokkad family", as today. Birth family "Not sure yet": "No family yet", slate avatar.
+- Children of a daughter who married out. Joy's sister Annu was born in Kokkad and married into the Puthenpurakkal family. Her sons Bibin and Binu are Puthenpurakkal by birth. They appear on the Kokkad page as one short line under their mother (under her husband's row, if he is shown): "Children: Bibin, Binu (Puthenpurakkal family)". Each name is tappable and opens that person. They are not counted in the Kokkad total, and their full cards stay on the Puthenpurakkal page. (Decided by Tony.)
 
-**Family page, By age.** In the flat list at their own age. Line 2 shows the age, as today: "Joy's wife · age 58". Not linked: "from the Chempakamattom family · age 58".
+**Family page, By age.** In the flat list at their own age. Line 2 shows the age, as today: "Joy's wife · age 58". Not linked: "from the Chempakamattom family · age 58". The "Children:" line is not shown in this view.
 
-**Person page (S3).** Under the birth family link, a second link: "Also in the Kokkad family". When not linked, a bordered note: "Mini is not linked to anyone in the Kokkad family yet." with **Link Mini to the Kokkad family** (opens S4b).
+**Person page (S3).** Under the birth family link, a second link: "Also in the Kokkad family". Each link sits on its own 48px line.
+
+When not linked, top to bottom: the name and the two links; a fact row like Birthday (small label "Kokkad family", value "Not linked to anyone yet"); the primary button **Link Mini to the Kokkad family** (opens S4b); **Edit Mini's details**; relatives; **Add a relative** as an outlined button; the remove link. No bordered box. Once she is linked, the fact row and the link button go away and **Add a relative** is the black button again. Details: `ux-audit-married-in-not-linked.md`.
 
 **Search.** Typing a family name finds married-in people too. Result line: "Joy's wife · from the Chempakamattom family". Not linked: "Chempakamattom family · also in the Kokkad family".
 
@@ -95,15 +98,16 @@ On Save, if the birth family changed away from family F:
 | Partner removed from the tree | If that leaves her with no tie to the family, the app sets `joinedFamilyId` to it. She moves to "Not linked yet" and does not vanish. The remove warning adds: "Mini stays in the Kokkad family, not linked." |
 | Birth family "Not sure yet" | Same S4b, without the "is from" line. Card line: "Joy's wife". She also counts on the "No family yet" card until a birth family is set |
 | Duplicate | The check runs before S4b. **Yes, it's the same Mini** from a family page adds no one. If she is not on this page yet, it sets `joinedFamilyId` and opens S4b. If she is: "Mini is already in the Kokkad family." |
-| Chosen as someone's daughter | The link is made and `joinedFamilyId` is cleared. A daughter's children belong to their own birth family, so she leaves this page: "Linked Anu as Tina's daughter. Anu is in the Chiramel family and on Tina's page." **Tony to confirm** |
+| Chosen as someone's daughter | The link is made and `joinedFamilyId` is cleared. She belongs to her birth family, so she has no card on this page. She shows as a name under her mother, by the "Children:" rule: "Children: Anu (Chiramel family)". Confirmation: "Linked Anu as Tina's daughter. Anu is in the Chiramel family and shows under Tina." |
 
 ## Screens that change
 
 | ID | Change | Needs |
 |---|---|---|
 | S1 | Family card count uses rules 1 to 4 | Display |
-| S2 | Rule 3 placement; not-linked card with "from the X family" and **Link … to this family**; empty state only when the count is 0 | Display |
-| S3 | "Also in the Kokkad family" link; not-linked note and button; longer remove warning | Display. Remove needs data |
+| S2 | Rule 3 placement; not-linked people as plain rows with "from the X family", a count in the header and one section note, no button on the row; empty state only when the count is 0 | Display |
+| S2 | "Children: Bibin, Binu (Puthenpurakkal family)" line under a daughter who married out; names open the person; not counted | Display |
+| S3 | "Also in the Kokkad family" link; when not linked, a status fact row, **Link Mini to the Kokkad family** as the primary button and **Add a relative** outlined; longer remove warning | Display. Remove needs data |
 | S4 | After Save from a family page with another birth family, go to S4b. New confirmations. Duplicate "Yes" from a family page joins and opens S4b | Data |
 | S4b (new) | "How is Mini part of the Kokkad family?" with five rows | Data |
 | S4c (new) | "Who is Mini's husband?" picker with **+ Add her husband**; plus the empty-family variant that skips it | Display. Uses today's link edits |

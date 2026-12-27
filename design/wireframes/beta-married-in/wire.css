@@ -17,8 +17,14 @@
 .av.plus{background:var(--surface)}
 .av.plus .ic{width:22px;height:22px}
 
-/* S3 bordered note for a person who is not linked yet */
-.boxnote{margin-top:20px;border:1.5px solid var(--border);border-radius:12px;padding:16px}
+/* S3 family links under the name: each on its own 48px line */
+.meta.hl{display:flex;align-items:center;min-height:48px}
+.meta.hl+.meta.hl{margin-top:-4px}
+
+/* S2 "Children:" line closing a couple: names only, aligned with the row text, no divider above */
+.kids{padding:4px var(--gutter) 16px 82px;margin-top:-8px;font-size:calc(16px*var(--k));line-height:1.75;color:var(--muted)}
+.kids span{white-space:nowrap}
+.kids a{padding:10px 0}
 
 /* Bottom sheet over a 45% scrim */
 .scrim{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:3}

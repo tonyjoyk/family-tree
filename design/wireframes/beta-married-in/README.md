@@ -3,7 +3,9 @@
 Tony's case. He opens the empty Kokkad family, adds his mom Mini and picks her birth family, Chempakamattom. Today she disappears from the Kokkad page. In the new flow she stays.
 
 - Flow strategy (source of truth): `_bmad-output/planning-artifacts/beta-married-in-flow.md`
+- UX audit of the two "not linked" screens: `_bmad-output/planning-artifacts/ux-audit-married-in-not-linked.md`
 - Overview of all screens: `png/flow-overview.png`
+- Before and after for the redrawn screens: `png/compare-08.png`, `png/compare-09.png`. These two are fixed snapshots; `build.js` does not remake them.
 - Phone frame 390 px wide, rendered at 2x. Same tokens and parts as `design/veedu/comps`.
 - A blue ring around a control shows what Tony taps next. The ring is not part of the app.
 - To rebuild: `node design/wireframes/beta-married-in/build.js`
@@ -24,8 +26,9 @@ Tony's case. He opens the empty Kokkad family, adds his mom Mini and picks her b
 | # | Screen | What changes from today |
 |---|---|---|
 | 07 | S4c "Who is Mini's husband?" | New screen, used when the family already has people. Shows men born in Kokkad with no wife, elder first, then "Add her husband". Tapping a person links them at once. |
-| 08 | S2 after "Not now" | Today Mini would not be on Kokkad at all. Now she is under "Not linked yet" with "from the Chempakamattom family" and a "Link Mini to this family" button. Count "1 person". |
-| 09 | S3 Mini's page, not linked | New link "Also in the Kokkad family", and a bordered note: "Mini is not linked to anyone in the Kokkad family yet." with "Link Mini to the Kokkad family". |
+| 08 | S2 after "Not now" | Today Mini would not be on Kokkad at all. Now she is under "Not linked yet". Drawn with 4 unlinked people so you can see how it scales: Mini ("from the Chempakamattom family", NEW), Thomas (born in Kokkad, "Kokkad family"), Rosamma ("No family yet", slate avatar) and Sherly ("from the Chiramel family"), under Ouseph and Mariakutty. Every row is a plain person row with no button. The header says "4 people" and one note says "Tap a person to link them to this family." The one black button is "Add someone to this family". Count "6 people". |
+| 09 | S3 Mini's page, not linked | Top to bottom: trail; avatar and name; "Chempakamattom family" and "Also in the Kokkad family", each on its own 48px line; a fact row like Birthday (link icon, "Kokkad family", "Not linked to anyone yet"), no box; black "Link Mini to the Kokkad family"; outlined "Edit Mini's details"; "No relatives added yet."; outlined "Add a relative"; the remove link. |
+| 05b | S2 Kokkad, a daughter who married out | Later in the tree. Joy's sister Annu (born Kokkad) with her husband Saji under her: "Annu's husband · from the Puthenpurakkal family". Under the couple, one line: "Children: Bibin, Binu (Puthenpurakkal family)". Each name is a link that opens that person. They are not counted: the page says "4 people". |
 | 10 | S5 sheet "Is Mini still part of the Kokkad family?" | New. Shown on Save when someone changes her birth family away from Kokkad and nothing else ties her to it. |
 | 11–12 | Fix Tony's saved record | Nothing new. This works in the live beta today: Mini's page, then Add a relative, then Husband. Type "Joy", change "His family" to Kokkad, Save. |
 
@@ -44,8 +47,16 @@ Screens 11 and 12 show this path because Tony can use it today. The strategy doc
 3. **"Add her husband" on S4c.** The "+" from the strategy copy is drawn as an icon, so the label says "Add her husband" without a second "+".
 4. **The S5 sheet has no Close button**, because the strategy lists only the two answers. If it needs one, Close should mean "keep her in the Kokkad family", so nothing is lost.
 
-## Question for Tony
+## Changes after the UX audit
 
-**If Mini is linked as someone's daughter in the Kokkad family but her birth family is still something else, should she leave the Kokkad page?**
+- **08** dropped the outlined "Link Mini to this family" button under each person. With 15 unlinked people that was 15 buttons, and no other row on the page has a button. Linking now starts on the person's page.
+- **09** dropped the bordered note, which looked like a text field. The status is now a fact row, and linking is the one black button, placed straight under it.
+- **05b is new.** It shows the "Children:" rule Tony chose. It is a separate screen so that 05 can stay as Tony's case: Kokkad was empty, Joy was just added, and the page says 2 people.
+- **The daughter question is settled.** If Mini is linked as someone's daughter, she has no card on the Kokkad page. She shows as a name in the "Children:" line under her mother. See the strategy doc.
 
-The current rule: picking "She is someone's daughter" links her to that parent, and then she belongs to her birth family only. She leaves the Kokkad page and shows only on her parent's page ("Linked Anu as Tina's daughter. Anu is in the Chiramel family and on Tina's page."). If you'd rather she stay on the Kokkad page, we keep the "joined Kokkad" mark after linking a daughter too.
+## Open choices for Tony
+
+1. **Which button is black.** While someone is not linked, "Link … to the Kokkad family" is the black button and "Add a relative" is outlined. Once they are linked, "Add a relative" goes back to black.
+2. **Two taps to link from the family page.** Tap the row, then the button on the person's page. That extra tap is the cost of a clean list with no buttons on the rows.
+3. **"No family yet"** is the wording for someone whose birth family is not known.
+4. **What the "Children:" line covers.** It lists children only, not grandchildren. It sits under the couple and is hidden in the By age view.
