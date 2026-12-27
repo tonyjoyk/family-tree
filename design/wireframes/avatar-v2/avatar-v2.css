@@ -1,0 +1,54 @@
+/* Avatar figures, version 2. On top of the batch 1 stack (veedu.css, wire.css, profile.css, relations.css,
+   search-first.css, backlog-batch-1.css). Four new colours, proposed in _bmad-output/planning-artifacts/avatar-v2-spec.md. */
+:root{--man-ink:#1746B0;--man-tint:#DCE7FF;--woman-ink:#A8174F;--woman-tint:#FFDDE8}
+
+/* The figure: drawn on a 24 grid, round caps and joins. Strokes (head, shoulders) and fills (the man's hair, the woman's
+   bob and jaw) in one colour: currentColor, set by the gender class. */
+.av .f2{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.av .f2 .h{fill:currentColor;stroke:none}
+.av.gm{color:var(--man-ink)}
+.av.gf{color:var(--woman-ink)}
+
+/* Option A, like the sample: the coloured figure alone, no circle. The slot stays 48 (72 in the heading), so rows,
+   steps and thread lines do not move; the figure fills it: 40 box, 3 px stroke (60 box, 4 px in the heading). */
+.av.oa{background:none}
+.av.oa .f2{width:40px;height:40px;stroke-width:1.8}
+.av.oa.lg .f2{width:60px;height:60px;stroke-width:1.6}
+
+/* Option B: the same figure on the light tint circle. 28 box, 2 px stroke (42 box, 2.5 px at 72), as batch 1. */
+.av.ob.gm{background:var(--man-tint)}
+.av.ob.gf{background:var(--woman-tint)}
+.av.ob .f2{width:28px;height:28px;stroke-width:1.7143}
+.av.ob.lg .f2{width:42px;height:42px;stroke-width:1.4286}
+
+/* "Name not added", both options: white ground, the dashed 1.5 ring in `border` (as today); inside, the figure at full
+   strength in its own colour, no tint. No gender: "?" in inkMuted (as today). */
+.av.nn .f2{width:28px;height:28px;stroke-width:1.7143}
+.av.nn.lg .f2{width:42px;height:42px;stroke-width:1.4286}
+.av.nn.gm{color:var(--man-ink)}
+.av.nn.gf{color:var(--woman-ink)}
+
+/* A photo covers the circle; a 1 px hairline edge keeps a pale photo round on white (as built). The picture here is a
+   drawn stand-in, not a person. */
+.av.photo{overflow:hidden;background:#3E8E7E}
+.av.photo .ph2{width:100%;height:100%;display:block}
+.av.photo:after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px var(--hairline)}
+
+/* Zoomed avatars on the sheet only: exactly 2x. */
+.av.x2{width:96px;height:96px}
+.av.x2.lg{width:144px;height:144px}
+.av.oa.x2 .f2{width:80px;height:80px}
+.av.ob.x2 .f2,.av.nn.x2 .f2{width:56px;height:56px}
+
+/* 200% text: the person heading puts the avatar above the name (as built, beta-28). */
+.frame[style*="--k:2"] .ident{flex-direction:column;align-items:flex-start;gap:12px}
+
+/* Sheet panels */
+.grid24{display:block;background:#fff;border:1px solid var(--hairline)}
+.chips{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin-top:10px;font-size:15px;line-height:20px;color:var(--ink)}
+.chips i{display:inline-block;width:20px;height:20px;border-radius:4px;vertical-align:-4px;margin-right:6px;border:1px solid var(--hairline)}
+.chips b{font-weight:700}
+.chips .ok{color:#085C55;font-weight:700}
+.spec .oneline{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:10px}
+.spec .avs.tight{gap:8px}
+.spec .lbl2{font-size:13px;line-height:16px;font-weight:700;color:var(--muted);width:24px}

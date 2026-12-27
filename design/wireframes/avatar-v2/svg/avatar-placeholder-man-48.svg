@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+<!-- "Name not added", man (gender m) at 48, both options: white ground, dashed 1.5 px ring in border #868A93, the figure at full strength in #1746B0, no tint. Our own drawing; after Health Icons "person" (CC0 1.0 Universal, github.com/resolvetosavelives/healthicons). -->
+<circle cx="24" cy="24" r="23.25" fill="#FFFFFF" stroke="#868A93" stroke-width="1.5" stroke-dasharray="4 3"/>
+<g transform="translate(10 10) scale(1.1666666666666667)" fill="none" stroke="#1746B0" stroke-width="1.7143" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3.5 21.8C4.6 19.7 7.9 18.6 12 18.6s7.4 1.1 8.5 3.2"/>
+<circle cx="12" cy="9" r="6"/>
+<path fill="#1746B0" stroke="none" d="M6.1 10.1A6 6 0 1 1 17.97 8.6C16.9 7.9 15.2 6.9 13.6 5.3C12.3 7.6 9.6 9.4 6.1 10.1Z"/>
+</g>
+</svg>
