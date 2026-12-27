@@ -345,7 +345,8 @@ describe('counts of kinds of change (no names)', () => {
     const res = await stats(adminToken);
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.counts).toEqual({ '2026-12': { newPerson: 1, link: 2, undo: 1 } });
+    // "link: 2" in a save of one edit counts once: never more than the save holds (code review minor 5).
+    expect(body.counts).toEqual({ '2026-12': { newPerson: 1, link: 1, undo: 1 } });
     expect(JSON.stringify(body)).not.toMatch(/Joy|Mini/);
     // The snapshot the family reads does not carry them.
     const snap = await (await read(key)).json();

@@ -31,9 +31,13 @@ import { checkEdit } from './validate';
  *    has it as father or mother; otherwise it quietly does nothing (it was only tidying up).
  * 12. More than one father or mother (search-first plan, answer 8): `extraFatherIds` and
  *    `extraMotherIds` hold the others beside fatherId / motherId. linkParent adds one (never in
- *    place of anyone; a loop or a missing person is refused), unlinkParent removes one. Older trees
- *    have neither field and read as before. Loops, removals and merges count the extra parents too:
- *    mergePlaceholder re-points a "Name not added" extra parent, and a removed person leaves every list.
+ *    place of anyone; a loop or a missing person is refused), unlinkParent removes one; putPerson
+ *    ignores the lists (code review minor 2). Older trees have neither field and read as before.
+ *    Loops, removals and merges count the extra parents too: mergePlaceholder re-points a "Name not
+ *    added" extra parent, and a removed person leaves every list. A person is in one place only
+ *    (minor 4): someone already the other parent is refused, and the end-of-save clean-up keeps the
+ *    first place. An extra parent never sits beside an empty main place (minor 3): linkParent fills
+ *    the empty place, and the clean-up moves the first extra parent up.
  * 13. Undo (code review M1): `undo { edits }` applies its edits whole, or none of them when any is
  *    refused; the refusal is reported once, at the undo's index. Its edits are conditional, so an Undo
  *    never clears what someone else set meanwhile: `unsetParent { id, slot, ifParentId }` empties a
@@ -73,7 +77,7 @@ export function allParentIds(p: { fatherId?: Id | null; motherId?: Id | null; ex
 interface PendingLink {
   index: number;
   personId: Id;
-  kind: ParentField | ExtraField | 'spouse' | 'familyId' | 'joinedFamilyId';
+  kind: ParentField | 'spouse' | 'familyId' | 'joinedFamilyId';
   target: Id;
 }
 
@@ -187,6 +191,12 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
               reject(index, `${key}: a person cannot be their own parent`);
               continue;
             }
+            // One person in one place only (code review minor 4): not the other parent, nor an extra one.
+            const other: ParentField = key === 'fatherId' ? 'motherId' : 'fatherId';
+            if (person[other] === target || extraParents(person, 'fatherId').includes(target) || extraParents(person, 'motherId').includes(target)) {
+              reject(index, `${key}: already their ${other === 'motherId' ? 'mother' : 'father'} or another parent`);
+              continue;
+            }
             if (isRealPerson(person[key] as Id | null | undefined)) {
               keptParents.add(person[key] as Id);
               reject(index, `${key}: would replace a real father or mother`);
@@ -198,16 +208,6 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
             }
             person[key] = target;
             pending.push({ index, personId: id, kind: key, target });
-            continue;
-          }
-          if (key === 'extraFatherIds' || key === 'extraMotherIds') {
-            // A whole list (rule 12): themselves left out; links to records made later in the batch are checked at the end.
-            const list = (value as Id[]).filter((x) => {
-              if (x === id) reject(index, `${key}: a person cannot be their own parent`);
-              return x !== id;
-            });
-            for (const x of list) if (!extraParents(person, key === 'extraFatherIds' ? 'fatherId' : 'motherId').includes(x)) pending.push({ index, personId: id, kind: key, target: x });
-            person[key] = list;
             continue;
           }
           if (key === 'familyId' || key === 'joinedFamilyId') pending.push({ index, personId: id, kind: key, target: value as Id });
@@ -328,7 +328,17 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         const field = EXTRA_OF[edit.slot];
         const list = extraParents(child, edit.slot);
         if (child[edit.slot] === parent.id || list.includes(parent.id)) return; // Already theirs.
+        // One person in one place only (code review minor 4).
+        const other: ParentField = edit.slot === 'fatherId' ? 'motherId' : 'fatherId';
+        if (child[other] === parent.id || extraParents(child, other).includes(parent.id)) return reject(index, `${edit.slot}: already their ${other === 'motherId' ? 'mother' : 'father'}`);
         if (makesLoop(child.id, parent.id)) return reject(index, `${edit.slot}: this link would make a loop`);
+        // An empty main place is filled first: an extra parent never sits beside an empty one (minor 3).
+        if (!child[edit.slot] || !people.has(child[edit.slot] as Id)) {
+          child[edit.slot] = parent.id;
+          touch(child);
+          changed = true;
+          return;
+        }
         if (list.length >= LIMITS.maxExtraParents) return reject(index, 'too many fathers or mothers');
         child[field] = [...list, parent.id];
         touch(child);
@@ -429,18 +439,6 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         delete p.joinedFamilyId;
         reject(link.index, 'joinedFamilyId: no such family');
       }
-    } else if (link.kind === 'extraFatherIds' || link.kind === 'extraMotherIds') {
-      const list = Array.isArray(p[link.kind]) ? (p[link.kind] as Id[]) : [];
-      if (!list.includes(link.target)) continue;
-      const rest = list.filter((x) => x !== link.target);
-      if (!people.has(link.target)) {
-        p[link.kind] = rest;
-        reject(link.index, `${link.kind}: no such person`);
-      } else {
-        p[link.kind] = rest;
-        if (makesLoop(p.id, link.target)) reject(link.index, `${link.kind}: this link would make a loop`);
-        else p[link.kind] = list;
-      }
     } else if (link.kind === 'spouse') {
       if (!p.spouseIds.includes(link.target)) continue;
       const other = people.get(link.target);
@@ -469,12 +467,22 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
     if (clean.length !== p.spouseIds.length) p.spouseIds = clean;
     if (p.fatherId && !people.has(p.fatherId)) p.fatherId = null;
     if (p.motherId && !people.has(p.motherId)) p.motherId = null;
-    // Extra parents (rule 12): only people who exist, never themselves or the one already in the main place.
+    // One person in one place only (code review minor 4): the father's place first, then the mother's.
+    if (p.fatherId && p.motherId === p.fatherId) p.motherId = null;
+    // Extra parents (rule 12): only people who exist, never themselves, the person in a main place,
+    // or an extra father again as an extra mother.
+    const placed = new Set<Id>([p.id, ...[p.fatherId, p.motherId].filter((x): x is Id => !!x)]);
     for (const slot of ['fatherId', 'motherId'] as const) {
       const field = EXTRA_OF[slot];
       if (p[field] === undefined) continue;
       const list = extraParents(p, slot);
-      const ok = list.filter((x, i) => x !== p.id && x !== p[slot] && people.has(x) && list.indexOf(x) === i);
+      const ok = list.filter((x) => {
+        if (placed.has(x) || !people.has(x)) return false;
+        placed.add(x);
+        return true;
+      });
+      // No extra parent beside an empty main place (minor 3): the first one moves up.
+      if (!p[slot] && ok.length) p[slot] = ok.shift()!;
       if (ok.length !== list.length || !Array.isArray(p[field])) p[field] = ok;
     }
   }
