@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
 import { joinLinkEdits, setJoinedFamilyEdits } from '@/beta/model/edits';
-import { joinCandidates, type JoinRole } from '@/beta/model/familyPage';
+import { joinAlreadyDone, joinCandidates, openParentWord, type JoinRole } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, displayName, familyCardLine, familyLabel, otherFamilies, parentWord, spouseWord } from '@/beta/model/labels';
 import type { Person } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
@@ -75,6 +76,8 @@ function How({ treeKey: key, store, state, index, status }: TreeCtx) {
   const f = p.gender === 'f';
   const m = p.gender === 'm';
   const hasSpouse = index.spouses(p).some((s) => !s.isPlaceholder);
+  // "She is someone's daughter" only while a father or mother can still be added (code review M1).
+  const parentSlot = openParentWord(index, p);
 
   /** "Not now" and Back: she stays on this family's page, not linked yet. */
   const notNow = () => {
@@ -98,7 +101,7 @@ function How({ treeKey: key, store, state, index, status }: TreeCtx) {
   };
 
   return (
-    <Screen top={<TopBar left="back" onLeft={notNow} />} status={status}>
+    <Screen top={<TopBar left="back" onLeft={notNow} leftLabel={`Back. Not now, link ${w.obj} later`} />} status={status}>
       <Title>{`How is ${name} part of the ${fam}?`}</Title>
       {own ? (
         <Txt variant="body" color={t.color.inkMuted} style={{ marginTop: 8 }}>
@@ -116,7 +119,7 @@ function How({ treeKey: key, store, state, index, status }: TreeCtx) {
           />
         )}
         <SheetRow title={`${w.she} ${w.is} someone's ${parentWord(p)}`} sub={`Choose ${w.her} son or daughter`} onPress={() => answer('parent')} />
-        <SheetRow title={`${w.she} ${w.is} someone's ${childWord(p)}`} sub={`Choose ${w.her} father or mother`} onPress={() => answer('child')} />
+        {parentSlot.open ? <SheetRow title={`${w.she} ${w.is} someone's ${childWord(p)}`} sub={`Choose ${w.her} ${parentSlot.word}`} onPress={() => answer('child')} /> : null}
       </View>
 
       <GroupHeader title="Or" />
@@ -134,8 +137,22 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
   const { id, familyId, from, p, family, back } = useJoin(index);
   const roleParam = useParam('role');
   const role: JoinRole = roleParam === 'parent' || roleParam === 'child' ? roleParam : 'spouse';
+  // Opened late (a reload, or another phone linked her meanwhile): the link is already there,
+  // so offer no second husband or father. Back to her page with a status line (code review 3).
+  const already = family ? joinAlreadyDone(index, id, role) : null;
+  // Read once, when the screen opens: later the screen may sit under the add form while its own
+  // link lands, and must not navigate then.
+  const openedLate = useRef(already);
+  useEffect(() => {
+    if (!openedLate.current) return;
+    store.showFlash(openedLate.current);
+    router.replace(personHref(key, id));
+    // Once, on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   if (!p || p.isPlaceholder) return <BadLink text="This person is no longer in the tree." />;
   if (!family) return <BadLink text="This family is no longer in the tree." />;
+  if (openedLate.current) return null;
 
   const name = displayName(p);
   const fam = familyLabel(family.name);
@@ -144,9 +161,10 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
   const f = p.gender === 'f';
   const m = p.gender === 'm';
   const candidates = joinCandidates(index, id, familyId, role);
+  const parentWordOpen = openParentWord(index, p).word;
 
   const heading =
-    role === 'spouse' ? `Who is ${name}'s ${f ? 'husband' : m ? 'wife' : 'husband or wife'}?` : role === 'parent' ? `Who is ${name}'s son or daughter?` : `Who is ${name}'s father or mother?`;
+    role === 'spouse' ? `Who is ${name}'s ${f ? 'husband' : m ? 'wife' : 'husband or wife'}?` : role === 'parent' ? `Who is ${name}'s son or daughter?` : `Who is ${name}'s ${parentWordOpen}?`;
   const note =
     role === 'spouse'
       ? f
@@ -157,17 +175,34 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
       : role === 'parent'
         ? `people with no ${m ? 'father' : 'mother'} added`
         : undefined;
-  const addLabel = role === 'spouse' ? (f ? 'Add her husband' : m ? 'Add his wife' : 'Add their husband or wife') : role === 'parent' ? `Add ${w.her} son or daughter` : `Add ${w.her} father or mother`;
-  const addLine = role === 'spouse' && (f || m) ? `${f ? 'He' : 'She'} is not in the tree yet.` : 'They are not in the tree yet.';
+  const addLabel = role === 'spouse' ? (f ? 'Add her husband' : m ? 'Add his wife' : 'Add their husband or wife') : role === 'parent' ? `Add ${w.her} son or daughter` : `Add ${w.her} ${parentWordOpen}`;
+  const addLine =
+    role === 'spouse' && (f || m)
+      ? `${f ? 'He' : 'She'} is not in the tree yet.`
+      : role === 'child' && parentWordOpen !== 'father or mother'
+        ? `${parentWordOpen === 'father' ? 'He' : 'She'} is not in the tree yet.`
+        : 'They are not in the tree yet.';
 
   const pick = (c: Person) => {
-    store.apply(joinLinkEdits(state.view!, id, c.id, role));
-    const v = w.is === 'is' ? 's' : '';
+    const edits = joinLinkEdits(state.view!, id, c.id, role);
+    if (!edits.length) {
+      // Someone else added that father or mother meanwhile: a real one is never replaced (M1).
+      store.showFlash(
+        role === 'parent'
+          ? `${c.calledName}'s ${parentWord(p)} is already in the tree, so ${name} was not linked.`
+          : `${name}'s ${parentWord(c)} is already in the tree, so ${name} was not linked to ${c.calledName}.`,
+        'warn',
+      );
+      return back();
+    }
+    store.apply(edits);
     if (role === 'child') {
+      // With a family of her own she is a name in the parent's Children row; with none she is
+      // the parent's child on this page (code review M2).
       store.showFlash(
         ownFamily
           ? `Linked ${name} as ${c.calledName}'s ${childWord(p)}. ${name} is in the ${familyLabel(ownFamily.name)} and shows under ${c.calledName}.`
-          : `Linked ${name} as ${c.calledName}'s ${childWord(p)}. ${w.she} show${v} under ${c.calledName}.`,
+          : `Linked ${name} as ${c.calledName}'s ${childWord(p)}. ${w.she} ${w.is} in the ${fam} now.`,
       );
     } else {
       const word = role === 'spouse' ? spouseWord(p) : parentWord(p);
@@ -179,21 +214,30 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
   return (
     <Screen top={<TopBar left="back" onLeft={() => goBack(howHref(key, id, familyId, from))} />} status={status}>
       <Title>{heading}</Title>
-      <GroupHeader title={fam} sub={note} />
-      <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
-        {candidates.map((c, i) => (
-          <PersonRow
-            key={c.id}
-            name={c.calledName}
-            line={familyCardLine(index, c, familyId, today)}
-            tintIndex={tintIndexOf(index, c.familyId)}
-            inMemory={c.inMemory}
-            divider={i > 0}
-            onPress={() => pick(c)}
-          />
-        ))}
-        <PersonRow name={addLabel} line={addLine} tintIndex={-1} icon="plus" divider={candidates.length > 0} onPress={() => router.push(addHref(key, addFor(p, role, familyId, from)))} />
-      </View>
+      {already ? (
+        // Another phone made the link while this screen was open: nothing left to choose.
+        <Txt variant="body" color={t.color.inkMuted} style={{ marginTop: 8 }}>
+          {already}
+        </Txt>
+      ) : (
+        <>
+          <GroupHeader title={fam} sub={note} />
+          <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
+            {candidates.map((c, i) => (
+              <PersonRow
+                key={c.id}
+                name={c.calledName}
+                line={familyCardLine(index, c, familyId, today)}
+                tintIndex={tintIndexOf(index, c.familyId)}
+                inMemory={c.inMemory}
+                divider={i > 0}
+                onPress={() => pick(c)}
+              />
+            ))}
+            <PersonRow name={addLabel} line={addLine} tintIndex={-1} icon="plus" divider={candidates.length > 0} onPress={() => router.push(addHref(key, addFor(p, role, familyId, from)))} />
+          </View>
+        </>
+      )}
     </Screen>
   );
 }

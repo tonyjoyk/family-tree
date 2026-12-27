@@ -226,6 +226,40 @@ test('A daughter who married out: one "Children" row under the couple opens a sh
   await u.tap('By seniority', 'radio');
 }));
 
+test('A real father or mother is never replaced: no daughter row with both; with one, the form adds only the other', T, h.guard(() => page, 'married-in-real-parents', async () => {
+  const tree = await kokkad(({ K, che }) => [
+    { id: 'ouseph', calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1938' },
+    { id: 'appan', calledName: 'Appan', gender: 'm', familyId: che, spouseIds: ['amma'] },
+    { id: 'amma', calledName: 'Amma', gender: 'f', familyId: che, spouseIds: ['appan'] },
+    { id: 'mini', calledName: 'Mini', gender: 'f', familyId: che, fatherId: 'appan', motherId: 'amma', joinedFamilyId: K },
+    { id: 'lissy', calledName: 'Lissy', gender: 'f', familyId: che, fatherId: 'appan', joinedFamilyId: K },
+  ]);
+  await page.goto(tree.url);
+  await u.tapPerson('Mini');
+  await u.tap('Link Mini to the Kokkad family');
+  await u.expectText('How is Mini part of the Kokkad family?');
+  assert.ok(await u.shown(page.getByRole('button', { name: "She is someone's wife. Choose her husband", exact: true })));
+  assert.equal(await page.getByRole('button', { name: /^She is someone's daughter/ }).count(), 0, 'no daughter row: her father and mother are real people');
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Back. Not now, link her later', exact: true })), 'Back says it means "Not now"');
+
+  // Lissy has a real father and no mother; Kokkad has no woman to choose, so the form opens at once.
+  await page.goto(tree.url);
+  await u.tapPerson('Lissy');
+  await u.tap('Link Lissy to the Kokkad family');
+  await u.tap("She is someone's daughter. Choose her mother");
+  await u.expectText("Lissy's mother");
+  await u.expectText("Lissy's father is already in the tree, so you are adding her mother.");
+  assert.equal(await page.getByRole('radio', { name: 'Man' }).count(), 0, 'no Man or Woman choice');
+  await u.fill('Name the family uses', 'Leela');
+  await u.tap('Save');
+  await u.waitStatus(/Added Leela as Lissy's mother\./);
+  const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Leela'));
+  assert.equal(byName(snap, 'Lissy').fatherId, 'appan', 'her father is kept');
+  assert.equal(byName(snap, 'Lissy').motherId, byName(snap, 'Leela').id);
+  assert.equal(byName(snap, 'Mini').fatherId, 'appan');
+  assert.equal(byName(snap, 'Mini').motherId, 'amma');
+}));
+
 test('The duplicate panel from a family page: "Yes, it\'s the same Mini" adds no one and opens S4b', T, h.guard(() => page, 'married-in-duplicate', async () => {
   const tree = await kokkad(({ che }) => [{ id: 'mini', calledName: 'Mini', gender: 'f', familyId: che }]);
   await page.goto(tree.url);

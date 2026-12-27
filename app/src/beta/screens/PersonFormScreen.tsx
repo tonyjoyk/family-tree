@@ -4,7 +4,20 @@ import { View } from 'react-native';
 
 import { ageOn, dateProblem, formatDateWords, formatPartial, isRoughAge, parsePartial, type DateParts } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
-import { addFamilyEdit, addPersonEdits, applyEdits, changedFieldNames, defaultFamilyFor, linkExistingEdits, setJoinedFamilyEdits, updatePersonEdits, type PersonFields } from '@/beta/model/edits';
+import {
+  addFamilyEdit,
+  addPersonEdits,
+  applyEdits,
+  changedFieldNames,
+  clearJoinIfShownEdits,
+  defaultFamilyFor,
+  linkExistingEdits,
+  linkWouldReplaceParent,
+  openParentSlots,
+  setJoinedFamilyEdits,
+  updatePersonEdits,
+  type PersonFields,
+} from '@/beta/model/edits';
 import { pagePeople } from '@/beta/model/familyPage';
 import { TreeIndex } from '@/beta/model/graph';
 import { addedMessage, birthFamilyId, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, parentWord, spouseWord } from '@/beta/model/labels';
@@ -105,6 +118,16 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [famOpen, setFamOpen] = useState(false);
   const [addFamOpen, setAddFamOpen] = useState(false);
+  /**
+   * "Add her father or mother": only the place that is free, read when the form opens. A real
+   * father or mother is never replaced (code review M1), so with only the mother's place free
+   * the form adds her mother. 'none': both are already in the tree.
+   */
+  const [parentOnly] = useState<'m' | 'f' | 'none' | null>(() => {
+    if (!generic || generic !== 'parent' || !anchor) return null;
+    const open = openParentSlots(index, anchor);
+    return open.father && open.mother ? null : open.father ? 'm' : open.mother ? 'f' : 'none';
+  });
 
   /** The values in comparable form (dates as typed, so an unfinished date still counts as a change). */
   const snapshotOf = (v: typeof initial) =>
@@ -128,9 +151,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   }, [navigation]);
 
   if (mode === 'edit' && !editing) return <BadLink text="This person is no longer in the tree." />;
+  if (parentOnly === 'none') return <BadLink text={`${anchor!.calledName}'s father and mother are already in the tree.`} />;
 
-  const impliedGender = relation ? RELATION_GENDER[relation] : null;
+  const impliedGender = relation ? RELATION_GENDER[relation] : parentOnly === 'm' || parentOnly === 'f' ? parentOnly : null;
   const anchorName = anchor?.calledName ?? '';
+  const anchorHer = anchor?.gender === 'f' ? 'her' : anchor?.gender === 'm' ? 'his' : 'their';
   const placeholderChild = editing?.isPlaceholder ? index.people.find((c) => c.fatherId === editing.id || c.motherId === editing.id) : undefined;
 
   let overline: string | undefined;
@@ -143,7 +168,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   } else if ((relation || generic) && anchor) {
     const linkFamily = linkParam ? index.family(linkParam) : undefined;
     overline = linkFamily ? `Add to the ${familyLabel(linkFamily.name)}` : `Add to ${anchorName}'s family`;
-    title = `${anchorName}'s ${relation ?? (generic === 'child' ? 'son or daughter' : 'father or mother')}`;
+    title = `${anchorName}'s ${relation ?? (generic === 'child' ? 'son or daughter' : parentOnly === 'm' ? 'father' : parentOnly === 'f' ? 'mother' : 'father or mother')}`;
   } else if (familyParam && index.family(familyParam)) title = `Add to the ${familyLabel(index.family(familyParam)!.name)}`;
   else title = 'Add a person';
 
@@ -161,13 +186,16 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   /** The relation to save: given, or from Man or Woman for "son or daughter" and "father or mother". */
   const relationFor = (g: 'm' | 'f' | null | undefined): Relation | undefined =>
     relation ?? (generic === 'child' ? (g === 'f' ? 'daughter' : 'son') : generic === 'parent' ? (g === 'f' ? 'mother' : 'father') : undefined);
+  /** "Added Joy. Mini's father is already in the tree, so Joy is not linked to Mini." (the link was refused, M1). */
+  const notLinkedText = (name: string, rel: Relation) => `Added ${name}. ${anchorName}'s ${rel} is already in the tree, so ${name} is not linked to ${anchorName}.`;
   /** The family page the form was opened from, when the chosen birth family is another one. */
   const pageFamily = familyParam && index.family(familyParam) ? familyParam : null;
   const asksHow = mode === 'add' && !!pageFamily && !anchor && familyId !== pageFamily;
   /** Married-in flow, adding a relative on the spot: clear the anchor's "added from" and go back. */
   const linking = mode === 'add' && !!anchor && !!linkParam && !!index.family(linkParam);
   const linkBack = () => (from === 'person' ? returnTo({ kind: 'p', id: anchor!.id }, personHref(key, anchor!.id)) : returnTo({ kind: 'f', id: linkParam! }, familyHref(key, linkParam!)));
-  const unjoinAnchor = (): Edit[] => (linking && anchor!.joinedFamilyId === linkParam ? setJoinedFamilyEdits(state.view!, anchor!.id, null) : []);
+  /** After the link: clear the anchor's "added from" only when the link now shows them on that page (M2). */
+  const unjoinAnchor = (edits: Edit[]): Edit[] => (linking && anchor!.joinedFamilyId === linkParam ? clearJoinIfShownEdits(state.view!, edits, anchor!.id) : []);
 
   const checkDuplicates = (): Person[] => {
     if (mode !== 'add' || !calledName.trim()) return [];
@@ -228,11 +256,16 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const mine = (Object.keys(fields) as (keyof PersonFields)[]).filter((k) => JSON.stringify(fields[k] ?? null) !== JSON.stringify(initialFields[k] ?? null));
       const clash = theirs.some((k) => (mine as string[]).includes(k));
       const edits = updatePersonEdits(state.view!, editing.id, fields, base, initialFields);
-      let saved = `Saved ${fields.calledName}'s details.`;
+      let saved = !changedElsewhere
+        ? `Saved ${fields.calledName}'s details.`
+        : clash
+          ? `Someone else changed ${fields.calledName} while you were editing. Where you both changed the same detail, yours was saved.`
+          : `Someone else also changed ${fields.calledName}. Both changes were saved.`;
       // S5: the birth family changed away from F. Still tied to F by a husband, wife or child: say so.
-      // Nothing else ties them to F: ask first (beta-married-in-flow.md, wireframe 10).
+      // Nothing else ties them to F: ask first (beta-married-in-flow.md, wireframe 10), also when
+      // someone else changed them meanwhile (code review 1). The tree as it is now decides.
       const oldFamily = editing.isPlaceholder ? null : birthFamilyId(index, editing);
-      if (oldFamily && fields.familyId !== oldFamily && !changedElsewhere) {
+      if (oldFamily && fields.familyId !== oldFamily) {
         const next = new TreeIndex(applyEdits(state.view!, edits));
         const famName = familyLabel(index.family(oldFamily)!.name);
         if (!pagePeople(next, oldFamily).ids.includes(editing.id)) {
@@ -244,24 +277,19 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         const spouse = next.spouses(me).find((x) => !x.isPlaceholder && birthFamilyId(next, x) === oldFamily);
         const child = next.children(me).find((x) => !x.isPlaceholder && birthFamilyId(next, x) === oldFamily);
         const rel = spouse ? `${spouse.calledName}'s ${spouseWord(me)}` : child ? `${child.calledName}'s ${parentWord(me)}` : null;
-        if (rel) saved = `${saved} ${g === 'f' ? 'She stays' : g === 'm' ? 'He stays' : 'They stay'} in the ${famName} as ${rel}.`;
+        if (rel && !changedElsewhere) saved = `${saved} ${g === 'f' ? 'She stays' : g === 'm' ? 'He stays' : 'They stay'} in the ${famName} as ${rel}.`;
       }
       leaving.current = true;
       store.apply(edits);
-      store.showFlash(
-        !changedElsewhere
-          ? saved
-          : clash
-            ? `Someone else changed ${fields.calledName} while you were editing. Where you both changed the same detail, yours was saved.`
-            : `Someone else also changed ${fields.calledName}. Both changes were saved.`,
-      );
+      store.showFlash(saved);
     } else if (linking) {
       const rel = relationFor(g)!;
       const r = addPersonEdits(state.view!, fields, anchor!.id, rel);
       leaving.current = true;
-      store.apply([...r.edits, ...unjoinAnchor()]);
+      store.apply([...r.edits, ...unjoinAnchor(r.edits)]);
       store.markNew(r.personId);
-      store.showFlash(addedMessage(fields.calledName, anchorName, rel));
+      if (r.linked) store.showFlash(addedMessage(fields.calledName, anchorName, rel));
+      else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
       return linkBack();
     } else if (asksHow) {
       // Saved first, so nothing is lost; then S4b asks how they are part of the family page they started on.
@@ -277,7 +305,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       leaving.current = true;
       store.apply(r.edits);
       store.markNew(r.personId);
-      store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null));
+      if (r.linked || !rel) store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null));
+      else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
     }
     goBack(fallback);
   };
@@ -286,7 +315,15 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     leaving.current = true;
     const rel = relationFor(p.gender);
     if (anchor && rel) {
-      store.apply([...linkExistingEdits(state.view!, p.id, anchor.id, rel), ...unjoinAnchor()]);
+      if (linkWouldReplaceParent(state.view!, anchor.id, rel, p.id)) {
+        // A real father or mother is never replaced (M1): nothing changes, and the status line says why.
+        const whose = rel === 'father' || rel === 'mother' ? `${anchorName}'s ${rel}` : `${p.calledName}'s ${anchor.gender === 'f' ? 'mother' : 'father'}`;
+        store.showFlash(`${p.calledName} was not linked: ${whose} is already in the tree.`, 'warn');
+        if (linking) return linkBack();
+        return goBack(fallback);
+      }
+      const edits = linkExistingEdits(state.view!, p.id, anchor.id, rel);
+      store.apply([...edits, ...unjoinAnchor(edits)]);
       store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.`);
       if (linking) return linkBack();
       goBack(fallback);
@@ -297,7 +334,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         store.showFlash(`${p.calledName} is already in the ${fam}.`);
         router.replace(personHref(key, p.id));
       } else {
-        const edits = setJoinedFamilyEdits(state.view!, p.id, pageFamily);
+        // Not when she is still "Not linked yet" in another family: S4b can still link her here (code review 2).
+        const edits = setJoinedFamilyEdits(state.view!, p.id, pageFamily, { keepOther: true });
         if (edits.length) store.apply(edits);
         store.clearFlash();
         router.replace(howHref(key, p.id, pageFamily, 'family'));
@@ -360,6 +398,12 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   return (
     <Screen top={<TopBar left="back" onLeft={leave} />} dock={<Button label="Save" onPress={save} />}>
       <Title overline={overline}>{title}</Title>
+      {parentOnly === 'm' || parentOnly === 'f' ? (
+        // Why there is no Man or Woman choice: only the free place can be filled (code review M1).
+        <Txt variant="body" color={t.color.inkMuted} style={{ marginTop: 8 }}>
+          {`${anchorName}'s ${parentOnly === 'm' ? 'mother' : 'father'} is already in the tree, so you are adding ${anchorHer} ${parentOnly === 'm' ? 'father' : 'mother'}.`}
+        </Txt>
+      ) : null}
 
       <FieldBlock label="Name the family uses" hint="The name everyone calls them, like Joy or Annu." error={errors.name}>
         <Input
@@ -517,7 +561,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
           onYes={(openHow) => {
             const id = editing!.id;
             leaving.current = true;
-            store.apply([...keepAsk.edits, ...setJoinedFamilyEdits(state.view!, id, keepAsk.family)]);
+            // "Yes" then S4b: not over another family where they are still "Not linked yet"; S4b can
+            // still link them here (code review 2). Close keeps them here as promised: that must set it.
+            const after = applyEdits(state.view!, keepAsk.edits);
+            store.apply([...keepAsk.edits, ...setJoinedFamilyEdits(after, id, keepAsk.family, { keepOther: openHow })]);
             setKeepAsk(null);
             if (openHow) {
               store.showFlash(keepAsk.saved);
