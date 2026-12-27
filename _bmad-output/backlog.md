@@ -1,6 +1,12 @@
 # Veedu backlog
 
 Ideas and fixes agreed for later. Not being built yet. Newest first within each section.
+
+**Order agreed with Tony (27 Dec 2026):**
+1. Search-first adding.
+2. The still-relevant backlog items, each drawn, audited by Fable, built, reviewed and tested live.
+3. Profile photos (public store with secret links; see `photos-architecture.md`).
+4. Last: load the WhatsApp family data into a separate demo tree from the private data repo, using best guesses and leaving out anything unsure. One command must wipe the tree and reload it, or load other fake data instead. Tony's real tree is never touched.
 When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design

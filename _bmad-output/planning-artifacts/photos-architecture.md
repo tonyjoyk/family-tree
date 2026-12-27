@@ -1,6 +1,11 @@
 # Profile photos: architecture note (beta)
 
-Winston, 27 Dec 2026. Expands Step 1 of the approved plan and `photos-plan.md`. Status: for review. No code yet.
+Winston, 27 Dec 2026. Expands Step 1 of the approved plan and `photos-plan.md`. Status: approved for build. No code yet.
+
+**Tony's decisions (27 Dec 2026):**
+- Storage for the beta is the public Blob store with secret, unguessable links. Private storage stays on `production-readiness.md`.
+- Wireframes are drawn, audited by Fable and fixed, then built. Tony doesn't need to approve them first, but is sent the drawings and videos.
+- Our call on the cache question below: 30 days, so a removed photo stops being reachable sooner. File names stay permanent.
 
 ## Where this departs from the approved outline
 Four changes. Each fixes a real problem found in the code.
