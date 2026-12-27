@@ -11,7 +11,7 @@ sees each other's changes within a minute. Nothing to sign up for. The spec is
 | `/` | S0 Start a family tree (or straight to the tree this browser opened last; `/?new=1` always starts a new one) |
 | `/t/<key>/share` | S0c Your family tree is ready: copy the link, WhatsApp |
 | `/t/<key>` | S1 Families |
-| `/t/<key>/family/<id>` | S2 A family, by seniority or by age (`none` = people with no family yet) |
+| `/t/<key>/family/<id>` | S2 A family, eldest generation first, with thread lines from each parent to their children (`none` = people with no family yet) |
 | `/t/<key>/person/<id>` | S3 A person and their relatives |
 | `/t/<key>/add?family=&anchor=&relation=` | S4 Add a person |
 | `/t/<key>/edit/<id>` | S5 Edit a person |

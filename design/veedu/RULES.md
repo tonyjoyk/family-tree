@@ -113,25 +113,28 @@ Do: one "Children: Bibin, Binu" row with "Puthenpurakkal family" under it and a 
 Don't: a separate link for each name; the links overlap once the line wraps (8.2).
 
 **5.4 An add row is a person row whose avatar is a plus on `surface`. Always last in its list or group.**
-A list has one. On a person page each group of relatives may have one (5.6). An open place may have two ("Add Joy's father", "Add Joy's mother").
-Do: "Add a son or daughter" closing Joy's children; "Add her husband" closing "Who is Mini's husband?".
+A list has one. On a person page each group of relatives may have one (5.6), and "Add a relative" always closes the relatives. An open place may have two ("Add Joy's father", "Add Joy's mother").
+Do: "Add a son or daughter" closing Joy's children; "Add her husband" closing "Who is Mini's husband?"; "Add a relative" after the last group, before `FAMILIES`.
 
 **5.5 A family page has one order and thin lines from each parent to their children.**
 Eldest generation at the top. Within a generation, and under each parent, eldest first. Someone with no birthday or age goes last in their group. There is no sort switch ("By seniority / By age" was removed, Tony, 27 Dec 2026, Concept 4 "Thread lines").
 Why: the line shows who belongs to whom at a glance; one order means nothing to learn or choose.
-- A child hangs under their father, else their mother, when that parent is on the page; one step in (32; 24 on screens under 360 wide). At most 3 steps: anyone deeper goes into their parent's "Children" row (5.3).
-- The line is 2px `primaryDisabled`, 8 left of the child's avatar, from the first row under the parent to the last child, where it stops at the middle of the row. It never crosses an avatar or text.
+- A child hangs under their father, else their mother, when that parent is on the page; one step in (32; 24 on screens under 360 wide). At most 3 steps: anyone deeper stays at the third step, in the same order, with their husband or wife and children, and with no line of their own (the line would run into their avatars); their second line says whose child they are. Nobody is folded away, and the count is the rows (review, 27 Dec 2026).
+- The line is one 2px stroke in `border` (#868A93, 3.5:1), 8 left of the child's avatar. It starts 8 below the parent's avatar, or 8 below the wife's avatar when she sits under him, runs on through the rows with no gaps and square ends, and stops at the middle of the last child's row. A parent with one child is joined to them all the same. It never crosses an avatar or text.
+- A hairline divides one line (a head and everyone on it) from the next; there are no hairlines inside a line.
 - Lines are decoration: hidden from screen readers. Each row still says the relationship in words ("Joy's son · age 36", "Children: Bibin, Binu"), and screen-reader order is the order on screen (4.5).
 - A wife or husband who married in sits straight under their spouse with the teal couple thread, as before. Children with an unnamed father (two or more) hang under one "Name not added" row, "Father of Joy and Jojy", which opens the form to add his name.
-- At 150% text and larger (8.3) the steps and lines go: one list, the same order, a divider between rows. `NOT LINKED YET` never has lines.
+- At 150% text and larger (8.3), set in the app or on the phone, the steps and lines go: one list, the same order, a divider between rows. `NOT LINKED YET` never has steps or lines: each household is a short list, divided from the next by a hairline.
+- Long names in stepped rows break between syllables ("Chem-pa-ka-mattom") at every text size; screen readers, copy and search get the plain name.
 Don't: indent so far that names wrap to one word; draw a line under an avatar.
 
 **5.6 On a person page each group of relatives ends with its own add row, in place.**
 Concept 1 "Slots in place" (Tony, 27 Dec 2026). The row says what is missing, in that place:
 - `PARENTS`: "Add Joy's father or mother" when both are missing; else "Add Joy's father" or "Add Joy's mother" for the one missing. An unnamed parent is an open place, not a person row: "Add Joy's father" with "Name not added yet. Also the father of Jojy." under it.
-- Wife or husband: "Add Joy's wife" (a man), "Add Mini's husband" (a woman), "Add … husband or wife" (no gender, opens a two-row choice). Shown only while they have none.
+- Wife or husband: "Add Joy's wife" (a man), "Add Mini's husband" (a woman), "Add … husband or wife" (no gender, opens a two-row choice). Shown only while they have none; a second husband or wife is added from "Add a relative".
 - `CHILDREN`: "Add a son or daughter". `BROTHERS AND SISTERS`: "Add a brother or sister", with "You don't need their father's name." while they have none and no father. Both ask Man or Woman in the form. Screen readers hear the person: "Add a son or daughter of Joy".
-- A page with no relatives at all shows one `RELATIVES` group with only two rows: the one most likely place, then "Add a relative", which opens the full choice. The likely place is "Add Joy's father or mother" for someone under 18 and alive, else the wife or husband place. Why: four headers each with only an add row is a form, not a page; a new person is usually added with a parent (a child) or a spouse (a grown-up).
+- "Add a relative" closes the relatives on every person page, after the last group and before `FAMILIES` (a hairline 16 above it). It opens the full choice, which always has Husband or Wife, so a second marriage can be added; its second line names what can still be added ("Wife, child, brother or sister"). Why: once every group is full, there must still be a way to add (review, 27 Dec 2026).
+- A page with no relatives at all shows one `RELATIVES` group with only two rows: the one most likely place, then "Add a relative". The likely place is the wife or husband place for someone known to be 18 or older, else "Add Joy's father or mother" (also when no age is added: "Add Baby's wife" for someone who may be a child is a guess). Why: four headers each with only an add row is a form, not a page; a new person is usually added with a parent (a child) or a spouse (a grown-up).
 Don't: a black button; an add row above the people it adds to.
 
 ## 6. Copy

@@ -10,8 +10,8 @@ route_source: auto
 risk: high
 review: quick
 review_source: pinned
-lenses_ran: [self-quick]
-review_loop_iteration: 0
+lenses_ran: [self-quick, independent-review]
+review_loop_iteration: 1
 context:
   - design/wireframes/relations/CONCEPTS.md
   - design/wireframes/relations/README.md
@@ -66,7 +66,7 @@ context:
 - `app/src/beta/ui/kit.tsx` -- `PersonRow` gets `indent`; `Segmented` removed (only the switch used it).
 - `app/src/beta/screens/PersonScreen.tsx` -- groups with slot add rows; empty page rows.
 - `app/src/beta/model/labels.ts` -- `familyCardLine` byAge param goes; slot row words.
-- Tests: `app/src/beta/model/__tests__/{model,married-in}.test.ts`, `app/api/__tests__/applyEdits.test.ts`, `app/src/remote/__tests__/store.test.ts`, `app/e2e/03-seniority.test.js`, `09-a11y-phones`, `11-married-in`, `02-people`; scripts `beta-screenshots.js`, `record-flows.js` flow 06.
+- Tests: `app/src/beta/model/__tests__/{model,married-in}.test.ts`, `app/api/__tests__/applyEdits.test.ts`, `app/src/remote/__tests__/store.test.ts`, `app/e2e/03-family-order.test.js` (was `03-seniority.test.js`), `09-a11y-phones`, `11-married-in`, `02-people`; scripts `beta-screenshots.js`, `record-flows.js` flow 06.
 - Docs: `design/veedu/RULES.md`, `DESIGN.md`, `_bmad-output/planning-artifacts/{beta-shared-tree,beta-married-in-flow,ux-design-specification}.md`, backlog.
 
 ## Tasks & Acceptance
@@ -105,11 +105,35 @@ context:
 | 3 | `linkSibling` could leave a half-applied batch if `setParent` refused midway. | false | `siblingProblemOf` refuses every case where `setParent` would refuse (real parent in either slot differs, ancestor, descendant) before any write. |
 | 4 | Thread lines might be read by screen readers. | false | Lines are drawn inside `aria-hidden` views; e2e 03 and the screenshot script assert every line has an `aria-hidden` ancestor. |
 
+## Review fixes
+
+An independent review (27 Dec 2026) found 1 critical, 4 major and 10 minor problems. Each critical and major one was first shown by a test that failed on the old code. All were fixed; nothing was deferred.
+
+| # | Finding | Verdict | What changed |
+|---|---|---|---|
+| C1 | A phone with an old copy could send `deletePerson` for a "Name not added" parent that another phone had named meanwhile: the rule 9 check kept the name off the child, but the delete still removed the named person. | fixed | New server op `mergePlaceholder {from, into, slot, child?}` (rule 10, `api/_lib/applyEdits.ts`, validated in `validate.ts`): it moves the children only while `from` is still a placeholder, otherwise rejects the whole merge. New `deletePlaceholder` (rule 11) removes a placeholder only while it is unnamed and childless. A rule-9-rejected real parent cannot be deleted in the same batch. `setParent`, `linkSibling`, son/daughter links and slot adds emit the merge; removing a person tidies with `deletePlaceholder`. The client now runs the server's merge code (`edits.ts` `applyEditsResult`), so they cannot differ; the store replays pending edits batch by batch. Message: "Someone else added Joy's father first. Nothing was changed." Tests: `src/remote/__tests__/placeholder-merge.test.ts` (named meanwhile, new father meanwhile, two placeholders, removal tidy, older-phone batch, 200 random parity rounds), `api/__tests__/applyEdits.test.ts`. |
+| M1 | People more than three generations down were folded into a "Children" row and could vanish when that row's parent was not shown. | fixed | `familyPage.ts` `flatten`: the depth cap only stops the indent; deeper rows stay at the third step, with spouses and children, and no line of their own. Test g1..g6 (7 rows) and a 300-round property test: every person appears exactly once at every cap. |
+| M2 | Lines started under the first child, not at the parent; segments had gaps and rounded ends; colour `primaryDisabled` (1.6:1) was too faint. | fixed | One continuous line per parent from 8 below the parent's (or the wife's) avatar to the middle of the last child, square ends, `border` #868A93, `aria-hidden` (`FamilyScreen.tsx` `ThreadLine`). Hairlines only between separate lines. e2e 03 measures the geometry. |
+| M3 | Once every group was full there was no way to add a relative, and no way to add a second husband or wife. | fixed | "Add a relative" always closes the relatives, before FAMILIES (`PersonScreen.tsx`); the sheet always offers Husband/Wife; `joinCandidates('spouse')` allows another spouse. RULES 5.4/5.6 updated. e2e `02-people` second-spouse test. |
+| M4 | Linking an existing brother spread the parents to all of the anchor's siblings and could imply a marriage. | fixed | `linkSibling` sets parents only on the two people (`setParent(..., family = false)`); a loop check like server rule 6 refuses it with a plain message. Tests in `model.test.ts`. |
+| m1 | `NOT LINKED YET` drew steps. | fixed | Loose section is flattened at depth 0; test `kiran@0`, no lines. |
+| m2 | Soft hyphens only at large text sizes. | fixed | Stepped rows hyphenate at every size (`kit.tsx` `Breakable always`). |
+| m3 | The phone's own font size was ignored. | fixed | `threadLayout` multiplies app text scale by `fontScale`; 1.5 or more is flat. Unit tests. |
+| m4 | Client/server differences (rule 9, loops, `placeholder: true`). | fixed | Shared merge code (C1), parity test. |
+| m5 | Likely slot offered "Add Baby's wife" for someone with no age. | fixed | Spouse only when known 18 or older. |
+| m6 | No dividers between separate top-level lines. | fixed | `tr.start` marks each line's head; a hairline goes above it. |
+| m7 | Refusal wording. | fixed | "Jojy and Thomas have different fathers in the tree, so they weren't linked as brothers." (sisters / brother and sister; mother version); linking with no parents adds "Their father's name isn't added yet." e2e `04-duplicates`. |
+| m8 | Stale docs. | fixed | `app/README.md` (and its Obsidian copy), comps: `s2-family-{seniority,age}` replaced by one `s2-family` thread-lines comp (`build-comps.js`, `render.js`, `veedu.css` without the toggle). |
+| m9 | e2e file named after the removed switch. | fixed | `03-seniority.test.js` renamed `03-family-order.test.js`. |
+| m10 | Missing tests. | fixed | Listed above, plus e2e "Add a relative" on every page and the screenshot script's check of it. |
+
+**Results:** vitest 567 pass; `tsc --noEmit` (app and api) clean; local e2e 112/112 pass; `beta-screenshots.js` "All checks passed" (12 screenshots changed: 03, 10, 12, 13, 18, 28, 34-39); `record-flows.js --only 06,09` ok against the local server.
+
 ## Design Notes
 
 - **Sibling link:** for each parent slot, the shared parent is the real one of the two (refuse if both real and different), else either placeholder; set it on both with `setParent` so a placeholder is replaced for all its children. Neither has a parent: one "Name not added" father as today. Refused when the target is the anchor's own parent or child.
-- **Thread view:** heads (born in, a lone mother or father, linked by join) hang under the page parent they have (father first, a married-in parent maps to the head they sit under); a "Name not added" parent with 2+ page children heads their line. Roots: generation, then elder. Cycles fall back to roots. Depth: up to three steps in; deeper children go in the head's "Children" row (5.3). Indent 32 (24 under 360px wide); line x = parent avatar centre (or 16 in at 24).
-- **Person page empty:** one likely slot (adult or no age: wife/husband; under 18: father or mother) plus "Add a relative". Why: one place already named saves a step for the commonest next add, without four empty groups.
+- **Thread view:** heads (born in, a lone mother or father, linked by join) hang under the page parent they have (father first, a married-in parent maps to the head they sit under); a "Name not added" parent with 2+ page children heads their line. Roots: generation, then elder. Cycles fall back to roots. Depth: up to three steps in; deeper rows stay at the third step with no line of their own, and nobody is folded away (changed by review fix M1). Indent 32 (24 under 360px wide); line x = parent avatar centre (or 16 in at 24).
+- **Person page empty:** one likely slot (known 18 or older: wife/husband; otherwise, also with no age: father or mother, changed by review) plus "Add a relative", which now closes every person page (review fix M3). Why: one place already named saves a step for the commonest next add, without four empty groups.
 
 ## Verification
 

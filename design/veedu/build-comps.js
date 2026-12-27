@@ -117,25 +117,16 @@ page('s1-home.html', 'S1 Tree home', 'long', `${status}${topbar('', 'share')}
 </div>${tabs('Families')}`);
 
 // ---- S2 Family page ----
-const s2head = (on) => `${status}${topbar('back')}
+// One fixed order (RULES 5.5): eldest first, a child one step in under the father, the wife under her husband,
+// one continuous thread line in `border` from 8 below the parent's (or wife's) avatar to the middle of the last child.
+const s2head = `${status}${topbar('back')}
 <div class="body">
   <h1 class="title" style="padding-top:8px">Kokkad family</h1>
-  <p class="meta" style="margin-top:4px">7 people · <a>Rename</a></p>
-  <div class="seg" style="margin-top:16px" role="tablist"><div class="${on === 0 ? 'on' : ''}">${on === 0 ? ic('check') : ''}By seniority</div><div class="${on === 1 ? 'on' : ''}">${on === 1 ? ic('check') : ''}By age</div></div>`;
-page('s2-family-seniority.html', 'S2 Family, by seniority', 'long', `${s2head(0)}
-  ${group('Generation 1', 'the eldest')}
-  <div class="rows">${prow('Ouseph', 'Kokkad family · about 88', 'mint')}${prow('Mariakutty', 'Ouseph’s wife · about 84', 'slate', { spouse: 1 })}</div>
-  ${group('Generation 2')}
-  <div class="rows">${prow('Joy', 'Ouseph’s son · age 62', 'mint')}${prow('Mini', 'Joy’s wife · from the Chempakamattom family', 'blue', { spouse: 1 })}${prow('Lissy', 'Ouseph’s daughter', 'mint')}</div>
-  ${group('Generation 3')}
-  <div class="rows">${prow('Tony', 'Joy’s son · age 33', 'mint')}${prow('Tina', 'Joy’s daughter · age 29', 'mint', { isNew: 1 })}</div>
-  <div class="btn primary" style="margin-top:20px">${ic('plus')}Add someone to this family</div>
-</div>${tabs('Families')}`);
-page('s2-family-age.html', 'S2 Family, by age', 'long', `${s2head(1)}
-  ${group('Oldest first')}
-  <div class="rows">${prow('Ouseph', 'Kokkad family · about 88', 'mint')}${prow('Mariakutty', 'Ouseph’s wife · about 84', 'slate')}${prow('Joy', 'Ouseph’s son · age 62', 'mint')}${prow('Mini', 'Joy’s wife · age 58', 'blue')}${prow('Tony', 'Joy’s son · age 33', 'mint')}${prow('Tina', 'Joy’s daughter · age 29', 'mint')}</div>
-  ${group('Age not added')}
-  <div class="rows">${prow('Lissy', 'Ouseph’s daughter', 'mint')}</div>
+  <p class="meta" style="margin-top:4px">7 people · <a>Rename</a></p>`;
+const step = (d, rows) => `<div class="kids" style="--d:${d}">${rows}</div>`;
+const srow = (d, name, rel, tint, o = {}) => prow(name, rel, tint, o).replace('<div class="prow', `<div style="--d:${d}" class="prow`);
+page('s2-family.html', 'S2 Family, thread lines', 'long', `${s2head}
+  <div class="rows thread" style="margin-top:12px">${srow(0, 'Ouseph', 'Kokkad family · about 88', 'mint')}${srow(0, 'Mariakutty', 'Ouseph’s wife · about 84', 'slate', { spouse: 1 })}${step(0, `${srow(1, 'Joy', 'Ouseph’s son · age 62', 'mint')}${srow(1, 'Mini', 'Joy’s wife · from the Chempakamattom family', 'blue', { spouse: 1 })}${step(1, `${srow(2, 'Tony', 'Joy’s son · age 33', 'mint')}${srow(2, 'Tina', 'Joy’s daughter · age 29', 'mint', { isNew: 1 })}`)}${srow(1, 'Lissy', 'Ouseph’s daughter', 'mint')}`)}</div>
   <div class="btn primary" style="margin-top:20px">${ic('plus')}Add someone to this family</div>
 </div>${tabs('Families')}`);
 page('s2-family-empty.html', 'S2 Family, empty', '', `${status}${topbar('back')}

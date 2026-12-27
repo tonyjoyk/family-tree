@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const dir = __dirname, comps = path.join(dir, 'comps'), png = path.join(dir, 'png');
-const ORDER = ['s0-start', 's0c-ready', 's1-home', 's2-family-seniority', 's2-family-age', 's2-family-empty', 's3-person', 's4-add-duplicate', 's6-dates', 's3-person-200'];
+const ORDER = ['s0-start', 's0c-ready', 's1-home', 's2-family', 's2-family-empty', 's3-person', 's4-add-duplicate', 's6-dates', 's3-person-200'];
 (async () => {
   const b = await pw.chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
