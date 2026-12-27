@@ -29,8 +29,16 @@ These are things we chose to accept for the family beta and must revisit before 
   - Read it with the tree's admin token: `GET /api/trees/<key>?stats=1` with `Authorization: Bearer <adminToken>`. The family never sees it; it is not in the snapshot.
   - The share of Undo is the measure of wrong taps on the find screen.
   - A phone counts its own saves; an Undo of a link that never left the phone (offline) is not counted.
+  - A save retried after a lost reply is counted twice: the request carries no save id to tell a retry apart. Each kind is capped at the number of edits in the save (search-first code review, minor 5). Production measures should send a save id and count each once.
   - Production needs a proper place for measures (an analytics store with consent wording), not the tree file.
 
 ## Product
+- [ ] **The find screen's keyboard on real phones** (search-first built-screens audit M3). Not seen on a phone yet; hold the release to families if step 1 or 3 fails. One pass on iPhone Safari and one on Android Chrome, on the sample family:
+  1. Tony's page, "Add a brother or sister": the keyboard is open, or one tap on the field opens it. Kuttan and "Add a new person" are both in view.
+  2. Scroll the list by hand: the keyboard closes, and no row is tapped by the scroll.
+  3. Type "Babu": the outlined "Add Babu as a new person" is above the keyboard.
+  4. Larger text (150% or more), same screen: no keyboard until the field is tapped.
+  5. Tap Kuttan: the line with Undo is under the top bar and Kuttan's row is in view.
+  - Fallbacks that hold whatever the phone does: where the browser does not report the keyboard's height (or at 150% text and up, or under 420 high), "Add a new person" is simply the last row of the list; the outlined "Add Babu as a new person" is in the page itself, right under the field, never held or hidden. The keyboard closes only on a drag, touch move or wheel, never on a scroll the page makes itself.
 - [ ] **Malayalam kinship words.** They need a "me", or a chosen viewpoint, and are not in the beta.
 - [ ] **Native apps.** The beta is a web app. Use `expo-image-manipulator` for photos if we ship native.

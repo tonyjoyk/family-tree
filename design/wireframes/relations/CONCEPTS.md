@@ -2,6 +2,8 @@
 
 Sally, UX. 27 Dec 2026. For Tony to review as wireframes. Nothing here is built, and no rule has changed.
 
+> **Superseded where it conflicts with `design/veedu/RULES.md`** (5.4, 5.6, 6.7; search-first build, 27 Dec 2026). Concept 1 was approved and built with later changes: add rows are quiet rows with no second line (the old "You don't need their father's name." is gone), "Add a son or daughter" became "Add a child", and every add row opens the find screen first. Where this file and RULES.md differ, RULES.md is right.
+
 Tony's three cases, used in every concept:
 
 | Case | Tony's words | In the app |
@@ -77,7 +79,7 @@ Add rows (kit `addRow`, plus on `surface`, chevron):
 | PARENTS | "Add Joy's father" or "Add Joy's mother" | none | one is added, or one is "Name not added" |
 | WIFE | "Add Joy's wife" | none | no wife |
 | CHILDREN | "Add a son or daughter" | none | always |
-| BROTHERS AND SISTERS | "Add a brother or sister" | "You don't need their father's name." | always |
+| BROTHERS AND SISTERS | "Add a brother or sister" | none (was "You don't need their father's name."; superseded, RULES 5.4) | always |
 
 The three cases:
 
@@ -102,7 +104,7 @@ Frames:
 2. `group('PARENTS')`, then `addRow("Add Joy's father or mother")`, one line.
 3. `group('WIFE')`, then `addRow("Add Joy's wife")`. Marker 1.
 4. `group('CHILDREN')`, then `prow('Tina','Daughter · age 33', mint)`, hairline from the text edge, `addRow('Add a son or daughter')`. Marker 2.
-5. `group('BROTHERS AND SISTERS')`, then `addRow('Add a brother or sister', "You don't need their father's name.")`. Marker 3.
+5. `group('BROTHERS AND SISTERS')`, then `addRow('Add a brother or sister')`, one line (the second line in the first draft is superseded, RULES 5.4). Marker 3.
 6. No `.addsep` and no "Add a relative" row.
 7. `group('FAMILIES')`, Kokkad row. `tabs`.
 
