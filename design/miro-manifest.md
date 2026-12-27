@@ -190,3 +190,40 @@ Frame "Beta: married-in flow (live 27 Dec 2026)": `3458764694340662489`, board t
 - **Flow overview:** `3458764694340662577`.
 - **Rules fixes:** `3458764694340662571`.
 - **Title text:** `3458764694340662502`.
+
+## Round 3+ features (placed 27 Dec 2026)
+All placed in one `canvas_create_from_svg` call, below the married-in frame. Images come from raw.githubusercontent.com at commit `b688b7d`, shown at half their pixel size (the PNGs are @2x), aspect ratio kept, 80 px gaps, images start 240 px below each frame's top.
+
+| Item | Id | Board position (top-left) | Size |
+|---|---|---|---|
+| Heading "Live features (27 Dec 2026)" | 3458764694357360905 | 0, 49340 | 6000 wide |
+| Heading subtitle (links to the married-in frame) | 3458764694357360906 | 0, 49490 | 6000 wide |
+| Frame "Profile page redesign (live)" | 3458764694357360890 | 0, 49760 | 3100 × 2610 |
+| Frame "Relations: slots and thread lines (live)" | 3458764694357360891 | 0, 52610 | 6140 × 3180 |
+| Frame "Search-first adding (live)" | 3458764694357360892 | 0, 56030 | 11440 × 6550 |
+
+Each frame has a title text and a one-line subtitle: profile 3458764694357360907 / …908, relations …909 / …910, search-first …911 / …912.
+
+**Married-in flow:** no new frame. `flow-overview.png` and `rules-fixes.png` have not changed since commit `79065ac`, and both are already in "Beta: married-in flow (live 27 Dec 2026)" (3458764694340662489): flow overview 3458764694340662577, rules fixes 3458764694340662571. The new heading links to that frame.
+
+| Frame | Image (file) | Image id | Display size |
+|---|---|---|---|
+| Profile | profile-page/png/compare-joy.png | 3458764694357408940 | 1193 × 1686 |
+| Profile | profile-page/png/compare-mini.png | 3458764694357408935 | 1192 × 1440 |
+| Profile | profile-page/png/D-after-joy-200.png | 3458764694357360928 | 390 × 2281 |
+| Relations | relations/png/overview.png | 3458764694357408951 | 1752 × 2139 |
+| Relations | relations/png/concept-1.png | 3458764694357408946 | 2032 × 1929 |
+| Relations | relations/png/concept-4.png | 3458764694357408959 | 2032 × 2860 |
+| Search-first, row 1 | search-first/png/overview-1.png | 3458764694357408932 | 902 × 3398 |
+| Search-first, row 1 | search-first/png/overview-2.png | 3458764694357408934 | 870 × 3260 |
+| Search-first, row 1 | search-first/png/overview-3.png | 3458764694357408930 | 870 × 1557 |
+| Search-first, row 1 | search-first/png/person-page.png | 3458764694357408954 | 1612 × 2973 |
+| Search-first, row 2 | search-first/png/find-flow-1.png | 3458764694357409291 | 3073 × 2488 |
+| Search-first, row 2 | search-first/png/find-flow-2.png | 3458764694357409283 | 2211 × 2626 |
+| Search-first, row 2 | search-first/png/find-flow-3.png | 3458764694357408964 | 2112 × 1451 |
+| Search-first, row 2 | search-first/png/family-flows-1.png | 3458764694357409279 | 1780 × 2597 |
+| Search-first, row 2 | search-first/png/family-flows-2.png | 3458764694357408958 | 1780 × 1307 |
+
+Not placed (not asked for): `search-first/png/family-options-1..3.png` and the single-frame PNGs. Free space starts below y = 62580.
+
+About 6 Miro calls were used on 27 Dec for this (1 overview search, 3 skill reads, 1 area read, 1 create).
