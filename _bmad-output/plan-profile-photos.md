@@ -3,7 +3,7 @@ title: 'Profile photos (beta)'
 type: feature
 ticket: ''
 created: '2026-12-27'
-status: in-progress
+status: built
 baseline_revision: 'c2abfb9a06068a4c9944890393c4cbc57464e2a5'
 route: full
 route_source: auto
@@ -65,12 +65,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Server: types, limits, keys, webp, validate, store port, service, endpoint, rewrite, dev server -- architecture sections 1–4
-- [ ] vitest: validation, magic bytes, caps, limit, retry, delete on replace, tree delete
-- [ ] Client: wire types and api, photo jobs queue, store ordering, avatar/row photo, cropper + encoder, person page actions, status lines
-- [ ] vitest: queue ordering (edits first, then photo; newer replaces; remove cancels)
-- [ ] e2e `13-photos.test.js`; `record-flows.js` flow `11-add-photo`; screenshot script photo screens
-- [ ] Checks: tsc (app, api), vitest, wrap + a11y e2e, screenshots 375/320/200%, full local e2e on 8797
+- [x] Server: types, limits, keys, webp, validate, store port, service, endpoint, rewrite, dev server -- architecture sections 1–4
+- [x] vitest: validation, magic bytes, caps, limit, retry, delete on replace, tree delete
+- [x] Client: wire types and api, photo jobs queue, store ordering, avatar/row photo, cropper + encoder, person page actions, status lines
+- [x] vitest: queue ordering (edits first, then photo; newer replaces; remove cancels)
+- [x] e2e `13-photos.test.js`; `record-flows.js` flow `11-add-photo`; screenshot script photo screens
+- [x] Checks: tsc (app, api), vitest, wrap + a11y e2e, screenshots 375/320/200%, full local e2e on 8797
 
 **Acceptance Criteria:**
 - WHEN a valid photo is uploaded, the system shall show it in the person heading and every person row after a reload.
@@ -78,6 +78,16 @@ context:
 - WHEN the image fails to load, the system shall show the figure or letter.
 
 ## Implementation Notes
+
+- **Production setup:** `BLOB_PUBLIC_BASE` (new; the store's public https base, for example `https://<store>.public.blob.vercel-storage.com/`). Unset, photos are off: the snapshot has no `photoBase`, the upload answers 503 `photos-off` and the phone says "Photos can't be added right now." `BLOB_READ_WRITE_TOKEN` is already used for the tree data. `TREE_KEY_SECRET` names the photo folder (HMAC), so changing it orphans every photo.
+- **Id design, not URLs:** the person holds `photo: {id, hash, w}`; edits accept only `photo: null`; any other photo value or photo-like key is refused. A file URL is `photoBase + photos/<dir>/<id>.webp` (`.t.webp` for the 128 thumbnail).
+- **One save loop:** `casSave` serves edits and photos; a photo costs 3 writes (two files and the tree), counts in `stats.photos` for `monthlyPhotoCap` (200), and is refused as read-only when writes + 3 > 1500. Unused files are deleted after the response (`afterResponse`), best effort, logged.
+- **Phone:** photo jobs live in IndexedDB (`veedu-photos`), one per person, newest wins; a job is sent only when no edits are pending or in flight, and an edit waits for a photo in flight. The phone shows its own picture (object URL) until the server's arrives.
+- **Heavy code:** the cropper (react-easy-crop) is a separate 89 KB chunk loaded when the cropper opens; pica rides in it (the small thumbhash decoder for the blur is in the main bundle); the WebP encoder (WASM) is served from `/wasm/webp/` (copied by `scripts/copy-wasm.js`, committed, cached a year) and imported natively, never bundled.
+- **Packages:** react-easy-crop is a dependency; `@jsquash/webp`, `pica` and `thumbhash` sit in devDependencies (they are bundled or copied at build time, which Vercel's install includes). Open question for review.
+- **Cropper's main button:** "Use this photo" is the black button. It is the one main action on that screen; the rule "never the black button" is read as applying to the person page.
+- **Mock API:** photos are off in the in-page mock (no file host). The screenshot script's photo screens run only with `BASE_URL`.
+- **Native:** web only (`canAddPhotos`); native shows no photo actions yet (`expo-image-manipulator` on production-readiness).
 
 ## Plan Change Log
 

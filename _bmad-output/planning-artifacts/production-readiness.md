@@ -16,6 +16,7 @@ These are things we chose to accept for the family beta and must revisit before 
   - Since the search-first build, a link to someone already in the tree has Undo on the status line until the person leaves the page or makes another change. Nothing else can be undone yet, and there is no history.
 - [ ] **Server-side link guards.** The rule "never replace a real father or mother" and "no second husband or wife" is checked on the phone only. Two phones linking at the same moment can still overwrite each other (last save wins). Add the same checks to the server's edit merge.
 - [ ] **One "not linked" family per person.** `joinedFamilyId` holds one family, so "Not now" in a second family moves her off the first family's "Not linked yet" list without a word. Rare in a beta; revisit if families report it.
+- [ ] **Orphan photo sweep.** An upload puts its two files before the tree save; if that save then fails five times (or a delete after Change or Remove fails, which is only logged), the files stay in the tree's photo folder with nothing pointing at them. Rare in the beta, and there is no sweep. Production: a scheduled job that lists each photo folder and deletes ids no person holds (older than a day, so an upload in flight is never touched).
 - [ ] **Photo originals.** The beta keeps only compressed photos. Decide whether production keeps originals, for printing or zooming, at a cost.
 
 ## Limits and cost

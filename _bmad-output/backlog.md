@@ -5,7 +5,7 @@ Ideas and fixes agreed for later. Not being built yet. Newest first within each 
 **Order agreed with Tony (27 Dec 2026):**
 1. Search-first adding.
 2. The still-relevant backlog items, each drawn, given a UX audit, built, reviewed and tested live.
-3. Profile photos (public store with secret links; see `photos-architecture.md`).
+3. Profile photos (public store with secret links; see `photos-architecture.md`). Started 27 Dec 2026, built locally; plan `plan-profile-photos.md`. Needs `BLOB_PUBLIC_BASE` in production before it shows.
 4. Avatar colours and icons, version 2 (Tony, 27 Dec 2026; see the item below). Right before the demo tree.
 5. Last: load the WhatsApp family data into a separate demo tree from the private data repo, using best guesses and leaving out anything unsure. One command must wipe the tree and reload it, or load other fake data instead. Tony's real tree is never touched.
 When an item starts, move it to a plan file and mark it here with the date.
