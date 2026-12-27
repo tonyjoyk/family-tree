@@ -4,7 +4,8 @@ import { empty, error, json, keyFrom, methodNotAllowed, readJson } from './http'
 import { adminToken, mintKey, verifyAdminToken, verifyKey } from './keys';
 import { LIMITS } from './limits';
 import { AlreadyExistsError, backupPath, PreconditionFailedError, treePath, type TreeStore } from './store';
-import type { Snapshot, TreeDoc } from './types';
+import type { ChangeCounts, Snapshot, TreeDoc } from './types';
+import type { CountsReport } from './validate';
 import { checkCreateRequest, checkEditsRequest } from './validate';
 
 /**
@@ -49,6 +50,20 @@ function parseDoc(body: string): TreeDoc | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Kinds of change, per month (search-first plan, answer 7): a new person, a link to someone
+ * already in the tree, an Undo. The app says which kinds a save holds; no names are kept. The
+ * last LIMITS.countMonths months stay.
+ */
+export function addCounts(doc: TreeDoc, month: string, report: CountsReport | null): void {
+  if (!report) return;
+  const all: Record<string, ChangeCounts> = { ...(doc.counts ?? {}) };
+  const cur = all[month] ?? { newPerson: 0, link: 0, undo: 0 };
+  all[month] = { newPerson: cur.newPerson + report.newPerson, link: cur.link + report.link, undo: cur.undo + report.undo };
+  const keep = Object.keys(all).sort().slice(-LIMITS.countMonths);
+  doc.counts = Object.fromEntries(keep.map((m) => [m, all[m]]));
 }
 
 const notFound = () => error(404, 'not-found', "We couldn't find this family tree.");
@@ -117,6 +132,31 @@ export async function getTree(req: Request, deps: Deps): Promise<Response> {
   return json(200, toSnapshot(doc, (deps.now ?? (() => new Date()))()), { ETag: res.etag });
 }
 
+/**
+ * GET /api/trees/:key?stats=1 with `Authorization: Bearer <adminToken>`: the tree's counts of kinds
+ * of change per month and this month's writes. Numbers only, never names. For the owner, not the app.
+ */
+export async function getStats(req: Request, deps: Deps): Promise<Response> {
+  const bad = configured(deps);
+  if (bad) return bad;
+  const key = keyFrom(req);
+  if (!verifyKey(deps.secret, key)) return notFound();
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!verifyAdminToken(deps.secret, key, token)) return error(403, 'forbidden', 'Not allowed.');
+  let res;
+  try {
+    res = await deps.store.read(treePath(key), { fresh: true });
+  } catch (err) {
+    deps.log?.('read failed', { err: String(err) });
+    return unavailable();
+  }
+  if (!res) return notFound();
+  if (res.status !== 200) return unavailable();
+  const doc = parseDoc(res.body);
+  if (!doc) return unreadable();
+  return json(200, { month: doc.stats.month, writes: doc.stats.writes, counts: doc.counts ?? {} }, { 'Cache-Control': 'no-store' });
+}
+
 /** POST /api/trees/:key/edits {baseVersion, edits} -> 200 {snapshot, overwritten, rejected} | 423 | 404 | 400 | 503 */
 export async function postEdits(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return methodNotAllowed('POST');
@@ -157,6 +197,7 @@ export async function postEdits(req: Request, deps: Deps): Promise<Response> {
     }
     const next = result.doc;
     next.version = doc.version + 1;
+    addCounts(next, month, checked.value.counts);
     const backup = next.version % LIMITS.backupEvery === 0;
     next.stats = { month, writes: doc.stats.writes + 1 + (backup ? 1 : 0) };
     const text = JSON.stringify(next);

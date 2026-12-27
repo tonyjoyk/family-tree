@@ -6,7 +6,7 @@ import { FileTreeStore } from '../_lib/fileStore';
 import { mintKey } from '../_lib/keys';
 import { LIMITS } from '../_lib/limits';
 import { MemoryTreeStore } from '../_lib/memoryStore';
-import { createTree, deleteTree, type Deps, getTree, postEdits } from '../_lib/service';
+import { createTree, deleteTree, type Deps, getStats, getTree, postEdits } from '../_lib/service';
 import { backupPath, treePath } from '../_lib/store';
 import type { TreeDoc } from '../_lib/types';
 
@@ -331,3 +331,24 @@ describe('FileTreeStore (dev server)', () => {
   });
 });
 
+
+describe('counts of kinds of change (no names)', () => {
+  it('adds each batch\'s counts to the month, and only the admin can read them', async () => {
+    const { key, adminToken } = await create();
+    const send = (counts: unknown, id: string) => postEdits(post(`/api/trees/${key}/edits`, { baseVersion: 1, edits: [{ op: 'putPerson', person: { id, calledName: 'Joy' } }], counts }), deps);
+    expect((await send({ newPerson: 1, link: 0, undo: 0 }, 'joy')).status).toBe(200);
+    expect((await send({ newPerson: 0, link: 2, undo: 1 }, 'mini')).status).toBe(200);
+    // A bad report is ignored, never a reason to refuse the edits.
+    expect((await send({ newPerson: 'x' }, 'tony')).status).toBe(200);
+    const stats = (token: string) => getStats(new Request(`${BASE}/api/trees/${key}?stats=1`, { headers: { authorization: `Bearer ${token}` } }), deps);
+    expect((await stats('wrong')).status).toBe(403);
+    const res = await stats(adminToken);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.counts).toEqual({ '2026-12': { newPerson: 1, link: 2, undo: 1 } });
+    expect(JSON.stringify(body)).not.toMatch(/Joy|Mini/);
+    // The snapshot the family reads does not carry them.
+    const snap = await (await read(key)).json();
+    expect(snap.counts).toBeUndefined();
+  });
+});
