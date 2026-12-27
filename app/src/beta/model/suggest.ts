@@ -1,5 +1,5 @@
 import { birthYearOf, ageText, compareElder } from './dates';
-import { linkExisting } from './edits';
+import { linkRefusal } from './edits';
 import type { TreeIndex } from './graph';
 import { birthFamilyId, familyLabel, otherFamilies, plainText, searchLine } from './labels';
 import { matchName, type NameMatch } from './names';
@@ -55,34 +55,45 @@ export interface CantLink {
   sentence: string;
 }
 
-/** "grandson", "great-grandmother": how `target` is `anchor`'s ancestor or descendant, or null. */
-export function lineageWord(index: TreeIndex, anchor: Person, target: Person): string | null {
-  const steps = (start: Person, next: (p: Person) => Person[]): number | null => {
-    let frontier = [start];
-    const seen = new Set<Id>([start.id]);
+/**
+ * How far up and down from one person every ancestor and descendant is (extra fathers and mothers
+ * too), worked out once for the find screen (code review M3), at most twelve generations.
+ */
+export interface Kinship {
+  up: Map<Id, number>;
+  down: Map<Id, number>;
+}
+
+export function kinshipOf(index: TreeIndex, anchor: Person): Kinship {
+  const walk = (next: (p: Person) => Person[]) => {
+    const out = new Map<Id, number>();
+    let frontier = [anchor];
     for (let d = 1; d <= 12 && frontier.length; d++) {
       const nextFrontier: Person[] = [];
       for (const p of frontier) {
         for (const q of next(p)) {
-          if (q.id === target.id) return d;
-          if (!seen.has(q.id)) {
-            seen.add(q.id);
-            nextFrontier.push(q);
-          }
+          if (q.id === anchor.id || out.has(q.id)) continue;
+          out.set(q.id, d);
+          nextFrontier.push(q);
         }
       }
       frontier = nextFrontier;
     }
-    return null;
+    return out;
   };
+  return { up: walk((p) => index.parents(p)), down: walk((p) => index.children(p)) };
+}
+
+/** "grandson", "great-grandmother": how `target` is `anchor`'s ancestor or descendant, or null. */
+export function lineageWord(index: TreeIndex, anchor: Person, target: Person, kin: Kinship = kinshipOf(index, anchor)): string | null {
   const word = (d: number, base: [string, string, string]) => {
     const w = target.gender === 'm' ? base[0] : target.gender === 'f' ? base[1] : base[2];
     if (d === 1) return w;
     return `${'great-'.repeat(d - 2)}grand${w}`;
   };
-  const up = steps(anchor, (p) => index.parents(p));
+  const up = kin.up.get(target.id);
   if (up != null) return word(up, ['father', 'mother', 'parent']);
-  const down = steps(anchor, (p) => index.children(p));
+  const down = kin.down.get(target.id);
   if (down != null) return word(down, ['son', 'daughter', 'child']);
   return null;
 }
@@ -133,7 +144,7 @@ function alreadyWord(index: TreeIndex, anchor: Person, target: Person, find: Fin
  * (Tony, answer 8); also not "linked" are people who already are that relative, and a man for a
  * mother's place (or a woman for a father's) when the place was chosen in words.
  */
-export function cantLink(view: Pick<Snapshot, 'people' | 'families'>, index: TreeIndex, anchor: Person, target: Person, find: FindTarget): CantLink | null {
+export function cantLink(_view: Pick<Snapshot, 'people' | 'families'>, index: TreeIndex, anchor: Person, target: Person, find: FindTarget, kin?: Kinship): CantLink | null {
   const a = anchor.calledName;
   const t = target.calledName;
   const words = targetWords(find);
@@ -147,16 +158,29 @@ export function cantLink(view: Pick<Snapshot, 'people' | 'families'>, index: Tre
     return { kind: 'gender', line: `Added as ${as} · can't be linked`, title: `${t} can't be ${a}'s ${words}`, sentence: `${t} is added as ${as}.` };
   }
   const rel = relationFor(find, target.gender) ?? (find === 'parent' ? 'father' : 'brother');
-  const tryRel = (r: Relation) => linkExisting(view, target.id, anchor.id, r).refused;
+  const tryRel = (r: Relation) => linkRefusal(index, target.id, anchor.id, r);
   // A father or mother with neither Man nor Woman: linkable if either way works.
   const refused = find === 'parent' && !target.gender ? tryRel('father') && tryRel('mother') : tryRel(rel);
   if (!refused) return null;
-  const kin = lineageWord(index, anchor, target);
+  const kinWord = lineageWord(index, anchor, target, kin);
   // The title names the place as this person would fill it: "Thomas can't be Joy's brother".
   const as = relationWord(find, target.gender);
-  return kin
-    ? { kind: 'loop', line: `${a}'s ${kin} · can't be linked`, title: `${t} can't be ${a}'s ${as}`, sentence: `${t} is ${a}'s ${kin}.` }
+  return kinWord
+    ? { kind: 'loop', line: `${a}'s ${kinWord} · can't be linked`, title: `${t} can't be ${a}'s ${as}`, sentence: `${t} is ${a}'s ${kinWord}.` }
     : { kind: 'loop', line: "Can't be linked", title: `${t} can't be ${a}'s ${as}`, sentence: 'It would make someone their own ancestor.' };
+}
+
+/** cantLink for one find screen: the anchor's kin worked out once, each person's answer kept (code review M3). */
+export type LinkCheck = ((p: Person) => CantLink | null) & { kin: Kinship };
+
+export function linkChecker(view: Pick<Snapshot, 'people' | 'families'>, index: TreeIndex, anchor: Person, find: FindTarget): LinkCheck {
+  const kin = kinshipOf(index, anchor);
+  const cache = new Map<Id, CantLink | null>();
+  const check = (p: Person) => {
+    if (!cache.has(p.id)) cache.set(p.id, cantLink(view, index, anchor, p, find, kin));
+    return cache.get(p.id)!;
+  };
+  return Object.assign(check, { kin });
 }
 
 /** A suggested person and the reason, at most two parts, strongest first. */
@@ -175,9 +199,10 @@ const MAX_SUGGESTIONS = 3;
  * person themself, "Name not added" places, anyone already that relative, anyone a link would
  * refuse (ancestors and descendants), the anchor's husband or wife (except for that place).
  */
-export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, index: TreeIndex, anchorId: Id, find: FindTarget, today: Date): Suggestion[] {
+export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, index: TreeIndex, anchorId: Id, find: FindTarget, today: Date, check?: LinkCheck): Suggestion[] {
   const anchor = index.get(anchorId);
   if (!anchor) return [];
+  const canLink = check ?? linkChecker(view, index, anchor, find);
   const real = (p: Person | undefined): p is Person => !!p && !p.isPlaceholder;
   const year = (p: Person) => birthYearOf(p);
   const aYear = year(anchor);
@@ -206,13 +231,11 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
 
   const out: Suggestion[] = [];
   const seen = new Set<Id>([anchor.id]);
-  const okCache = new Map<Id, boolean>();
   const eligible = (p: Person) => {
     if (p.isPlaceholder || seen.has(p.id)) return false;
     if (need && p.gender !== need) return false;
     if (!isSpouseFind && spouseIds.has(p.id)) return false;
-    if (!okCache.has(p.id)) okCache.set(p.id, !cantLink(view, index, anchor, p, find));
-    return okCache.get(p.id)!;
+    return !canLink(p);
   };
   /** Adds one tier, sorted: closest age, eldest, name. */
   const tier = (list: { p: Person; line: string }[]) => {
@@ -374,10 +397,20 @@ export interface FindRow {
  * close spellings and family-name matches. Everyone listed has a second line, so two people with
  * one name are told apart.
  */
-export function findRows(view: Pick<Snapshot, 'people' | 'families'>, index: TreeIndex, anchorId: Id, find: FindTarget, query: string, today: Date, suggestions: Suggestion[]): FindRow[] {
+export function findRows(
+  view: Pick<Snapshot, 'people' | 'families'>,
+  index: TreeIndex,
+  anchorId: Id,
+  find: FindTarget,
+  query: string,
+  _today: Date,
+  suggestions: Suggestion[],
+  check?: LinkCheck,
+): FindRow[] {
   const anchor = index.get(anchorId);
   const q = plainText(query).trim();
   if (!anchor || !q) return [];
+  const canLink = check ?? linkChecker(view, index, anchor, find);
   const suggested = new Map(suggestions.map((s) => [s.person.id, s.line]));
   const rank: Record<NameMatch | 'family', number> = { start: 0, contains: 1, close: 2, family: 3 };
   const qWords = q.toLowerCase().split(/\s+/);
@@ -393,7 +426,7 @@ export function findRows(view: Pick<Snapshot, 'people' | 'families'>, index: Tre
       if (famWords.length && qWords.every((w) => famWords.some((f) => f.startsWith(w)) || p.calledName.toLowerCase().includes(w))) score = rank.family;
     }
     if (score == null) continue;
-    const cant = cantLink(view, index, anchor, p, find);
+    const cant = canLink(p);
     const isSuggested = !cant && suggested.has(p.id);
     const line = cant ? cant.line : (suggested.get(p.id) ?? searchLine(index, p));
     rows.push({ row: { person: p, line, cant, suggested: isSuggested }, score: (cant ? 100 : 0) + (isSuggested ? -10 : 0) + score });

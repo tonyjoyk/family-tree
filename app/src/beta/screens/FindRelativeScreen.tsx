@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, TextInput, View } from 'react-native';
 
 import { plainText } from '@/beta/model/labels';
-import { cantLink, findRows, relationFor, relationWord, suggestRelatives, targetWords, type CantLink, type FindRow, type FindTarget } from '@/beta/model/suggest';
+import { cantLink, findRows, linkChecker, relationFor, relationWord, suggestRelatives, targetWords, type CantLink, type FindRow, type FindTarget } from '@/beta/model/suggest';
 import { RELATIONS, type Person, type Relation } from '@/beta/model/types';
 import { useLargeText, useVeedu } from '@/theme/veedu';
 
@@ -70,12 +70,14 @@ function Find({ treeKey: key, store, state, index, status }: TreeCtx) {
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const kb = useKeyboardHeight();
   const navigation = useNavigation();
+  // Who can be linked, worked out once per person for this tree (code review M3: quick on big trees).
+  const check = useMemo(() => (anchor && target ? linkChecker(state.view!, index, anchor, target) : null), [index, anchor?.id, target]); // eslint-disable-line react-hooks/exhaustive-deps
   // Suggestions are worked out once, when the screen opens: rows never jump while it is open.
-  const suggestions = useMemo(() => (anchor && target ? suggestRelatives(state.view!, index, anchor.id, target, today) : []), [anchor?.id, target]); // eslint-disable-line react-hooks/exhaustive-deps
+  const suggestions = useMemo(() => (anchor && target && check ? suggestRelatives(state.view!, index, anchor.id, target, today, check) : []), [anchor?.id, target]); // eslint-disable-line react-hooks/exhaustive-deps
   const typed = plainText(q).trim();
   const rows: FindRow[] = useMemo(
-    () => (anchor && target && typed ? findRows(state.view!, index, anchor.id, target, typed, today, suggestions) : []),
-    [typed, index, anchor?.id, target, suggestions], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (anchor && target && typed && check ? findRows(state.view!, index, anchor.id, target, typed, today, suggestions, check) : []),
+    [typed, index, anchor?.id, target, suggestions, check], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // One announcement when the list settles, not on each letter (B-req 10).

@@ -391,7 +391,7 @@ function makesLoop(get: Get, childId: Id, parentId: Id): boolean {
 }
 
 /** Why a parent link is refused: it would replace a real father or mother, or make a loop. */
-type Refusal = 'parent' | 'loop';
+export type Refusal = 'parent' | 'loop';
 
 /**
  * Who would get `targetId` as `slot` if `anchor`'s place took them: the anchor alone when the place
@@ -417,7 +417,7 @@ function slotTakers(b: Batch, anchor: Person, slot: ParentSlot, targetId: Id): P
  *   and the same for a mother with one husband;
  * - the father and mother become husband and wife when neither has one.
  */
-function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id, family = true, extra = false): Refusal | null {
+function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id, family = true, extra = false, dry = false): Refusal | null {
   const get: Get = (id) => b.get(id);
   const anchor = b.get(anchorId)!;
   if (!slotOpen(get, anchor, slot, targetId)) {
@@ -427,6 +427,8 @@ function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id, famil
     return null;
   }
   if (slotTakers(b, anchor, slot, targetId).some((c) => makesLoop(get, c.id, targetId))) return 'loop';
+  // Nothing past here refuses: a dry run (linkRefusal) stops.
+  if (dry) return null;
   const old = b.get(anchor[slot]);
   const otherSlot: ParentSlot = slot === 'fatherId' ? 'motherId' : 'fatherId';
   if (old && old.id !== targetId && old.isPlaceholder) {
@@ -574,14 +576,14 @@ function linkSibling(b: Batch, anchorId: Id, targetId: Id): Refusal | null {
  * `extra`: a real father or mother in the place is kept and the new one is added beside them (rule 12).
  * Off only for S4b (joinLinkEdits), which offers open places only.
  */
-function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id, extra = true): Refusal | null {
+function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id, extra = true, dry = false): Refusal | null {
   const anchor = b.get(anchorId)!;
   const get: Get = (id) => b.get(id);
   switch (relation) {
     case 'father':
-      return setParent(b, anchorId, 'fatherId', targetId, true, extra);
+      return setParent(b, anchorId, 'fatherId', targetId, true, extra, dry);
     case 'mother':
-      return setParent(b, anchorId, 'motherId', targetId, true, extra);
+      return setParent(b, anchorId, 'motherId', targetId, true, extra, dry);
     case 'husband':
     case 'wife':
       b.link(anchorId, targetId);
@@ -599,6 +601,7 @@ function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id, 
         return null;
       }
       if (slotTakers(b, target, anchorSlot, anchorId).some((c) => makesLoop(get, c.id, anchorId))) return 'loop';
+      if (dry) return null;
       // A father with one wife: she is the mother too (Tony, answer 6). With two, nobody is guessed.
       const partners = anchor.spouseIds.map((id) => b.get(id)).filter((s): s is Person => !!s && !s.isPlaceholder);
       const partner = partners.length === 1 ? partners[0] : undefined;
@@ -660,6 +663,16 @@ export function linkExisting(snapshot: Pick<Snapshot, 'people' | 'families'>, ex
   const b = new Batch(index);
   const refused = linkRelative(b, anchorId, relation, existingId);
   return refused ? { edits: [], refused } : { edits: b.edits(), refused: null };
+}
+
+/**
+ * Whether linking `existingId` as `anchorId`'s `relation` would be refused, and why, without
+ * working out the edits: the same checks as linkExisting, on an index the caller already has (the
+ * find screen asks this for every person it lists; code review M3).
+ */
+export function linkRefusal(index: TreeIndex, existingId: Id, anchorId: Id, relation: Relation): Refusal | null {
+  if (!index.get(existingId) || !index.get(anchorId) || existingId === anchorId) return null;
+  return linkRelative(new Batch(index), anchorId, relation, existingId, true, true);
 }
 
 const asSnapshot = (s: Pick<Snapshot, 'people' | 'families'>): Snapshot => ({ ...s, tree: { key: '', name: '', createdAt: '' }, version: 0 });

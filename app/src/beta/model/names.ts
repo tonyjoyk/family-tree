@@ -1,17 +1,34 @@
 /**
  * Close spellings (audit B-req 15): the ways elders spell one name differently.
  * Both names are folded the same way, then compared:
- * - case, spaces, dots, hyphens and soft hyphens are dropped;
- * - "ph" reads as "f", "th" as "t", "ck", "c" and "q" as "k", "w" as "v", "z" as "s";
- * - "y" reads as "i", "ee" as "i", "oo" as "u";
- * - a doubled letter reads as one ("Lissy" and "Lisy").
+ * - names in any script are kept (Malayalam, Tamil, Latin…; code review M2): only letters and
+ *   their marks count, so case, spaces, dots, hyphens, soft hyphens and joiners are dropped;
+ * - accents on Latin letters go ("José" reads as "Jose"), and compatibility forms are unified;
+ * - for Latin letters only: "ph" reads as "f", "th" as "t", "ck", "c" and "q" as "k", "w" as "v",
+ *   "z" as "s", "y" and "ee" as "i", "oo" as "u", and a doubled letter as one ("Lissy" and "Lisy").
  * Two folded names match when one starts with the other, or when they are one letter apart
  * (names of three letters or more). So "Joji" finds "Jojy", "Ousep" finds "Ouseph", "Tomas"
  * finds "Thomas", and "Lisy" finds "Lissy".
  */
 export function foldName(s: string | null | undefined): string {
-  let t = (s ?? '').toLowerCase().replace(/[^a-z]/g, '');
-  t = t
+  const key = s ?? '';
+  const hit = folded.get(key);
+  if (hit !== undefined) return hit;
+  let t = key.normalize('NFKD').toLowerCase();
+  t = t.replace(/([a-z])\p{M}+/gu, '$1');
+  t = t.replace(/[^\p{L}\p{M}]/gu, '').normalize('NFC');
+  t = t.replace(/[a-z]+/g, latinFold);
+  // Typing searches every name on each letter (code review M3): names repeat, so keep the answers.
+  if (folded.size >= 5000) folded.clear();
+  folded.set(key, t);
+  return t;
+}
+
+const folded = new Map<string, string>();
+
+/** The elders' spelling rules, for a run of Latin letters. */
+function latinFold(t: string): string {
+  return t
     .replace(/ph/g, 'f')
     .replace(/th/g, 't')
     .replace(/ck/g, 'k')
@@ -20,8 +37,8 @@ export function foldName(s: string | null | undefined): string {
     .replace(/[cq]/g, 'k')
     .replace(/y/g, 'i')
     .replace(/w/g, 'v')
-    .replace(/z/g, 's');
-  return t.replace(/(.)\1+/g, '$1');
+    .replace(/z/g, 's')
+    .replace(/(.)\1+/g, '$1');
 }
 
 export type NameMatch = 'start' | 'contains' | 'close';
@@ -34,17 +51,26 @@ export type NameMatch = 'start' | 'contains' | 'close';
  * - 'close': one letter away from the name or a word of it (three letters or more each).
  */
 export function matchName(typed: string, name: string | null | undefined): NameMatch | null {
+  if (!name) return null;
   const q = foldName(typed);
-  if (!q || !name) return null;
   const whole = foldName(name);
+  if (!q || !whole) return plainMatch(typed, name);
   const words = name.split(/\s+/).map(foldName).filter(Boolean);
-  if (!whole) return null;
   if (whole.startsWith(q) || words.some((w) => w.startsWith(q))) return 'start';
   if (q.length >= 2 && whole.includes(q)) return 'contains';
   if (q.length >= 3 && [whole, ...words].some((w) => w.length >= 3 && withinOneLetter(q, w))) return 'close';
   // A name typed in full with one letter wrong, longer than the word: "Jojykutty" for "Jojikuty".
   if (q.length >= 4 && [whole, ...words].some((w) => w.length > q.length && withinOneLetter(q, w.slice(0, q.length)))) return 'close';
-  return null;
+  return plainMatch(typed, name);
+}
+
+/** The last resort (code review M2): what was typed, as it was typed, inside the name (case aside). */
+function plainMatch(typed: string, name: string): NameMatch | null {
+  const t = typed.trim().toLowerCase();
+  const n = name.toLowerCase();
+  if (!t) return null;
+  if (n.startsWith(t) || n.split(/\s+/).some((w) => w.startsWith(t))) return 'start';
+  return n.includes(t) ? 'contains' : null;
 }
 
 /** True when two full names are the same name spelt the elders' other way (for the duplicate check). */

@@ -65,6 +65,38 @@ describe('close spellings (B-req 15)', () => {
   });
 });
 
+describe('names in any script (code review M2)', () => {
+  it('a Malayalam called name is found from its first letters, whole, or one letter off', () => {
+    expect(matchName('ജോ', 'ജോയ്')).toBe('start');
+    expect(matchName('ജോയ്', 'ജോയ്')).toBe('start');
+    expect(matchName('കുട്ടി', 'മറിയക്കുട്ടി')).toBe('contains');
+    expect(foldName('ജോയ്')).not.toBe('');
+  });
+  it('a Malayalam full name is found by any of its words, or typed in full', () => {
+    expect(matchName('കൊക്കാ', 'ജോയ് കൊക്കാട്')).toBe('start');
+    expect(matchName('ജോയ് കൊക്കാട്', 'ജോയ് കൊക്കാട്')).toBe('start');
+  });
+  it('diacritics and other Latin letters read as the plain letter, both ways', () => {
+    expect(matchName('Jose', 'José')).toBe('start');
+    expect(matchName('José', 'Jose Kokkad')).toBe('start');
+    expect(matchName('Ouséph', 'Ouseph')).toBe('start');
+    expect(foldName('Thomás')).toBe(foldName('Tomas'));
+  });
+  it('anything else falls back to a plain match on the called and full name', () => {
+    expect(matchName('2', 'Kuttan 2')).toBe('start');
+    expect(matchName('n2', 'Kuttan2')).toBe('contains');
+    expect(matchName('jose k', 'Jose Kokkad')).toBe('start');
+  });
+  it('the find screen lists them', () => {
+    const s = snap([person('joy', { gender: 'm' }), person('ml', { calledName: 'ജോയ്', legalName: 'ജോയ് കൊക്കാട്', gender: 'm' }), person('jose', { calledName: 'José', gender: 'm' })]);
+    const idx = new TreeIndex(s);
+    const ids = (q: string) => findRows(s, idx, 'joy', 'sibling', q, today, []).map((r) => r.person.id);
+    expect(ids('ജോ')).toEqual(['ml']);
+    expect(ids('കൊക്കാട്')).toEqual(['ml']);
+    expect(ids('jose')).toEqual(['jose']);
+  });
+});
+
 describe('suggestions: ten scripted cases on the sample tree', () => {
   it('1 Joy\'s brother or sister: Jojy first, "not linked yet"; then close ages; Tina, 29 years younger, is left out', () => {
     expect(suggest(sample(), 'joy', 'sibling')).toEqual(['jojy: Kokkad family · not linked yet', 'annie: Kokkad family · not linked yet', 'thomas: Kokkad family · age\u00A059']);
