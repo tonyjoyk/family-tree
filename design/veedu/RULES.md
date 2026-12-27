@@ -76,7 +76,7 @@ Don't: the 1.5px grey box around "Mini is not linked…" (first draft of wirefra
 
 ## 4. Spacing and grouping
 
-**4.1 Use only 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Gutter 20.**
+**4.1 Use only 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 64. Gutter 20.** (28 is only the space above a group header, rule 4.2.)
 
 **4.2 8 inside a group, 32 between groups.**
 Why: distance is how the eye knows what belongs together. A group header's 28 above and 4 below make the 32.
@@ -94,7 +94,7 @@ Do: "Chempakamattom family" / "Also in the Kokkad family".
 
 ## 5. Lists
 
-**5.1 Every row in a list has the same shape: avatar, name and tags, one second line, chevron.**
+**5.1 Every row in a list of people has the same shape: avatar, name and tags, one second line, chevron.** Choice rows in sheets and on question screens have no avatar (DESIGN.md, Choice row).
 Why: 15 people stay scannable.
 Don't: a new card or dashed border for one list.
 
@@ -102,8 +102,9 @@ Don't: a new card or dashed border for one list.
 Why: one button per person doubles the list.
 Do: "Tap a person to link them to this family." once, under the header.
 
-**5.3 A row may carry one extra line, in `meta`. If it has links, each is its own 48px target.**
-Do: "Children: Bibin, Binu (Puthenpurakkal family)".
+**5.3 A row may carry one extra line, in `meta`. If it opens something, the whole line is one 48px target.**
+Do: one "Children: Bibin, Binu" row with "Puthenpurakkal family" under it and a chevron, opening a sheet of the children (wireframe 05b).
+Don't: a separate link for each name; the links overlap once the line wraps (8.2).
 
 ## 6. Copy
 
@@ -167,3 +168,13 @@ Do: "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are 
 ## Exceptions
 
 None.
+
+## Open deviations (live app, not yet fixed)
+
+Screens already live that break a rule above. Tony has not approved changing them yet, so they are not Exceptions (9.3). Fix them only once he does.
+
+| Screen | What breaks the rule | Rules |
+|---|---|---|
+| S4 duplicate panel | "Yes, it's the same Tony" is a black button, so the form shows two black buttons with Save. DESIGN.md wants two outlined buttons in the yellow panel. | 1.2, 2.1, 3.3 |
+| Status line, every screen | A result line also shows on any screen opened within 2.5 seconds of the action (so "Removed Kunjamma from the tree." can follow onto Search), and a warning line stays up to 20 seconds on every screen it reaches (`StatusLine` in `app/src/beta/ui/chrome.tsx`). | 6.4 |
+| S3 person header | With one family link, the link sits on its own 48px line, so the gap under the name is tall. Stacked links ("Also in the Kokkad family") already follow 4.4. | 4.4, 8.1 |
