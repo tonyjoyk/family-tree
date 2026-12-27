@@ -1,0 +1,70 @@
+/* Adding relatives: four concepts. On top of ../../veedu/comps/veedu.css, ../beta-married-in/wire.css
+   and ../profile-page/profile.css. Same tokens; nothing here changes a shipped component. */
+
+/* ---------- wireframe markers (not part of the UI) ---------- */
+/* Full-width rows: an inset ring, because the kit's outer ring would be cut off by the frame edge. */
+.prow.tapme,.ladd.tapme,.lshow.tapme{box-shadow:none;outline:3px solid var(--focus);outline-offset:-6px;border-radius:14px}
+.chip.tapme{box-shadow:none;outline:3px solid var(--focus);outline-offset:0;border-radius:12px}
+.crow.tapme{box-shadow:none;outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+
+/* ---------- shared: the form ---------- */
+/* Overline "Add to Joy's family" in meta inkMuted, then the title, then the sentence (.note, tick 18, 16/500 ink) 8 below. */
+.ovl{padding-top:16px;font-weight:600}
+.note .ic{flex:none}
+/* Save docked at the foot of the form, set off by a hairline */
+.dock.line{border-top:1px solid var(--hairline);margin-top:32px}
+
+/* ---------- shared: a parent with no name yet ---------- */
+/* Live S3 variant: muted name, no chevron (the row does not open), and the link "Add his name" under the
+   second line. The link's tap area grows invisibly to 48 (RULES 4.4). */
+.av.ph{background:var(--surface)}
+.prow.ph .nm{color:var(--muted)}
+.prow .addname{display:inline-block;margin-top:4px;font-size:calc(16px*var(--k));line-height:1.375;position:relative}
+.prow .addname:after{content:"";position:absolute;left:-8px;right:-8px;top:-13px;bottom:-13px}
+
+/* ---------- Concept 2: family map (.fmap) ---------- */
+/* 350 wide inside the gutters. Three bands, 12 apart; a 1.5px hairline tick fills each gap. */
+.fmap{margin-top:24px;width:350px;position:relative}
+.band{display:flex;align-items:flex-start}
+.band.b1{gap:12px}
+.band.b3{gap:8px}
+.fpanel{flex:none;display:flex;align-items:flex-start;background:var(--surface);border-radius:16px;padding:8px;margin-right:12px}
+.tick{width:1.5px;height:12px;background:var(--border);opacity:.55}
+/* Chip: 80 wide, min 96 high, one target. Avatar 48, then the name 16/22 500, centred, up to two lines. */
+.chip{flex:none;width:80px;min-height:96px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:0 1px}
+.chip .cn{font-size:calc(16px*var(--k));line-height:1.375;font-weight:500;color:var(--ink)}
+.chip.plus .cn{color:var(--muted)}
+/* Inside the grey panel a grey plus circle would vanish, so it is white there. */
+.fpanel .av.plus{background:var(--bg)}
+.chip.self .av,.prow.self .av{box-shadow:0 0 0 2px var(--ink)}
+.chip.self .cn{font-weight:700}
+
+/* ---------- Concept 3: picture tile (.pos) ---------- */
+.pos{flex:none;width:48px;height:48px;border-radius:12px;background:var(--surface)}
+.pos svg{width:48px;height:48px}
+.tline{display:flex;align-items:center;gap:12px}
+
+/* ---------- Concept 4: thread lines ---------- */
+/* Each generation steps --step to the right (32, or 16 at 200% text). Rows keep their shape; only the left edge moves.
+   No dividers inside a thread: the lines do the grouping. */
+.thread{position:relative;--step:32px}
+.thread.big{--step:16px}
+.thread .prow{padding-left:calc(var(--gutter) + var(--lv,0)*var(--step))}
+.thread .prow:before{display:none}
+.thread .prow.spouse:after{left:calc(var(--gutter) + var(--lv,0)*var(--step) + 23px)}
+/* Parent line: 2px grey at the parent's avatar centre, from 8 below the parent's (or wife's) avatar to level with
+   the last row on it. Drawn by the page script from the rows' positions. Colour: the disabled grey (#C9CCD2), lighter
+   than `border`, so a line stays quieter than the teal thread and the names. Decorative only: every row says the relation. */
+.tl{position:absolute;width:2px;border-radius:1px;background:#C9CCD2;z-index:0}
+.prow.self .nm{font-weight:700}
+/* Line add row and Show row: 48 high, at the indent of their line. A 32 circle (or a chevron) centred in the
+   avatar column, then one line in 16/22 500 ink, lined up with the names. Wraps with the icon at the top. */
+.ladd,.lshow{display:flex;align-items:flex-start;gap:14px;min-height:48px;padding:8px var(--gutter) 8px calc(var(--gutter) + var(--lv,0)*var(--step));position:relative}
+.ladd .pc,.lshow .pc{flex:none;width:32px;height:32px;margin:0 8px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.ladd .pc{background:var(--surface)}
+.ladd .pc .ic,.lshow .pc .ic{width:20px;height:20px}
+.lshow .pc{background:var(--bg)}
+.ladd .t,.lshow .t{flex:1;min-width:0;font-size:calc(16px*var(--k));line-height:1.375;font-weight:500;color:var(--ink);padding-top:max(0px,calc((32px - 22px*var(--k))/2))}
+
+/* A sheet over a phone-height page: keep the home indicator above the sheet (the kit's z-index loses to veedu.css). */
+.frame:not(.long) .home-ind.abs{z-index:5}
