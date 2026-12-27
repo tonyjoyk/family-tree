@@ -162,10 +162,14 @@ export interface UnnamedRow {
   children: Person[];
 }
 
-/** A vertical thread line drawn across a row: the line of the person at `level`; `end` stops it at the row's avatar. */
+/**
+ * A piece of a vertical thread line drawn across a row: the line of the parent at step `level`.
+ * 'start': from just under this row's avatar (the parent's, or the wife's under him) to the bottom;
+ * 'pass': the full height; 'end': from the top to the middle, level with the last child's avatar.
+ */
 export interface LineMark {
   level: number;
-  end: boolean;
+  kind: 'start' | 'pass' | 'end';
 }
 
 export interface ThreadRow {
@@ -174,6 +178,8 @@ export interface ThreadRow {
   depth: number;
   /** The lines that pass this row (decorative: the second line of every row says the relation). */
   lines: LineMark[];
+  /** The first row of a line of its own (a head at the left): a divider goes above it, but not above the first. */
+  start?: boolean;
 }
 
 export interface ThreadSection {
@@ -190,7 +196,19 @@ export function unnamedLine(row: UnnamedRow): string {
   return `${row.person.gender === 'f' ? 'Mother' : 'Father'} of ${list}`;
 }
 
-/** Steps a line can go in before the rest of a line's children go in its "Children" row (rule 5.3). */
+/**
+ * How the family page draws its lines (RULES 5.5, DESIGN.md "Thread line"): each step in is `step`
+ * wide (32; 24 under 360 wide) and a parent's line runs at their avatar's centre (16 in on narrow
+ * screens, still 8 left of the child's avatar). At 150% text and up, the in-app Text size or the
+ * phone's own font size (`fontScale`, native; 1 on the web), there are no steps and no lines.
+ */
+export function threadLayout(o: { textScale: number; fontScale?: number; width: number; gutter: number }): { flat: boolean; step: number; lineX: (level: number) => number } {
+  const flat = o.textScale * (o.fontScale && o.fontScale > 0 ? o.fontScale : 1) >= 1.5;
+  const step = o.width < 360 ? 24 : 32;
+  return { flat, step, lineX: (level) => o.gutter + level * step + Math.min(24, step - 8) };
+}
+
+/** Steps a line can go in; deeper rows stay at the last step, with no line of their own (rule 5.5). */
 export const THREAD_MAX_DEPTH = 3;
 
 interface Node {
@@ -199,8 +217,6 @@ interface Node {
   /** Husband or wife (or the other parent) under the head: same step, the teal thread. */
   under: PageMember[];
   kids: Node[];
-  /** Children past the deepest step: they go in the head's "Children" row. */
-  deep: Person[];
 }
 
 /**
@@ -212,9 +228,10 @@ interface Node {
  * - A "Name not added" parent with two or more children on the page heads their line, so brothers
  *   and sisters added without a parent's name still share one line.
  * - People added here and not linked, and households joined to no one else on the page, sit under
- *   "Not linked yet", each household as its own line.
- * - A line goes at most `maxDepth` steps in; deeper children go in their parent's "Children" row
- *   with any who belong to another family. Pass Infinity for the flat list at large text.
+ *   "Not linked yet", each household as its own line, with no steps and no lines (rule 5.5).
+ * - A line goes at most `maxDepth` steps in; deeper rows stay at the last step, in the same order,
+ *   and only the steps that show get a line (code review M1: nobody is folded away). The flat list
+ *   at large text passes 0: no steps, no lines.
  * Every page person shows exactly once, whatever the links (contradictions fall back to a head).
  */
 export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDepth?: number } = {}): ThreadSection[] {
@@ -279,28 +296,17 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
 
   const covered = new Set<Id>();
   const used = new Set<Id>();
-  const build = (id: Id, depth: number, stack: Set<Id>): Node => {
+  const build = (id: Id, stack: Set<Id>): Node => {
     covered.add(id);
     const head = headById.get(id) ?? unnamed.get(id)!;
     const under = headById.has(id) ? (page.under.get(id) ?? []) : [];
     for (const m of under) covered.add(m.person.id);
     const kids: Node[] = [];
-    const deep: Person[] = [];
     for (const k of index.sortElder(kidsOf.get(id) ?? [])) {
       if (covered.has(k.id) || stack.has(k.id)) continue;
-      if (depth + 1 > maxDepth) {
-        deep.push(k);
-        coverAll(k.id);
-      } else kids.push(build(k.id, depth + 1, new Set([...stack, k.id])));
+      kids.push(build(k.id, new Set([...stack, k.id])));
     }
-    return { head, under, kids, deep };
-  };
-  /** Everyone under a child that went in a "Children" row: reached from that child's page. */
-  const coverAll = (id: Id) => {
-    if (covered.has(id)) return;
-    covered.add(id);
-    for (const m of page.under.get(id) ?? []) covered.add(m.person.id);
-    for (const k of kidsOf.get(id) ?? []) coverAll(k.id);
+    return { head, under, kids };
   };
 
   /** Roots: generation first (a "Name not added" parent one above their eldest child), then eldest first. */
@@ -317,43 +323,50 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
   const forest = (isLoose: boolean): Node[] => {
     const all = [...[...headIds].filter((id) => loose(id) === isLoose), ...[...unnamed.keys()].filter((k) => k.endsWith(':loose') === isLoose)];
     const nodes: Node[] = [];
-    for (const r of sortRoots(all.filter((id) => !parentOf.has(id)))) if (!covered.has(r)) nodes.push(build(r, 0, new Set([r])));
+    for (const r of sortRoots(all.filter((id) => !parentOf.has(id)))) if (!covered.has(r)) nodes.push(build(r, new Set([r])));
     // Links that go round in a circle: the first person left heads a line of their own.
     for (let left = sortRoots(all.filter((id) => !covered.has(id))); left.length; left = sortRoots(all.filter((id) => !covered.has(id)))) {
-      nodes.push(build(left[0], 0, new Set([left[0]])));
+      nodes.push(build(left[0], new Set([left[0]])));
     }
     return nodes;
   };
 
-  const flatten = (nodes: Node[]): ThreadRow[] => {
+  /** Rows in page order; `steps` is how far a line may go in (0: none, and so no lines). */
+  const flatten = (nodes: Node[], steps: number): ThreadRow[] => {
     const rows: ThreadRow[] = [];
     const walk = (n: Node, depth: number) => {
       rows.push({ row: n.head, depth, lines: [] });
       for (const m of n.under) rows.push({ row: m, depth, lines: [] });
-      const deep = n.deep;
+      // The line starts under the last avatar of the couple: his, or his wife's when she sits under him.
+      const lineFrom = rows.length - 1;
       const off = n.head.kind === 'born' ? childrenRow(index, familyId, n.head.person, onPage, used) : null;
-      const kidsRow = off || deep.length ? { kind: 'children' as const, parent: n.head.person, children: [...(off?.children ?? []), ...deep] } : null;
-      if (kidsRow) rows.push({ row: kidsRow, depth, lines: [] });
-      const lineStart = rows.length;
+      if (off) rows.push({ row: off, depth, lines: [] });
+      const kidDepth = Math.min(depth + 1, steps);
       const childRows: number[] = [];
       for (const k of n.kids) {
         childRows.push(rows.length);
-        walk(k, depth + 1);
+        walk(k, kidDepth);
       }
-      if (childRows.length) {
+      // A line only where the children step in: at the last step it would run into their avatars.
+      if (childRows.length && kidDepth > depth) {
         const last = childRows[childRows.length - 1];
-        for (let i = lineStart; i <= last; i++) rows[i].lines.push({ level: depth, end: i === last });
+        for (let i = lineFrom; i <= last; i++) rows[i].lines.push({ level: depth, kind: i === lineFrom ? 'start' : i === last ? 'end' : 'pass' });
       }
     };
-    for (const n of nodes) walk(n, 0);
+    for (const n of nodes) {
+      const first = rows.length;
+      walk(n, 0);
+      rows[first].start = true;
+    }
     for (const r of rows) r.lines.sort((a, b) => a.level - b.level);
     return rows;
   };
 
   const sections: ThreadSection[] = [];
-  const main = flatten(forest(false));
+  const main = flatten(forest(false), Number.isFinite(maxDepth) ? maxDepth : Number.MAX_SAFE_INTEGER);
   if (main.length) sections.push({ key: 'main', title: 'Eldest first', rows: main });
-  const rest = flatten(forest(true));
+  // "Not linked yet" never has steps or lines (RULES 5.5): each household is a short list of its own.
+  const rest = flatten(forest(true), 0);
   if (rest.length) {
     const n = rest.filter((r) => isMember(r.row)).length;
     sections.push({

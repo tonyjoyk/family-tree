@@ -23,10 +23,13 @@ export function Txt({
   return <Text {...rest} style={[textStyle(t, variant, weight), { color: color ?? t.color.ink }, style]} />;
 }
 
-/** Soft hyphens at large text only (150% and up): at normal size long names already fit. */
-export function useBreakable(): (text: string) => string {
+/**
+ * Soft hyphens at large text (150% and up), or always when `always` (a stepped row on the family
+ * page, which has less room: "Chempakamattom" two steps in at 320 wide, code review minor).
+ */
+export function useBreakable(always = false): (text: string) => string {
   const t = useVeedu();
-  return t.textScale >= 1.5 ? softHyphens : (x: string) => x;
+  return always || t.textScale >= 1.5 ? softHyphens : (x: string) => x;
 }
 
 /**
@@ -54,8 +57,8 @@ const srOnly = { position: 'absolute', width: 1, height: 1, margin: -1, padding:
  * aria-hidden and a visually hidden plain copy is read; elsewhere the plain text is its label.
  * Copying it is handled by stripSoftHyphensOnCopy; search and the name fields strip them too.
  */
-export function Breakable({ children }: { children: string }) {
-  const br = useBreakable();
+export function Breakable({ children, always }: { children: string; always?: boolean }) {
+  const br = useBreakable(always);
   const shown = br(children);
   if (shown === children) return <>{children}</>;
   if (Platform.OS !== 'web') return <Text accessibilityLabel={children}>{shown}</Text>;
@@ -327,6 +330,7 @@ export function PersonRow({
   icon,
   square,
   indent = 0,
+  hyphenate,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -345,6 +349,8 @@ export function PersonRow({
   square?: boolean;
   /** Steps in on a family page thread (RULES.md 5.5): the row starts this much further right. */
   indent?: number;
+  /** Long words break between syllables at every text size (stepped family page rows; Breakable keeps screen readers plain). */
+  hyphenate?: boolean;
 }) {
   const t = useVeedu();
   const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
@@ -362,14 +368,14 @@ export function PersonRow({
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
           <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>
-            <Breakable>{name}</Breakable>
+            <Breakable always={hyphenate}>{name}</Breakable>
           </Txt>
           {inMemory ? <Tag kind="memory" /> : null}
         </View>
         {typeof line === 'string' ? (
           line ? (
             <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
-              <Breakable>{line}</Breakable>
+              <Breakable always={hyphenate}>{line}</Breakable>
             </Txt>
           ) : null
         ) : (

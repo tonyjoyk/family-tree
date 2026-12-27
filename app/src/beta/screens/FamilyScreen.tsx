@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { childrenFamilies, countText, familyCount, memberLine, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type ThreadRow } from '@/beta/model/familyPage';
+import { childrenFamilies, countText, familyCount, memberLine, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
@@ -18,15 +18,14 @@ import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common
 /**
  * Thread lines (Concept 4, approved 27 Dec 2026; RULES.md 5.5, DESIGN.md "Thread line"): each step
  * in is `step` wide and a parent's line runs down at their avatar's centre. Narrow screens (under
- * 360) step 24 and draw the line 16 in, left of the child's avatar. At 150% text and up there are
- * no lines and no steps: the same order as a plain list, so names keep their width (8.3).
+ * 360) step 24 and draw the line 16 in, left of the child's avatar. At 150% text and up (the in-app
+ * Text size, or the phone's own font size on iOS and Android) there are no lines and no steps: the
+ * same order as a plain list, so names keep their width (8.3).
  */
-function useThreadLayout(): { flat: boolean; step: number; lineX: (level: number) => number } {
+function useThreadLayout() {
   const t = useVeedu();
-  const { width } = useWindowDimensions();
-  const flat = t.textScale >= 1.5;
-  const step = width < 360 ? 24 : 32;
-  return { flat, step, lineX: (level) => t.space.gutter + level * step + Math.min(24, step - 8) };
+  const { width, fontScale } = useWindowDimensions();
+  return threadLayout({ textScale: t.textScale, fontScale, width, gutter: t.space.gutter });
 }
 
 /** S2 Family page. */
@@ -51,10 +50,15 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const title = family ? familyLabel(family.name) : 'No family yet';
   const count = familyCount(index, familyId);
   // One fixed order, eldest generation at the top (Tony, 27 Dec 2026; the sort switch is gone).
-  const sections = threadView(index, familyId, { maxDepth: layout.flat ? Infinity : undefined });
+  const sections = threadView(index, familyId, { maxDepth: layout.flat ? 0 : undefined });
   const pageTint = tintIndexOf(index, familyId);
 
   const indentOf = (tr: ThreadRow) => (layout.flat ? 0 : tr.depth * layout.step);
+  // The flat list (large text) has a hairline between rows. With lines, a hairline divides one line
+  // (a head and everyone on it) from the next; inside a line the thread groups the rows (5.5).
+  const dividerOf = (tr: ThreadRow, i: number) => i > 0 && (layout.flat || !!tr.start);
+  // Stepped rows have less room: long names break between syllables at every text size (5.5).
+  const hyphenate = !layout.flat;
   const renderRow = (tr: ThreadRow, i: number): ReactNode => {
     const row = tr.row;
     const indent = indentOf(tr);
@@ -74,7 +78,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
           tintIndex={-1}
           placeholder
           indent={indent}
-          divider={layout.flat && i > 0}
+          divider={dividerOf(tr, i)}
+          hyphenate={hyphenate}
           accessibilityLabel={`${NAME_NOT_ADDED}. ${line}. Add ${his} name.`}
           onPress={() => router.push(editHref(key, row.person.id))}
         />
@@ -89,8 +94,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         inMemory={p.inMemory}
         thread={!!row.under}
         indent={indent}
-        // No dividers inside a thread: the lines group the rows (wireframe call 5). The flat list keeps them.
-        divider={layout.flat && i > 0}
+        divider={dividerOf(tr, i)}
+        hyphenate={hyphenate}
         onPress={() => nav.openPerson(p.id)}
       />
     );
@@ -198,9 +203,21 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
 
 const rowKey = (tr: ThreadRow) => (tr.row.kind === 'children' ? `kids-${tr.row.parent.id}` : tr.row.kind === 'unnamed' ? `unnamed-${tr.row.person.id}-${tr.row.children[0]?.id}` : tr.row.person.id);
 
+/** Half the avatar (48) plus 8: a line starts this far below the middle of the parent's row. */
+const LINE_START_BELOW_MIDDLE = 24 + 8;
+
+/** Where a piece of line sits in its row. Pieces overlap by 1 at each join, so the line reads as one stroke. */
+function lineSpan(kind: LineMark['kind']): object {
+  if (kind === 'start') return { top: '50%', marginTop: LINE_START_BELOW_MIDDLE, bottom: -1 };
+  if (kind === 'end') return { top: -1, height: '50%' };
+  return { top: -1, bottom: -1 };
+}
+
 /**
  * One row with the thread lines that pass it: decorative, hidden from screen readers (each row's
- * second line says the relation). A line that ends here stops at the row's centre, where the avatar is.
+ * second line says the relation). A line starts 8 below the parent's avatar (or the wife's under
+ * him), runs on through the rows, and stops at the middle of the last child's row. One 2px
+ * `border` stroke, square ends, no gaps (code review M2).
  */
 function ThreadLine({ tr, layout, children }: { tr: ThreadRow; layout: ReturnType<typeof useThreadLayout>; children: ReactNode }) {
   const t = useVeedu();
@@ -214,7 +231,7 @@ function ThreadLine({ tr, layout, children }: { tr: ThreadRow; layout: ReturnTyp
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           pointerEvents="none"
-          style={{ position: 'absolute', left: layout.lineX(l.level) - 1, width: 2, top: 0, ...(l.end ? { height: '50%' } : { bottom: 0 }), backgroundColor: t.color.primaryDisabled, borderRadius: 1 }}
+          style={[{ position: 'absolute', left: layout.lineX(l.level) - 1, width: 2, backgroundColor: t.color.border }, lineSpan(l.kind)]}
         />
       ))}
       {children}

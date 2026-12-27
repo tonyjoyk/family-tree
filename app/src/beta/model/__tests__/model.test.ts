@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
 import { findDuplicates, withinOneLetter } from '../duplicates';
 import { addPersonEdits, addSlots, applyEdits, likelySlot, linkExisting, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
-import { familyCards, familyCount, threadView, unnamedLine, type PageMember, type ThreadSection, type UnnamedRow } from '../familyPage';
+import { familyCards, familyCount, pagePeople, threadLayout, threadView, unnamedLine, type PageMember, type ThreadSection, type UnnamedRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
 import { addRelativeLine, cleanFamilyName, familyCardLine, familyLabel, familyRows, nameInLabel, personDetails, plainText, roleLine, searchLine, softHyphens } from '../labels';
@@ -74,6 +74,8 @@ describe('dates', () => {
 });
 
 /** Each row of a thread section as "id@depth" ("children:a,b@1", "unnamed:a,b@0"). */
+/** Each row's lines: level, then s (starts under the avatar), nothing (passes) or e (ends at the middle). */
+const lineMarks = (sec: ThreadSection) => sec.rows.map((r) => r.lines.map((l) => `${l.level}${l.kind === 'start' ? 's' : l.kind === 'end' ? 'e' : ''}`).join(' '));
 const shape = (secs: ThreadSection[]) =>
   secs.map((sec) =>
     sec.rows.map(({ row, depth }) => {
@@ -111,11 +113,14 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
     expect(mini.under).toBe(true);
     expect(familyCardLine(index, mini.person, 'kok', today, mini.partner)).toBe("Joy's wife · from the Chempakamattom family");
   });
-  it('lines: a parent\'s line starts under the wife and ends at the last child; nested lines run inside it', () => {
+  it('lines: a parent\'s line starts just under the wife\'s avatar (or his own) and ends at the last child; nested lines run inside it', () => {
     const secs = threadView(new TreeIndex(kokkad()), 'kok');
-    const lines = secs[0].rows.map((r) => r.lines.map((l) => `${l.level}${l.end ? 'e' : ''}`).join(' '));
-    // mathew, annamma: no line yet; joy: Mathew's line ends at Joy (his only child), so Mini and Joy's children carry none of it.
-    expect(lines).toEqual(['', '', '0e', '', '1', '1e']);
+    // Mathew's line starts under Annamma (s) and ends at Joy, his only child (e); Joy's starts under Mini and runs to Tina.
+    expect(lineMarks(secs[0])).toEqual(['', '0s', '0e', '1s', '1', '1e']);
+  });
+  it('code review M2: a one-child parent with no wife on the page: the line starts in his own row, under his avatar', () => {
+    const s = snap([person('mathew', { gender: 'm', birthDate: '1935' }), person('joy', { gender: 'm', fatherId: 'mathew' })]);
+    expect(lineMarks(threadView(new TreeIndex(s), 'kok')[0])).toEqual(['0s', '0e']);
   });
   it('eldest first under each parent; no birthday or age last; a rough age after exact years', () => {
     const s = snap([
@@ -127,8 +132,7 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
     ]);
     const secs = threadView(new TreeIndex(s), 'kok');
     expect(shape(secs)).toEqual([['mathew@0', 'joy@1', 'appu@2', 'baby@1', 'lissy@1']]);
-    const lines = secs[0].rows.map((r) => r.lines.map((l) => `${l.level}${l.end ? 'e' : ''}`).join(' '));
-    expect(lines).toEqual(['', '0', '0 1e', '0', '0e']);
+    expect(lineMarks(secs[0])).toEqual(['0s', '0 1s', '0 1e', '0', '0e']);
   });
   it('heads of lines go by generation, then eldest first: a son-in-law with no parents heads a line below his wife\'s father', () => {
     const s = snap([
@@ -162,9 +166,31 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
     const last = secs[secs.length - 1];
     expect(last.title).toBe('Not linked yet · 4 people');
     expect(last.hint).toBe('Tap a person to link them to this family.');
-    expect(shape([last])).toEqual([['stray@0', 'jojy@0', 'jaya@0', 'kiran@1']]);
+    // RULES 5.5: no steps and no lines under "Not linked yet".
+    expect(shape([last])).toEqual([['stray@0', 'jojy@0', 'jaya@0', 'kiran@0']]);
+    expect(lineMarks(last).every((x) => x === '')).toBe(true);
+    // Each household is its own line: a divider before each one but the first.
+    expect(last.rows.map((r) => !!r.start)).toEqual([true, true, false, false]);
   });
-  it('a line goes three steps in; a fourth generation goes in its parent\'s "Children" row, and the flat list keeps everyone', () => {
+  it('code review M1: past three steps rows stay at the third step; every person shows once, wives and children included', () => {
+    const s = snap([
+      person('g1', { gender: 'm', birthDate: '1900' }),
+      person('g2', { gender: 'm', birthDate: '1930', fatherId: 'g1' }),
+      person('g3', { gender: 'm', birthDate: '1955', fatherId: 'g2' }),
+      person('g4', { gender: 'm', birthDate: '1980', fatherId: 'g3' }),
+      person('g5', { gender: 'm', birthDate: '2000', fatherId: 'g4', spouseIds: ['w5'] }),
+      person('w5', { gender: 'f', familyId: 'che', spouseIds: ['g5'] }),
+      person('g6', { gender: 'f', birthDate: '2024', fatherId: 'g5', motherId: 'w5' }),
+    ]);
+    const index = new TreeIndex(s);
+    expect(familyCount(index, 'kok')).toBe(7);
+    const secs = threadView(index, 'kok');
+    expect(shape(secs)).toEqual([['g1@0', 'g2@1', 'g3@2', 'g4@3', 'g5@3', 'w5@3', 'g6@3']]);
+    // Lines stop where the steps stop: no line runs into a row at the same step (the text says "G5's daughter").
+    expect(lineMarks(secs[0])).toEqual(['0s', '0e 1s', '1e 2s', '2e', '', '', '']);
+    expect(shape(threadView(index, 'kok', { maxDepth: Infinity }))).toEqual([['g1@0', 'g2@1', 'g3@2', 'g4@3', 'g5@4', 'w5@4', 'g6@5']]);
+  });
+  it('a line goes three steps in; a fourth generation stays at the third step, and the flat list keeps everyone', () => {
     const s = snap([
       person('g1', { gender: 'm', birthDate: '1900' }),
       person('g2', { gender: 'm', birthDate: '1930', fatherId: 'g1' }),
@@ -174,9 +200,54 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
       person('g5b', { gender: 'm', birthDate: '2008', fatherId: 'g4' }),
     ]);
     const index = new TreeIndex(s);
-    expect(shape(threadView(index, 'kok'))).toEqual([['g1@0', 'g2@1', 'g3@2', 'g4@3', 'children:g5,g5b@3']]);
+    expect(shape(threadView(index, 'kok'))).toEqual([['g1@0', 'g2@1', 'g3@2', 'g4@3', 'g5@3', 'g5b@3']]);
     expect(shape(threadView(index, 'kok', { maxDepth: Infinity }))).toEqual([['g1@0', 'g2@1', 'g3@2', 'g4@3', 'g5@4', 'g5b@4']]);
     expect(familyCount(index, 'kok')).toBe(6);
+  });
+  it('code review M1, property: on random trees every person on a family page shows exactly once, and the count matches the rows', () => {
+    let seed = 20261227;
+    const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2147483648), Math.floor((seed / 2147483648) * n));
+    const fams = ['kok', 'che', null];
+    for (let round = 0; round < 300; round++) {
+      const n = 2 + rnd(25);
+      const people: Person[] = [];
+      for (let i = 0; i < n; i++) {
+        const placeholder = rnd(8) === 0;
+        const pick = () => (i > 0 && rnd(3) > 0 ? people[rnd(i)].id : null);
+        people.push(
+          person(`p${i}`, {
+            calledName: placeholder ? '' : `P${i}`,
+            isPlaceholder: placeholder || undefined,
+            gender: rnd(2) ? 'm' : 'f',
+            familyId: fams[rnd(3)],
+            birthDate: rnd(3) ? String(1900 + i * 5 + rnd(4)) : undefined,
+            fatherId: pick(),
+            motherId: pick(),
+            joinedFamilyId: rnd(6) === 0 ? 'kok' : undefined,
+          }),
+        );
+      }
+      // Some husbands and wives, kept two-way.
+      for (let k = 0; k < rnd(n); k++) {
+        const a = people[rnd(n)];
+        const b = people[rnd(n)];
+        if (a.id === b.id || a.spouseIds.includes(b.id)) continue;
+        a.spouseIds = [...a.spouseIds, b.id];
+        b.spouseIds = [...b.spouseIds, a.id];
+      }
+      const index = new TreeIndex(snap(people));
+      for (const fam of ['kok', 'che', null]) {
+        const want = familyCount(index, fam);
+        for (const maxDepth of [undefined, 1, Infinity]) {
+          const rows = threadView(index, fam, { maxDepth }).flatMap((sec) => sec.rows.map((r) => r.row));
+          const ids = rows.filter((r) => r.kind !== 'children' && r.kind !== 'unnamed').map((r) => (r as PageMember).person.id);
+          const ctx = `round ${round}, family ${fam}, maxDepth ${maxDepth}`;
+          expect(new Set(ids).size, ctx).toBe(ids.length);
+          expect(ids.length, ctx).toBe(want);
+          expect([...ids].sort(), ctx).toEqual([...pagePeople(index, fam).ids].sort());
+        }
+      }
+    }
   });
   it('contradictory links: everyone shows exactly once', () => {
     const s = snap([person('a', { fatherId: 'c' }), person('b', { fatherId: 'a' }), person('c', { fatherId: 'b' }), person('d', { spouseIds: ['a'], fatherId: 'd' })]);
@@ -640,5 +711,24 @@ describe('person page add rows, one per open place (Concept 1, 27 Dec 2026)', ()
     expect(likelySlot(idx, idx.get('joy')!, today).title).toBe("Add Joy's wife");
     expect(likelySlot(idx, idx.get('kid')!, today).title).toBe("Add Kid's father or mother");
     expect(likelySlot(idx, idx.get('ammu')!, today).title).toBe("Add Ammu's husband");
+  });
+});
+
+describe('family page layout (code review minors: native font size)', () => {
+  it('flat (no steps, no lines) from 150% text: the in-app Text size or the phone\'s own font size', () => {
+    const at = (textScale: number, fontScale?: number) => threadLayout({ textScale, fontScale, width: 390, gutter: 20 }).flat;
+    expect(at(1)).toBe(false);
+    expect(at(1, 1.3)).toBe(false);
+    expect(at(1.5)).toBe(true);
+    expect(at(1, 1.5)).toBe(true);
+    expect(at(1, 2)).toBe(true);
+    // The web reports a font scale of 1; a bad value never counts.
+    expect(at(1, 0)).toBe(false);
+  });
+  it('steps 32, or 24 under 360 wide, with the line at the parent\'s avatar centre (16 in when narrow)', () => {
+    const wide = threadLayout({ textScale: 1, width: 390, gutter: 20 });
+    expect([wide.step, wide.lineX(0), wide.lineX(1)]).toEqual([32, 44, 76]);
+    const narrow = threadLayout({ textScale: 1, width: 320, gutter: 20 });
+    expect([narrow.step, narrow.lineX(0), narrow.lineX(2)]).toEqual([24, 36, 84]);
   });
 });
