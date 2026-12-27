@@ -739,7 +739,8 @@ const check = (ok, what) => {
   if (!process.env.BASE_URL) {
     console.log('  - skipped: photos need a real server; run with BASE_URL (see the top of this file)');
   } else {
-    const fixture = path.join(root, 'e2e', 'fixtures', 'synthetic-portrait.jpg'); // a drawing, not a person
+    // A second drawing (not a person) for Thomas, so he and Ouseph never look like one man twice.
+    const fixture = path.join(root, 'e2e', 'fixtures', 'synthetic-portrait-2.jpg');
     await tapPerson('Thomas');
     check((await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count()) === 1, 'person page: a camera badge on the avatar with no photo');
     await shot('p0-person-no-photo');
@@ -914,6 +915,20 @@ const check = (ok, what) => {
   await shot('r2-remove-confirm');
   await tap('Remove the Chiramel family');
   check(await see('Removed the Chiramel family.'), '"Removed the Chiramel family."');
+  // The only family (a new tree on a fresh phone): nothing under Save, neither the red link nor the line.
+  const ctx3 = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
+  const phone3 = await ctx3.newPage();
+  phone3.on('pageerror', (e) => errors.push(e.message));
+  await phone3.goto(`${BASE}/`);
+  await tap('Start a family tree', 'button', phone3);
+  await fill('What is your family called?', 'Chiramel', phone3);
+  await tap('Start', 'button', phone3);
+  await tap('Open the tree', 'button', phone3);
+  check(await see('No one has been added to the Chiramel family yet.', phone3), 'a new tree opens on its only family');
+  await tap('Edit the Chiramel family', 'button', phone3);
+  check((await phone3.getByText(/remove/i).filter({ visible: true }).count()) === 0, 'the only family: no Remove link and no line');
+  await shot('r2-edit-sheet-only-family', false, phone3);
+  await ctx3.close();
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();
