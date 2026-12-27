@@ -190,6 +190,53 @@ describe('typing searches the whole tree', () => {
   });
 });
 
+describe('ancestors and descendants (UX audit M1, code review minor 8)', () => {
+  const rows = (anchor: string, find: FindTarget, q: string, s = sample()) => {
+    const idx = new TreeIndex(s);
+    return findRows(s, idx, anchor, find, q, today, suggestRelatives(s, idx, anchor, find, today)).map((r) => `${r.person.id}: ${r.line}${r.cant ? ' (x)' : ''}`);
+  };
+  it('a grandmother is never guessed as a mother: Tony\'s mother with Mini already added', () => {
+    const s = suggest(sample(), 'tony', 'mother');
+    expect(s.join()).not.toMatch(/mariakutty/);
+    expect(s).toEqual(["molly: Baby's wife"]);
+  });
+  it('no ancestor or descendant is guessed for any place', () => {
+    const kin = ['ouseph', 'mariakutty', 'joy', 'mini', 'baby', 'kuttan'];
+    for (const f of ['parent', 'father', 'mother', 'wife', 'husband', 'child', 'son', 'daughter', 'sibling', 'brother', 'sister'] as FindTarget[]) {
+      const ids = suggestRelatives(sample(), new TreeIndex(sample()), 'tony', f, today).map((x) => x.person.id);
+      for (const k of ['ouseph', 'mariakutty', 'joy', 'mini']) expect(ids, f).not.toContain(k);
+      const down = suggestRelatives(sample(), new TreeIndex(sample()), 'ouseph', f, today).map((x) => x.person.id);
+      for (const k of ['baby', 'joy', 'kuttan', 'tony']) expect(down, f).not.toContain(k);
+    }
+    void kin;
+  });
+  it('found by typing, the second line says the tie first, and the link stays possible where it is no loop', () => {
+    expect(rows('tony', 'mother', 'Mari')).toEqual(["mariakutty: Tony's grandmother"]);
+    expect(rows('ouseph', 'child', 'Kuttan')).toEqual(["kuttan: Ouseph's grandson"]);
+  });
+  it('an ancestor or descendant is never a husband or wife: refused with the reason', () => {
+    expect(rows('tony', 'wife', 'Mari')).toEqual(["mariakutty: Tony's grandmother · can't be linked (x)"]);
+    expect(rows('mariakutty', 'husband', 'Tony')).toEqual(["tony: Mariakutty's grandson · can't be linked (x)"]);
+    const idx = new TreeIndex(sample());
+    const c = cantLink(sample(), idx, idx.get('tony')!, idx.get('mariakutty')!, 'wife')!;
+    expect([c.title, c.sentence]).toEqual(["Mariakutty can't be Tony's wife", 'Mariakutty is Tony\'s grandmother.']);
+  });
+});
+
+describe('a not-linked person is guessed only when the age fits (UX audit m3)', () => {
+  it('a father or mother: 16 to 60 years older, and known', () => {
+    const s = snap([...sample().people, person('saji', { gender: 'm' })]);
+    expect(suggest(s, 'ouseph', 'parent')).toEqual(['appachan: Kokkad family']);
+    // Saji, not linked and with no age, is no guess for anyone's father.
+    expect(suggest(s, 'tony', 'father').join()).not.toMatch(/saji/);
+  });
+  it('a son or daughter: 16 to 60 years younger, and known', () => {
+    const s = suggest(sample(), 'joy', 'child');
+    expect(s[0]).toBe('tina: Kokkad family · not linked yet');
+    expect(s.join()).not.toMatch(/annie/);
+  });
+});
+
 describe('why a link can\'t be made, and the words', () => {
   it('a loop names the relation: "Thomas is Joy\'s grandson."', () => {
     const s = snap([...sample().people, person('thomas2', { calledName: 'Thomas', gender: 'm', fatherId: 'tony' })]);

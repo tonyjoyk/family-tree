@@ -597,3 +597,21 @@ describe('extra fathers and mothers (rule 12, a second mother)', () => {
     expect(get(two, 'kid')!.extraFatherIds).toEqual(['b', 'c']);
   });
 });
+
+describe('an ancestor or descendant is never a husband or wife (search-first review, minor 8)', () => {
+  const line = () => doc([person('ouseph', { gender: 'm' }), person('joy', { gender: 'm', fatherId: 'ouseph' }), person('tony', { gender: 'm', fatherId: 'joy' }), person('mini', { gender: 'f' })]);
+  it('linkSpouse is refused either way round, two generations apart too', () => {
+    for (const [a, b] of [['tony', 'ouseph'], ['ouseph', 'tony'], ['joy', 'tony']]) {
+      const r = applyEdits(line(), [{ op: 'linkSpouse', id: a, spouseId: b }], NOW);
+      expect(r.rejected).toHaveLength(1);
+      expect(get(r.doc, a)!.spouseIds).toEqual([]);
+    }
+    expect(applyEdits(line(), [{ op: 'linkSpouse', id: 'joy', spouseId: 'mini' }], NOW).rejected).toEqual([]);
+  });
+  it('a whole spouseIds list from an older phone is refused the same way', () => {
+    const r = applyEdits(line(), [{ op: 'putPerson', person: { id: 'tony', spouseIds: ['ouseph', 'mini'] } }], NOW);
+    expect(r.rejected).toHaveLength(1);
+    expect(get(r.doc, 'tony')!.spouseIds).toEqual(['mini']);
+    expect(get(r.doc, 'ouseph')!.spouseIds).toEqual([]);
+  });
+});

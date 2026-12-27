@@ -178,6 +178,9 @@ class Batch {
     const pa = this.get(a);
     const pb = this.get(b);
     if (!pa || !pb || a === b) return;
+    // Never an ancestor and descendant (code review minor 8; the server refuses it too).
+    const get: Get = (id) => this.get(id);
+    if (isAncestorOf(get, a, pb) || isAncestorOf(get, b, pa)) return;
     if (pa.spouseIds.includes(b) && pb.spouseIds.includes(a)) return;
     // The local copies follow (later steps of this batch read them); the server gets one link op.
     if (!pa.spouseIds.includes(b)) this.update(a, { spouseIds: [...pa.spouseIds, b] });
@@ -586,6 +589,9 @@ function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id, 
       return setParent(b, anchorId, 'motherId', targetId, true, extra, dry);
     case 'husband':
     case 'wife':
+      // A father, mother, grandparent, child or grandchild is never a husband or wife (code review minor 8).
+      if (isAncestorOf(get, targetId, anchor) || isAncestorOf(get, anchorId, b.get(targetId)!)) return 'loop';
+      if (dry) return null;
       b.link(anchorId, targetId);
       return null;
     case 'son':

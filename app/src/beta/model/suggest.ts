@@ -197,7 +197,9 @@ const MAX_SUGGESTIONS = 3;
  * known, then eldest, then by name. A reason is either a link alone ("Mariakutty's daughter") or
  * the family, then "not linked yet" or the age ("Kokkad family · age 59"). Never suggested: the
  * person themself, "Name not added" places, anyone already that relative, anyone a link would
- * refuse (ancestors and descendants), the anchor's husband or wife (except for that place).
+ * refuse, any ancestor or descendant (UX audit M1), the anchor's husband or wife (except for that
+ * place). A not-linked person is a guess for a father or mother, or a son or daughter, only when
+ * their age is known and fits (UX audit m3).
  */
 export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, index: TreeIndex, anchorId: Id, find: FindTarget, today: Date, check?: LinkCheck): Suggestion[] {
   const anchor = index.get(anchorId);
@@ -235,6 +237,8 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
     if (p.isPlaceholder || seen.has(p.id)) return false;
     if (need && p.gender !== need) return false;
     if (!isSpouseFind && spouseIds.has(p.id)) return false;
+    // Never an ancestor or descendant, for any place (UX audit M1: a grandmother offered as a mother).
+    if (canLink.kin.up.has(p.id) || canLink.kin.down.has(p.id)) return false;
     return !canLink(p);
   };
   /** Adds one tier, sorted: closest age, eldest, name. */
@@ -317,8 +321,9 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
         // 3 and 4 for a father: a man born in the family. For a mother: the wife of a man born there.
         if (wantM && p.gender === 'm' && bornHere(p)) {
           const kids = index.children(p).filter(real);
+          // A man with no age is no guess for a father's place (UX audit m3): only an age that fits counts.
           if (kids.length && older(p) != null) t3.push({ p, line: `${names(kids)}'s father` });
-          else if (older(p) != null || notLinked(p)) t4.push({ p, line: join(famName(p), older(p) != null ? ageWords(p) : 'not linked yet') });
+          else if (older(p) != null) t4.push({ p, line: join(famName(p), ageWords(p)) });
         }
         if (wantF && p.gender === 'f' && !bornHere(p)) {
           const husband = index.spouses(p).find((h) => real(h) && bornHere(h));
@@ -373,7 +378,8 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
       const homeId = anchor.gender === 'f' && husband ? birthFamilyId(index, husband) : famId;
       const fromHome = (p: Person) => homeId !== null && birthFamilyId(index, p) === homeId;
       const open = (p: Person) => !real(index.get(p[slot])) && !sib.has(p.id);
-      tier(people.filter((p) => fromHome(p) && open(p) && notLinked(p) && fitsAge(p)).map((p) => ({ p, line: join(famName(p), 'not linked yet') })));
+      // Not linked yet: only with an age that fits (UX audit m3).
+      tier(people.filter((p) => fromHome(p) && open(p) && notLinked(p) && older(p) != null && fitsAge(p)).map((p) => ({ p, line: join(famName(p), 'not linked yet') })));
       tier(people.filter((p) => fromHome(p) && open(p) && older(p) != null && fitsAge(p)).map((p) => ({ p, line: join(famName(p), ageWords(p)) })));
       break;
     }
@@ -428,7 +434,9 @@ export function findRows(
     if (score == null) continue;
     const cant = canLink(p);
     const isSuggested = !cant && suggested.has(p.id);
-    const line = cant ? cant.line : (suggested.get(p.id) ?? searchLine(index, p));
+    // An ancestor or descendant who can still be linked says the tie first: "Tony's grandmother" (UX audit M1).
+    const kinWord = cant ? null : lineageWord(index, anchor, p, canLink.kin);
+    const line = cant ? cant.line : kinWord ? `${anchor.calledName}'s ${kinWord}` : (suggested.get(p.id) ?? searchLine(index, p));
     rows.push({ row: { person: p, line, cant, suggested: isSuggested }, score: (cant ? 100 : 0) + (isSuggested ? -10 : 0) + score });
   }
   return rows

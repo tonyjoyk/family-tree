@@ -15,7 +15,8 @@ import { checkEdit } from './validate';
  * 7. At most LIMITS.maxDeletesPerBatch deletes per batch; further deletes are rejected.
  * 8. linkSpouse / unlinkSpouse add or remove one link on both people, so two phones adding links
  *    at once both keep theirs (code review M3). A whole `spouseIds` list in putPerson still works
- *    (older clients) and replaces the list.
+ *    (older clients) and replaces the list. A father, mother, grandparent, child or grandchild is
+ *    never linked as husband or wife (search-first review, minor 8).
  * 9. A real father or mother is never replaced: a fatherId or motherId that would put someone else
  *    in place of a real person (not a "Name not added" placeholder) is dropped and reported.
  *    Clearing it (null) is allowed. The app never asks for this (edits.ts, slotOpen); the rule
@@ -115,6 +116,9 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
     }
     return false;
   };
+
+  /** True when one of the two is the other's father, mother, grandparent… (never husband and wife, minor 8). */
+  const lineal = (a: Id, b: Id): boolean => a !== b && (makesLoop(a, b) || makesLoop(b, a));
 
   /** A person who stands in a parent place for real: not a "Name not added" placeholder. */
   const isRealPerson = (id: Id | null | undefined): boolean => {
@@ -380,6 +384,7 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
           return reject(index, gone ? 'this person was removed from the tree' : 'no such person');
         }
         if (a.spouseIds.includes(b.id) && b.spouseIds.includes(a.id)) return;
+        if (lineal(a.id, b.id)) return reject(index, 'spouseIds: a father, mother, grandparent or grandchild cannot be a husband or wife');
         if (a.spouseIds.length >= LIMITS.maxSpouses || b.spouseIds.length >= LIMITS.maxSpouses) return reject(index, 'too many husbands or wives');
         linkSpouse(b.id, a.id);
         linkSpouse(a.id, b.id);
@@ -445,6 +450,10 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       if (!other) {
         p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
         reject(link.index, 'spouseIds: no such person');
+      } else if (lineal(p.id, other.id)) {
+        p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
+        other.spouseIds = other.spouseIds.filter((s) => s !== p.id);
+        reject(link.index, 'spouseIds: a father, mother, grandparent or grandchild cannot be a husband or wife');
       } else {
         linkSpouse(p.id, other.id);
       }
