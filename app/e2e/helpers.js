@@ -228,29 +228,45 @@ function ui(page) {
     },
     /**
      * Open the add form for `personName`'s `rel` ("Son", "Wife"…) from their page: through the
-     * group's own add row when there is one (RULES.md 5.6; the son-or-daughter, brother-or-sister
-     * and father-or-mother rows let Man or Woman decide), else through "Add a relative" and its
-     * sheet, which every page has (a second wife, or a relation an empty page has no row for).
+     * group's own quiet add row when there is one (RULES.md 5.6; the child, brother-or-sister and
+     * father-or-mother rows let Man or Woman decide), else through "Add a relative" and its sheet.
+     * Every add row opens the find screen first (search first); "Add a new person" there opens
+     * the form. With nobody else in the tree, the form opens straight away.
      */
     async openRelative(personName, rel) {
       const r = rel.toLowerCase();
-      const row = (label) => vis(page.getByRole('button', { name: new RegExp(`^${escape(label)}(\\.|$)`) }));
-      const general = vis(page.getByRole('button', { name: `Add a relative to ${personName}`, exact: true }));
-      // "Add a relative" closes the relatives on every page: once it shows, the add rows have too.
+      const row = (label) => vis(page.getByRole('button', { name: label, exact: true }));
+      const general = row(`Add a relative of ${personName}`);
       await general.waitFor({ state: 'visible', timeout: T });
       const direct = { wife: `Add ${personName}'s wife`, husband: `Add ${personName}'s husband`, father: `Add ${personName}'s father`, mother: `Add ${personName}'s mother` }[r];
-      if (direct && (await row(direct).isVisible().catch(() => false))) return row(direct).click();
+      if (direct && (await row(direct).isVisible().catch(() => false))) {
+        await row(direct).click();
+        return h.throughFind();
+      }
       if ((r === 'wife' || r === 'husband') && (await row(`Add ${personName}'s husband or wife`).isVisible().catch(() => false))) {
         await row(`Add ${personName}'s husband or wife`).click();
-        return h.tap(`${rel}. ${personName}'s ${r}`);
+        await h.tap(`${rel}. ${personName}'s ${r}`);
+        return h.throughFind();
       }
-      const generic = r === 'son' || r === 'daughter' ? `Add a son or daughter of ${personName}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${personName}` : `Add ${personName}'s father or mother`;
+      const generic = r === 'son' || r === 'daughter' ? `Add a child of ${personName}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${personName}` : `Add ${personName}'s father or mother`;
       if (await row(generic).isVisible().catch(() => false)) {
         await row(generic).click();
+        await h.throughFind();
         return h.tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
       }
       await general.click();
-      return h.tap(`${rel}. ${personName}'s ${r}`);
+      await h.tap(`${rel}. ${personName}'s ${r}`);
+      return h.throughFind();
+    },
+    /** On the find screen, "Add a new person" (the form opens); nothing to do when the form is already open. */
+    async throughFind() {
+      const add = vis(page.getByRole('button', { name: /^Add a new person as / }));
+      const form = vis(page.getByLabel('Name the family uses', { exact: true }));
+      await Promise.race([add.waitFor({ state: 'visible', timeout: T }), form.waitFor({ state: 'visible', timeout: T })]);
+      if (await add.isVisible().catch(() => false)) {
+        await add.click();
+        await form.waitFor({ state: 'visible', timeout: T });
+      }
     },
     /** Visible headings and person rows, in page order. */
     async outline() {
@@ -265,7 +281,9 @@ function ui(page) {
             if (s.display === 'none' || s.visibility === 'hidden') hidden = true;
           }
           if (hidden) continue;
-          out.push(el.getAttribute('role') === 'heading' ? { h: el.textContent.trim() } : { p: el.getAttribute('aria-label') });
+          // Ages keep a non-breaking space ("age 31"); compare with a plain one.
+          const plain = (x) => x.replace(/\u00a0/g, ' ');
+          out.push(el.getAttribute('role') === 'heading' ? { h: plain(el.textContent.trim()) } : { p: plain(el.getAttribute('aria-label')) });
         }
         return out;
       });
@@ -274,7 +292,7 @@ function ui(page) {
     async status() {
       return page.evaluate(() => {
         const els = [...document.querySelectorAll('[role=status]')].filter((e) => e.getBoundingClientRect().height > 0);
-        return els.length ? els[els.length - 1].textContent.trim() : '';
+        return els.length ? els[els.length - 1].textContent.replace(/\u00a0/g, ' ').trim() : '';
       });
     },
     async waitStatus(re, timeout = T) {

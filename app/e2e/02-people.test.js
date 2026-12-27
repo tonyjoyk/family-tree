@@ -85,7 +85,7 @@ test('Father: the sheet offers it, gender is implied, the family defaults to Joy
   assert.ok(await rowVisible("Add Joy's father or mother"), 'the likely place on an empty page');
   assert.ok(!(await rowVisible("Add Joy's wife", 300)), 'no wife place for someone of unknown age');
   for (const g of ['Parents', 'Children', 'Brothers and sisters']) assert.equal(await page.getByRole('heading', { name: g, exact: true }).filter({ visible: true }).count(), 0, `no empty ${g} group`);
-  await u.tap('Add a relative to Joy');
+  await u.tap('Add a relative of Joy');
   await u.expectText("Add to Joy's family");
   for (const r of ['Father', 'Mother', 'Wife', 'Son', 'Daughter', 'Brother', 'Sister']) {
     assert.ok(await rowVisible(`${r}. Joy's ${r.toLowerCase()}`), `sheet row ${r}`);
@@ -147,23 +147,24 @@ test('Wife: from a family added in the form; "Wife · from the Chiramel family" 
   await page.goBack();
 }));
 
-test('Each group ends with its own add row; groups that are full have none (father, mother and wife are set); "Add a relative" always closes the relatives', T, h.guard(() => page, 'sheet-rows', async () => {
+test('Each group ends with its own quiet add row; groups that are full have none (father, mother and wife are set); "Add a relative" sits under the details', T, h.guard(() => page, 'sheet-rows', async () => {
   await openPerson('Joy');
   const add = (label) => page.getByRole('button', { name: new RegExp(`^${label}(\\.|$)`) }).filter({ visible: true });
-  assert.ok(await u.shown(add('Add a son or daughter of Joy')), 'Children add row');
+  assert.ok(await u.shown(add('Add a child of Joy')), 'Children add row');
   assert.ok(await u.shown(add('Add a brother or sister of Joy')), 'Brothers and sisters add row');
   for (const r of ["Add Joy's father", "Add Joy's mother", "Add Joy's wife", "Add Joy's husband"]) {
     assert.equal(await add(r).count(), 0, `no "${r}" row`);
   }
-  // Code review M3: "Add a relative" is on every page, after the last group and before FAMILIES; its
-  // line says what can still be added, a wife included.
-  assert.ok(await u.shown(page.getByRole('button', { name: 'Add a relative to Joy', exact: true })), '"Add a relative" on a full page');
-  await u.expectText('Wife, child, brother or sister');
+  // Search-first plan: "Add a relative" is on every page once, under the details and above the
+  // first group, with no second line.
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Add a relative of Joy', exact: true })), '"Add a relative" on a full page');
+  await u.expectNoText('Wife, child, brother or sister');
   // The add row sits right after its group, in reading order (RULES.md 4.5).
   const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0]);
+  assert.ok(order.indexOf('Add a relative of Joy') < order.indexOf('Parents'), JSON.stringify(order));
   assert.ok(order.indexOf('Brothers and sisters') < order.indexOf('Add a brother or sister of Joy'), JSON.stringify(order));
-  assert.ok(order.indexOf('Add a son or daughter of Joy') < order.indexOf('Brothers and sisters'), JSON.stringify(order));
-  assert.ok(order.indexOf('Add a brother or sister of Joy') < order.indexOf('Add a relative to Joy') && order.indexOf('Add a relative to Joy') < order.indexOf('Families'), JSON.stringify(order));
+  assert.ok(order.indexOf('Add a child of Joy') < order.indexOf('Brothers and sisters'), JSON.stringify(order));
+  assert.ok(order.indexOf('Add a brother or sister of Joy') < order.indexOf('Families'), JSON.stringify(order));
 }));
 
 test('Son and daughter get Joy as father and his wife Mini as mother', T, h.guard(() => page, 'children', async () => {
@@ -212,7 +213,8 @@ test('Person page layout: Edit in the top bar, details above Parents, the add ro
   const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0]);
   const at = (x) => order.indexOf(x);
   assert.ok(at('Tony') < at('Parents') && at('Parents') < at('Brothers and sisters'), JSON.stringify(order));
-  assert.ok(at('Tina') < at('Add a brother or sister of Tony') && at('Add a brother or sister of Tony') < at('Add a relative to Tony') && at('Add a relative to Tony') < at('Families') && at('Families') < at('Kokkad family'), JSON.stringify(order));
+  assert.ok(at('Tony') < at('Add a relative of Tony') && at('Add a relative of Tony') < at('Parents'), JSON.stringify(order));
+  assert.ok(at('Tina') < at('Add a brother or sister of Tony') && at('Add a brother or sister of Tony') < at('Families') && at('Families') < at('Kokkad family'), JSON.stringify(order));
   assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. Born in this family', exact: true })), 'family row');
   // No black button and no blue family link in the heading; Remove is not on this page.
   const black = await page.evaluate(() =>
@@ -280,11 +282,13 @@ test('A brother for someone with no parents makes a "Name not added" father; his
   await u.tap('Save');
   await u.expectText("Added Kuttan as Kunjamma's brother.");
   assert.equal(await sectionOf('Kuttan.'), 'Brothers and sisters');
-  await u.expectText("Added Kuttan as Kunjamma's brother. Their father's name isn't added yet.");
-  // The unnamed father is an open place in Parents, not a person row (RULES.md 5.6); keyboard use is checked in suite 9.
-  await u.expectText('Name not added yet. Also the father of Kuttan.');
-  assert.equal(await sectionOf("Add Kunjamma's father."), 'Parents');
-  await u.vis(page.getByRole('button', { name: "Add Kunjamma's father. Name not added yet. Also the father of Kuttan.", exact: true })).click();
+  await u.expectNoText("Their father's name isn't added yet.");
+  // The unnamed father is an open place in Parents, not a person row (RULES.md 5.6), one line only
+  // (search-first plan, copy fixes); keyboard use is checked in suite 9.
+  await u.expectNoText('Name not added yet. Also the father of Kuttan.');
+  assert.equal(await sectionOf("Add Kunjamma's father"), 'Parents');
+  await u.vis(page.getByRole('button', { name: "Add Kunjamma's father", exact: true })).click();
+  await u.throughFind();
   await u.expectText("Kunjamma's father");
   // A "Name not added" parent is not someone to remove yet: the form has no Remove link.
   assert.equal(await page.getByRole('button', { name: /^Remove / }).filter({ visible: true }).count(), 0, 'no Remove on a "Name not added" parent');
@@ -304,6 +308,7 @@ test('Husband: a woman with no husband can get one', T, h.guard(() => page, 'hus
   assert.ok(await rowVisible("Add Kunjamma's husband"), 'Husband place for a woman');
   assert.ok(!(await rowVisible("Add Kunjamma's wife", 300)), 'no Wife place for a woman');
   await u.tap("Add Kunjamma's husband");
+  await u.throughFind();
   await u.fill('Name the family uses', 'Thomas');
   await u.tap('Save');
   await u.expectText("Added Thomas as Kunjamma's husband.");
@@ -317,9 +322,10 @@ test('Husband: a woman with no husband can get one', T, h.guard(() => page, 'hus
 test('A second husband: once she has one, "Add a relative" still offers Husband (code review M3)', T, h.guard(() => page, 'second-spouse', async () => {
   await openPerson('Kunjamma');
   assert.ok(!(await rowVisible("Add Kunjamma's husband", 300)), 'the Husband place is full');
-  await u.tap('Add a relative to Kunjamma');
+  await u.tap('Add a relative of Kunjamma');
   await u.expectText("Add to Kunjamma's family");
   await u.tap("Husband. Kunjamma's husband");
+  await u.throughFind();
   await u.expectText("Kunjamma's husband");
   await u.fill('Name the family uses', 'Mathew');
   await u.tap('Save');

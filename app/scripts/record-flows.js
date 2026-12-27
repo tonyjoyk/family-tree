@@ -388,7 +388,7 @@ const FLOWS = {
     await u.tap('Man', 'radio');
     await k.step('Type the birthday: 14 August 1964');
     await u.birthday('14', 'August', '1964');
-    const echo = /^14 August 1964 · age \d+$/;
+    const echo = /^14 August 1964 · age\s\d+$/;
     await u.expectText(echo);
     await u.vis(page.getByText(echo)).scrollIntoViewIfNeeded();
     await k.step('The age shows under the birthday');
@@ -415,14 +415,14 @@ const FLOWS = {
     await u.tapPerson('Joy');
     await k.person('Joy');
     await k.step('The name comes first, with his details right under it');
-    const birthday = await box(page.getByText(/^14 August 1964 · age \d+$/));
+    const birthday = await box(page.getByText(/^14 August 1964 · age\s\d+$/));
     const parents = await box(page.getByRole('heading', { name: 'Parents', exact: true }));
     assert.ok(birthday.y < parents.y, 'birthday above Parents');
     await k.look(2500);
     await k.step('Then his relatives: father, wife, son');
     await u.vis(page.getByRole('heading', { name: 'Children', exact: true })).scrollIntoViewIfNeeded();
     await k.look(2500);
-    await k.step('Each group ends with its own add row; then his families');
+    await k.step("Each group ends with a quiet add row; 'Add a relative' sits under his details");
     await u.vis(page.getByRole('button', { name: 'Add a brother or sister of Joy', exact: true })).scrollIntoViewIfNeeded();
     await k.look();
     await u.vis(page.getByRole('heading', { name: 'Families', exact: true })).scrollIntoViewIfNeeded();
@@ -443,6 +443,66 @@ const FLOWS = {
     await k.step('Tap Tony to walk the family');
     await u.tapPerson('Tony');
     await k.person('Tony');
+    await k.look();
+  },
+
+  async '10-search-first'(k) {
+    const { u, page } = k;
+    const tree = await kokkad(({ K }) => [
+      { id: 'ouseph', calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1938', spouseIds: ['mariakutty'] },
+      { id: 'mariakutty', calledName: 'Mariakutty', gender: 'f', familyId: K, birthDate: '1942', spouseIds: ['ouseph'] },
+      { id: 'joy', calledName: 'Joy', gender: 'm', familyId: K, birthDate: '1964', fatherId: 'ouseph', motherId: 'mariakutty' },
+      { id: 'jojy', calledName: 'Jojy', gender: 'm', familyId: K, birthDate: '1966' },
+    ]);
+    const undoCount = () => page.getByRole('button', { name: /^Undo linking/ }).filter({ visible: true }).count();
+    await k.open(tree.url, 'The Kokkad family page: Jojy is not linked yet');
+    await k.screen('Not linked yet');
+    await k.step('Open Joy');
+    await u.tapPerson('Joy');
+    await k.person('Joy');
+    await k.step("Tap 'Add a brother or sister'");
+    await u.tap('Add a brother or sister of Joy');
+    await k.screen("Joy's brother or sister");
+    await k.step('Jojy is guessed first, with the reason');
+    await k.button("Jojy, Kokkad family, not linked yet. Links Jojy as Joy's brother.").waitFor();
+    await k.look(2500);
+    await k.step('Typing searches the whole tree: "Joji" finds Jojy');
+    await u.fill("Joy's brother or sister. Type a name", 'Joji');
+    await k.screen('In the tree');
+    await k.step('Tap Jojy: linked at once, back on Joy\'s page');
+    await u.vis(page.getByRole('button', { name: /^Jojy, / })).click();
+    await k.screen("Linked Jojy as Joy's brother.");
+    assert.equal(await undoCount(), 1, 'the line has Undo');
+    await k.step('Changed your mind? Tap Undo');
+    await u.tap("Undo linking Jojy as Joy's brother");
+    await k.screen("Undone. Jojy is not Joy's brother now.");
+    await h.getTree(tree.key, (s) => !byName(s, 'Jojy').fatherId);
+    await k.step("Link him again from the family page: 'Add a child of Ouseph'");
+    await page.goto(tree.url);
+    await k.screen('Tap a person to add their relatives.');
+    await u.vis(page.getByRole('button', { name: 'Add a child of Ouseph', exact: true })).scrollIntoViewIfNeeded();
+    await k.look();
+    await u.tap('Add a child of Ouseph');
+    await k.screen("Ouseph's son or daughter");
+    await k.step('Tap Jojy');
+    await u.vis(page.getByRole('button', { name: /^Jojy, / })).click();
+    await k.screen("Linked Jojy as Ouseph's son.");
+    const snap = await h.getTree(tree.key, (s) => byName(s, 'Jojy').fatherId === 'ouseph');
+    assert.equal(byName(snap, 'Jojy').motherId, 'mariakutty');
+    await k.step('Someone new: open Joy, add a sister, type her name');
+    await u.tapPerson('Joy');
+    await k.person('Joy');
+    await u.tap('Add a brother or sister of Joy');
+    await u.fill("Joy's brother or sister. Type a name", 'Lissy');
+    await k.screen('No one called "Lissy" yet.');
+    await k.step('Tap "Add Lissy as a new person": the name is carried');
+    await u.tap("Add Lissy as a new person, as Joy's brother or sister");
+    await k.screen("Lissy will be Joy's brother or sister.");
+    await u.tap('Woman', 'radio');
+    await k.screen("Lissy will be Joy's sister.");
+    await k.step('Tap Save');
+    await u.tap('Save');
+    await k.screen("Added Lissy as Joy's sister.");
     await k.look();
   },
 };

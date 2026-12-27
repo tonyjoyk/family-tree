@@ -129,27 +129,40 @@ const check = (ok, what) => {
     if (m) await chooseMonth(field, m);
     if (y) await fill(`${field}: year`, y);
   };
+  /** On the find screen (search first), "Add a new person"; nothing to do when the form opened straight away. */
+  const throughFind = async () => {
+    const add = vis(page.getByRole('button', { name: /^Add a new person as / }));
+    const form = vis(page.getByLabel('Name the family uses', { exact: true }));
+    await Promise.race([add.waitFor({ state: 'visible', timeout: 10000 }), form.waitFor({ state: 'visible', timeout: 10000 })]).catch(() => undefined);
+    if (await add.isVisible().catch(() => false)) {
+      await add.click();
+      await form.waitFor({ state: 'visible', timeout: 10000 });
+    }
+    await page.waitForTimeout(250);
+  };
   /**
-   * Opens the add form for a relative (RULES.md 5.6): through the group's own add row when there is
-   * one, else through "Add a relative" (on every page) and its sheet.
+   * Opens the add form for a relative (RULES.md 5.6): through the group's own quiet add row when
+   * there is one, else through "Add a relative" (on every page, under the details) and its sheet.
+   * Every add row opens the find screen first; "Add a new person" there opens the form.
    */
   const openRelative = async (person, rel) => {
     const r = rel.toLowerCase();
     const row = (label) => vis(page.getByRole('button', { name: new RegExp(`^${label}(\\.|$)`) }));
-    await vis(page.getByRole('button', { name: `Add a relative to ${person}`, exact: true })).waitFor({ state: 'visible', timeout: 10000 });
+    await vis(page.getByRole('button', { name: `Add a relative of ${person}`, exact: true })).waitFor({ state: 'visible', timeout: 10000 });
     const direct = { wife: `Add ${person}'s wife`, husband: `Add ${person}'s husband`, father: `Add ${person}'s father`, mother: `Add ${person}'s mother` }[r];
     if (direct && (await row(direct).isVisible().catch(() => false))) {
       await row(direct).click();
-      return page.waitForTimeout(250);
+      return throughFind();
     }
-    const generic = r === 'son' || r === 'daughter' ? `Add a son or daughter of ${person}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${person}` : `Add ${person}'s father or mother`;
+    const generic = r === 'son' || r === 'daughter' ? `Add a child of ${person}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${person}` : `Add ${person}'s father or mother`;
     if (await row(generic).isVisible().catch(() => false)) {
       await row(generic).click();
-      await page.waitForTimeout(250);
+      await throughFind();
       return tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
     }
-    await tap(`Add a relative to ${person}`);
-    return tap(`${rel}. ${person}'s ${r}`);
+    await tap(`Add a relative of ${person}`);
+    await tap(`${rel}. ${person}'s ${r}`);
+    return throughFind();
   };
   /** The thread lines on a family page: thin 2px bars in the line grey (RULES.md 5.5). */
   const threadLines = () =>
@@ -226,9 +239,10 @@ const check = (ok, what) => {
   console.log('S3 and relatives');
   await tapPerson('Joy');
   check(await see('Kokkad family'), 'person page shows the family');
-  await tap(`Add a relative to Joy`);
+  await tap(`Add a relative of Joy`);
   await shot('s3-add-relative-sheet');
   await tap("Wife. Joy's wife");
+  await throughFind();
   await fill('Name the family uses', 'Mini');
   await birthday('5', 'January', '1967');
   check(await see('Her family before she married'), 'adding a wife asks for her family before she married');
@@ -266,7 +280,7 @@ const check = (ok, what) => {
     const vis = (e) => e.getBoundingClientRect().height > 0;
     const edit = [...document.querySelectorAll('[role=button]')].find((e) => vis(e) && e.getAttribute('aria-label') === "Edit Joy's details");
     const parents = [...document.querySelectorAll('[role=heading]')].find((e) => vis(e) && e.textContent === 'Parents');
-    const bday = [...document.querySelectorAll('div[dir], span')].find((e) => vis(e) && e.textContent === '14 August 1964 · age 62');
+    const bday = [...document.querySelectorAll('div[dir], span')].find((e) => vis(e) && e.textContent.replace(/\u00a0/g, ' ') === '14 August 1964 · age 62');
     const black = [...document.querySelectorAll('[role=button]')].filter((e) => vis(e) && getComputedStyle(e).backgroundColor === 'rgb(17, 17, 17)').length;
     const r = edit && edit.getBoundingClientRect();
     return { edit: !!r && r.height >= 47.5 && r.width >= 72 && r.top < 120, order: !!bday && !!parents && bday.getBoundingClientRect().top < parents.getBoundingClientRect().top, black };
@@ -513,10 +527,57 @@ const check = (ok, what) => {
   await shot('s3-person-empty', true);
   await tap('Back');
   await tapPerson('Tony');
-  check(await see('Add a son or daughter'), 'Children ends with its add row');
-  check(await see('Add a brother or sister'), 'Brothers and sisters ends with its add row');
-  check(await see('Add a relative'), '"Add a relative" closes a page with every group too (review M3)');
+  check(await see('Add a child'), 'Children ends with its quiet add row');
+  check(await see('Add a brother or sister'), 'Brothers and sisters ends with its quiet add row');
+  check(await see('Add a relative'), '"Add a relative" is on a page with every group too (review M3)');
   await shot('s3-person-slots', true);
+
+  // ---- Search first: the find screen, linking with Undo (plan-search-first-adding.md) ----
+  console.log('Search first');
+  const topOrder = await page.evaluate(() => {
+    const vis = (e) => e.getBoundingClientRect().height > 0;
+    const add = [...document.querySelectorAll('[role=button]')].find((e) => vis(e) && e.getAttribute('aria-label') === 'Add a relative of Tony');
+    const parents = [...document.querySelectorAll('[role=heading]')].find((e) => vis(e) && e.textContent === 'Parents');
+    return !!add && !!parents && add.getBoundingClientRect().top < parents.getBoundingClientRect().top;
+  });
+  check(topOrder, '"Add a relative" sits under the details, above PARENTS');
+  await shot('s3-person-add-relative-top');
+  await tap('Add a brother or sister of Tony');
+  check(await see("Add to Tony's family"), 'find screen: overline "Add to Tony\'s family"');
+  check(await see("Tony's brother or sister"), 'find screen: title names the place');
+  check(await see('Is it one of these?'), 'find screen: guesses first');
+  check(await page.getByRole('button', { name: "Kuttan, Kokkad family, not linked yet. Links Kuttan as Tony's brother.", exact: true }).count() > 0, 'Kuttan is guessed, with his reason');
+  check((await smallTargets()).length === 0, `find screen: targets 48px or taller ${JSON.stringify(await smallTargets())}`);
+  await shot('s8-find-guesses');
+  await fill("Tony's brother or sister. Type a name", 'Kutan');
+  check(await see('In the tree'), 'typing searches the whole tree');
+  check(await page.getByRole('button', { name: /^Kuttan, / }).count() > 0, 'a close spelling finds Kuttan');
+  check(await see('New person: "Kutan"'), 'the add row carries the typed name');
+  await shot('s8-find-typed');
+  await fill("Tony's brother or sister. Type a name", 'Joy');
+  await vis(page.getByRole('button', { name: /^Joy, .*Can't be linked\.$/ })).click();
+  await page.waitForTimeout(250);
+  check(await see("Joy can't be Tony's brother"), 'someone who cannot be linked says why');
+  await shot('s8-find-cant-link');
+  await tap('Choose someone else');
+  await fill("Tony's brother or sister. Type a name", 'Babu');
+  check(await see('No one called "Babu" yet.'), 'nobody by that name: one sentence');
+  await shot('s8-find-nobody');
+  await fill("Tony's brother or sister. Type a name", '');
+  await vis(page.getByRole('button', { name: /^Kuttan, / })).click();
+  await page.waitForTimeout(400);
+  check(await see("Linked Kuttan as Tony's brother."), 'a tap links at once and goes back');
+  check(await page.getByRole('button', { name: "Undo linking Kuttan as Tony's brother", exact: true }).count() > 0, 'the line has Undo');
+  await shot('s8-linked-undo');
+  await tap("Undo linking Kuttan as Tony's brother");
+  check(await see("Undone. Kuttan is not Tony's brother now."), 'Undo puts it back and says so');
+  await shot('s8-undone');
+  await tapPerson('Kokkad family');
+  check(await see('Tap a person to add their relatives.'), 'family page: one hint over the people');
+  check(await page.getByRole('button', { name: "Add Ouseph's father or mother", exact: true }).count() > 0, 'family page: a quiet row above the eldest');
+  check(await page.getByRole('button', { name: 'Add someone to this family', exact: true }).count() > 0, 'family page: the quiet foot row');
+  check(await page.evaluate(() => [...document.querySelectorAll('[role=button]')].filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).backgroundColor === 'rgb(17, 17, 17)').length) === 0, 'family page: no black button');
+  await shot('s2-family-add-rows', true);
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();

@@ -71,7 +71,7 @@ async function sweep(label, contextOpts, query = '') {
         if (small.length) problems.push(`${name}: targets under 48px: ${small.slice(0, 6).join(', ')}`);
         if (name === 'S3') {
           // The add form an open place leads to, too (RULES.md 5.6).
-          await u.tap('Add a son or daughter of Appu');
+          await u.tap('Add a child of Appu');
           await u.seeMarker("Appu's son or daughter", 10_000);
           await page.waitForTimeout(300);
           const s2 = await h.sideways(page);
@@ -354,8 +354,8 @@ test('The open place for a "Name not added" father works from the keyboard and i
   const u = h.ui(page);
   try {
     await page.goto(`${h.BASE}/t/${tree.key}/person/kunjamma`);
-    await u.expectText('Name not added yet.');
-    const link = page.getByRole('button', { name: "Add Kunjamma's father. Name not added yet.", exact: true }).filter({ visible: true }).last();
+    await u.expectText("Add Kunjamma's father");
+    const link = page.getByRole('button', { name: "Add Kunjamma's father", exact: true }).filter({ visible: true }).last();
     const disabledAncestor = await link.evaluate((e) => !!e.closest('[aria-disabled=true]'));
     let reached = false;
     for (let i = 0; i < 20 && !reached; i++) {

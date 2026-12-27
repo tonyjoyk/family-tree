@@ -42,7 +42,7 @@ async function kokkad(people = []) {
 
 /** Headings and row labels of the family page, after the top bar. */
 async function rows() {
-  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Rename|Add someone|Add the first)/.test(x.p)));
+  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Rename|Add )/.test(x.p)));
 }
 
 /** The background colour of the visible button with this label. */
@@ -92,7 +92,7 @@ test("Tony's case: empty Kokkad, add Mini of Chempakamattom, she is someone's wi
   await u.expectText('2 people');
   const r = await rows();
   assert.ok(r.some((x) => x.p === "Joy. Kokkad family"), JSON.stringify(r));
-  assert.ok(r.some((x) => x.p === "Mini. Joy's wife · from the Chempakamattom family"), JSON.stringify(r));
+  assert.ok(r.some((x) => x.p === "Mini. Joy's wife"), JSON.stringify(r));
   await u.shot('11-s2-joy-mini');
   snap = await h.getTree(tree.key, (s) => !!byName(s, 'Joy'));
   const mini = byName(snap, 'Mini');
@@ -137,7 +137,7 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
   assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. Not linked yet', exact: true })), 'the second family is a row in Families');
   assert.equal(await bg('Link Rosa to the Kokkad family'), 'rgb(255, 255, 255)', 'Link is outlined (RULES.md 1.2)');
   // The outlined Link is the only button on her page: Add a relative is a row, Edit is in the top bar (RULES.md 1.1, 1.2).
-  assert.equal(await bg('Add a relative to Rosa'), 'rgba(0, 0, 0, 0)', '"Add a relative" is a row, not a black button');
+  assert.equal(await bg('Add a relative of Rosa'), 'rgba(0, 0, 0, 0)', '"Add a relative" is a row, not a black button');
   const boxed = await page.evaluate(() =>
     [...document.querySelectorAll('[role=button]')]
       .filter((e) => e.getBoundingClientRect().height > 0)

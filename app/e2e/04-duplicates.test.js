@@ -101,7 +101,7 @@ async function untilBrowserHas(id, name) {
   }
 }
 
-test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father; with no father it shares Thomas\'s', T, h.guard(() => page, 'dup-sibling', async () => {
+test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father (Thomas\'s father is added beside his own); with no father it shares Thomas\'s', T, h.guard(() => page, 'dup-sibling', async () => {
   const K = tree.familyId;
   await h.seed(tree.key, [
     h.put(h.person({ id: 'mathew', calledName: 'Mathew', gender: 'm', familyId: K, birthDate: '1935' })),
@@ -113,15 +113,17 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   // On production a read can be up to a minute stale: wait until it includes the new people.
   await h.getTree(tree.key, (s) => ['mathew', 'ouseph', 'thomas', 'jojy', 'babu'].every((id) => s.people.some((x) => x.id === id)));
   await untilBrowserHas('jojy', 'Jojy');
-  // Different real fathers: refused, nothing changes, and the status line says why.
+  // Different real fathers: linked all the same (search-first plan, rule 12); Jojy keeps Ouseph and
+  // gets Thomas's father Mathew as a second father beside him.
   await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=thomas&relation=brother`);
   await u.fill('Name the family uses', 'Jojy');
   await page.keyboard.press('Tab');
   await u.expectText('Already in the tree?');
   await u.tap("Yes, it's the same Jojy");
-  await u.waitStatus(/^Jojy and Thomas have different fathers in the tree, so they weren't linked as brothers\.$/);
-  let snap = await h.getTree(tree.key);
+  await u.expectText("Linked Jojy as Thomas's brother.");
+  let snap = await h.getTree(tree.key, (s) => (s.people.find((p) => p.id === 'jojy').extraFatherIds ?? []).includes('mathew'));
   assert.equal(snap.people.find((p) => p.id === 'jojy').fatherId, 'ouseph', "Jojy's father is still Ouseph");
+  assert.deepEqual(snap.people.find((p) => p.id === 'jojy').extraFatherIds, ['mathew'], 'Mathew is a second father beside him');
   assert.equal(snap.people.find((p) => p.id === 'thomas').fatherId, 'mathew');
   assert.equal(snap.people.filter((p) => p.isPlaceholder).length, 0, 'no "Name not added" father was made');
   // No father yet: Babu shares Thomas's father, Mathew.
@@ -144,7 +146,8 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   await u.fill('Name the family uses', 'Tony');
   await page.keyboard.press('Tab');
   await u.tap("Yes, it's the same Tony");
-  await u.expectText("Linked Tony as Kuttan's brother. Their father's name isn't added yet.");
+  await u.expectText("Linked Tony as Kuttan's brother.");
+  await u.expectNoText("Their father's name isn't added yet.");
   snap = await h.getTree(tree.key, (s) => !!s.people.find((p) => p.id === 'tony')?.fatherId);
   const ph = snap.people.find((p) => p.id === 'tony').fatherId;
   assert.equal(snap.people.find((p) => p.id === 'kuttan').fatherId, ph);

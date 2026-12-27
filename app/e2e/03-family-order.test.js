@@ -133,7 +133,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.deepEqual(main, [
     `Mathew. Kokkad family · age ${age(1935, 3, 10)}`,
     `Joy. Mathew's son · age ${age(1964, 8, 14)}`,
-    "Mini. Joy's wife · from the Chiramel family",
+    "Mini. Joy's wife",
     `Appu. Joy's son · age ${age(1990, 6, 26)}`,
     "Baby. Mathew's son · about 58",
     `Leela. Mathew's daughter · age ${age(1970)}`,
@@ -207,7 +207,7 @@ test('A married-in wife also shows on her own family page with her husband under
   await u.expectText('Eldest first');
   const rows = (await sections()).flatMap((x) => x.rows);
   // Appu is Kokkad by birth: one "Children" row under Mini, not counted (wireframe 05b).
-  assert.deepEqual(rows, [`Mini. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband · from the Kokkad family", "Children: Appu. Kokkad family. Opens Mini's children."]);
+  assert.deepEqual(rows, [`Mini. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband", "Children: Appu. Kokkad family. Opens Mini's children."]);
 }));
 
 test('The "No family yet" page lists people with no family', T, h.guard(() => page, 'no-family', async () => {
