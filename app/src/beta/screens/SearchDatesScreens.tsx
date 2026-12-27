@@ -14,7 +14,7 @@ import { dateRowLabel } from '../ui/avatar';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
 import { GroupHeader, Icon, Muted, PersonRow, Phrases, TextLink, Txt } from '../ui/kit';
-import { TreeGate, tintIndexOf, type TreeCtx } from './common';
+import { TreeGate, type TreeCtx } from './common';
 
 /** Search tab: called names, full names and family names. The trail starts fresh. */
 export function SearchScreen() {
@@ -56,7 +56,6 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
               gender={p.gender}
               photo={p.photo}
               lineNamesRelation={info.relation}
-              tintIndex={tintIndexOf(index, p.familyId)}
               inMemory={p.inMemory}
               divider={i > 0}
               onPress={() => router.push(personHref(key, p.id))}
@@ -79,7 +78,6 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
                 gender={p.gender}
                 photo={p.photo}
                 lineNamesRelation={info.relation}
-                tintIndex={tintIndexOf(index, p.familyId)}
                 inMemory={p.inMemory}
                 divider={i > 0}
                 onPress={() => router.push(personHref(key, p.id))}
@@ -122,7 +120,6 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
                       <Phrases lead={kind} line={rest.join(' · ')} />
                     </Txt>
                   }
-                  tintIndex={tintIndexOf(index, r.person.familyId)}
                   gender={r.person.gender}
                   photo={r.person.photo}
                   divider={i > 0}

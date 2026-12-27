@@ -1,51 +1,76 @@
+import { familyTint, veedu } from '@/theme/veeduTokens';
+
 /**
- * Avatar figures (backlog batch 1, item 1; DESIGN.md "Avatar"). Pure: no React Native here, so the
- * choice of mark, the SVG and the row label are unit-tested.
+ * Avatar figures (avatar v2, option B2; DESIGN.md "Avatar"). Pure: no React Native here, so the
+ * choice of mark, its colours, the SVG and the row label are unit-tested.
  *
- * Our own drawing on a 24 grid after the Health Icons "person" outline (CC0 1.0 Universal,
- * github.com/resolvetosavelives/healthicons, licence read 27 Dec 2026), copied from
- * design/wireframes/backlog-batch-1/svg/. Head and shoulders, no face, round caps and joins.
- * Two figures only: a person with no gender added keeps the letter.
+ * Our own drawing on a 24 grid after Tony's sample and the Health Icons "person" outline (CC0 1.0
+ * Universal, github.com/resolvetosavelives/healthicons, licence read 27 Dec 2026), copied from
+ * design/wireframes/avatar-v2/svg/figure-man.svg and figure-woman.svg. Head and shoulders, no face,
+ * round caps and joins; the hair is the one fill in each (short swept hair, a bob). Two figures
+ * only: a person with no gender added keeps the letter.
  */
 
 export type Gender = 'm' | 'f' | null | undefined;
 
-/** Shoulders, open at the bottom (cut by the circle). */
-const SHOULDERS = '<path d="M4.5 22.5c0-4.2 3.4-6.5 7.5-6.5s7.5 2.3 7.5 6.5"/>';
+/** Shoulders: one short arc, the same for both. */
+const SHOULDERS = '<path d="M3.5 21.8C4.6 19.7 7.9 18.6 12 18.6s7.4 1.1 8.5 3.2"/>';
 
-/** The figures' paths. The man's cap is the one fill in the set: `fill="currentColor"` on that path only (audit B3). */
+/** The figures' paths. The hair is the one fill: `fill="currentColor"` on that path only. */
 export const FIGURE_PATHS = {
-  man: `${SHOULDERS}<circle cx="12" cy="8.5" r="4.5"/><path fill="currentColor" d="M7.76 7A4.5 4.5 0 0 1 16.24 7Z"/>`,
-  woman: `${SHOULDERS}<path d="M6.6 13.6C6.1 12.2 5.5 10.6 5.5 9a6.5 6.5 0 0 1 13 0c0 1.6-.6 3.2-1.1 4.6"/><circle cx="12" cy="9.6" r="3.9"/>`,
+  man: `${SHOULDERS}<circle cx="12" cy="9" r="6"/><path fill="currentColor" stroke="none" d="M6.1 10.1A6 6 0 1 1 17.97 8.6C16.9 7.9 15.2 6.9 13.6 5.3C12.3 7.6 9.6 9.4 6.1 10.1Z"/>`,
+  woman: `${SHOULDERS}<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 .7C16.3.7 19.3 3.5 19.8 7.5C20 9.2 20.6 10.2 21.6 11C22.3 11.6 22 12.6 21.1 12.8C19.9 13.1 18.6 13.2 17.4 13.3C16.4 15 14.4 16 12 16S7.6 15 6.6 13.3C5.4 13.2 4.1 13.1 2.9 12.8C2 12.6 1.7 11.6 2.4 11C3.4 10.2 4 9.2 4.2 7.5C4.7 3.5 7.7.7 12 .7ZM12.1 3.6C11 5.6 9.4 7 7.3 7.6V10.8C7.3 12 9.4 12.9 12 12.9S16.9 12 16.9 10.8V7.6C14.9 7 13.2 5.6 12.1 3.6Z"/>`,
 } as const;
 
 export type Figure = keyof typeof FIGURE_PATHS;
 
-export type AvatarMark = { kind: 'figure'; figure: Figure; faint: boolean } | { kind: 'letter'; letter: string };
+export type AvatarMark = { kind: 'figure'; figure: Figure } | { kind: 'letter'; letter: string };
 
 /**
- * What an avatar shows (photo first, next batch; then the figure; then the letter):
+ * What an avatar shows (a photo first, drawn by the view; then the figure; then the letter):
  * - a family (square): its first letter;
- * - a man or a woman: the figure; "Name not added" with a gender: the same figure, faint;
+ * - a man or a woman: the figure, "Name not added" too;
  * - no gender added: the first letter; "Name not added" with none: "?".
  */
 export function avatarMark(o: { name: string; gender?: Gender; placeholder?: boolean; square?: boolean }): AvatarMark {
-  const letter = o.placeholder ? '?' : (o.name.trim()[0] ?? '?').toUpperCase();
   if (o.square) return { kind: 'letter', letter: (o.name.trim()[0] ?? '?').toUpperCase() };
-  if (o.gender === 'm' || o.gender === 'f') return { kind: 'figure', figure: o.gender === 'm' ? 'man' : 'woman', faint: !!o.placeholder };
-  return { kind: 'letter', letter };
+  if (o.gender === 'm' || o.gender === 'f') return { kind: 'figure', figure: o.gender === 'm' ? 'man' : 'woman' };
+  return { kind: 'letter', letter: o.placeholder ? '?' : (o.name.trim()[0] ?? '?').toUpperCase() };
 }
 
 /**
- * The figure's box and stroke for an avatar: 28 in a 48 circle, 42 in a 72 one, with the stroke set
- * per size so it lands on 2 and 2.5 px (it never scales to 3.5 at 72).
+ * An avatar's colours (B2): the circle's ground and the figure's or letter's colour. A person's
+ * colour says man or woman, never the family; family squares keep their family's tint.
+ * - man: `manInk` on `manTint`; woman: `womanInk` on `womanTint`; no gender: `ink` on slate;
+ * - "Name not added": white, the figure in its man or woman ink, or "?" in `inkMuted`;
+ * - a family square: its tint (slate with no family) and `ink`.
+ * The inks are for the figure only, never for text (DESIGN.md "Avatar").
  */
-export function figureBox(avatarSize: number): { box: number; strokeWidth: number } {
-  if (avatarSize >= 72) return { box: Math.round((avatarSize * 42) / 72), strokeWidth: 1.4286 };
-  return { box: Math.round((avatarSize * 28) / 48), strokeWidth: 1.7143 };
+export function avatarPaint(o: { gender?: Gender; placeholder?: boolean; square?: boolean; tintIndex?: number }): { ground: string; mark: string } {
+  const c = veedu.color;
+  if (o.square) {
+    const i = o.tintIndex ?? -1;
+    const tint = i < 0 ? veedu.familyTints[veedu.familyTints.length - 1] : familyTint(i);
+    return { ground: tint.bg, mark: tint.ink };
+  }
+  const man = o.gender === 'm';
+  const woman = o.gender === 'f';
+  if (o.placeholder) return { ground: c.bg, mark: man ? c.manInk : woman ? c.womanInk : c.inkMuted };
+  if (man) return { ground: c.manTint, mark: c.manInk };
+  if (woman) return { ground: c.womanTint, mark: c.womanInk };
+  return { ground: c.memoryTint, mark: c.ink };
 }
 
-/** The SVG of a figure in `color` (set on the root, so the cap's currentColor and the strokes follow it). */
+/**
+ * The figure's box and stroke for an avatar: 32 in a 48 circle, 48 in a 72 one (wireframe audit
+ * fix 1), with the stroke set per size so it lands on 2 and 2.5 px (it never scales to 3.75 at 72).
+ */
+export function figureBox(avatarSize: number): { box: number; strokeWidth: number } {
+  if (avatarSize >= 72) return { box: Math.round((avatarSize * 48) / 72), strokeWidth: 1.25 };
+  return { box: Math.round((avatarSize * 32) / 48), strokeWidth: 1.5 };
+}
+
+/** The SVG of a figure in `color` (set on the root, so the hair's currentColor and the strokes follow it). */
 export function figureSvg(figure: Figure, color: string, avatarSize = 48): string {
   const { box, strokeWidth } = figureBox(avatarSize);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}" viewBox="0 0 24 24" fill="none" color="${color}" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${FIGURE_PATHS[figure]}</svg>`;

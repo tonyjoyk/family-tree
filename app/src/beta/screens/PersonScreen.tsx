@@ -87,7 +87,6 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const who = nameInLabel(p);
   const famId = birthFamilyId(index, p);
   const fam = index.family(famId);
-  const tint = tintIndexOf(index, famId);
   // Added from a family and not linked to anyone there yet: the grey panel (RULES.md 3.1).
   const other = otherFamilies(index, p);
   const notLinkedFamily = other.notLinked ? index.family(other.notLinked) : undefined;
@@ -117,7 +116,6 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
       gender={r.gender}
       photo={r.photo}
       lineNamesRelation
-      tintIndex={tintIndexOf(index, r.familyId)}
       inMemory={r.inMemory}
       divider={i > 0}
       rowId={r.id}
@@ -215,7 +213,7 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
       {/* Who: plain text, no links (DESIGN.md, Person heading). At 150% text and up the avatar sits above the name (8.3). */}
       <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 12 : 16, marginTop: 12 }}>
         <HeadingAvatar onPress={photosOn ? photoAction : undefined} badge={photosOn && !hasPhoto}>
-          <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} placeholder={placeholder} photo={p.photo} busy={uploading} />
+          <Avatar name={name} size={72} gender={p.gender} placeholder={placeholder} photo={p.photo} busy={uploading} />
         </HeadingAvatar>
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
           {/* "Joy, man" once, on the name (DESIGN.md "Avatar"); the avatar itself is hidden. */}

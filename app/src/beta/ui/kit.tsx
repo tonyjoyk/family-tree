@@ -4,9 +4,9 @@ import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, useWin
 import { keepPhrases, lineBreaks, lineWords, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens, type LineWord } from '@/beta/model/labels';
 import type { PersonPhoto } from '@/beta/model/types';
 import { blurUri, PhotoBaseContext, photoUri } from '@/beta/photo/url';
-import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
+import { textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
-import { avatarMark, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
+import { avatarMark, avatarPaint, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
 import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
 
 /**
@@ -202,10 +202,12 @@ function WebPhrases({ line, always, lead }: { line: string; always?: boolean; le
 const svgUri = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
 /** An SVG picture: a plain <img> on the web (the beta's platform), an Image elsewhere. */
-function SvgImg({ svg, width, height, label }: { svg: string; width: number; height: number; label?: string }) {
+function SvgImg({ svg, width, height, label, figure }: { svg: string; width: number; height: number; label?: string; figure?: string }) {
   if (Platform.OS === 'web') {
     return createElement('img', {
       src: svgUri(svg),
+      // Avatar figures carry "man" or "woman" for the end-to-end checks (wireframe audit fix 4).
+      'data-figure': figure,
       width,
       height,
       alt: label ?? '',
@@ -446,17 +448,18 @@ export function GroupHeader({ title, sub, first, highlight, stackSub }: { title:
 }
 
 /**
- * The avatar (DESIGN.md "Avatar"; backlog batch 1, item 1): on the family's tint, the man or woman
- * figure in `ink`, or the first letter when no gender is added. A family's square keeps its letter.
- * "Name not added": white with a dashed ring, the figure faint in `border`, or "?" with no gender.
+ * The avatar (DESIGN.md "Avatar"; avatar v2, option B2): a man's figure in pale blue on a blue
+ * tint, a woman's in pale pink on a pink tint, or the first letter on slate when no gender is added.
+ * A family's square keeps its family tint and letter (`tintIndex` is for squares only).
+ * "Name not added": white with a dashed ring, the figure in its man or woman colour, or "?" with no gender.
  * Sizes stay 48 and 72 whatever the text size. Hidden from screen readers: the row says it.
  * A person's photo comes first (DESIGN.md: photo, then figure, then letter): the blur preview at once,
  * the picture over it once loaded, and the figure or letter underneath if the picture fails. The photo
  * layer is its own component, so the figure can be redrawn without touching it.
  */
-export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender, photo, busy }: { name: string; tintIndex: number; size?: number; square?: boolean; placeholder?: boolean; gender?: Gender; photo?: PersonPhoto | null; busy?: boolean }) {
+export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender, photo, busy }: { name: string; tintIndex?: number; size?: number; square?: boolean; placeholder?: boolean; gender?: Gender; photo?: PersonPhoto | null; busy?: boolean }) {
   const t = useVeedu();
-  const tint = familyTint(tintIndex);
+  const paint = avatarPaint({ gender: square ? null : gender, placeholder: !square && placeholder, square, tintIndex });
   const mark = avatarMark({ name, gender, placeholder, square });
   const base = useContext(PhotoBaseContext);
   const uri = square || placeholder ? null : photoUri(base, photo, size > 48 ? 'profile' : 'thumb');
@@ -469,7 +472,7 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender
         width: size,
         height: size,
         borderRadius: square ? t.radius.card : size / 2,
-        backgroundColor: placeholder ? t.color.bg : tint.bg,
+        backgroundColor: paint.ground,
         borderWidth: placeholder ? t.border.control : 0,
         borderStyle: placeholder ? 'dashed' : 'solid',
         borderColor: t.color.border,
@@ -479,9 +482,9 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender
         zIndex: 1,
       }}>
       {mark.kind === 'figure' ? (
-        <SvgImg svg={figureSvg(mark.figure, mark.faint ? t.color.border : tint.ink, size)} width={figureBox(size).box} height={figureBox(size).box} />
+        <SvgImg svg={figureSvg(mark.figure, paint.mark, size)} width={figureBox(size).box} height={figureBox(size).box} figure={mark.figure} />
       ) : (
-        <Text style={[textStyle(t, 'name', 'bold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: placeholder ? t.color.inkMuted : tint.ink }]}>{mark.letter}</Text>
+        <Text style={[textStyle(t, 'name', 'bold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: paint.mark }]}>{mark.letter}</Text>
       )}
       {uri ? <AvatarPhoto key={uri} uri={uri} hash={photo?.hash} /> : null}
       {busy ? (
@@ -548,7 +551,8 @@ export function PersonRow({
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
   line?: ReactNode;
-  tintIndex: number;
+  /** A family row's tint (with `square`); person avatars take their colour from `gender`. */
+  tintIndex?: number;
   onPress?: () => void;
   inMemory?: boolean;
   thread?: boolean;

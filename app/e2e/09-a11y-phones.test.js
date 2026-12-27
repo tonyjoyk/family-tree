@@ -342,11 +342,18 @@ test('Batch 1, item 1: rows say "man" or "woman" only when line 2 names no relat
     assert.ok(names.some((n) => /^Mathew, man\. Chempakamattom family · age \d+$/.test(n)), `the eldest's row adds "man": ${JSON.stringify(names)}`);
     assert.ok(names.some((n) => /^Appu\. Joy's son · age \d+$/.test(n)), `"Joy's son" adds nothing: ${JSON.stringify(names)}`);
     assert.ok(names.includes("Mariakutty. In memory. Mathew's wife"), 'a wife adds nothing');
+    // Avatar v2 (B2): figures keyed on data-figure; a man is blue on the blue tint, a woman pink on
+    // the pink tint, and no person circle takes a family tint.
     const figures = await page.evaluate(() => {
-      const imgs = [...document.querySelectorAll('img')].filter((i) => /svg/.test(i.getAttribute('src') || '') && decodeURIComponent(i.getAttribute('src')).includes('M7.76 7A4.5'));
-      return { men: imgs.length, hidden: imgs.every((i) => i.closest('[aria-hidden=true]')) };
+      const imgs = [...document.querySelectorAll('img[data-figure]')];
+      const of = (kind) => imgs.filter((i) => i.getAttribute('data-figure') === kind);
+      const paint = (i) => `${getComputedStyle(i.parentElement).backgroundColor} ${/color="(#[0-9A-F]{6})"/.exec(decodeURIComponent(i.getAttribute('src')))?.[1]}`;
+      return { men: of('man').length, women: of('woman').length, menPaint: [...new Set(of('man').map(paint))], womenPaint: [...new Set(of('woman').map(paint))], hidden: imgs.every((i) => i.closest('[aria-hidden=true]')) };
     });
     assert.ok(figures.men >= 3, `men are drawn with the figure (${figures.men})`);
+    assert.ok(figures.women >= 1, `women are drawn with the figure (${figures.women})`);
+    assert.deepEqual(figures.menPaint, ['rgb(238, 243, 255) #5985E8'], 'every man: manInk on manTint');
+    assert.deepEqual(figures.womenPaint, ['rgb(255, 240, 245) #D6628F'], 'every woman: womanInk on womanTint');
     assert.equal(figures.hidden, true, 'every figure is inside an aria-hidden avatar');
     assert.equal(await page.getByRole('img').count(), 0, 'no avatar is exposed to screen readers');
     await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);

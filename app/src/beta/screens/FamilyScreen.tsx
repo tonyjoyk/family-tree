@@ -13,7 +13,7 @@ import { FieldBlock, Input } from '../ui/form';
 import { Breakable, Button, ChildrenRow, GroupHeader, Muted, PersonRow, QuietAddRow, SvgPicture, TextLink, Txt } from '../ui/kit';
 import { Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
-import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
+import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 
 /**
  * Thread lines (Concept 4, approved 27 Dec 2026; RULES.md 5.5, DESIGN.md "Thread line"): each step
@@ -57,7 +57,6 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const count = familyCount(index, familyId);
   // One fixed order, eldest generation at the top (Tony, 27 Dec 2026; the sort switch is gone).
   const sections = threadView(index, familyId, { maxDepth: layout.flat ? 0 : undefined });
-  const pageTint = tintIndexOf(index, familyId);
   // Who is on the page, worked out once for every row's couple line.
   const people = pagePeople(index, familyId);
 
@@ -83,7 +82,6 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         <PersonRow
           name={NAME_NOT_ADDED}
           line={line}
-          tintIndex={-1}
           placeholder
           gender={row.person.gender}
           indent={indent}
@@ -104,7 +102,6 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         photo={p.photo}
         lineNamesRelation={info.relation}
         extraLine={coupleLine(index, row, familyId, people)}
-        tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
         inMemory={p.inMemory}
         // The couple thread goes with the steps and lines in the flat list, and never under NOT LINKED YET (RULES.md 5.5; UX audit m6).
         thread={!!row.under && !layout.flat && !loose}
@@ -231,7 +228,6 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
                 key={c.id}
                 name={c.calledName}
                 line={[`${kids!.parent.calledName}'s ${childWord(c)}`, fam ? familyLabel(fam.name) : null].filter(Boolean).join(' · ')}
-                tintIndex={tintIndexOf(index, c.familyId)}
                 gender={c.gender}
                 photo={c.photo}
                 lineNamesRelation

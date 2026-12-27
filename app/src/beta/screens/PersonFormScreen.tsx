@@ -35,7 +35,7 @@ import { ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, 
 import { Button, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import { AddFamilySheet } from './HomeScreen';
-import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
+import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 
 /** S4 Add a person and S5 Edit a person: one form. */
 export function AddPersonScreen() {
@@ -554,7 +554,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             return (
               <View key={p.id} style={{ marginTop: 12 }}>
                 <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginBottom: 8 }}>
-                  <PersonRow name={p.calledName} line={info.text} gender={p.gender} photo={p.photo} lineNamesRelation={info.relation} tintIndex={tintIndexOf(index, p.familyId)} inMemory={p.inMemory} />
+                  <PersonRow name={p.calledName} line={info.text} gender={p.gender} photo={p.photo} lineNamesRelation={info.relation} inMemory={p.inMemory} />
                 </View>
                 <Button label={`Yes, it's the same ${p.calledName}`} onPress={() => sameAs(p)} />
               </View>

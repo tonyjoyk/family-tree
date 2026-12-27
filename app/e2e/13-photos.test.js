@@ -20,7 +20,8 @@ const joy = (s) => s.people.find((p) => p.id === 'joy');
 before(async () => {
   tree = await h.createTree('Kokkad', '13-photos');
   await h.seed(tree.key, [
-    h.put(h.person({ id: 'joy', calledName: 'Joy', gender: 'm', familyId: tree.familyId })),
+    h.put(h.person({ id: 'appu', calledName: 'Appu', gender: 'm', familyId: tree.familyId })),
+    h.put(h.person({ id: 'joy', calledName: 'Joy', gender: 'm', familyId: tree.familyId, fatherId: 'appu', birthDate: '1964-08-14' })),
     h.put(h.person({ id: 'ann', calledName: 'Ann', gender: 'f', familyId: tree.familyId, fatherId: 'joy', motherId: 'ph' })),
     h.put(h.person({ id: 'ph', calledName: '', isPlaceholder: true, gender: 'f', familyId: tree.familyId })),
   ]);
@@ -140,6 +141,41 @@ test('After a reload the photo comes from the server: page and row', T, h.guard(
   await u.personPage('Ann');
   const [row] = await waitPhotos((l) => l.length === 1 && l[0].loaded);
   assert.equal(row.src, `${snap.photoBase}${firstPhoto.id}.t.webp`, "Joy's row on Ann's page uses the list image");
+}));
+
+test('One person, one avatar: Joy\'s photo on the family page, his father\'s and his daughter\'s pages, Search and Dates (avatar v2 audit fix 2)', T, h.guard(() => page, 'photo-everywhere', async () => {
+  const snap = await h.getTree(tree.key);
+  const thumb = `${snap.photoBase}${firstPhoto.id}.t.webp`;
+  /** Joy's row shows the list image, loaded, and no figure or letter shows through it. */
+  const joyRowHasPhoto = async (where) => {
+    // A Dates row is named "Joy, man · Birthday · …"; elsewhere "Joy. …" or "Joy, man. …".
+    const row = page.getByRole('button', { name: /^Joy[,.]/ }).filter({ visible: true }).first();
+    await row.waitFor({ state: 'visible', timeout: 15_000 });
+    const end = Date.now() + 15_000;
+    let got;
+    while (Date.now() < end) {
+      got = await row.evaluate((el) => {
+        const img = [...el.querySelectorAll('[data-testid="avatar-photo"] img')].find((i) => i.getBoundingClientRect().width > 0);
+        return img ? { src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0, size: Math.round(img.getBoundingClientRect().width) } : null;
+      });
+      if (got?.loaded) break;
+      await page.waitForTimeout(200);
+    }
+    assert.deepEqual(got, { src: thumb, loaded: true, size: 48 }, `${where}: Joy's row shows his photo`);
+  };
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
+  await joyRowHasPhoto('family page');
+  await page.goto(`${h.BASE}/t/${tree.key}/person/appu`);
+  await u.personPage('Appu');
+  await joyRowHasPhoto("his father's page (CHILDREN)");
+  await page.goto(`${h.BASE}/t/${tree.key}/person/ann`);
+  await u.personPage('Ann');
+  await joyRowHasPhoto("his daughter's page (PARENTS)");
+  await page.goto(`${h.BASE}/t/${tree.key}/search`);
+  await u.fill('Search for a person', 'Joy');
+  await joyRowHasPhoto('Search');
+  await page.goto(`${h.BASE}/t/${tree.key}/dates`);
+  await joyRowHasPhoto('Dates');
 }));
 
 test('Change photo: the new one shows and the old files are deleted', T, h.guard(() => page, 'photo-change', async () => {
@@ -323,7 +359,11 @@ test('A photo that fails to load shows the figure instead', T, h.guard(() => pag
     await p2.waitForTimeout(1500);
     assert.deepEqual(await avatarPhotos(p2), [], 'no broken image');
     const row = h.ui(p2).personRow('Joy');
-    assert.ok(await row.locator('img[src^="data:image/svg"]').count(), 'the man figure is drawn');
+    assert.equal(await row.locator('img[data-figure="man"]').count(), 1, 'the man figure is drawn');
+    // B2: the blue man on the blue tint, as if there had never been a photo.
+    const ground = await row.locator('img[data-figure="man"]').evaluate((img) => getComputedStyle(img.parentElement).backgroundColor);
+    assert.equal(ground, 'rgb(238, 243, 255)', 'on the man tint');
+    assert.match(decodeURIComponent(await row.locator('img[data-figure="man"]').getAttribute('src')), /color="#5985E8"/, 'in the man ink');
   } finally {
     await p2.close();
   }

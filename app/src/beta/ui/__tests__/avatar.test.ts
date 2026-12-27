@@ -5,22 +5,23 @@ import { memberInfo, threadView, isMember, type PageMember } from '@/beta/model/
 import { TreeIndex } from '@/beta/model/graph';
 import type { Person, Snapshot } from '@/beta/model/types';
 
-import { avatarMark, dateRowLabel, figureBox, figureSvg, FIGURE_PATHS, findRowLabel, nameWithGender, rowLabel } from '../avatar';
+import { avatarMark, avatarPaint, dateRowLabel, figureBox, figureSvg, FIGURE_PATHS, findRowLabel, nameWithGender, rowLabel } from '../avatar';
+import { veedu } from '@/theme/veeduTokens';
 import { findRows, linkChecker, suggestRelatives } from '@/beta/model/suggest';
 import { groupDates, upcomingDates } from '@/beta/model/upcoming';
 
-/** Backlog batch 1, item 1: avatar figures and the row label rule. */
+/** Avatar v2, option B2 (and batch 1's row label rule): figures, colours by gender, sizes. */
 
-describe('avatarMark: photo (next batch), then figure, then letter', () => {
+describe('avatarMark: photo (drawn by the view), then figure, then letter', () => {
   it('the man figure for m, the woman figure for f, the letter for no gender', () => {
-    expect(avatarMark({ name: 'Joy', gender: 'm' })).toEqual({ kind: 'figure', figure: 'man', faint: false });
-    expect(avatarMark({ name: 'Mini', gender: 'f' })).toEqual({ kind: 'figure', figure: 'woman', faint: false });
+    expect(avatarMark({ name: 'Joy', gender: 'm' })).toEqual({ kind: 'figure', figure: 'man' });
+    expect(avatarMark({ name: 'Mini', gender: 'f' })).toEqual({ kind: 'figure', figure: 'woman' });
     expect(avatarMark({ name: 'kiran', gender: null })).toEqual({ kind: 'letter', letter: 'K' });
     expect(avatarMark({ name: 'Kiran' })).toEqual({ kind: 'letter', letter: 'K' });
   });
-  it('"Name not added": the faint figure by gender, else "?"', () => {
-    expect(avatarMark({ name: '', gender: 'm', placeholder: true })).toEqual({ kind: 'figure', figure: 'man', faint: true });
-    expect(avatarMark({ name: '', gender: 'f', placeholder: true })).toEqual({ kind: 'figure', figure: 'woman', faint: true });
+  it('"Name not added": the same figure by gender, else "?"', () => {
+    expect(avatarMark({ name: '', gender: 'm', placeholder: true })).toEqual({ kind: 'figure', figure: 'man' });
+    expect(avatarMark({ name: '', gender: 'f', placeholder: true })).toEqual({ kind: 'figure', figure: 'woman' });
     expect(avatarMark({ name: '', placeholder: true })).toEqual({ kind: 'letter', letter: '?' });
   });
   it('a family square keeps its letter', () => {
@@ -28,23 +29,61 @@ describe('avatarMark: photo (next batch), then figure, then letter', () => {
   });
 });
 
+describe('avatarPaint: colour by man or woman, never by family (B2)', () => {
+  const c = veedu.color;
+  it('the B2 values', () => {
+    expect([c.manInk, c.manTint, c.womanInk, c.womanTint]).toEqual(['#5985E8', '#EEF3FF', '#D6628F', '#FFF0F5']);
+  });
+  it('man: blue figure on the blue tint; woman: pink on pink; no gender: ink on slate', () => {
+    expect(avatarPaint({ gender: 'm' })).toEqual({ ground: c.manTint, mark: c.manInk });
+    expect(avatarPaint({ gender: 'f' })).toEqual({ ground: c.womanTint, mark: c.womanInk });
+    expect(avatarPaint({ gender: null })).toEqual({ ground: c.memoryTint, mark: c.ink });
+  });
+  it('a person\'s family never changes the colour (one avatar on every screen)', () => {
+    for (const tintIndex of [-1, 0, 1, 2, 3, 7]) {
+      expect(avatarPaint({ gender: 'm', tintIndex })).toEqual(avatarPaint({ gender: 'm' }));
+      expect(avatarPaint({ gender: 'f', tintIndex })).toEqual(avatarPaint({ gender: 'f' }));
+      expect(avatarPaint({ gender: null, tintIndex })).toEqual(avatarPaint({ gender: null }));
+    }
+  });
+  it('"Name not added": white, the figure in its own ink; "?" in inkMuted', () => {
+    expect(avatarPaint({ gender: 'm', placeholder: true })).toEqual({ ground: c.bg, mark: c.manInk });
+    expect(avatarPaint({ gender: 'f', placeholder: true })).toEqual({ ground: c.bg, mark: c.womanInk });
+    expect(avatarPaint({ placeholder: true })).toEqual({ ground: c.bg, mark: c.inkMuted });
+  });
+  it('a family square keeps its family tint and ink; slate with no family', () => {
+    expect(avatarPaint({ square: true, tintIndex: 0 })).toEqual({ ground: veedu.familyTints[0].bg, mark: veedu.familyTints[0].ink });
+    expect(avatarPaint({ square: true, tintIndex: 1 })).toEqual({ ground: '#E8EFFF', mark: '#111111' });
+    expect(avatarPaint({ square: true, tintIndex: -1 })).toEqual({ ground: '#ECEFF5', mark: '#111111' });
+    expect(avatarPaint({ square: true, gender: 'f', tintIndex: 2 }).ground).toBe(veedu.familyTints[2].bg);
+  });
+  it('never greyed: no person colour is the grey of `border` (in memory looks like anyone else)', () => {
+    for (const gender of ['m', 'f', null] as const) expect(Object.values(avatarPaint({ gender }))).not.toContain(c.border);
+  });
+});
+
 describe('figure drawing', () => {
-  it('28 box with a 2 px stroke at 48; 42 box with 2.5 px at 72 (never 3.5)', () => {
+  it('32 box with a 2 px stroke at 48; 48 box with 2.5 px at 72 (wireframe audit fix 1)', () => {
     const at48 = figureBox(48);
     const at72 = figureBox(72);
-    expect(at48.box).toBe(28);
-    expect(at72.box).toBe(42);
+    expect(at48.box).toBe(32);
+    expect(at72.box).toBe(48);
     expect(Math.round(((at48.strokeWidth * at48.box) / 24) * 100) / 100).toBe(2);
     expect(Math.round(((at72.strokeWidth * at72.box) / 24) * 100) / 100).toBe(2.5);
   });
-  it('the man\'s cap is the one fill: currentColor on that path only, and the colour is set on the root', () => {
-    expect(FIGURE_PATHS.man.match(/fill=/g)).toHaveLength(1);
-    expect(FIGURE_PATHS.man).toContain('<path fill="currentColor" d="M7.76 7A4.5 4.5 0 0 1 16.24 7Z"/>');
-    expect(FIGURE_PATHS.woman).not.toContain('fill=');
-    const svg = figureSvg('man', '#111111');
-    expect(svg).toContain('fill="none" color="#111111" stroke="currentColor"');
-    // The placeholder's cap takes `border`, like its stroke.
-    expect(figureSvg('man', '#868A93')).toContain('color="#868A93"');
+  it('each figure has exactly one filled path (the hair) and the same shoulders; the man has a head circle, the woman none', () => {
+    const shoulders = '<path d="M3.5 21.8C4.6 19.7 7.9 18.6 12 18.6s7.4 1.1 8.5 3.2"/>';
+    for (const f of ['man', 'woman'] as const) {
+      expect(FIGURE_PATHS[f].match(/fill="currentColor"/g)).toHaveLength(1);
+      expect(FIGURE_PATHS[f].startsWith(shoulders)).toBe(true);
+    }
+    expect(FIGURE_PATHS.man).toContain('<circle cx="12" cy="9" r="6"/>');
+    expect(FIGURE_PATHS.woman).not.toContain('<circle');
+  });
+  it('the colour is set on the root, so the strokes and the hair follow it', () => {
+    const svg = figureSvg('woman', '#D6628F', 72);
+    expect(svg).toContain('width="48" height="48"');
+    expect(svg).toContain('fill="none" color="#D6628F" stroke="currentColor" stroke-width="1.25"');
   });
 });
 

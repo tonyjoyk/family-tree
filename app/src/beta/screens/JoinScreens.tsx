@@ -13,7 +13,7 @@ import { getToday } from '../today';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { GroupHeader, PersonRow, QuietAddRow, Txt } from '../ui/kit';
 import { SheetRow } from '../ui/overlay';
-import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
+import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 
 /**
  * The married-in questions (beta-married-in-flow.md, wireframes 03 and 07).
@@ -226,7 +226,6 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
                   gender={c.gender}
                   photo={c.photo}
                   lineNamesRelation={info.relation}
-                  tintIndex={tintIndexOf(index, c.familyId)}
                   inMemory={c.inMemory}
                   divider={i > 0}
                   onPress={() => pick(c)}

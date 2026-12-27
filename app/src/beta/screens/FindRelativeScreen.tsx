@@ -15,7 +15,7 @@ import { MAX_WIDTH, Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
 import { Button, GroupHeader, Muted, PersonRow, QuietAddRow, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
-import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
+import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 
 /**
  * Find or add a relative (search first; RULES.md 1.1, 4.3, 5.4; DESIGN.md "Find screen").
@@ -130,7 +130,6 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
         key={p.id}
         name={p.calledName}
         line={row.line}
-        tintIndex={tintIndexOf(index, p.familyId)}
         gender={p.gender}
         photo={p.photo}
         inMemory={p.inMemory}

@@ -137,7 +137,7 @@ export function AppErrorBoundary({ retry }: { error: Error; retry: () => Promise
   );
 }
 
-/** The family a person card's tint comes from: their own, else their partner's page family. */
+/** A family's tint index, for its square avatar (people take their colour from man or woman). -1: no family. */
 export function tintIndexOf(index: TreeIndex, familyId: string | null | undefined): number {
   if (!familyId) return -1;
   return index.families.findIndex((f) => f.id === familyId);
