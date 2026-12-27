@@ -278,6 +278,21 @@ const check = (ok, what) => {
   await birthday('2', 'March', '2015', 'Ormma day');
   await tap('Save');
   check(await see('Mother · about 84') || (await see('Mother')), 'mother shows under Parents');
+  // Avatar v2 audit fix 2: with a real server, Ouseph has his photo from here on, so every later
+  // screen (Joy's page, the family page, Search, Dates) shows the same avatar for him. No shot here.
+  if (process.env.BASE_URL) {
+    await tapPerson('Ouseph');
+    const [chooser0] = await Promise.all([page.waitForEvent('filechooser'), tap('Add a photo of Ouseph', 'link')]);
+    await chooser0.setFiles(path.join(root, 'e2e', 'fixtures', 'synthetic-portrait.jpg')); // a drawing, not a person
+    const use0 = vis(page.getByRole('button', { name: 'Use this photo', exact: true }));
+    await use0.waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForTimeout(800);
+    await use0.click();
+    check(await see("Saved Ouseph's photo."), 'seed: Ouseph has his photo');
+    await page.waitForTimeout(3000);
+    await tap('Back');
+    await page.waitForTimeout(1500);
+  }
   // The approved person page (27 Dec 2026): Edit in the top bar, the birthday above PARENTS, no black button.
   const layout = await page.evaluate(() => {
     const vis = (e) => e.getBoundingClientRect().height > 0;
@@ -580,7 +595,7 @@ const check = (ok, what) => {
   await page.waitForTimeout(3000); // a person's pace: the result line stays on its own page (UX audit m4)
   await shot('s8-undone');
   await tapPerson('Kokkad family');
-  check(await see('Tap a person to add their relatives.'), 'family page: one hint over the people');
+  check((await page.getByText('Tap a person to add their relatives.').count()) === 0, "family page: no hint under ELDEST FIRST (removed at Tony's request)");
   check(await page.getByRole('button', { name: "Add Ouseph's father or mother", exact: true }).count() > 0, 'family page: a quiet row above the eldest');
   check(await page.getByRole('button', { name: 'Add someone to this family', exact: true }).count() > 0, 'family page: the quiet foot row');
   check(await page.evaluate(() => [...document.querySelectorAll('[role=button]')].filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).backgroundColor === 'rgb(17, 17, 17)').length) === 0, 'family page: no black button');
@@ -618,8 +633,8 @@ const check = (ok, what) => {
   check(/^Ouseph, man\. Kokkad family/.test((await label(/^Ouseph/)) ?? ''), `a row whose line names no relation says "man" (${await label(/^Ouseph/)})`);
   check(/^Tony\. Joy's son/.test((await label(/^Tony/)) ?? ''), `"Joy's son" adds nothing (${await label(/^Tony/)})`);
   check((await page.getByRole('img').count()) === 0, 'avatars are hidden from screen readers');
-  const figures = await page.evaluate(() => [...document.querySelectorAll('img')].filter((i) => decodeURIComponent(i.getAttribute('src') || '').includes('viewBox="0 0 24 24" fill="none" color=')).length);
-  check(figures >= 6, `people are drawn with figures (${figures})`);
+  const figures = await page.evaluate(() => [...document.querySelectorAll('img[data-figure]')].length);
+  check(figures >= (process.env.BASE_URL ? 5 : 6), `people are drawn with figures (${figures})`);
   // A household not linked to the rest: Jojy, his wife Jaya and their son Kiran.
   await tap('Add someone to this family');
   await nameNew('Jojy');
@@ -720,23 +735,24 @@ const check = (ok, what) => {
   // ---- Profile photos (photos-architecture.md). The in-page mock has no file host, so photos
   // are off there: these screens need a real server (BASE_URL, scripts/dev-server.js).
   console.log('Photos');
+  // On Thomas: Ouseph already has his photo (seeded above with a real server).
   if (!process.env.BASE_URL) {
     console.log('  - skipped: photos need a real server; run with BASE_URL (see the top of this file)');
   } else {
     const fixture = path.join(root, 'e2e', 'fixtures', 'synthetic-portrait.jpg'); // a drawing, not a person
-    await tapPerson('Ouseph');
+    await tapPerson('Thomas');
     check((await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count()) === 1, 'person page: a camera badge on the avatar with no photo');
     await shot('p0-person-no-photo');
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Add a photo of Ouseph', 'link')]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Add a photo of Thomas', 'link')]);
     await chooser.setFiles(fixture);
     const use = vis(page.getByRole('button', { name: 'Use this photo', exact: true }));
     await use.waitFor({ state: 'visible', timeout: 20000 });
     await page.waitForTimeout(800);
-    check(await see("Ouseph's photo"), 'photo crop: titled with the name');
-    check(await see("Move the photo until Ouseph's face is in the circle."), 'photo crop: the plain hint');
+    check(await see("Thomas's photo"), 'photo crop: titled with the name');
+    check(await see("Move the photo until Thomas's face is in the circle."), 'photo crop: the plain hint');
     await shot('p1-photo-crop');
     await use.click();
-    check(await see("Saved Ouseph's photo."), `photo: "Saved Ouseph's photo."`);
+    check(await see("Saved Thomas's photo."), `photo: "Saved Thomas's photo."`);
     await page.waitForTimeout(1500);
     const photoLayout = await page.evaluate(() => {
       const vis = (e) => e.getBoundingClientRect().height > 0;
@@ -748,22 +764,22 @@ const check = (ok, what) => {
     check(photoLayout.black === 0, 'person page: photo actions are not the black button');
     check((await see('Change photo')) && !(await see('Remove photo')), 'person page: one link, "Change photo"; Remove is in its sheet');
     await shot('p2-person-photo');
-    await tap("Change Ouseph's photo", 'link');
+    await tap("Change Thomas's photo", 'link');
     await page.waitForTimeout(500);
     const photoSheet = await page.evaluate(() => [...document.querySelectorAll('[role=dialog] [role=button]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getAttribute('aria-label') || e.textContent).filter((l) => l && l !== 'Close'));
-    check(JSON.stringify(photoSheet) === JSON.stringify(['Choose another photo', "Remove Ouseph's photo"]), `photo sheet: choose another, then remove last (${JSON.stringify(photoSheet)})`);
+    check(JSON.stringify(photoSheet) === JSON.stringify(['Choose another photo', "Remove Thomas's photo"]), `photo sheet: choose another, then remove last (${JSON.stringify(photoSheet)})`);
     await shot('p3-photo-sheet');
-    await tap("Remove Ouseph's photo");
+    await tap("Remove Thomas's photo");
     await page.waitForTimeout(500);
     const sheet = await page.evaluate(() => [...document.querySelectorAll("[role=dialog] [role=button]")].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.textContent).filter(Boolean));
-    check(sheet.indexOf("Keep Ouseph's photo") === 0, `remove photo: the safe choice comes first (${JSON.stringify(sheet)})`);
+    check(sheet.indexOf("Keep Thomas's photo") === 0, `remove photo: the safe choice comes first (${JSON.stringify(sheet)})`);
     await shot('p4-remove-photo-sheet');
-    await tap("Keep Ouseph's photo");
+    await tap("Keep Thomas's photo");
     await toFamily();
     await page.waitForTimeout(1000);
     await shot('p5-family-photo-row', true);
     await page.setViewportSize({ width: 320, height: 720 });
-    await tapPerson('Ouseph');
+    await tapPerson('Thomas');
     await page.goto(`${page.url().split('?')[0]}?textScale=2`);
     await page.waitForTimeout(1200);
     check(!(await wideOrSideways()), 'person page with a photo at 200% on 320px: nothing scrolls sideways');
@@ -772,7 +788,7 @@ const check = (ok, what) => {
     await shot('p6-person-photo-200-320', true);
     // The cropper at 320 with 200% text.
     await page.setViewportSize({ width: 320, height: 568 });
-    const [chooser2] = await Promise.all([page.waitForEvent('filechooser'), tap("Change Ouseph's photo", 'link').then(() => page.waitForTimeout(500)).then(() => tap('Choose another photo'))]);
+    const [chooser2] = await Promise.all([page.waitForEvent('filechooser'), tap("Change Thomas's photo", 'link').then(() => page.waitForTimeout(500)).then(() => tap('Choose another photo'))]);
     await chooser2.setFiles(fixture);
     await vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'attached', timeout: 20000 });
     await page.waitForTimeout(800);
@@ -785,6 +801,119 @@ const check = (ok, what) => {
     await page.goto(`${page.url().split('?')[0]}?textScale=1`);
     await page.waitForTimeout(800);
   }
+
+  // ---- Avatar v2, option B2 (avatar-v2-spec.md; wireframe audit fixes 2 and 3). Last, so the
+  // numbers of the shots above do not move. Search and Dates with a man, a woman, a no-gender letter
+  // and (with a real server) Ouseph's photo; the family page in colour and in greyscale.
+  console.log('Avatar v2');
+  await page.setViewportSize({ width: 375, height: 812 });
+  // The form always asks Man or Woman now, so a person with no gender (older data) is added through
+  // the API, with a real server: Achu, a Kokkad, born 28 December 2015.
+  if (process.env.BASE_URL) {
+    const key = new URL(treeUrl).pathname.split('/')[2];
+    const added = await page.evaluate(async (key) => {
+      const tree = await (await fetch(`/api/trees/${key}`)).json();
+      const familyId = tree.families.find((f) => f.name === 'Kokkad').id;
+      const person = { id: crypto.randomUUID(), familyId, calledName: 'Achu', gender: null, inMemory: false, spouseIds: [], birthDate: '2015-12-28' };
+      const r = await fetch(`/api/trees/${key}/edits`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseVersion: null, edits: [{ op: 'putPerson', person }] }) });
+      return r.status;
+    }, key);
+    check(added === 200, `seed: Achu, no gender (${added})`);
+  }
+  await toFamily();
+  await page.reload();
+  await page.waitForTimeout(1500);
+  await tapPerson('Ouseph');
+  await tap("Edit Ouseph's details");
+  await tapText('Type the birthday instead');
+  await birthday('3', 'January', '1938');
+  await tap('Save');
+  await page.waitForTimeout(3000);
+  const paints = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[aria-hidden=true]')]
+        .filter((e) => e.getBoundingClientRect().width === 48 && e.getBoundingClientRect().height === 48)
+        .map((e) => {
+          const fig = e.querySelector('img[data-figure]');
+          const photo = e.querySelector('[data-testid="avatar-photo"]');
+          return photo ? 'photo' : fig ? `${fig.getAttribute('data-figure')} ${getComputedStyle(e).backgroundColor}` : `letter ${getComputedStyle(e).backgroundColor}`;
+        }),
+    );
+  const B2 = { man: 'man rgb(238, 243, 255)', woman: 'woman rgb(255, 240, 245)', none: 'letter rgb(236, 239, 245)' };
+  const checkPaints = async (where) => {
+    const got = await paints();
+    const letter = !process.env.BASE_URL || got.includes(B2.none);
+    check(got.includes(B2.man) && got.includes(B2.woman) && letter, `${where}: a man (blue), a woman (pink) and a no-gender letter (slate) ${JSON.stringify([...new Set(got)])}`);
+    // "Name not added": white ground, the figure in its own ink.
+    const ok = [...Object.values(B2), 'photo', 'man rgb(255, 255, 255)', 'woman rgb(255, 255, 255)', 'letter rgb(255, 255, 255)'];
+    check(got.every((x) => ok.includes(x)), `${where}: no person avatar in a family tint`);
+    if (process.env.BASE_URL) check(got.includes('photo'), `${where}: Ouseph's photo`);
+  };
+  await tap('Search', 'tab');
+  check(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Search for a person', 'Search tab: the cursor is in the field on arrival');
+  await page.keyboard.type('Kokkad');
+  await page.waitForTimeout(600);
+  await checkPaints('Search');
+  await shot('av2-search', true);
+  await tap('Dates', 'tab');
+  await page.waitForTimeout(600);
+  await checkPaints('Dates');
+  await shot('av2-dates', true);
+  await toFamily();
+  await checkPaints('family page');
+  await shot('av2-family', true);
+  await page.addStyleTag({ content: 'html { filter: grayscale(1); }' });
+  await page.waitForTimeout(300);
+  await shot('av2-family-grey', true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=1`);
+  await page.waitForTimeout(800);
+  check(!(await wideOrSideways()), 'avatar v2 family page at 320px: nothing scrolls sideways');
+  await shot('av2-family-320', true);
+  await page.goto(`${page.url().split('?')[0]}?textScale=2`);
+  await page.waitForTimeout(800);
+  check(!(await wideOrSideways()), 'avatar v2 family page at 200% on 320px: nothing scrolls sideways');
+  await shot('av2-family-200-320', true);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=1`);
+  await page.waitForTimeout(800);
+
+  // ---- The family's Edit sheet (R2, Tony 27 Dec 2026): rename, or remove an empty family ----
+  console.log('Family Edit sheet');
+  await toFamily();
+  check((await page.getByRole('link', { name: 'Rename the Kokkad family', exact: true }).count()) === 0, 'family page: no Rename link');
+  await tap('Edit the Kokkad family');
+  check(await see('You can remove the Kokkad family once no one is in it.'), 'Edit sheet with people: the plain line in place of Remove');
+  check(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) !== 'What is this family called?', 'Edit sheet: the field is not focused on opening');
+  await shot('r2-edit-sheet');
+  await tap('Close');
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=2`);
+  await page.waitForTimeout(800);
+  await tap('Edit the Kokkad family');
+  await page.waitForTimeout(400);
+  check(!(await wideOrSideways()), 'Edit sheet at 200% on 320px: nothing scrolls sideways');
+  const smallR = await smallTargets();
+  check(smallR.length === 0, `Edit sheet at 200% on 320px: targets 48px or taller ${JSON.stringify(smallR)}`);
+  await shot('r2-edit-sheet-200-320');
+  await tap('Close');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=1`);
+  await page.waitForTimeout(800);
+  // An empty family: Remove is the red link, last; then the safe-first confirm.
+  await page.goto(`${treeUrl}?textScale=1`);
+  await tap('Add a family');
+  await fill('What is this family called?', 'Chiramel');
+  await tap('Add family');
+  await tapPerson('Chiramel family');
+  check((await page.getByRole('button', { name: 'Remove the Chiramel family', exact: true }).filter({ visible: true }).count()) === 0, 'the empty page has no Remove button of its own');
+  await tap('Edit the Chiramel family');
+  await shot('r2-edit-sheet-empty');
+  await tap('Remove the Chiramel family');
+  check(await see("No one is in it. Removing it can't be undone."), 'the remove confirm says why it is safe');
+  await shot('r2-remove-confirm');
+  await tap('Remove the Chiramel family');
+  check(await see('Removed the Chiramel family.'), '"Removed the Chiramel family."');
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();
