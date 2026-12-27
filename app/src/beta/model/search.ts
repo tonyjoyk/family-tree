@@ -1,8 +1,11 @@
 import type { TreeIndex } from './graph';
-import { birthFamilyId } from './labels';
+import { birthFamilyId, otherFamilies } from './labels';
 import type { Person } from './types';
 
-/** Search: called names, full names and family names. Placeholders are left out. */
+/**
+ * Search: called names, full names and family names. Placeholders are left out.
+ * A family name also finds the people who married in or were added from that family.
+ */
 export function searchPeople(index: TreeIndex, query: string): Person[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
@@ -12,10 +15,13 @@ export function searchPeople(index: TreeIndex, query: string): Person[] {
     if (p.isPlaceholder) continue;
     const called = p.calledName.toLowerCase();
     const legal = (p.legalName ?? '').toLowerCase();
-    const fam = index.family(birthFamilyId(index, p))?.name.toLowerCase() ?? '';
+    const other = otherFamilies(index, p);
+    const fams = [birthFamilyId(index, p), ...other.linked, other.notLinked]
+      .map((id) => index.family(id)?.name.toLowerCase())
+      .filter((n): n is string => !!n);
     // Names match anywhere ("kutty" finds Mariakutty); family names match from the
     // start of a word, so "to" does not find everyone in the Chempakamattom family.
-    const famWords = fam ? [...fam.split(/\s+/), 'family'] : [];
+    const famWords = fams.length ? [...fams.flatMap((f) => f.split(/\s+/)), 'family'] : [];
     const hit = (w: string) => called.includes(w) || legal.includes(w) || famWords.some((f) => f.startsWith(w));
     if (!words.every(hit)) continue;
     const score = called.startsWith(q) ? 0 : called.includes(q) ? 1 : legal.includes(q) ? 2 : 3;

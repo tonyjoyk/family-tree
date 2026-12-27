@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
 import { findDuplicates, withinOneLetter } from '../duplicates';
 import { addPersonEdits, applyEdits, linkExistingEdits, relationsFor, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
-import { ageView, familyCards, familyCount, seniorityView } from '../familyPage';
+import { ageView, familyCards, familyCount, seniorityView, type PageMember, type PageRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
 import { cleanFamilyName, familyCardLine, familyLabel, roleLine, searchLine } from '../labels';
@@ -32,6 +32,9 @@ function kokkad(): Snapshot {
     person('tina', { gender: 'f', birthDate: '1993', fatherId: 'joy', motherId: 'mini' }),
   ]);
 }
+
+/** A person row of a section (these sections have no Children rows). */
+const m = (r: PageRow) => r as PageMember;
 
 const fields = (over: Partial<PersonFields> = {}): PersonFields => ({ calledName: 'Appu', gender: 'm', inMemory: false, familyId: 'kok', ...over });
 
@@ -78,11 +81,11 @@ describe('generation rule (acceptance 6 and 7)', () => {
     const index = new TreeIndex(kokkad());
     const sections = seniorityView(index, 'kok');
     expect(sections.map((s) => s.title)).toEqual(['Generation 1 · the eldest', 'Generation 2', 'Generation 3']);
-    expect(sections[0].rows.map((r) => r.person.id)).toEqual(['mathew', 'annamma']);
-    expect(sections[1].rows.map((r) => r.person.id)).toEqual(['joy', 'mini']);
-    expect(sections[1].rows[1].partner?.id).toBe('joy');
-    expect(familyCardLine(index, sections[1].rows[1].person, 'kok', today, sections[1].rows[1].partner)).toBe("Joy's wife · from the Chempakamattom family");
-    expect(sections[2].rows.map((r) => r.person.id)).toEqual(['tony', 'tina']);
+    expect(sections[0].rows.map((r) => m(r).person.id)).toEqual(['mathew', 'annamma']);
+    expect(sections[1].rows.map((r) => m(r).person.id)).toEqual(['joy', 'mini']);
+    expect(m(sections[1].rows[1]).partner?.id).toBe('joy');
+    expect(familyCardLine(index, m(sections[1].rows[1]).person, 'kok', today, m(sections[1].rows[1]).partner)).toBe("Joy's wife · from the Chempakamattom family");
+    expect(sections[2].rows.map((r) => m(r).person.id)).toEqual(['tony', 'tina']);
   });
   it('an unlinked person goes under "Not linked yet"', () => {
     const s = kokkad();
@@ -90,8 +93,8 @@ describe('generation rule (acceptance 6 and 7)', () => {
     const sections = seniorityView(new TreeIndex(s), 'kok');
     const last = sections[sections.length - 1];
     expect(last.title).toBe('Not linked yet');
-    expect(last.hint).toBe('Add a parent, husband, wife or child to place them.');
-    expect(last.rows.map((r) => r.person.id)).toEqual(['stray']);
+    expect(last.hint).toBe('Tap a person to link them to this family.');
+    expect(last.rows.map((r) => m(r).person.id)).toEqual(['stray']);
   });
   it('contradictory links break nothing: the first level given wins', () => {
     // a is b's father, b is c's father, and c is a's father: a cycle.
@@ -128,9 +131,9 @@ describe('by age (acceptance 8)', () => {
     const s = kokkad();
     s.people.push(person('zed'), person('abe'));
     const sections = ageView(new TreeIndex(s), 'kok');
-    expect(sections[0].rows.map((r) => r.person.id)).toEqual(['mathew', 'annamma', 'joy', 'mini', 'tony', 'tina']);
+    expect(sections[0].rows.map((r) => m(r).person.id)).toEqual(['mathew', 'annamma', 'joy', 'mini', 'tony', 'tina']);
     expect(sections[1].title).toBe('Age not added');
-    expect(sections[1].rows.map((r) => r.person.id)).toEqual(['abe', 'zed']);
+    expect(sections[1].rows.map((r) => m(r).person.id)).toEqual(['abe', 'zed']);
   });
 });
 
@@ -324,7 +327,8 @@ describe('search', () => {
     s.people[2] = { ...s.people[2], legalName: 'Joseph Mathew' };
     const index = new TreeIndex(s);
     expect(searchPeople(index, 'joseph').map((p) => p.id)).toEqual(['joy']);
-    expect(searchPeople(index, 'chempak').map((p) => p.id)).toEqual(['mini']);
+    // A family name also finds who married in: Joy is on the Chempakamattom page as Mini's husband.
+    expect(searchPeople(index, 'chempak').map((p) => p.id)).toEqual(['joy', 'mini']);
     expect(searchPeople(index, 'ti').map((p) => p.id)).toEqual(['tina']);
     // Family names match from the start of a word only.
     expect(searchPeople(index, 'mattom')).toEqual([]);

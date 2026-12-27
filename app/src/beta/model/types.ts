@@ -20,6 +20,12 @@ export type PartialDate = string;
 export interface Person {
   id: Id;
   familyId: Id | null;
+  /**
+   * The family this person was added from when it is not their birth family and nothing else
+   * ties them to it yet (beta-married-in-flow.md, rule 4). Read only when rules 1 to 3 do not
+   * place them there. Missing or null means none.
+   */
+  joinedFamilyId?: Id | null;
   /** '' for a "Name not added" placeholder (null on the wire). */
   calledName: string;
   legalName?: string | null;

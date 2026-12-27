@@ -1,5 +1,5 @@
 import { TreeIndex } from './graph';
-import { birthFamilyId } from './labels';
+import { birthFamilyId, otherFamilies } from './labels';
 import { newId, RELATION_GENDER, type Edit, type Family, type Id, type Person, type Relation, type Snapshot } from './types';
 
 /**
@@ -79,6 +79,8 @@ export interface PersonFields {
   inMemory: boolean;
   deathDate?: string | null;
   familyId: Id | null;
+  /** A new person only: the family page they were added from, when it is not their birth family. */
+  joinedFamilyId?: Id | null;
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -202,6 +204,7 @@ export function newPerson(fields: PersonFields, id: Id = newId()): Person {
     id,
     ...formFields(fields),
     familyId: fields.familyId,
+    ...(fields.joinedFamilyId && fields.joinedFamilyId !== fields.familyId ? { joinedFamilyId: fields.joinedFamilyId } : {}),
     calledName: fields.calledName.trim(),
     inMemory: fields.inMemory,
     fatherId: null,
@@ -342,6 +345,37 @@ export function linkExistingEdits(snapshot: Pick<Snapshot, 'people' | 'families'
 }
 
 /**
+ * Set or clear the family a person was added from (`joinedFamilyId`). S4b "Not now" sets it,
+ * "She is not in the Kokkad family" clears it. No edit when nothing changes.
+ */
+export function setJoinedFamilyEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id, familyId: Id | null): Edit[] {
+  const index = new TreeIndex(snapshot);
+  const p = index.get(id);
+  if (!p || (p.joinedFamilyId ?? null) === familyId) return [];
+  const b = new Batch(index);
+  b.update(id, { joinedFamilyId: familyId });
+  return b.edits();
+}
+
+/**
+ * S4c: link a person who was added from a family page to someone born there, and clear
+ * `joinedFamilyId` (the link now places them). `role` is the person's side: 'spouse' (her
+ * husband), 'parent' (she is the other person's mother) or 'child' (she is their daughter).
+ */
+export function joinLinkEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, personId: Id, otherId: Id, role: 'spouse' | 'parent' | 'child'): Edit[] {
+  const index = new TreeIndex(snapshot);
+  const p = index.get(personId);
+  const o = index.get(otherId);
+  if (!p || !o || p.id === o.id) return [];
+  const b = new Batch(index);
+  if (role === 'spouse') linkRelative(b, o.id, p.gender === 'm' ? 'husband' : 'wife', p.id);
+  else if (role === 'parent') linkRelative(b, o.id, p.gender === 'm' ? 'father' : 'mother', p.id);
+  else linkRelative(b, p.id, o.gender === 'f' ? 'mother' : 'father', o.id);
+  if (b.get(p.id)?.joinedFamilyId) b.update(p.id, { joinedFamilyId: null });
+  return b.edits();
+}
+
+/**
  * Save the S5 form over a person. Filling in a placeholder makes it a real person.
  * With `initial` (the form's starting values), only the fields this user changed are sent, so a
  * field someone else changed meanwhile is kept (true field merge, code review minor 3).
@@ -387,7 +421,37 @@ export function removalImpact(snapshot: Pick<Snapshot, 'people' | 'families'>, i
   return { spouses: index.spouses(p).filter((s) => !s.isPlaceholder), children: index.children(p) };
 }
 
-/** Remove one person. Others stay, unlinked from them. An unused "Name not added" parent goes too. */
+/**
+ * People who would drop off a family page they have no other tie to when `id` is removed
+ * (their husband or wife, or the child that placed them there). removePersonEdits keeps them
+ * there as "Not linked yet" by setting `joinedFamilyId`.
+ */
+export function strandedByRemoval(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id): { person: Person; familyId: Id }[] {
+  const index = new TreeIndex(snapshot);
+  const p = index.get(id);
+  if (!p) return [];
+  const after = new TreeIndex(applyEdits({ ...snapshot, tree: { key: '', name: '', createdAt: '' }, version: 0 }, [{ op: 'deletePerson', id }]));
+  const out: { person: Person; familyId: Id }[] = [];
+  const seen = new Set<Id>();
+  for (const q of [...index.spouses(p), ...index.parents(p)]) {
+    if (q.isPlaceholder || seen.has(q.id)) continue;
+    seen.add(q.id);
+    const before = otherFamilies(index, q);
+    const now = otherFamilies(after, after.get(q.id)!);
+    const lost = before.linked.find((f) => !now.linked.includes(f) && now.notLinked !== f);
+    if (!lost) continue;
+    // One slot: keep an existing "added from" family that still shows them as not linked.
+    if (now.notLinked && now.notLinked !== lost) continue;
+    out.push({ person: q, familyId: lost });
+  }
+  return out;
+}
+
+/**
+ * Remove one person. Others stay, unlinked from them. An unused "Name not added" parent goes too.
+ * A husband or wife (or a child's mother or father) who would vanish from a family page stays
+ * there under "Not linked yet" (beta-married-in-flow.md, "Partner removed from the tree").
+ */
 export function removePersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id): Edit[] {
   const index = new TreeIndex(snapshot);
   const p = index.get(id);
@@ -398,6 +462,7 @@ export function removePersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'
   for (const parent of index.parents(p)) {
     if (parent.isPlaceholder && index.children(parent).length === 1) b.remove(parent.id);
   }
+  for (const s of strandedByRemoval(snapshot, id)) b.update(s.person.id, { joinedFamilyId: s.familyId });
   b.remove(id);
   return b.edits();
 }

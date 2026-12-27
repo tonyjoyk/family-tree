@@ -8,6 +8,8 @@ import type { Id, Person } from './types';
  */
 
 export const NAME_NOT_ADDED = 'Name not added';
+/** Our fixed words for someone whose birth family is not known (RULES.md 6.5). */
+export const NO_FAMILY_YET = 'No family yet';
 
 export function displayName(p: Person): string {
   return p.isPlaceholder || !p.calledName.trim() ? NAME_NOT_ADDED : p.calledName;
@@ -15,6 +17,10 @@ export function displayName(p: Person): string {
 
 export function childWord(p: Pick<Person, 'gender'>): string {
   return p.gender === 'm' ? 'son' : p.gender === 'f' ? 'daughter' : 'child';
+}
+
+export function parentWord(p: Pick<Person, 'gender'>): string {
+  return p.gender === 'm' ? 'father' : p.gender === 'f' ? 'mother' : 'parent';
 }
 
 export function spouseWord(p: Pick<Person, 'gender'>): string {
@@ -44,6 +50,26 @@ export function familyNameOf(index: TreeIndex, p: Person): string | null {
   return f ? familyLabel(f.name) : null;
 }
 
+/**
+ * The families a person is on besides their birth family (beta-married-in-flow.md):
+ * `linked` by rule 2 (a husband or wife born there) or rule 3 (a child born there), and
+ * `notLinked` by rule 4 (added from that family, nothing else ties them to it yet).
+ * familyPage.pagePeople places people by the same rules, seen from the family's side.
+ */
+export function otherFamilies(index: TreeIndex, p: Person): { linked: Id[]; notLinked: Id | null } {
+  const own = birthFamilyId(index, p);
+  const linked: Id[] = [];
+  if (p.isPlaceholder) return { linked, notLinked: null };
+  const push = (f: Id | null) => {
+    if (f && f !== own && !linked.includes(f)) linked.push(f);
+  };
+  for (const s of index.spouses(p)) if (!s.isPlaceholder) push(birthFamilyId(index, s));
+  for (const c of index.children(p)) if (!c.isPlaceholder) push(birthFamilyId(index, c));
+  const j = p.joinedFamilyId;
+  const notLinked = j && j !== own && index.family(j) && !linked.includes(j) ? j : null;
+  return { linked, notLinked };
+}
+
 /** "Mathew's son": the father's name first, else the mother's. Placeholders are skipped. */
 export function parentLine(index: TreeIndex, p: Person): string | null {
   const parent = [index.father(p), index.mother(p)].find((x) => x && !x.isPlaceholder);
@@ -56,7 +82,7 @@ export function spouseLine(index: TreeIndex, p: Person, partner?: Person): strin
   return s ? `${s.calledName}'s ${spouseWord(p)}` : null;
 }
 
-const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
+export const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 /**
  * Line 2 of a person card on a family page (S2).
@@ -76,14 +102,31 @@ export function familyCardLine(index: TreeIndex, p: Person, pageFamilyId: Id | n
   if (parent) return join(parent, age);
   const fam = familyNameOf(index, p);
   if (fam) return join(fam, age);
-  return join(spouseLine(index, p) ?? 'Family not added', age);
+  return join(spouseLine(index, p) ?? NO_FAMILY_YET, age);
 }
 
-/** Search and Dates: "Joy's son · Kokkad family". */
+/**
+ * Search and Dates: "Joy's son · Kokkad family".
+ * Married in: "Joy's wife · from the Chempakamattom family".
+ * Not linked yet: "Chempakamattom family · also in the Kokkad family".
+ */
 export function searchLine(index: TreeIndex, p: Person): string {
-  const rel = parentLine(index, p) ?? spouseLine(index, p);
-  const fam = familyNameOf(index, p) ?? 'Family not added';
-  return join(rel, fam);
+  const own = familyNameOf(index, p);
+  const ownId = birthFamilyId(index, p);
+  const { notLinked } = otherFamilies(index, p);
+  if (notLinked) return join(own ?? NO_FAMILY_YET, `also in the ${familyLabel(index.family(notLinked)!.name)}`);
+  const parent = parentLine(index, p);
+  if (parent) return join(parent, own ?? NO_FAMILY_YET);
+  const spouse = index.spouses(p).find((x) => !x.isPlaceholder);
+  if (spouse) {
+    const theirs = birthFamilyId(index, spouse);
+    const from = own && theirs && theirs !== ownId;
+    return join(spouseLine(index, p, spouse), from ? `from the ${own}` : (own ?? NO_FAMILY_YET));
+  }
+  // A mother or father of someone in another family, with no husband or wife link (rule 3).
+  const child = own ? index.children(p).find((c) => !c.isPlaceholder && birthFamilyId(index, c) && birthFamilyId(index, c) !== ownId) : undefined;
+  if (child) return join(`${child.calledName}'s ${parentWord(p)}`, `from the ${own}`);
+  return own ?? NO_FAMILY_YET;
 }
 
 /** Header line on S3 under the name: "Mathew's son", else "Mini's husband". */
