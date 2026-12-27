@@ -8,6 +8,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { datesHref, goFamilies, searchHref } from '../nav';
 import { Brand, enterPresses, Icon, signSize, Txt } from './kit';
+import { holdKeyboard } from './keyboard';
 import { CARRY_MS, statusOf } from './status';
 import type { IconName } from './svgs';
 
@@ -349,6 +350,8 @@ export function TabBar({ treeKey, active }: { treeKey: string; active?: 'familie
   const go = (id: string) => {
     if (id === 'families') return goFamilies(treeKey);
     if (id === active) return;
+    // The keyboard opens inside this tap (iPhone Safari needs that); Search's field takes it on arrival.
+    if (id === 'search') holdKeyboard();
     if (active === 'search' || active === 'dates') router.replace(id === 'search' ? searchHref(treeKey) : datesHref(treeKey));
     else router.push(id === 'search' ? searchHref(treeKey) : datesHref(treeKey));
   };

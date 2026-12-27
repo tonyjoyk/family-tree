@@ -41,5 +41,11 @@ These are things we chose to accept for the family beta and must revisit before 
   4. Larger text (150% or more), same screen: no keyboard until the field is tapped.
   5. Tap Kuttan: the line with Undo is under the top bar and Kuttan's row is in view.
   - Fallbacks that hold whatever the phone does: where the browser does not report the keyboard's height (or at 150% text and up, or under 420 high), "Add a new person" is simply the last row of the list; the outlined "Add Babu as a new person" is in the page itself, right under the field, never held or hidden. The keyboard closes only on a drag, touch move or wheel, never on a scroll the page makes itself.
+- [ ] **The Search tab's keyboard on real phones** (Tony, 27 Dec 2026). The tab's tap focuses a tiny invisible stand-in field so iPhone Safari opens the keyboard inside the tap, and the Search field takes the focus on arrival (`app/src/beta/ui/keyboard.ts`). Checked in desktop Chromium only (e2e 05). Same pass as the find screen, iPhone Safari and Android Chrome:
+  1. Family page, tap Search: the cursor is in the field and the keyboard is open; typing goes straight in.
+  2. From Dates, tap Search: the same. Open a Search link directly: the cursor is in the field (the keyboard may wait for one tap; that is the accepted fallback).
+  3. Scroll the results by hand: the keyboard closes.
+  4. No page zoom when the keyboard opens, and nothing flashes at the top left.
+  - Fallback whatever the phone does: the cursor is in the field and one tap opens the keyboard.
 - [ ] **Malayalam kinship words.** They need a "me", or a chosen viewpoint, and are not in the beta.
 - [ ] **Native apps.** The beta is a web app. Use `expo-image-manipulator` for photos if we ship native.

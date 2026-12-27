@@ -50,6 +50,33 @@ after(async () => {
 
 const results = async () => (await u.outline()).filter((x) => x.p && /\. /.test(x.p) && !/^(Families|Search|Dates|Add a person)/.test(x.p)).map((x) => x.p);
 
+/** The focused element is the Search field (its label), and no stand-in field is left behind. */
+const searchFocus = () =>
+  page.evaluate(() => ({ label: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName, standIns: document.querySelectorAll('input[aria-hidden="true"]').length }));
+
+test('Search: the cursor is in the field on arrival, from the tab and from a link (keyboard open at once)', T, h.guard(() => page, 'search-focus', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
+  await u.expectText('Eldest first');
+  await u.tap('Search', 'tab');
+  await u.vis(page.getByLabel('Search for a person', { exact: true })).waitFor();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await searchFocus(), { label: 'Search for a person', standIns: 0 }, 'after tapping the Search tab');
+  // Straight away: typing goes into the field with no tap on it.
+  await page.keyboard.type('Lis');
+  await u.vis(page.getByRole('button', { name: /^Lissy[,.]/ })).waitFor();
+  // From Dates (the tab replaces the page) and from the address.
+  await u.tap('Dates', 'tab');
+  await u.expectText('Birthdays and ormmas in the next 12 months.');
+  await u.tap('Search', 'tab');
+  await u.vis(page.getByLabel('Search for a person', { exact: true })).waitFor();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await searchFocus(), { label: 'Search for a person', standIns: 0 }, 'after Dates, tapping the Search tab');
+  await page.goto(`${h.BASE}/t/${tree.key}/search`);
+  await u.vis(page.getByLabel('Search for a person', { exact: true })).waitFor();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await searchFocus(), { label: 'Search for a person', standIns: 0 }, 'opening /search directly');
+}));
+
 test('Search finds people by called name (part of it, any case)', T, h.guard(() => page, 'search-called', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/search`);
   await u.expectText('Type a name or a family name.');

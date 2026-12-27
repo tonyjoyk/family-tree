@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { View, type TextInput } from 'react-native';
 
 import { findDuplicates } from '@/beta/model/duplicates';
 import { plainText, searchInfo } from '@/beta/model/labels';
@@ -13,6 +13,7 @@ import { getToday } from '../today';
 import { dateRowLabel } from '../ui/avatar';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
+import { takeKeyboard } from '../ui/keyboard';
 import { GroupHeader, Icon, Muted, PersonRow, Phrases, TextLink, Txt } from '../ui/kit';
 import { TreeGate, type TreeCtx } from './common';
 
@@ -24,6 +25,9 @@ export function SearchScreen() {
 function Search({ treeKey: key, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const [q, setQ] = useState('');
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  // The cursor in the field and the keyboard open on arrival, from the tab or a link (Tony, 27 Dec 2026).
+  useEffect(() => takeKeyboard(field.current), []);
   const results = searchPeople(index, q);
   // No match: offer names one letter away ("Lisy" finds Lissy), as the duplicate check does.
   const near = q.trim() && results.length === 0 ? findDuplicates(index, { calledName: q.trim() }).slice(0, 5) : [];
@@ -32,6 +36,8 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
       top={<TopBar />}
       status={status}
       tabs={<TabBar treeKey={key} active="search" />}
+      // As on the find screen: scrolling by hand closes the keyboard; a scroll the page makes itself never does.
+      onUserScroll={() => field.current?.isFocused() && field.current.blur()}
       dock={
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, justifyContent: 'center' }}>
           <Muted>{"Can't find them?"}</Muted>
@@ -43,7 +49,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
         <View style={{ position: 'absolute', left: 16, top: 8, bottom: 0, justifyContent: 'center', zIndex: 1 }} pointerEvents="none">
           <Icon name="search" size={22} />
         </View>
-        <Input label="Search for a person" value={q} onChangeText={(v) => setQ(plainText(v))} autoFocus placeholder="Search for a person" style={{ paddingLeft: 50 }} returnKeyType="search" />
+        <Input ref={field} label="Search for a person" value={q} onChangeText={(v) => setQ(plainText(v))} autoFocus placeholder="Search for a person" style={{ paddingLeft: 50 }} returnKeyType="search" />
       </View>
       <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }} accessibilityLiveRegion="polite">
         {results.map((p, i) => {
