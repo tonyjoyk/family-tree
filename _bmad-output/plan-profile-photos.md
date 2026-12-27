@@ -84,7 +84,7 @@ context:
 - **One save loop:** `casSave` serves edits and photos; a photo costs 3 writes (two files and the tree), counts in `stats.photos` for `monthlyPhotoCap` (200), and is refused as read-only when writes + 3 > 1500. Unused files are deleted after the response (`afterResponse`), best effort, logged.
 - **Phone:** photo jobs live in IndexedDB (`veedu-photos`), one per person, newest wins; a job is sent only when no edits are pending or in flight, and an edit waits for a photo in flight. The phone shows its own picture (object URL) until the server's arrives.
 - **Heavy code:** the cropper (react-easy-crop) is a separate 89 KB chunk loaded when the cropper opens; pica rides in it (the small thumbhash decoder for the blur is in the main bundle); the WebP encoder (WASM) is served from `/wasm/webp/` (copied by `scripts/copy-wasm.js`, committed, cached a year) and imported natively, never bundled.
-- **Packages:** react-easy-crop is a dependency; `@jsquash/webp`, `pica` and `thumbhash` sit in devDependencies (they are bundled or copied at build time, which Vercel's install includes). Open question for review.
+- **Packages:** react-easy-crop, pica and thumbhash are dependencies (code review M2); `@jsquash/webp` stays a dev dependency, since its files are copied into `public/wasm/webp/<version>/` and committed. fake-indexeddb is a dev dependency for the job store tests.
 - **Cropper's main button:** "Use this photo" is the black button. It is the one main action on that screen; the rule "never the black button" is read as applying to the person page.
 - **Mock API:** photos are off in the in-page mock (no file host). The screenshot script's photo screens run only with `BASE_URL`.
 - **Native:** web only (`canAddPhotos`); native shows no photo actions yet (`expo-image-manipulator` on production-readiness).
@@ -92,6 +92,13 @@ context:
 ## Plan Change Log
 
 ## Review Triage Log
+
+Round 1 (27 Dec 2026): code review (no criticals) and the built-screens UX audit (`photos-built-ux-audit.md`, pass with fixes). All fixed in one round:
+
+- **M1 parallel uploads:** the two puts run together and are counted on every path after they happen: in the photo's save, or in a save of the counts alone when the photo is refused (409, 423, 429, or the same photo already saved) or its save loses every try (503). Files of an upload that is refused or not saved are deleted after the response unless a person uses the id. Uploads for one tree queue on an instance. Left: if even the counts-only save loses every try, two puts go uncounted (logged "photo puts not counted"); with the real jitter, 20 uploads at once from 20 instances all saved and counted in a test run.
+- **M2 packages:** pica and thumbhash moved to dependencies.
+- **Minors:** 1 photo actions only with `photoBase`, not read-only, not a placeholder; 2 no photo in Undo edits; 3 a `BLOB_PUBLIC_BASE` that names another store, and 11 a private store, turn photos off (503 photos-off, not retried); 4 tree delete removes photos first and keeps the tree (503 photos-not-deleted) if that fails; 5 a retry after a lost reply that finds another phone's newer photo saves over it (last save wins, as for edits; commented in `postPhoto`); 6 `readWebp` checks the first partition's size and says it reads the header only; 7 the encoder is served from `/wasm/webp/<version>/`; 8 decode at 2,048 px with `createImageBitmap` resize, JPEG 0.92 preview; 9 "Try a JPEG photo instead" for HEIC; 10 `Promise.all` for the puts.
+- **UX audit:** Musts 1 to 3 and Shoulds 4 to 10 done; Later 11 (wording) and 14 (plan wording) done; 12 and 13 on the backlog.
 
 ## Verification
 

@@ -18,7 +18,7 @@ Profile photos as light as WhatsApp's. A face must stay easy to recognise at a t
    - each upload uses operations, so count photo uploads separately and show a friendly limit;
    - long caching keeps downloads low.
 6. **Screens.**
-   - "Add photo", then crop to a circle, then "Use this photo", with a progress ring while it uploads.
+   - "Add photo", then crop to a circle, then "Use this photo", with a spinner on the avatar while it uploads (built as a spinner on `scrim`; there is no progress to show for one small request).
    - "Change photo" and "Remove photo" on the person's page.
    - Uploads wait while the phone is offline.
    - Initials stay as the fallback.

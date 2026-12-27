@@ -12,6 +12,8 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Photos: "Saving Joy's photo…" and a spinner in "Preparing the photo…"** (photos UX audit, Later 12 and 13, 27 Dec 2026). While only a photo is waiting, the status line says the generic "Saving…"; make it "Saving Joy's photo…". On a slow phone, "Preparing the photo…" gives no sign of progress; add the spinner inside the button.
+
 - [ ] **Avatar figures, version 2: Tony's icon, blue for men, pink for women.** (Tony, 27 Dec 2026, after seeing batch 1 live. Pick up right before the demo tree is loaded.)
   Tony's review of the batch 1 figures: "The colours are confusing. Colour and icon inside are not consistent." Today the circle's tint shows the family a person was born in (mint, blue, slate, yellow), while the figure inside shows man or woman. So a woman can sit on blue and a man on pink-ish or yellow, and the two cues fight.
   - **Icon:** use the same icon as Tony's screenshot (the health app's patient list): a head-and-shoulders figure, with short hair on the woman. Draw our own version of that shape rather than copying the asset; check whether a Health Icons glyph (CC0) already matches it.
