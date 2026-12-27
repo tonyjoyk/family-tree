@@ -311,7 +311,11 @@ export function searchInfo(index: TreeIndex, p: Person): { text: string; relatio
   if (spouse) {
     const theirs = birthFamilyId(index, spouse);
     const from = own && theirs && theirs !== ownId;
-    return { text: join(spouseLine(index, p, spouse), from ? `from the ${own}` : (own ?? NO_FAMILY_YET)), relation: true };
+    // Married in with no birth family: the relation alone ("Jojy's wife"), as on the family page; "No
+    // family yet" read as a mistake for someone shown on that family's page (built audit fix 4).
+    const line = spouseLine(index, p, spouse);
+    if (!own && line) return { text: line, relation: true };
+    return { text: join(line, from ? `from the ${own}` : (own ?? NO_FAMILY_YET)), relation: true };
   }
   // A mother or father of someone in another family, with no husband or wife link (rule 3).
   const child = own ? index.children(p).find((c) => !c.isPlaceholder && birthFamilyId(index, c) && birthFamilyId(index, c) !== ownId) : undefined;

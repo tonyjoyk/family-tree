@@ -213,6 +213,14 @@ describe('search and the person\'s other families', () => {
     expect(otherFamilies(index, index.get('mini')!)).toEqual({ linked: ['kok'], notLinked: null });
     expect(otherFamilies(index, index.get('rosa')!)).toEqual({ linked: [], notLinked: 'kok' });
   });
+  it('a wife married in with no family of her own: the relation alone, never "No family yet" (built audit fix 4)', () => {
+    const s = snap([person('jojy', { gender: 'm', spouseIds: ['jaya'] }), person('jaya', { gender: 'f', familyId: null, spouseIds: ['jojy'] }), person('kiran', { gender: 'm', familyId: null, fatherId: 'jojy' })]);
+    const index = new TreeIndex(s);
+    expect(searchLine(index, index.get('jaya')!)).toBe("Jojy's wife");
+    expect(searchLine(index, index.get('jojy')!)).toBe("Jaya's husband · Kokkad family");
+    // A son with no family keeps the plain fact (not married in).
+    expect(searchLine(index, index.get('kiran')!)).toBe("Jojy's son · No family yet");
+  });
 });
 
 describe('S4c candidates', () => {
