@@ -45,6 +45,10 @@ export const veedu = {
     bannerBg: "#F5F6F8",
     memoryTint: "#ECEFF5",
     memoryInk: "#3F4C68",
+    manTint: "#EEF3FF",
+    manInk: "#5985E8",
+    womanTint: "#FFF0F5",
+    womanInk: "#D6628F",
     scrim: "rgba(17,17,17,0.45)"
   },
   font: {

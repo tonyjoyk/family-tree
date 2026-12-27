@@ -196,7 +196,7 @@ Test every label: would a 70-year-old know what tapping it does, and who it is a
 **7.1 Every ground is white. Colour appears only in avatars, tags, the thread and illustrations.**
 
 **7.2 Meaning never rests on colour alone.**
-Do: links underlined, selected toggle has a tick, "In memory" has a lamp and words.
+Do: links underlined, selected toggle has a tick, "In memory" has a lamp and words; the hair shape carries man or woman in an avatar, colour supports it (blue and pink only repeat the shape).
 
 **7.3 Nothing that carries meaning is under 16px. Text pairs meet 7:1.**
 

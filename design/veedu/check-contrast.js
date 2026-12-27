@@ -18,6 +18,9 @@ const pairs = [
   ['ink on newTag', c.ink, c.yellow, 7],
   ['ink on memoryTint', c.ink, c.memoryTint, 7], ['memoryInk on memoryTint', c.memoryInk, c.memoryTint, 7],
   ['inkMuted on memoryTint', c.inkMuted, c.memoryTint, 7],
+  // Avatar figures (avatar v2, B2): graphics, never text (RULES 7.3). Expected 3.18, 3.17, 3.53, 3.50.
+  ['manInk figure on manTint (graphic)', c.manInk, c.manTint, 3], ['womanInk figure on womanTint (graphic)', c.womanInk, c.womanTint, 3],
+  ['manInk figure on bg ("Name not added")', c.manInk, c.bg, 3], ['womanInk figure on bg ("Name not added")', c.womanInk, c.bg, 3],
   ['placeholder on bg (non-essential)', c.inkPlaceholder, c.bg, 4.5],
   ['border (controls) on bg', c.border, c.bg, 3], ['border on surface', c.border, c.surface, 3],
   ['focus ring on bg', c.focus, c.bg, 3], ['accent fill vs bg (graphic)', c.accent, c.bg, 1.5],
