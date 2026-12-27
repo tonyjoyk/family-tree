@@ -315,6 +315,13 @@ describe('duplicates (acceptance 10)', () => {
     expect(findDuplicates(index, { calledName: 'Appu' })).toEqual([]);
     expect(findDuplicates(index, { calledName: 'Tony' }, ['tony'])).toEqual([]);
   });
+  it('an exact name comes before a one-letter match, whatever the tree order', () => {
+    const s = kokkad();
+    s.people.push(person('joy2', { calledName: 'Joy', gender: 'm' }), person('jojy', { calledName: 'Jojy', gender: 'm' }));
+    const ix = new TreeIndex(s);
+    expect(findDuplicates(ix, { calledName: 'jojy' })[0].id).toBe('jojy');
+    expect(findDuplicates(ix, { calledName: 'Jojy' }).map((p) => p.id)).toContain('joy2');
+  });
   it('"Yes, it\'s the same" links the existing person and adds no one', () => {
     const s = kokkad();
     s.people.push(person('appu', { gender: 'm' }));

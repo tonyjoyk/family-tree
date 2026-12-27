@@ -49,9 +49,13 @@ export function findDuplicates(
   excludeIds: Id[] = [],
 ): Person[] {
   const skip = new Set(excludeIds);
-  return index.people.filter((p) => {
+  const found = index.people.filter((p) => {
     if (p.isPlaceholder || skip.has(p.id)) return false;
     const names = [p.calledName, p.legalName];
     return names.some((n) => matches(typed.calledName, n) || (typed.legalName ? matches(typed.legalName, n) : false));
   });
+  // Exact names first: typing "Jojy" must offer Jojy before Joy (one letter off).
+  const typedNames = [typed.calledName, typed.legalName].map(normalizeName).filter(Boolean);
+  const exact = (p: Person) => [p.calledName, p.legalName].some((n) => typedNames.includes(normalizeName(n)));
+  return [...found.filter(exact), ...found.filter((p) => !exact(p))];
 }

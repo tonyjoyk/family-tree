@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const h = require('./helpers');
 
 let browser, page, u, errors, tree;
-const T = { timeout: 120_000 };
+const T = { timeout: 300_000 };
 const named = (snap, n) => snap.people.filter((p) => p.calledName === n);
 
 before(async () => {
@@ -92,6 +92,15 @@ test('A full name that matches shows the panel even when the called name differs
   await u.expectText("Yes, it's the same Joy");
 }));
 
+/** On production a read can be up to a minute stale, in the browser too: open their page until it shows them. */
+async function untilBrowserHas(id, name) {
+  for (const end = Date.now() + 90_000; ; ) {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/${id}`);
+    if (await u.shown(page.getByRole('heading', { name, exact: true }), 5_000)) return;
+    if (Date.now() > end) assert.fail(`${name} never reached the browser`);
+  }
+}
+
 test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father; with no father it shares Thomas\'s', T, h.guard(() => page, 'dup-sibling', async () => {
   const K = tree.familyId;
   await h.seed(tree.key, [
@@ -101,6 +110,9 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
     h.put(h.person({ id: 'jojy', calledName: 'Jojy', gender: 'm', familyId: K, fatherId: 'ouseph' })),
     h.put(h.person({ id: 'babu', calledName: 'Babu', gender: 'm', familyId: K })),
   ]);
+  // On production a read can be up to a minute stale: wait until it includes the new people.
+  await h.getTree(tree.key, (s) => ['mathew', 'ouseph', 'thomas', 'jojy', 'babu'].every((id) => s.people.some((x) => x.id === id)));
+  await untilBrowserHas('jojy', 'Jojy');
   // Different real fathers: refused, nothing changes, and the status line says why.
   await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=thomas&relation=brother`);
   await u.fill('Name the family uses', 'Jojy');
@@ -126,6 +138,8 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
     h.put(h.person({ id: 'kuttan', calledName: 'Kuttan', gender: 'm', familyId: K })),
     h.put(h.person({ id: 'tony', calledName: 'Tony', gender: 'm', familyId: K })),
   ]);
+  await untilBrowserHas('kuttan', 'Kuttan');
+  await untilBrowserHas('tony', 'Tony');
   await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=kuttan&relation=brother`);
   await u.fill('Name the family uses', 'Tony');
   await page.keyboard.press('Tab');
