@@ -191,6 +191,10 @@ function ui(page) {
         return false;
       }
     },
+    /** A screen's marker: text to see, or a function giving a locator (the person page's top-bar Edit). */
+    async seeMarker(marker, timeout = 6000) {
+      return typeof marker === 'function' ? h.shown(marker(page), timeout) : h.see(marker, timeout);
+    },
     async expectText(text, timeout = T) {
       await vis(page.getByText(text)).waitFor({ state: 'visible', timeout }).catch(() => {
         throw new assert.AssertionError({ message: `expected to see ${text} on ${page.url()}` });
@@ -209,8 +213,21 @@ function ui(page) {
       if (m) await h.chooseMonth(field, m);
       if (y) await h.fill(`${field}: year`, y);
     },
+    /** Their person page is open: its top-bar Edit is named for them ("Edit Joy's details"). The Edit form has that as its title, not a button. */
+    async personPage(name, timeout = T) {
+      await vis(page.getByRole('button', { name: `Edit ${name}'s details`, exact: true }))
+        .waitFor({ state: 'visible', timeout })
+        .catch(() => {
+          throw new assert.AssertionError({ message: `expected ${name}'s page on ${page.url()}` });
+        });
+    },
+    /** Remove now lives at the foot of the Edit form (RULES.md 2.4): open Edit, then tap Remove. */
+    async openRemove(name) {
+      await h.tap(`Edit ${name}'s details`);
+      await h.tap(`Remove ${name} from the tree`);
+    },
     async openRelative(personName, rel) {
-      await h.tap(`Add a relative of ${personName}`);
+      await h.tap(`Add a relative to ${personName}`);
       await h.tap(`${rel}. ${personName}'s ${rel.toLowerCase()}`);
     },
     /** Visible headings and person rows, in page order. */
@@ -306,7 +323,11 @@ async function smallTargets(page) {
   );
 }
 
+/** The person page's marker for route sweeps: its top-bar Edit, named for them. */
+const personMarker = (name) => Object.assign((page) => page.getByRole('button', { name: `Edit ${name}'s details`, exact: true }), { toString: () => `Edit ${name}'s details (top bar)` });
+
 module.exports = {
+  personMarker,
   BASE,
   LIVE,
   ARTIFACTS,

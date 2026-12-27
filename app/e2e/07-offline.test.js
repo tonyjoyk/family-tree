@@ -36,7 +36,7 @@ test('First load says "Opening the family tree…"', T, h.guard(() => page, 'ope
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.expectText('Opening the family tree…', 5000);
   await page.unroute(/\/api\/trees\/[^/]+$/);
-  await u.expectText("Edit Joy's details");
+  await u.personPage('Joy');
 }));
 
 test('Edit while offline: the change shows at once, the line says "You\'re offline…", and it is sent when back online', T, h.guard(() => page, 'offline', async () => {
@@ -44,11 +44,11 @@ test('Edit while offline: the change shows at once, the line says "You\'re offli
   await page.goto(`${h.BASE}/t/${tree.key}/edit/joy`);
   await u.expectText('Full name (if you know it)');
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
-  await u.expectText("Edit Joy's details");
+  await u.personPage('Joy');
   await u.tap("Edit Joy's details");
   await u.expectText('Full name (if you know it)');
   await page.goBack();
-  await u.expectText("Edit Joy's details");
+  await u.personPage('Joy');
   await context.setOffline(true);
   await u.waitStatus(/You're offline\. Your changes will be sent when you're back online\./, 5000);
   await u.tap("Edit Joy's details");
@@ -74,7 +74,7 @@ test('Opening the edit form for the first time while offline shows the form (BUG
   try {
     const u2 = h.ui(p2);
     await p2.goto(`${h.BASE}/t/${tree.key}/person/joy`);
-    await u2.expectText("Edit Joy's details");
+    await u2.personPage('Joy');
     await context.setOffline(true);
     await u2.tap("Edit Joy's details");
     const ok = await u2.see('Full name (if you know it)', 5000);

@@ -42,7 +42,7 @@ const familyUrl = () => `${h.BASE}/t/${tree.key}/family/${tree.familyId}`;
 const openPerson = async (name, via = familyUrl()) => {
   await page.goto(via);
   await u.tapPerson(name);
-  await u.expectText(`Edit ${name}'s details`);
+  await u.personPage(name);
 };
 
 before(async () => {
@@ -80,7 +80,7 @@ test('Add the first person saves with only a called name and Man or Woman', T, h
 test('Father: the sheet offers it, gender is implied, the family defaults to Joy\'s, and he shows on both pages', T, h.guard(() => page, 'father', async () => {
   await openPerson('Joy');
   await u.expectText('No relatives added yet.');
-  await u.tap('Add a relative of Joy');
+  await u.tap('Add a relative to Joy');
   await u.expectText("Add to Joy's family");
   for (const r of ['Father', 'Mother', 'Wife', 'Son', 'Daughter', 'Brother', 'Sister']) {
     assert.ok(await rowVisible(`${r}. Joy's ${r.toLowerCase()}`), `sheet row ${r}`);
@@ -116,7 +116,7 @@ test('Mother: in memory with an ormma day; family defaults to "Not sure yet"', T
   await expectRow('Mariakutty. In memory. Mother');
   assert.equal(await sectionOf('Mariakutty.'), 'Parents');
   await u.tapPerson('Mariakutty');
-  await u.expectText('Ormma: 2 March 2015');
+  await u.expectText('Ormma 2 March 2015');
   await expectRow('Joy. Son');
   await page.goBack();
 }));
@@ -144,7 +144,7 @@ test('Wife: from a family added in the form; "Wife · from the Chiramel family" 
 
 test('The relative sheet leaves out rows that cannot apply (father, mother and wife are set)', T, h.guard(() => page, 'sheet-rows', async () => {
   await openPerson('Joy');
-  await u.tap('Add a relative of Joy');
+  await u.tap('Add a relative to Joy');
   for (const r of ['Son', 'Daughter', 'Brother', 'Sister']) assert.ok(await rowVisible(`${r}. Joy's ${r.toLowerCase()}`), `${r} row`);
   for (const r of ['Father', 'Mother', 'Wife', 'Husband']) assert.ok(!(await rowVisible(`${r}. Joy's ${r.toLowerCase()}`, 300)), `no ${r} row`);
   await u.tap('Close');
@@ -179,6 +179,44 @@ test('Son and daughter get Joy as father and his wife Mini as mother', T, h.guar
     assert.equal(c.motherId, mini.id);
     assert.equal(c.familyId, tree.familyId, 'children default to the father\'s family');
   }
+}));
+
+test('Person page layout: Edit in the top bar, details above Parents, the add row closes the relatives, families last, no black button', T, h.guard(() => page, 'person-layout', async () => {
+  await openPerson('Tony');
+  const box = (loc) => u.vis(loc).boundingBox();
+  const edit = await box(page.getByRole('button', { name: "Edit Tony's details", exact: true }));
+  const heading = await box(page.getByRole('heading', { name: 'Tony', exact: true }));
+  assert.ok(edit.height >= 47.5 && edit.width >= 72, `Edit is a 48px target, 72 wide: ${JSON.stringify(edit)}`);
+  assert.ok(edit.y + edit.height <= heading.y, 'Edit sits in the top bar, above the name');
+  assert.ok(await u.shown(page.getByRole('button', { name: "Edit Tony's details", exact: true }).filter({ hasText: /^Edit$/ })), 'the top-bar button shows the one word "Edit"');
+  const birthday = await box(page.getByText('26 June 1990 · age 36', { exact: true }));
+  const parents = await box(page.getByRole('heading', { name: 'Parents', exact: true }));
+  assert.ok(birthday.y < parents.y, 'the birthday is above PARENTS, with the heading');
+  // Reading order: name, details, relatives, the add row, then FAMILIES (RULES.md 4.5).
+  const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0]);
+  const at = (x) => order.indexOf(x);
+  assert.ok(at('Tony') < at('Parents') && at('Parents') < at('Brothers and sisters'), JSON.stringify(order));
+  assert.ok(at('Tina') < at('Add a relative to Tony') && at('Add a relative to Tony') < at('Families') && at('Families') < at('Kokkad family'), JSON.stringify(order));
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. Born in this family', exact: true })), 'family row');
+  // No black button and no blue family link in the heading; Remove is not on this page.
+  const black = await page.evaluate(() =>
+    [...document.querySelectorAll('[role=button]')].filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).backgroundColor === 'rgb(17, 17, 17)').map((e) => e.getAttribute('aria-label')),
+  );
+  assert.deepEqual(black, [], 'no black button on a person page (RULES.md 1.1)');
+  const links = await page.evaluate(() =>
+    [...document.querySelectorAll('[role=link]')].filter((e) => e.getBoundingClientRect().height > 0 && !e.closest('[role=navigation]')).map((e) => e.getAttribute('aria-label') || e.textContent),
+  );
+  assert.deepEqual(links, [], 'no links outside the trail: the family is plain text in the heading');
+  await u.expectNoText('Remove Tony from the tree');
+  // Remove is reachable from Edit, at the foot of the form, under the fields.
+  await u.tap("Edit Tony's details");
+  const remove = page.getByRole('button', { name: 'Remove Tony from the tree', exact: true });
+  await u.vis(remove).scrollIntoViewIfNeeded();
+  assert.ok(await u.shown(remove), 'Remove is on the Edit form');
+  const family = await box(page.getByRole('button', { name: /^Family they were born in/ }));
+  assert.ok((await box(remove)).y > family.y, 'Remove is the last thing on the form');
+  await u.tap('Back');
+  await u.personPage('Tony');
 }));
 
 test('Brother gets the same parents and shows under Brothers and sisters on both pages', T, h.guard(() => page, 'brother', async () => {
@@ -243,7 +281,7 @@ test('A brother for someone with no parents makes a "Name not added" father; "Ad
 
 test('Husband: a woman with no husband can get one', T, h.guard(() => page, 'husband', async () => {
   await openPerson('Kunjamma');
-  await u.tap('Add a relative of Kunjamma');
+  await u.tap('Add a relative to Kunjamma');
   assert.ok(await rowVisible("Husband. Kunjamma's husband"), 'Husband row for a woman');
   assert.ok(!(await rowVisible("Wife. Kunjamma's wife", 300)), 'no Wife row for a woman');
   await u.tap("Husband. Kunjamma's husband");
@@ -276,7 +314,7 @@ test('Edit changes every field in one form and says "Saved … details."', T, h.
   await u.tap('No, only the Chiramel family');
   await u.expectText("Saved Tinu's details.");
   await u.expectText('Tina Joy Kokkad');
-  await u.expectText('Ormma: 1 May 2020');
+  await u.expectText('Ormma 1 May 2020');
   await u.expectText('10 April 1994');
   const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Tinu'));
   const t = byName(snap, 'Tinu');
@@ -291,15 +329,16 @@ test('Edit changes every field in one form and says "Saved … details."', T, h.
 
 test('Remove someone with children: the dialog names who stays, Keep keeps, Remove clears the links and keeps the children', T, h.guard(() => page, 'remove', async () => {
   await openPerson('Joy');
-  await u.tap('Remove Joy from the tree');
+  await u.openRemove('Joy');
   await u.expectText('Remove Joy from the tree?');
   await u.expectText("Joy's wife and 3 children stay in the tree, but will no longer be linked to Joy. It cannot be undone.");
   await u.shot('02-remove-confirm');
   await u.tap('Keep Joy');
-  await u.expectText("Edit Joy's details");
+  await u.expectText("Edit Joy's details"); // still on the form
   await u.tap('Remove Joy from the tree');
   await u.tap('Remove Joy');
   await u.expectText('Removed Joy from the tree.');
+  await u.expectText('Generation 1'); // back on the family page, past Joy's page
   assert.ok(!(await u.personRow('Joy').isVisible()), 'Joy is gone from the family page');
   await u.tapPerson('Tony');
   await expectRow('Mini. Mother · age 59');
@@ -320,7 +359,7 @@ test('Remove someone with no relatives says "This removes … for everyone."', T
   await u.tap('Man', 'radio');
   await u.tap('Save');
   await u.tapPerson('Solo');
-  await u.tap('Remove Solo from the tree');
+  await u.openRemove('Solo');
   await u.expectText('This removes Solo for everyone. It cannot be undone.');
   await u.tap('Remove Solo');
   await u.expectText('Removed Solo from the tree.');

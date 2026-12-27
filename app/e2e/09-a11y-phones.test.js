@@ -39,7 +39,7 @@ const pages = () => {
     ['Start', `/?new=1`, 'Start a family tree'],
     ['S1', `/t/${k}`, 'Chempakamattom family tree'],
     ['S2', `/t/${k}/family/${tree.familyId}`, 'Generation 1'],
-    ['S3', `/t/${k}/person/appu?trail=f:${tree.familyId},p:joy`, "Edit Appu's details"],
+    ['S3', `/t/${k}/person/appu?trail=f:${tree.familyId},p:joy`, h.personMarker('Appu')],
     ['S4', `/t/${k}/add?anchor=joy&relation=daughter`, "Joy's daughter"],
     ['S5', `/t/${k}/edit/mariakutty`, "Edit Mariakutty's details"],
     ['Search', `/t/${k}/search`, 'Type a name or a family name.'],
@@ -59,7 +59,7 @@ async function sweep(label, contextOpts, query = '') {
       const url = `${h.BASE}${path}${query ? (path.includes('?') ? '&' : '?') + query : ''}`;
       try {
         await page.goto(url);
-        if (!(await u.see(text, 15_000))) {
+        if (!(await u.seeMarker(text, 15_000))) {
           problems.push(`${name}: "${text}" not shown`);
           continue;
         }
@@ -71,7 +71,7 @@ async function sweep(label, contextOpts, query = '') {
         if (small.length) problems.push(`${name}: targets under 48px: ${small.slice(0, 6).join(', ')}`);
         if (name === 'S3') {
           // The sheet too.
-          await u.tap('Add a relative of Appu');
+          await u.tap('Add a relative to Appu');
           await page.waitForTimeout(300);
           const s2 = await h.sideways(page);
           if (s2.length) problems.push(`S3 sheet: scrolls sideways (${s2.join('; ')})`);
@@ -102,10 +102,53 @@ test('200% text: a long family name in the person header wraps instead of being 
   const u = h.ui(page);
   try {
     await page.goto(`${h.BASE}/t/${tree.key}/person/appu?textScale=2`);
-    await u.expectText("Edit Appu's details");
+    await u.personPage('Appu');
     const side = await h.sideways(page);
     if (side.length) await page.screenshot({ path: h.shotPath('BUG-5-s3-header-200') });
     assert.deepEqual(side, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('200% text on the person page: Edit stays one line in the top bar, the avatar sits above the name, long family names break between syllables', T, async () => {
+  const context = await h.phone(browser, { viewport: { width: 360, height: 780 } });
+  const page = await context.newPage();
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/joy?textScale=2`);
+    await u.personPage('Joy');
+    const edit = await u.vis(page.getByRole('button', { name: "Edit Joy's details", exact: true })).boundingBox();
+    assert.ok(edit.height >= 47.5 && edit.height <= 60, `Edit is one line, 48 high: ${JSON.stringify(edit)}`);
+    const name = await u.vis(page.getByRole('heading', { name: 'Joy', exact: true })).boundingBox();
+    assert.ok(edit.y + edit.height <= name.y, 'Edit is in the top bar');
+    // The heading is one column: the name starts at the gutter, under the 72px avatar.
+    assert.ok(name.x < 30, `the name has the full width at 200% (x=${name.x})`);
+    // "Chempakamattom" (family and full name) only breaks at a space or a soft hyphen, never at a random letter.
+    const bad = await page.evaluate(() => {
+      const out = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const plain = n.data.replace(/\u00AD/g, '');
+        if (!/Chempakamattom/.test(plain) || !n.parentElement.getClientRects().length) continue;
+        const range = document.createRange();
+        let lastTop = null;
+        for (let i = 0; i < n.data.length; i++) {
+          if (n.data[i] === '\u00AD' || n.data[i] === ' ') continue;
+          range.setStart(n, i);
+          range.setEnd(n, i + 1);
+          const r = range.getClientRects()[0];
+          if (!r) continue;
+          // Chrome reports the first letter after a broken soft hyphen on the line above, so the
+          // jump can show one letter late: a space or soft hyphen just before it is a good break.
+          if (lastTop !== null && r.top > lastTop + 2 && !/[ \u00AD]/.test(n.data.slice(Math.max(0, i - 2), i))) out.push(`${plain} breaks before "${n.data.slice(i, i + 4)}"`);
+          lastTop = r.top;
+        }
+      }
+      return out;
+    });
+    assert.deepEqual(bad, []);
+    await u.shot('09-text200-person-heading');
   } finally {
     await context.close();
   }
@@ -117,7 +160,7 @@ test('200% text: the trail collapses ("Families › 2 more › Appu", even "1 mo
   const u = h.ui(page);
   try {
     await page.goto(`${h.BASE}/t/${tree.key}/person/joy?trail=f:${tree.familyId}&textScale=2`);
-    await u.expectText("Edit Joy's details");
+    await u.personPage('Joy');
     const trail = page.getByRole('navigation', { name: 'How you got here' }).filter({ visible: true }).last();
     assert.match((await trail.textContent()).replace(/\s+/g, ' '), /Families\s*1 more\s*Joy/);
     await u.shot('09-text200-person');
@@ -184,7 +227,7 @@ test('Every control has a spoken name; the status line is a live region', T, asy
   try {
     for (const [name, path, text] of pages()) {
       await page.goto(`${h.BASE}${path}`);
-      await u.see(text, 15_000);
+      await u.seeMarker(text, 15_000);
       const bad = await page.evaluate(() =>
         [...document.querySelectorAll('[role=button],[role=link],[role=tab],[role=radio],input,button,a')]
           .filter((e) => e.getBoundingClientRect().height > 0)

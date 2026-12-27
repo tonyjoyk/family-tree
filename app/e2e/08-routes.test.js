@@ -39,8 +39,8 @@ const routes = () => {
     ['S0c share', `/t/${k}/share`, 'Share the family tree'],
     ['S2 family', `/t/${k}/family/${f}`, 'Generation 1'],
     ['S2 no family yet', `/t/${k}/family/none`, 'Loner'],
-    ['S3 person', `/t/${k}/person/joy`, "Edit Joy's details"],
-    ['S3 person with trail', `/t/${k}/person/appu?trail=f:${f},p:mathew,p:joy`, "Edit Appu's details"],
+    ['S3 person', `/t/${k}/person/joy`, h.personMarker('Joy')],
+    ['S3 person with trail', `/t/${k}/person/appu?trail=f:${f},p:mathew,p:joy`, h.personMarker('Appu')],
     ['S4 add to a family', `/t/${k}/add?family=${f}`, 'Add to the Kokkad family'],
     ['S4 add a relative', `/t/${k}/add?anchor=joy&relation=son`, "Joy's son"],
     ['S4 add from search', `/t/${k}/add`, 'Add a person'],
@@ -59,9 +59,9 @@ test('Every route opens from a deep link in a fresh browser and again after a re
     const u = h.ui(page);
     try {
       await page.goto(`${h.BASE}${path}`);
-      if (!(await u.see(text, 15_000))) problems.push(`${name}: "${text}" not shown on first open`);
+      if (!(await u.seeMarker(text, 15_000))) problems.push(`${name}: "${text}" not shown on first open`);
       await page.reload();
-      if (!(await u.see(text, 15_000))) problems.push(`${name}: "${text}" not shown after reload`);
+      if (!(await u.seeMarker(text, 15_000))) problems.push(`${name}: "${text}" not shown after reload`);
       const body = await page.evaluate(() => document.body.innerText);
       if (FORBIDDEN.test(body)) problems.push(`${name}: forbidden copy "${body.match(FORBIDDEN)[0]}"`);
       if (errors.length) problems.push(`${name}: ${errors.join(' | ')}`);
@@ -81,17 +81,17 @@ test('A shared deep link keeps the trail: "Families › 2 more › Appu", and "2
   const u = h.ui(page);
   try {
     await page.goto(`${h.BASE}/t/${tree.key}/person/appu?trail=f:${tree.familyId},p:joy`);
-    await u.expectText("Edit Appu's details");
+    await u.personPage('Appu');
     const trail = page.getByRole('navigation', { name: 'How you got here' }).filter({ visible: true }).last();
     assert.match((await trail.textContent()).replace(/\s+/g, ' '), /Families\s*2 more\s*Appu/);
     await u.tap('2 more. How you got here', 'link');
     for (const row of ['Families', 'Kokkad family', 'Joy']) assert.ok(await u.shown(page.getByRole('button', { name: row, exact: true })), `"How you got here" lists ${row}`);
     await u.tap('Joy');
-    await u.expectText("Edit Joy's details");
+    await u.personPage('Joy');
     assert.match(decodeURIComponent(page.url()), new RegExp(`/person/joy\\?trail=f:${tree.familyId}$`));
     // Back goes one step back in the trail, even after a reload.
     await page.reload();
-    await u.expectText("Edit Joy's details");
+    await u.personPage('Joy');
     await u.tap('Back');
     await u.expectText('Generation 1');
   } finally {
@@ -105,7 +105,7 @@ test('Opening / again reopens the tree this browser opened last; /?new=1 always 
   const u = h.ui(page);
   try {
     await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
-    await u.expectText("Edit Joy's details");
+    await u.personPage('Joy');
     await page.goto(`${h.BASE}/`);
     await u.expectText('Kokkad family tree');
     assert.match(page.url(), new RegExp(`/t/${tree.key}$`));

@@ -134,9 +134,17 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
   await page.goto(tree.url);
   await u.tapPerson('Rosa');
   await u.expectText('Rosa is not linked to anyone in the Kokkad family yet.');
-  assert.ok(await u.shown(page.getByRole('link', { name: 'Also in the Kokkad family', exact: true })), 'second family link');
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. Not linked yet', exact: true })), 'the second family is a row in Families');
   assert.equal(await bg('Link Rosa to the Kokkad family'), 'rgb(255, 255, 255)', 'Link is outlined (RULES.md 1.2)');
-  assert.equal(await bg('Add a relative of Rosa'), BLACK, '"Add a relative" stays black');
+  // The outlined Link is the only button on her page: Add a relative is a row, Edit is in the top bar (RULES.md 1.1, 1.2).
+  assert.equal(await bg('Add a relative to Rosa'), 'rgba(0, 0, 0, 0)', '"Add a relative" is a row, not a black button');
+  const boxed = await page.evaluate(() =>
+    [...document.querySelectorAll('[role=button]')]
+      .filter((e) => e.getBoundingClientRect().height > 0)
+      .filter((e) => { const s = getComputedStyle(e); return s.backgroundColor === 'rgb(17, 17, 17)' || parseFloat(s.borderTopWidth) >= 1; })
+      .map((e) => e.getAttribute('aria-label')),
+  );
+  assert.deepEqual(boxed, ['Link Rosa to the Kokkad family'], 'the only black or outlined button is Link');
   await u.shot('11-s3-not-linked');
   await u.tap('Link Rosa to the Kokkad family');
   await u.expectText('How is Rosa part of the Kokkad family?');
@@ -149,7 +157,7 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
   await u.tapPerson('Ouseph');
 
   await u.waitStatus(/Linked Rosa as Ouseph's wife\. She is in the Kokkad family now\./);
-  await u.expectText("Edit Rosa's details");
+  await u.personPage('Rosa');
   await u.expectNoText('Rosa is not linked to anyone in the Kokkad family yet.');
   const snap = await h.getTree(tree.key, (s) => byName(s, 'Rosa')?.spouseIds.length === 1);
   assert.deepEqual(byName(snap, 'Rosa').spouseIds, ['ouseph']);
@@ -193,8 +201,8 @@ test('S5: changing the birth family away from Kokkad asks first; "Yes, keep" ope
   await u.expectText('How is Anna part of the Kokkad family?');
   await u.waitStatus(/Saved Anna's details\./);
   await u.tap('Not now. She stays in the Kokkad family. Link her later.');
-  await u.expectText("Edit Anna's details");
-  assert.ok(await u.shown(page.getByRole('link', { name: 'Also in the Kokkad family', exact: true })));
+  await u.personPage('Anna');
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. Not linked yet', exact: true })));
   const snap = await h.getTree(tree.key, (s) => byName(s, 'Anna')?.familyId === tree.che);
   assert.equal(byName(snap, 'Anna').joinedFamilyId, tree.familyId);
 }));
@@ -218,7 +226,7 @@ test('A daughter who married out: one "Children" row under the couple opens a sh
   assert.ok(await u.shown(page.getByRole('button', { name: 'Close', exact: true })));
   await u.shot('11-s2-children-sheet');
   await u.tapPerson('Bibin');
-  await u.expectText("Edit Bibin's details");
+  await u.personPage('Bibin');
   await page.goto(tree.url);
   await u.tap('By age', 'radio');
   await u.expectText('Oldest first');
@@ -284,7 +292,7 @@ test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Cl
   ]);
   await page.goto(tree.url);
   await u.tapPerson('Joy');
-  await u.tap('Remove Joy from the tree');
+  await u.openRemove('Joy');
   await u.expectText('Mini stays in the Kokkad family, not linked.');
   assert.equal(await bg('Keep Joy'), BLACK, 'Keep is the black button');
   const order = await page.evaluate(() => {
@@ -296,7 +304,7 @@ test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Cl
   assert.notEqual(removeColor[0], 'rgb(147, 28, 23)', 'Remove is not a filled red button');
   await u.shot('11-remove-sheet');
   await u.tap('Close');
-  await u.expectText("Edit Joy's details");
+  await u.expectText("Edit Joy's details"); // still on the form
   await u.tap('Remove Joy from the tree');
   await u.tap('Remove Joy');
   await u.waitStatus(/Removed Joy from the tree\./);
@@ -320,7 +328,7 @@ test('Discard: "Keep editing" is black, "Discard" is a red link last, with a vis
   });
   assert.deepEqual(order, ['Close', 'Keep editing', 'Discard']);
   await u.tap('Discard');
-  await u.expectText("Edit Joy's details");
+  await u.personPage('Joy');
   await u.expectNoText('Joseph');
 }));
 

@@ -130,7 +130,7 @@ const check = (ok, what) => {
     if (y) await fill(`${field}: year`, y);
   };
   const openRelative = async (person, rel) => {
-    await tap(`Add a relative of ${person}`);
+    await tap(`Add a relative to ${person}`);
     await tap(`${rel}. ${person}'s ${rel.toLowerCase()}`);
   };
   const wideOrSideways = () =>
@@ -192,8 +192,8 @@ const check = (ok, what) => {
   // ---- S3, adding relatives ----
   console.log('S3 and relatives');
   await tapPerson('Joy');
-  check(await see('Kokkad family'), 'person page shows the family link');
-  await tap(`Add a relative of Joy`);
+  check(await see('Kokkad family'), 'person page shows the family');
+  await tap(`Add a relative to Joy`);
   await shot('s3-add-relative-sheet');
   await tap("Wife. Joy's wife");
   await fill('Name the family uses', 'Mini');
@@ -228,6 +228,20 @@ const check = (ok, what) => {
   await birthday('2', 'March', '2015', 'Ormma day');
   await tap('Save');
   check(await see('Mother · about 84') || (await see('Mother')), 'mother shows under Parents');
+  // The approved person page (27 Dec 2026): Edit in the top bar, the birthday above PARENTS, no black button.
+  const layout = await page.evaluate(() => {
+    const vis = (e) => e.getBoundingClientRect().height > 0;
+    const edit = [...document.querySelectorAll('[role=button]')].find((e) => vis(e) && e.getAttribute('aria-label') === "Edit Joy's details");
+    const parents = [...document.querySelectorAll('[role=heading]')].find((e) => vis(e) && e.textContent === 'Parents');
+    const bday = [...document.querySelectorAll('div[dir], span')].find((e) => vis(e) && e.textContent === '14 August 1964 · age 62');
+    const black = [...document.querySelectorAll('[role=button]')].filter((e) => vis(e) && getComputedStyle(e).backgroundColor === 'rgb(17, 17, 17)').length;
+    const r = edit && edit.getBoundingClientRect();
+    return { edit: !!r && r.height >= 47.5 && r.width >= 72 && r.top < 120, order: !!bday && !!parents && bday.getBoundingClientRect().top < parents.getBoundingClientRect().top, black };
+  });
+  check(layout.edit, 'person page: "Edit" is in the top bar, 48 high and 72 wide');
+  check(layout.order, 'person page: the birthday sits under the name, above PARENTS');
+  check(layout.black === 0, 'person page: no black button');
+  check(!(await see('Remove Joy from the tree')), 'person page: Remove is not on the page (it is in Edit)');
   await shot('s3-person-joy', true);
 
   // ---- Duplicate ----
@@ -242,7 +256,7 @@ const check = (ok, what) => {
 
   // ---- S2 sorts ----
   console.log('S2 sorts');
-  await tap('Kokkad family', 'link');
+  await tapPerson('Kokkad family');
   check(await see('Generation 1'), 'By seniority shows generations');
   await shot('s2-by-seniority', true);
   await tap('By age', 'radio');
@@ -275,13 +289,15 @@ const check = (ok, what) => {
   check(await see('Joseph Ouseph Kokkad'), 'Discard leaves the saved name');
   check(!(await see("Saved Joy's details.")), 'no stale "Saved" line after discarding');
 
-  // ---- Remove ----
+  // ---- Remove, at the foot of Edit ----
   console.log('Remove');
+  await tap("Edit Joy's details");
   await tap('Remove Joy from the tree');
   check(await see("Joy's wife and 2 children stay in the tree, but will no longer be linked to Joy. It cannot be undone."), 'remove names the wife and children that stay (acceptance 12)');
-  await shot('s3-remove-confirm');
+  await shot('s5-remove-confirm');
   await tap('Keep Joy');
-  await tap('Kokkad family', 'link');
+  await tap('Back');
+  await tapPerson('Kokkad family');
   await tap('Add someone to this family');
   await fill('Name the family uses', 'Kunjamma');
   await tap('Woman', 'radio');
@@ -289,6 +305,7 @@ const check = (ok, what) => {
   check(await see('Not linked yet'), 'an unlinked person shows under "Not linked yet" (acceptance 7)');
   await shot('s2-not-linked', true);
   await tapPerson('Kunjamma');
+  await tap("Edit Kunjamma's details");
   await tap('Remove Kunjamma from the tree');
   await tap('Remove Kunjamma');
   check(await see('Removed Kunjamma from the tree.'), 'remove confirms and goes back');
@@ -427,7 +444,7 @@ const check = (ok, what) => {
   await openRelative('Tina', 'Son');
   await fill('Name the family uses', 'Bibin');
   await tap('Save');
-  await tap('Kokkad family', 'link');
+  await tapPerson('Kokkad family');
   check(await see('Children:'), 'a Children row under Tina and Saji');
   await shot('s2-children', true);
   await tap("Children: Bibin. Puthenpurakkal family. Opens Tina's children.");

@@ -70,6 +70,11 @@ function kit(page) {
       await u.expectText(text);
       await k.look();
     },
+    /** Their person page: its top-bar Edit is named for them. */
+    async person(name) {
+      await u.personPage(name);
+      await k.look();
+    },
     async status(re) {
       await u.waitStatus(re);
       await k.look();
@@ -174,7 +179,7 @@ const FLOWS = {
     await k.step('Tap Save');
     await u.tap('Save');
     // Opened from Mini's page, so the app returns there.
-    await k.screen("Edit Mini's details");
+    await k.person('Mini');
     await u.expectNoText('Mini is not linked to anyone in the Kokkad family yet.');
     await k.step('Mini is linked; the grey panel is gone');
     await k.look(2000);
@@ -229,8 +234,8 @@ const FLOWS = {
     await k.screen('1 person');
     await k.step('Open Anna');
     await u.tapPerson('Anna');
-    await k.screen("Edit Anna's details");
-    await k.step('Edit her details');
+    await k.person('Anna');
+    await k.step("Tap 'Edit' at the top right");
     await u.tap("Edit Anna's details");
     await k.look();
     await k.step('Change her birth family to Chempakamattom');
@@ -246,9 +251,9 @@ const FLOWS = {
     await k.screen('How is Anna part of the Kokkad family?');
     await k.step("For now, choose 'Not now'");
     await u.tap('Not now. She stays in the Kokkad family. Link her later.');
-    await k.screen("Edit Anna's details");
-    await k.step("Anna's page says 'Also in the Kokkad family'");
-    assert.ok(await u.shown(page.getByRole('link', { name: 'Also in the Kokkad family', exact: true })));
+    await k.person('Anna');
+    await k.step("Under Families, Anna's page lists 'Kokkad family, Not linked yet'");
+    assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. Not linked yet', exact: true })));
     await k.look(2000);
     const snap = await h.getTree(tree.key, (s) => byName(s, 'Anna')?.familyId === tree.che);
     assert.equal(byName(snap, 'Anna').joinedFamilyId, tree.familyId);
@@ -304,7 +309,7 @@ const FLOWS = {
     await k.look();
     await k.step('Tap Bibin to open his page');
     await u.tapPerson('Bibin');
-    await k.screen("Edit Bibin's details");
+    await k.person('Bibin');
     await k.step('Back on Kokkad, sort By age');
     await page.goto(tree.url);
     await u.tap('By age', 'radio');
@@ -329,9 +334,9 @@ const FLOWS = {
     await k.screen('2 people');
     await k.step('Open Joy');
     await u.tapPerson('Joy');
-    await k.screen("Edit Joy's details");
-    await k.step("Tap 'Remove Joy from the tree'");
-    await u.tap('Remove Joy from the tree');
+    await k.person('Joy');
+    await k.step("Tap 'Edit', then 'Remove Joy from the tree' at the foot of the form");
+    await u.openRemove('Joy');
     await k.screen('Mini stays in the Kokkad family, not linked.');
     await k.step('Keep is black, Remove is a red link, last');
     assert.deepEqual(await buttons(), ['Close', 'Keep Joy', 'Remove Joy']);
@@ -347,7 +352,7 @@ const FLOWS = {
     await k.step("Joy is gone; Mini is 'Not linked yet'");
     await k.screen('Not linked yet');
     await k.look();
-    await k.step('Now Discard: open Mini and edit her');
+    await k.step("Now Discard: open Mini and tap 'Edit'");
     await u.tapPerson('Mini');
     await k.look();
     await u.tap("Edit Mini's details");
@@ -362,7 +367,7 @@ const FLOWS = {
     await k.look(2000);
     await k.step('Choose Discard');
     await u.tap('Discard');
-    await k.screen("Edit Mini's details");
+    await k.person('Mini');
     await k.step('The typed name was not saved');
     await u.expectNoText('Mary Joseph');
     await k.look();

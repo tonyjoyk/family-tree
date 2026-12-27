@@ -76,7 +76,7 @@ test('Save checks too: a near match blocks the save until answered; "Yes" with n
   await u.expectText('Already in the tree?');
   await u.expectNoText('Added Minni.');
   await u.tap("Yes, it's the same Mini");
-  await u.expectText("Edit Mini's details");
+  await u.personPage('Mini');
   const snap = await h.getTree(tree.key);
   assert.equal(named(snap, 'Minni').length, 0, 'no Minni was added');
 }));

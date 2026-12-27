@@ -90,7 +90,7 @@ test('A search result opens the person with a fresh trail (Families › Tony)', 
   await page.goto(`${h.BASE}/t/${tree.key}/search`);
   await u.fill('Search for a person', 'tony');
   await u.tapPerson('Tony');
-  await u.expectText("Edit Tony's details");
+  await u.personPage('Tony');
   const trail = page.getByRole('navigation', { name: 'How you got here' }).filter({ visible: true }).last();
   const links = await trail.getByRole('link').allTextContents();
   assert.deepEqual(links, ['Families']);
@@ -126,8 +126,8 @@ test('Dates: today first, then by month, soonest first; birthdays for the living
 
 test('A Dates row opens the person', T, h.guard(() => page, 'dates-open', async () => {
   await u.vis(page.getByRole('button', { name: /^Appachan · Ormma/ })).click();
-  await u.expectText("Edit Appachan's details");
-  await u.expectText(`Ormma: ${words(D.appOrmma)} 2015`);
+  await u.personPage('Appachan');
+  await u.expectText(`Ormma ${words(D.appOrmma)} 2015`);
 }));
 
 test('no page or console errors', T, () => {
