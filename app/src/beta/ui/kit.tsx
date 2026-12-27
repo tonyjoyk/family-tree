@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
+import { softHyphens } from '@/beta/model/labels';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
@@ -8,7 +9,8 @@ import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
 /**
  * The Veedu UI kit, matched to design/veedu/comps (veedu.css). Every value
  * comes from the theme. Components: text, icon, buttons, tags, banner, group
- * header, avatar, person row, family card, fact row, segmented toggle.
+ * header, avatar, person row (and its add-row and family-row variants), family card, detail line,
+ * segmented toggle.
  */
 
 export function Txt({
@@ -20,6 +22,12 @@ export function Txt({
 }: TextProps & { variant?: TextVariant; weight?: Weight; color?: string }) {
   const t = useVeedu();
   return <Text {...rest} style={[textStyle(t, variant, weight), { color: color ?? t.color.ink }, style]} />;
+}
+
+/** Soft hyphens at large text only (150% and up): at normal size long names already fit. */
+export function useBreakable(): (text: string) => string {
+  const t = useVeedu();
+  return t.textScale >= 1.5 ? softHyphens : (x: string) => x;
 }
 
 const svgUri = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -280,6 +288,7 @@ export function PersonRow({
   action,
   accessibilityLabel,
   icon,
+  square,
 }: {
   name: string;
   line: ReactNode;
@@ -291,10 +300,13 @@ export function PersonRow({
   placeholder?: boolean;
   action?: ReactNode;
   accessibilityLabel?: string;
-  /** "Add her husband" on S4c: a plus in a grey circle instead of the initial. */
+  /** The add row (RULES.md 5.4): a plus in a grey circle instead of the initial ("Add her husband", "Add a relative"). */
   icon?: 'plus';
+  /** A family row (S3 Families): the family's square avatar. */
+  square?: boolean;
 }) {
   const t = useVeedu();
+  const br = useBreakable();
   const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
   const body = (
     <>
@@ -305,18 +317,18 @@ export function PersonRow({
           <Icon name={icon} size={22} />
         </View>
       ) : (
-        <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} />
+        <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} square={square} />
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
-          <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={{ flexShrink: 1 }}>
-            {name}
+          <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>
+            {br(name)}
           </Txt>
           {inMemory ? <Tag kind="memory" /> : null}
         </View>
         {typeof line === 'string' ? (
-          <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 1 }}>
-            {line}
+          <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
+            {br(line)}
           </Txt>
         ) : (
           line
@@ -390,24 +402,31 @@ export function FamilyCard({ name, count, tintIndex, onPress }: { name: string; 
   );
 }
 
-/** A fact row on S3: icon, small label, value. */
-export function Fact({ icon, label, children, first }: { icon: IconName; label: string; children: ReactNode; first?: boolean }) {
+/**
+ * A detail line under the S3 heading (DESIGN.md, Person heading): icon 20 in `inkMuted`, then the
+ * label in `body` `inkMuted` and the value in `body` 500 ink on one line, wrapping under itself.
+ * `children` replaces the text (the "Add family" link). Screen readers read the line as it shows.
+ */
+export function Detail({ icon, label, value, children }: { icon: IconName; label?: string; value?: string; children?: ReactNode }) {
   const t = useVeedu();
+  const br = useBreakable();
+  const body = textStyle(t, 'body');
+  const iconTop = Math.max(0, Math.round(((body.lineHeight ?? 26) - 20) / 2));
   return (
-    <View style={[styles.fact, !first && { borderTopWidth: t.border.hairline, borderTopColor: t.color.hairline }]}>
-      <Icon name={icon} size={22} style={{ marginTop: 2 }} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt variant="meta" color={t.color.inkMuted} style={{ fontSize: Math.round(15 * t.textScale) }}>
-          {label}
-        </Txt>
-        {typeof children === 'string' ? (
+    <View style={styles.detail}>
+      <Icon name={icon} size={20} color={t.color.inkMuted} style={children ? { alignSelf: 'center' } : { marginTop: iconTop }} />
+      {children ?? (
+        <Txt variant="body" style={[{ flex: 1, minWidth: 0 }, styles.wrapAnywhere]}>
+          {label ? (
+            <Txt variant="body" color={t.color.inkMuted}>
+              {`${label} `}
+            </Txt>
+          ) : null}
           <Txt variant="body" weight="medium">
-            {children}
+            {br(value ?? '')}
           </Txt>
-        ) : (
-          children
-        )}
-      </View>
+        </Txt>
+      )}
     </View>
   );
 }
@@ -486,7 +505,7 @@ const styles = StyleSheet.create({
   kids: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingBottom: 12, marginTop: -4 },
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
   fcard: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1 },
-  fact: { flexDirection: 'row', gap: 14, alignItems: 'flex-start', paddingVertical: 14 },
+  detail: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   seg: { flexDirection: 'row', gap: 4, padding: 4 },
   segItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderWidth: 1 },

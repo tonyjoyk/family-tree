@@ -14,7 +14,10 @@ import {
   linkExistingEdits,
   linkWouldReplaceParent,
   openParentSlots,
+  removalImpact,
+  removePersonEdits,
   setJoinedFamilyEdits,
+  strandedByRemoval,
   updatePersonEdits,
   type PersonFields,
 } from '@/beta/model/edits';
@@ -29,7 +32,7 @@ import { getToday } from '../today';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
 import { Button, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
-import { Sheet, SheetRow } from '../ui/overlay';
+import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import { AddFamilySheet } from './HomeScreen';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
 
@@ -76,10 +79,13 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const navigation = useNavigation() as unknown as {
     addListener: (event: 'beforeRemove', cb: (e: { preventDefault: () => void; data: { action: unknown } }) => void) => () => void;
     dispatch: (action: unknown) => void;
+    getState?: () => { routes?: { name?: string; params?: Record<string, unknown> }[]; index?: number } | undefined;
   };
   const leaving = useRef(false);
   const familyTouched = useRef(false);
   const [confirmLeave, setConfirmLeave] = useState<null | (() => void)>(null);
+  /** S5: "Remove Joy from the tree?" (moved here from the person page, 27 Dec 2026; RULES.md 2.4). */
+  const [removing, setRemoving] = useState(false);
   /** S5: the birth family changed away from a family nothing else ties them to. */
   const [keepAsk, setKeepAsk] = useState<null | { edits: Edit[]; family: string; name: string; gender: 'm' | 'f' | null; newFamily: string | null; saved: string }>(null);
 
@@ -354,6 +360,52 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     });
   };
 
+  // Remove, at the foot of the form: only for someone already in the tree (not a "Name not added" parent).
+  const removable = mode === 'edit' && !!editing && !editing.isPlaceholder;
+  const removeName = editing?.calledName ?? '';
+  const removeBody = (() => {
+    if (!removable || !removing) return '';
+    const impact = removalImpact(state.view!, editing!.id);
+    const stays = [
+      impact.spouses.length ? `${removeName}'s ${impact.spouses.length === 1 ? spouseWord(impact.spouses[0]) : 'husband or wife'}` : null,
+      impact.children.length ? `${impact.children.length} ${impact.children.length === 1 ? 'child' : 'children'}` : null,
+    ].filter(Boolean);
+    // Rebuilds the tree without this person, so only while the sheet is open.
+    const stranded = strandedByRemoval(state.view!, editing!.id)
+      .map((x) => `${x.person.calledName} stays in the ${familyLabel(index.family(x.familyId)?.name ?? '')}, not linked.`)
+      .join(' ');
+    return [
+      stays.length
+        ? `${stays.join(' and ')} ${stays.length > 1 || impact.spouses.length > 1 || impact.children.length > 1 ? 'stay' : 'stays'} in the tree, but will no longer be linked to ${removeName}. It cannot be undone.`
+        : `This removes ${removeName} for everyone. It cannot be undone.`,
+      stranded,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  })();
+  const remove = () => {
+    const id = editing!.id;
+    const fam = birthFamilyId(index, editing!);
+    setRemoving(false);
+    leaving.current = true;
+    store.apply(removePersonEdits(state.view!, id));
+    store.showFlash(`Removed ${removeName} from the tree.`);
+    // Their page is under this form: leave both, back to where the person page was opened from.
+    const nav = navigation.getState?.();
+    const routes = nav?.routes ?? [];
+    const top = nav?.index ?? routes.length - 1;
+    const below = routes[top - 1];
+    const fromTheirPage = !!below?.name?.startsWith('person') && String(below.params?.id) === id;
+    const home = fam ? familyHref(key, fam) : treeHref(key);
+    if (fromTheirPage && top >= 2) router.dismiss(2);
+    else if (fromTheirPage) {
+      // Their page was opened by a link (nothing under it): replace it too.
+      router.dismiss(1);
+      router.replace(home);
+    } else if (top >= 1) router.back();
+    else router.replace(home);
+  };
+
   const families = index.families;
   const marriedIn = relation === 'wife' || relation === 'husband' || relation === 'mother';
   const familyQuestion = relation === 'wife' || relation === 'mother' ? 'Her family before she married' : relation === 'husband' ? 'His family' : 'Family they were born in';
@@ -511,6 +563,21 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
       {mode === 'edit' ? familyBlock : null}
       {Object.values(errors).some(Boolean) ? <ErrorText text="Please check the fields above." /> : null}
+      {removable ? (
+        // The action that loses the most: a red link, last, below the fields and Save (RULES.md 2.4, 4.5).
+        <View style={{ marginTop: 32, alignItems: 'center' }}>
+          <Button kind="danger" label={`Remove ${removeName} from the tree`} onPress={() => setRemoving(true)} />
+        </View>
+      ) : null}
+      <Confirm
+        visible={removing}
+        title={`Remove ${removeName} from the tree?`}
+        body={removeBody}
+        confirmLabel={`Remove ${removeName}`}
+        cancelLabel={`Keep ${removeName}`}
+        onCancel={() => setRemoving(false)}
+        onConfirm={remove}
+      />
 
       <Sheet visible={famOpen} title={familyQuestion} onClose={() => setFamOpen(false)}>
         {families.map((f) => (

@@ -6,7 +6,7 @@ import { addPersonEdits, applyEdits, linkExistingEdits, relationsFor, removalImp
 import { ageView, familyCards, familyCount, seniorityView, type PageMember, type PageRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
-import { cleanFamilyName, familyCardLine, familyLabel, roleLine, searchLine } from '../labels';
+import { addRelativeLine, cleanFamilyName, familyCardLine, familyLabel, familyRows, personDetails, roleLine, searchLine, softHyphens } from '../labels';
 import { searchPeople } from '../search';
 import type { Person, Snapshot } from '../types';
 import { groupDates, upcomingDates } from '../upcoming';
@@ -376,5 +376,50 @@ describe('edits after the code review (M3, M8, minor 3)', () => {
     expect(defaultFamilyFor(withHusband, withHusband.get('lissy'), 'son')).toBe('che');
     const alone = new TreeIndex(snap([person('lissy', { gender: 'f' })]));
     expect(defaultFamilyFor(alone, alone.get('lissy'), 'daughter')).toBeNull();
+  });
+});
+
+describe('person page (S3, approved 27 Dec 2026)', () => {
+  it('details for the top of the page: full name, birthday with age, ormma; nothing not added yet', () => {
+    const idx = new TreeIndex(kokkad());
+    expect(personDetails(idx.get('joy')!, today)).toEqual([{ key: 'birth', icon: 'cake', label: 'Birthday', value: '14 August 1964 · age 62' }]);
+    // Year only: "Born"; in memory: no age, the ormma date.
+    expect(personDetails(idx.get('mathew')!, today)).toEqual([
+      { key: 'birth', icon: 'cake', label: 'Born', value: '1935' },
+      { key: 'ormma', icon: 'lamp', label: 'Ormma', value: '2 March 2015' },
+    ]);
+    // A rough age.
+    expect(personDetails(idx.get('annamma')!, today)).toEqual([{ key: 'birth', icon: 'cake', label: 'Age', value: 'About 86 years old' }]);
+    // Full name first; nothing added: no lines at all (no "Not added yet").
+    expect(personDetails(person('appu', { legalName: ' Appu Joy Kokkad ' }), today)).toEqual([{ key: 'full', icon: 'people', label: 'Full name', value: 'Appu Joy Kokkad' }]);
+    expect(personDetails(person('appu'), today)).toEqual([]);
+    expect(personDetails(person('appu', { inMemory: true }), today)).toEqual([]);
+    expect(personDetails(person('appu', { inMemory: true, ageRecorded: 80, ageRecordedOn: '2020-01-01' }), today)).toEqual([]);
+  });
+  it('families rows: born in first, then also in, then not linked yet', () => {
+    const idx = new TreeIndex(kokkad());
+    expect(familyRows(idx, idx.get('joy')!)).toEqual([
+      { id: 'kok', line: 'Born in this family' },
+      { id: 'che', line: 'Also in this family' },
+    ]);
+    const s = new TreeIndex(snap([person('rosamma', { gender: 'f', familyId: 'che', joinedFamilyId: 'kok' })]));
+    expect(familyRows(s, s.get('rosamma')!)).toEqual([
+      { id: 'che', line: 'Born in this family' },
+      { id: 'kok', line: 'Not linked yet' },
+    ]);
+    const none = new TreeIndex(snap([person('solo', { familyId: null })]));
+    expect(familyRows(none, none.get('solo')!)).toEqual([]);
+  });
+  it('the add row says what can be added', () => {
+    const idx = new TreeIndex(kokkad());
+    expect(addRelativeLine(relationsFor(idx, idx.get('joy')!))).toBe('Child, brother or sister');
+    expect(addRelativeLine(relationsFor(idx, person('x')))).toBe('Parent, husband or wife, child, brother or sister');
+    expect(addRelativeLine(relationsFor(idx, person('x', { gender: 'f' })))).toBe('Parent, husband, child, brother or sister');
+  });
+  it('soft hyphens break long family names between syllables, never short words', () => {
+    expect(softHyphens('Chempakamattom family')).toBe('Chem\u00ADpa\u00ADka\u00ADmattom family');
+    expect(softHyphens('Kokkad family')).toBe('Kokkad family');
+    expect(softHyphens('Wife · from the Puthenpurackal family').replace(/\u00AD/g, '-')).toBe('Wife · from the Puthen-pu-rackal family');
+    expect(softHyphens('Chempakamattom').replace(/\u00AD/g, '')).toBe('Chempakamattom');
   });
 });

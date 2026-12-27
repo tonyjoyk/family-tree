@@ -1,6 +1,6 @@
-import { ageText, compareElder, elderKey } from './dates';
+import { ageOn, ageText, compareElder, elderKey, formatDateWords, isRoughAge, parsePartial } from './dates';
 import type { TreeIndex } from './graph';
-import type { Id, Person } from './types';
+import type { Id, Person, Relation } from './types';
 
 /**
  * Lines relative to a named person ("Joy's son", "Mini's husband").
@@ -196,4 +196,77 @@ export function roleLine(index: TreeIndex, anchor: Person, rel: Person, kind: Re
 /** "Added Appu as Joy's son." */
 export function addedMessage(name: string, anchorName: string | null, relationWord: string | null): string {
   return anchorName && relationWord ? `Added ${name} as ${anchorName}'s ${relationWord}.` : `Added ${name}.`;
+}
+
+/**
+ * S3: the person's own details, shown as lines right under the heading (Tony, 27 Dec 2026).
+ * A detail not added yet is left out: Edit is where it gets added, and an empty line tells a
+ * reader nothing ("Not added yet", "Age not added", "Ormma day not added" are not shown).
+ */
+export interface PersonDetail {
+  key: 'full' | 'birth' | 'ormma';
+  icon: 'people' | 'cake' | 'lamp';
+  label: string;
+  value: string;
+}
+
+export function personDetails(p: Person, today: Date): PersonDetail[] {
+  const out: PersonDetail[] = [];
+  if (p.legalName?.trim()) out.push({ key: 'full', icon: 'people', label: 'Full name', value: p.legalName.trim() });
+  if (isRoughAge(p)) {
+    const age = ageOn(p, today);
+    if (!p.inMemory && age != null) out.push({ key: 'birth', icon: 'cake', label: 'Age', value: `About ${age} years old` });
+  } else {
+    const birth = parsePartial(p.birthDate);
+    if (birth.year != null || birth.month != null) {
+      out.push({ key: 'birth', icon: 'cake', label: birth.day != null ? 'Birthday' : 'Born', value: [formatDateWords(p.birthDate ?? undefined), ageText(p, today)].filter(Boolean).join(' · ') });
+    }
+  }
+  if (p.inMemory && p.deathDate) out.push({ key: 'ormma', icon: 'lamp', label: 'Ormma', value: formatDateWords(p.deathDate) });
+  return out;
+}
+
+/**
+ * S3 Families group: one row per family the person is on, birth family first.
+ * "Born in this family", "Also in this family" (a husband, wife or child born there), "Not linked yet".
+ */
+export function familyRows(index: TreeIndex, p: Person): { id: Id; line: string }[] {
+  const own = birthFamilyId(index, p);
+  const other = otherFamilies(index, p);
+  return [
+    ...(own ? [{ id: own, line: 'Born in this family' }] : []),
+    ...other.linked.filter((id) => index.family(id)).map((id) => ({ id, line: 'Also in this family' })),
+    ...(other.notLinked ? [{ id: other.notLinked, line: 'Not linked yet' }] : []),
+  ];
+}
+
+/** The add row's second line: what "Add a relative" can add for this person ("Parent, husband or wife, child, brother or sister"). */
+export function addRelativeLine(relations: Relation[]): string {
+  const has = (r: Relation) => relations.includes(r);
+  const words = [
+    has('father') || has('mother') ? 'parent' : null,
+    has('husband') && has('wife') ? 'husband or wife' : has('husband') ? 'husband' : has('wife') ? 'wife' : null,
+    has('son') || has('daughter') ? 'child' : null,
+    has('brother') || has('sister') ? 'brother or sister' : null,
+  ].filter(Boolean) as string[];
+  return cap(words.join(', '));
+}
+
+/**
+ * Soft hyphens in long words (10 letters and more), so "Chempakamattom" breaks as "Chempaka-" /
+ * "mattom" at 200% text instead of at a random letter (wireframe D). Break points: vowel |
+ * consonant-vowel and vowel-consonant | consonant-vowel, with at least 4 letters on each side.
+ * Only for text that is shown; spoken labels keep the plain word.
+ */
+export function softHyphens(text: string): string {
+  const isV = (c: string | undefined) => !!c && 'aeiouyAEIOUY'.includes(c);
+  const isC = (c: string | undefined) => !!c && /[a-z]/i.test(c) && !isV(c);
+  return text.replace(/[A-Za-z]{10,}/g, (w) => {
+    let out = '';
+    for (let i = 0; i < w.length; i++) {
+      const ok = i >= 4 && w.length - i >= 4 && isC(w[i]) && isV(w[i + 1]) && (isV(w[i - 1]) || (isC(w[i - 1]) && isV(w[i - 2])));
+      out += (ok ? '\u00AD' : '') + w[i];
+    }
+    return out;
+  });
 }

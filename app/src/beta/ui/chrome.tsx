@@ -64,12 +64,14 @@ function Slot({ icon, label, onPress, text }: { icon?: IconName; label?: string;
       onPress={onPress}
       style={({ pressed }) => [
         styles.slot,
-        { minWidth: t.size.target, height: t.size.target, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surface : 'transparent' },
-        text ? { flexDirection: 'row', gap: 6, paddingHorizontal: 8 } : null,
+        { minWidth: t.size.target, minHeight: t.size.target, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surface : 'transparent' },
+        // A word beside the icon ("Share", "Edit"): a text button, 48 high and at least 72 wide (DESIGN.md, Top bar).
+        text ? { flexDirection: 'row', gap: 6, paddingHorizontal: 12, minWidth: 72 } : null,
       ]}>
-      <Icon name={icon} />
+      <Icon name={icon} size={text ? 20 : 24} />
       {text ? (
-        <Txt variant="meta" weight="semibold" numberOfLines={1} style={{ fontSize: 16, lineHeight: 20 }}>
+        // Grows with the text size up to 135%, as the tab labels do, so at 200% it never runs into the centred mark.
+        <Txt variant="button" numberOfLines={1} style={{ fontSize: Math.round(17 * Math.min(t.textScale, 1.35)), lineHeight: Math.round(24 * Math.min(t.textScale, 1.35)) }}>
           {text}
         </Txt>
       ) : null}
@@ -92,7 +94,7 @@ export function TopBar({
   right?: IconName;
   onRight?: () => void;
   rightLabel?: string;
-  /** A word shown beside the right icon (the home screen's "Share"). */
+  /** A word shown beside the right icon: "Share" on S1, "Edit" on S3. Its spoken name is `rightLabel`. */
   rightText?: string;
 }) {
   const t = useVeedu();
