@@ -89,6 +89,20 @@ describe('Undo puts the tree back as it was (level 1 table)', () => {
     expect(back.people.filter((p) => p.fatherId === ph.id).map((p) => p.id).sort()).toEqual(['jojy', 'joy']);
   });
 
+  it('a photo never goes into an Undo: the unnamed father made again has none, and a changed person is not given one back', () => {
+    const photo = { id: 'AbCdEfGhIjKlMnOpQrStUv', hash: 'YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw', w: 512, local: 'blob:x' };
+    const s = snap([
+      person('ph', { gender: 'm', isPlaceholder: true, calledName: '', photo }),
+      person('joy', { gender: 'm', fatherId: 'ph', photo }),
+      person('jojy', { gender: 'm', fatherId: 'ph' }),
+      person('ouseph', { gender: 'm' }),
+    ]);
+    const edits = linkExistingEdits(s, 'ouseph', 'joy', 'father');
+    const after = applyEdits(s, edits);
+    const inverse = undoEdits(s, after, after)!;
+    for (const e of inverse) if (e.op === 'putPerson') expect('photo' in e.person).toBe(false);
+  });
+
   it('row 6: Ouseph as Joy\'s father passed to Mariakutty\'s other children and made them husband and wife', () => {
     const s = snap([
       person('mariakutty', { gender: 'f', familyId: 'che' }),

@@ -53,6 +53,8 @@ export class MockServer {
   photoBase: string | null = null;
   /** Tests: the next photo uploads answer this refusal instead. */
   photoRefusal: { status: number; error: string } | null = null;
+  /** Tests: this many next requests are handled, but their replies are lost on the way back (a network failure). */
+  loseReplies = 0;
   /** Every request, as "METHOD /path", in order (tests check that edits go before photos). */
   readonly requests: string[] = [];
 
@@ -155,6 +157,10 @@ export class MockServer {
       new Headers(init?.headers).forEach((v, k) => (headers[k.toLowerCase()] = v));
       const body = typeof FormData !== 'undefined' && init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
       const r = self.handle((init?.method ?? 'GET').toUpperCase(), u.pathname, body, headers);
+      if (self.loseReplies > 0) {
+        self.loseReplies--;
+        throw new TypeError('Failed to fetch');
+      }
       return new Response(r.status === 304 || r.body === undefined ? null : JSON.stringify(r.body), {
         status: r.status,
         headers: { 'Content-Type': 'application/json', ...(r.headers ?? {}) },

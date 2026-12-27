@@ -71,7 +71,8 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
     const old = b.get(id)!;
     const fresh = newId();
     remap.set(id, fresh);
-    const { updatedAt: _u, spouseIds: _s, extraFatherIds: _f, extraMotherIds: _m, ...rest } = old;
+    // A photo is set only by uploading it (the server refuses one in an edit): the recreated person has none.
+    const { updatedAt: _u, spouseIds: _s, extraFatherIds: _f, extraMotherIds: _m, photo: _p, ...rest } = old;
     edits.push({ op: 'putPerson', person: { ...rest, id: fresh } });
   }
   const map = (id: Id | null | undefined) => (id ? (remap.get(id) ?? id) : null);
@@ -91,7 +92,7 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
       if (to) setPatch[slot] = to;
     }
     for (const k of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Person>) {
-      if (LINKS.has(k) || k === 'fatherId' || k === 'motherId') continue;
+      if (LINKS.has(k) || k === 'fatherId' || k === 'motherId' || k === 'photo') continue;
       if (JSON.stringify(was[k] ?? null) !== JSON.stringify(is[k] ?? null)) (setPatch as Record<string, unknown>)[k] = was[k] ?? null;
     }
     if (Object.keys(setPatch).length > 1) set.push({ op: 'putPerson', person: setPatch });

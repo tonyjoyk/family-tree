@@ -1,5 +1,5 @@
 import { applyEdits } from '@/beta/model/edits';
-import { familyLabel } from '@/beta/model/labels';
+import { cap, familyLabel, nameInLabel } from '@/beta/model/labels';
 import type { Edit, Id, Person, Snapshot } from '@/beta/model/types';
 
 import { ApiError, isNetworkError, type Api } from './api';
@@ -665,6 +665,8 @@ export class RemoteTreeStore {
       this.photoTimer = null;
     }
     const job = [...this.jobs.values()].sort((a, b) => a.at - b.at)[0];
+    // The line names whose photo: it may show on another screen by then (photos UX audit 7).
+    const who = nameInLabel((this.state.view ?? this.server).people.find((x) => x.id === job.person));
     this.photoInflight = true;
     this.photoSending = job;
     const drop = (patch: Partial<TreeState>) => {
@@ -684,16 +686,18 @@ export class RemoteTreeStore {
       }
       this.persist();
       const now = this.opts.now();
-      this.recompute({ sync: 'idle', online: true, lastSavedAt: now, flash: { text: 'Photo saved.', at: now, kind: 'ok' } });
+      this.recompute({ sync: 'idle', online: true, lastSavedAt: now, flash: { text: `Saved ${who}'s photo.`, at: now, kind: 'ok' } });
     } catch (e) {
       const api = e instanceof ApiError ? e : null;
       const now = this.opts.now();
       const warn = (text: string) => ({ flash: { text, at: now, kind: 'warn' as const } });
-      if (api && (api.status === 413 || api.status === 415 || (api.status === 400 && api.code === 'bad-request'))) drop(warn("This photo couldn't be saved. Try another one."));
-      else if (api && api.status === 409 && api.code === 'person-removed') drop(warn('This person was removed, so the photo was not saved.'));
+      const whose = `${cap(who)}'s photo`;
+      // What happened to the photo comes first (photos UX audit 9). These drop the photo: sending it again would not help.
+      if (api && (api.status === 413 || api.status === 415 || (api.status === 400 && api.code === 'bad-request'))) drop(warn(`${whose} couldn't be saved. Try another one.`));
+      else if (api && api.status === 409 && api.code === 'person-removed') drop(warn(`${cap(who)} was removed, so the photo was not saved.`));
       else if (api && api.status === 423) drop({ sync: 'readonly' });
-      else if (api && api.status === 429 && api.code === 'photo-limit') drop(warn("This month's photo limit is reached. Add more next month."));
-      else if (api && api.status === 503 && api.code === 'photos-off') drop(warn("Photos can't be added right now."));
+      else if (api && api.status === 429 && api.code === 'photo-limit') drop(warn(`${whose} was not saved. This month's photo limit is reached.`));
+      else if (api && api.status === 503 && api.code === 'photos-off') drop(warn(`${whose} was not saved. Photos can't be added right now.`));
       else {
         // Offline, busy, or a platform page: keep the photo and try again later, waiting longer each time.
         const online = browserOnline();

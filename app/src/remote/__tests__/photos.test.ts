@@ -92,7 +92,7 @@ describe('photo queue', () => {
     expect(firstPhoto).toBeGreaterThan(firstEdit);
     expect(jobs.jobs.size).toBe(0);
     expect(store.getState().photoPending).toBe(0);
-    expect(store.getState().flash).toMatchObject({ text: 'Photo saved.', kind: 'ok' });
+    expect(store.getState().flash).toMatchObject({ text: "Saved Joy's photo.", kind: 'ok' });
     // On the server, and this phone keeps showing its own copy (no download for the one who chose it).
     expect(store.getState().view!.photoBase).toBe('https://blob.test/photos/dir/');
     expect(joyOf(store).photo).toMatchObject({ id: ID1, local: 'blob:local/1' });
@@ -172,11 +172,13 @@ describe('photo queue', () => {
   });
 
   it.each([
-    [415, 'bad-photo', "This photo couldn't be saved. Try another one."],
-    [413, 'too-large', "This photo couldn't be saved. Try another one."],
-    [409, 'person-removed', 'This person was removed, so the photo was not saved.'],
-    [429, 'photo-limit', "This month's photo limit is reached. Add more next month."],
-  ])('a %i refusal drops the job and says so', async (status, error, text) => {
+    [415, 'bad-photo', "Joy's photo couldn't be saved. Try another one."],
+    [413, 'too-large', "Joy's photo couldn't be saved. Try another one."],
+    [400, 'bad-request', "Joy's photo couldn't be saved. Try another one."],
+    [409, 'person-removed', 'Joy was removed, so the photo was not saved.'],
+    [429, 'photo-limit', "Joy's photo was not saved. This month's photo limit is reached."],
+    [503, 'photos-off', "Joy's photo was not saved. Photos can't be added right now."],
+  ])('a %i %s refusal drops the job and says so, naming whose photo', async (status, error, text) => {
     const { server, timers, jobs, make } = await setup();
     const store = make();
     await store.start();
@@ -224,5 +226,59 @@ describe('photo queue', () => {
     const tail = server.requests.filter((r) => r.endsWith('/photos') || r.endsWith('/edits')).slice(-2);
     expect(tail).toEqual([expect.stringMatching(/photos$/), expect.stringMatching(/edits$/)]);
     expect(server.db.trees[Object.keys(server.db.trees)[0]].people[0].photo).toBeUndefined();
+  });
+
+  it('a 423 (read-only month) drops the job and shows the read-only line, not a retry', async () => {
+    const { server, timers, jobs, make } = await setup();
+    const store = make();
+    await store.start();
+    const { edits, personId: id } = addPersonEdits(store.getState().view!, { calledName: 'Joy', gender: 'm', inMemory: false, familyId: null });
+    store.apply(edits);
+    await timers.advance(2000);
+    server.photoRefusal = { status: 423, error: 'read-only' };
+    await store.addPhoto(id, pic(ID1));
+    await timers.advance(1000);
+    expect(jobs.jobs.size).toBe(0);
+    expect(store.getState().sync).toBe('readonly');
+    expect(joyOf(store).photo).toBeUndefined();
+    const sent = server.requests.filter((r) => r.endsWith('/photos')).length;
+    await timers.advance(120_000);
+    expect(server.requests.filter((r) => r.endsWith('/photos')).length).toBe(sent);
+  });
+
+  it('photos off (503 photos-off) is not retried', async () => {
+    const { server, timers, jobs, make } = await setup();
+    const store = make();
+    await store.start();
+    const { edits, personId: id } = addPersonEdits(store.getState().view!, { calledName: 'Joy', gender: 'm', inMemory: false, familyId: null });
+    store.apply(edits);
+    await timers.advance(2000);
+    server.photoBase = null;
+    await store.addPhoto(id, pic(ID1));
+    await timers.advance(120_000);
+    expect(jobs.jobs.size).toBe(0);
+    expect(server.requests.filter((r) => r.endsWith('/photos')).length).toBe(1);
+  });
+
+  it('a lost reply: the photo was saved, the phone sends it again, the server says yes once, nothing doubles', async () => {
+    const { server, timers, jobs, make } = await setup();
+    const store = make();
+    await store.start();
+    const { edits, personId: id } = addPersonEdits(store.getState().view!, { calledName: 'Joy', gender: 'm', inMemory: false, familyId: null });
+    store.apply(edits);
+    await timers.advance(2000);
+    const tree = () => server.db.trees[Object.keys(server.db.trees)[0]];
+    server.loseReplies = 1;
+    await store.addPhoto(id, pic(ID1));
+    await timers.advance(1000);
+    // Saved on the server, but the phone heard nothing: the job is kept.
+    expect(tree().people[0].photo).toMatchObject({ id: ID1 });
+    expect(jobs.jobs.size).toBe(1);
+    const version = tree().version;
+    await timers.advance(60_000);
+    expect(jobs.jobs.size).toBe(0);
+    expect(server.requests.filter((r) => r.endsWith('/photos')).length).toBe(2);
+    expect(tree().version).toBe(version);
+    expect(store.getState().flash).toMatchObject({ text: "Saved Joy's photo." });
   });
 });
