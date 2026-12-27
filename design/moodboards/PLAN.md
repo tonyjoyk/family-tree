@@ -20,11 +20,11 @@ All four are simple, calm and minimal, with the touch of playfulness from Tony's
 
 ## Steps and who does them
 
-Fable is used only for strategy. Opus does the review and the final QA. Sonnet does the build work.
+The strongest agent is used only for strategy. A second agent does the review and the final QA. A lighter agent does the build work.
 
 | # | Step | Model | Output |
 |---|---|---|---|
-| 1 | Brand strategy: foundation, naming, four routes, board spec | **Fable** (done) | `brand-strategy.md` |
+| 1 | Brand strategy: foundation, naming, four routes, board spec | **Strategy agent** (done) | `brand-strategy.md` |
 | 2 | Review the strategy against Tony's brief and the tested UX rules, and write this plan | **Opus** (done) | this file |
 | 3 | Shared foundation: local fonts (@fontsource, so it works offline), `shared/board.css`, `shared/phone.css` with the five screens driven by CSS variables, a contrast checker and a render script. Build route A end to end as the reference | **Sonnet** | `shared/`, `route-a-thread/`, `render-moodboards.js`, `check-contrast.js` |
 | 4 | Routes B, C and D in parallel, each copying route A's structure | **Sonnet** x3 | `route-b-veedu/`, `route-c-circles/`, `route-d-canopy/` |

@@ -4,7 +4,7 @@ Winston, 27 Dec 2026. Expands Step 1 of the approved plan and `photos-plan.md`. 
 
 **Tony's decisions (27 Dec 2026):**
 - Storage for the beta is the public Blob store with secret, unguessable links. Private storage stays on `production-readiness.md`.
-- No wireframes (Tony: the flow is simple). Build straight from the design system. Fable audits the built screens (screenshots at 375px, 320px and 200% text) before anything goes live. Tony gets a video.
+- No wireframes (Tony: the flow is simple). Build straight from the design system. A UX audit checks the built screens (screenshots at 375px, 320px and 200% text) before anything goes live. Tony gets a video.
 - Our call on the cache question below: 30 days, so a removed photo stops being reachable sooner. File names stay permanent.
 
 ## Where this departs from the approved outline

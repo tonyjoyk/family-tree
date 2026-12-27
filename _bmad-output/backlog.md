@@ -4,7 +4,7 @@ Ideas and fixes agreed for later. Not being built yet. Newest first within each 
 
 **Order agreed with Tony (27 Dec 2026):**
 1. Search-first adding.
-2. The still-relevant backlog items, each drawn, audited by Fable, built, reviewed and tested live.
+2. The still-relevant backlog items, each drawn, given a UX audit, built, reviewed and tested live.
 3. Profile photos (public store with secret links; see `photos-architecture.md`).
 4. Last: load the WhatsApp family data into a separate demo tree from the private data repo, using best guesses and leaving out anything unsure. One command must wipe the tree and reload it, or load other fake data instead. Tony's real tree is never touched.
 When an item starts, move it to a plan file and mark it here with the date.
@@ -30,7 +30,7 @@ When an item starts, move it to a plan file and mark it here with the date.
   - **Trade-off to check:** the letter helps tell apart two rows with the same tint, for example Tony and Tina. Test lists of siblings with figures and see whether names alone are enough.
   - **Where:** `Avatar` in `app/src/beta/ui/kit.tsx` (person rows, person heading, pickers, search, dates), `DESIGN.md` avatar entry, screenshots and tests. Draw one wireframe sheet (rows, heading, placeholder, 200% text) for Tony before building.
 
-- [ ] **Make relations as clear as a tree.** (Fable's ideas, 27 Dec 2026; full note in the private data repo, `design-notes/ux-ideas-adding-relations.md`)
+- [ ] **Make relations as clear as a tree.** (UX ideas, 27 Dec 2026; full note in the private data repo, `design-notes/ux-ideas-adding-relations.md`)
   **Concepts 1 and 4 built 27 Dec 2026** (`plan-relations-slots-and-thread-lines.md`; RULES.md 5.5, 5.6). That also covers F (open parent places, "Add Joy's father") and part of D (the status line says "Their father's name isn't added yet."). Not built from the wireframes: add rows and "Show more" rows on the family page, and the form sentence ("Tony will be Joy's son"). Tony agreed the wireframe recommendation (`design/wireframes/relations/CONCEPTS.md`): Concept 1 (slots in place) on the person page, Concept 4 (thread lines) on the family page, which also replaces the sort switch. Concept 3 is the fallback; Concept 2 is dropped. Trim the empty-page add rows, and check the lines at 200% text on a phone. Ideas A–E below stay for later.
   Recommended first:
   - A. Split "Not linked yet" into named households ("X, Y and Z · not linked to the rest of the family yet").
