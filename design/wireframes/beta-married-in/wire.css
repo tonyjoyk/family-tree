@@ -1,0 +1,35 @@
+/* Additions to ../../veedu/comps/veedu.css for the married-in wireframes. Same tokens. */
+.frame{width:390px;height:844px}
+.frame.long{height:auto;min-height:844px}
+
+/* S4 line under the birth family field: what happens after Save */
+.note{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:16px;line-height:1.4;color:var(--ink);font-weight:500}
+.note .ic{width:18px;height:18px;margin-top:2px;stroke-width:2.5;color:var(--accent-ink)}
+
+/* S4b choice rows and S4c person cards: family-card shape, 48px+ targets */
+.opts>.opt+.opt{margin-top:8px}
+.opt{display:flex;align-items:center;gap:14px;min-height:72px;padding:12px 14px 12px 16px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.opt .txt{flex:1;min-width:0}
+.opt .nm{font-size:19px;line-height:1.26;font-weight:600}
+.opt .meta{margin-top:2px}
+.opt .chev{color:var(--border);width:20px;height:20px;flex:none}
+.opt.add{border:1.5px dashed var(--border)}
+.av.plus{background:var(--surface)}
+.av.plus .ic{width:22px;height:22px}
+
+/* S3 bordered note for a person who is not linked yet */
+.boxnote{margin-top:20px;border:1.5px solid var(--border);border-radius:12px;padding:16px}
+
+/* Bottom sheet over a 45% scrim */
+.scrim{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:#fff;border-radius:20px 20px 0 0;padding:10px 20px 50px;box-shadow:0 -8px 32px rgba(17,17,17,.16)}
+.sheet .handle{width:40px;height:5px;border-radius:3px;background:var(--hairline);margin:0 auto}
+.frame .home-ind.abs{z-index:5}
+.srow{padding:12px 0;border-bottom:1px solid var(--hairline);min-height:64px}
+.srow .t{font-size:17px;line-height:1.4;font-weight:500}
+.srow .s{font-size:16px;line-height:1.4;color:var(--muted)}
+.srow.tap{background:var(--surface);margin:0 -20px;padding-left:20px;padding-right:20px;box-shadow:inset 4px 0 0 var(--focus)}
+.srow.tap .t{font-weight:700}
+
+/* Wireframe marker: the control Tony taps next (focus-blue ring, not part of the UI) */
+.tapme{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--focus)}
