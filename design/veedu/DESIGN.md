@@ -63,7 +63,7 @@ Five principles:
 | Role | Hex | On | Ratio | Use |
 |---|---|---|---|---|
 | `bg` | #FFFFFF | | | Every screen ground |
-| `surface` | #F5F6F8 | | | Banner, link box, the add row's plus circle |
+| `surface` | #F5F6F8 | | | Banner, link box |
 | `ink` | #111111 | bg / surface | 18.9 / 17.5 | Text, icons, primary button |
 | `inkMuted` | #4A4D55 | bg / surface | 8.5 / 7.8 | Second lines, hints |
 | `inkPlaceholder` | #6B6F78 | bg | 5.0 | Placeholder only, never information |
@@ -120,13 +120,28 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 **Mark.** A black roof line with a teal dot under it: one person at home. Files in `assets/`. Keep clear space of half its width. The app icon reverses it: white roof on black.
 
 **Person row.** Min height 76, padding 12 × 20. Avatar 48 with the first letter (19/700 ink) on the family tint. Line 1 `name`, with the slate "In memory" tag and lamp icon beside it when it applies. There is no "New" tag: the status line ("Added Mini.") confirms a save (removed 27 Dec 2026 at Tony's request: it was distracting and lasted one visit). Line 2 `meta` in `inkMuted`. Chevron 20 in `border`. Rows are divided by a hairline that starts at the text, not the avatar. **Married in:** the row sits under the partner, no divider, and a 2px teal thread joins the two avatars.
-**Add row** (RULES 5.4, 5.6): the same row with a plus (22) in a 48 circle of `surface` for the avatar, the action in `name` ("Add Joy's mother", "Add a son or daughter", "Add her husband") and, when it helps, one `meta` line ("Name not added yet. Also the father of Jojy.", "You don't need their father's name."). Always the last row of its list or group, divided from the row above by the usual hairline. On S3 each group of relatives ends with its own, and "Add a relative" (which opens the add-relative sheet, Husband or Wife always in it) closes the relatives on every page, a hairline 16 below the last group; a page with no relatives has one `RELATIVES` group with the likely place and "Add a relative". Its screen-reader name carries the person: "Add a son or daughter of Joy".
+**Quiet add row** (RULES 5.4, 5.5, 5.6; specified in `design/wireframes/search-first/README.md`, passed by the round-2 audit). One component on every page: person page groups, "Add a relative", the family page, the find screen ("Add a new person", `New person: "Jojy"`) and pickers ("Add her husband"). It replaced the person-row-shaped add row (plus in a 48 `surface` circle, 19/600 label, chevron) and the family page's black button.
+
+| Part | Spec |
+|---|---|
+| Target | The whole row, at least 48 high (`size.target`), 13 above and below a 22 line. One row, one target |
+| Plus | `plus` icon, 20 × 20, 2px stroke, `inkMuted`, no circle or fill, centred in the 48-wide column where a person row's avatar goes (at the row's step on the family page), on the first text line |
+| Label | `meta` 16/22, weight 500, `inkMuted`, 14 after the plus column, lined up with the names. One line at normal text on a 375 phone (6.7); wraps at 150% and over and for long names, never cut |
+| Chevron | None. A chevron means "opens a person"; this row adds |
+| Divider | None above it on the person page; on the family page it follows the thread line rules, and in the flat list at 150% and over it has the hairline like every row |
+| Pressed | `surfacePressed` background. Focus: the 3px `focus` ring |
+| Screen reader | A button named with the person: "Add a child of Joy", "Add a relative of Joy", "Add a new person as Joy's brother or sister" |
+
+Contrast: `inkMuted` on `bg` 8.45:1, on `surfacePressed` 7.28:1, on `surface` 7.82:1. Step up agreed in advance if elders miss it in testing: label and plus in `ink`, still no circle and no chevron.
+
+**Find screen** ("Joy's brother or sister"; RULES 1.1, 4.3, 5.4). Every add row opens it. Top bar with Back. Overline "Add to Joy's family" in `meta` 500 `inkMuted`, the title in `title`, then the search field ("Type a name", 56 high, focused on arrival; at 150% text and up it waits for a tap while there are guesses). Before typing, up to three guesses under `IS IT ONE OF THESE?`, each a person row whose second line is the one reason it is there ("Kokkad family · not linked yet", "Joy's wife"; at most two parts, strongest first). Typing lists matches from the whole tree under `IN THE TREE`, close spellings included ("Joji" finds Jojy); someone who can't be linked (a loop) is listed last with the reason and no chevron. "Add a new person" is the quiet add row, held just above the keyboard where the browser reports the visible height, else the plain last row (150% text and up, under 420 high). A typed name that finds nobody: "No one called "Jojy" yet." and, 16 below, an outlined full-width 56-high "Add Jojy as a new person" in its place. Tapping a person links at once and returns to the page the flow started from.
+
 **Name not added row** (family page): a person row for an unnamed father or mother of two or more people on the page. Name "Name not added", line "Father of Joy and Jojy"; it opens the form to add the name. Their children hang under it (thread line).
 **Family row:** the same row with the family's square tinted avatar (radius 12), the family name in `name` and a `meta` line: "Born in this family", "Also in this family" or "Not linked yet". Used in the `FAMILIES` group at the foot of S3.
 
 **Choice row** (live `SheetRow`, the add-relative sheet). Full width, no border, no fill. Title in `body` 500, an optional second line in `meta` `inkMuted`, a hairline above each row. Min height 56 (64 with two lines), 12 top and bottom. The whole row is one target. Used in sheets and on question screens such as "How is Mini part of the Kokkad family?". Pressed: `surface`.
 
-**Person heading (S3).** Avatar 72 beside the name in `display`, the "In memory" tag under the name when it applies, then "Ouseph's son" in `body` 500 ink and "Kokkad family" in `meta` `inkMuted`. Plain text: no links (the family is a row in `FAMILIES`). At 200% text the avatar sits above the name. 16 below come the person's own details, one line each, 4 apart: icon 20 in `inkMuted`, label in `body` `inkMuted`, value in `body` 500 ink ("Birthday 14 August 1964 · age 62"; also "Full name", "Ormma", and the "Add family" link for someone with no family yet). A detail not added yet is left out. Then the relatives, each group ending with its add row, "Add a relative" closing them, and `FAMILIES`. No black button on the page; the only button that can appear is the outlined Link in the not-linked panel.
+**Person heading (S3).** Avatar 72 beside the name in `display`, the "In memory" tag under the name when it applies, then "Ouseph's son" in `body` 500 ink and "Kokkad family" in `meta` `inkMuted`. Plain text: no links (the family is a row in `FAMILIES`). At 200% text the avatar sits above the name. 16 below come the person's own details, one line each, 4 apart: icon 20 in `inkMuted`, label in `body` `inkMuted`, value in `body` 500 ink ("Birthday 14 August 1964 · age 62"; also "Full name", "Ormma", and the "Add family" link for someone with no family yet). A detail not added yet is left out. Then "Add a relative" (a quiet add row), the relatives, each group ending with its quiet add row, and `FAMILIES`. No black button on the page; the only button that can appear is the outlined Link in the not-linked panel.
 
 **Family card.** White, 1px hairline, radius 12, min height 80, padding 14 × 16. Square tinted avatar, name in `name`, count in `meta`, chevron. 8 between cards.
 
@@ -144,7 +159,7 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 
 **Search field.** 56 high, 1px hairline, radius 8, magnifier in ink, placeholder "Search for a person".
 
-**Status line (S7).** One line under the top bar, 40 min height, hairline below, announced as a status. Saving and loading: `inkMuted`. Saved: `accentInk` 600 with a tick. Failed and offline: ink text on `yellowTint` with **Try again** as a link. Never a toast.
+**Status line (S7).** One line under the top bar, 40 min height, hairline below, announced as a status. Saving and loading: `inkMuted`. Saved: `accentInk` 600 with a tick. Failed and offline: ink text on `yellowTint` with **Try again** as a link. Never a toast. **With Undo** (after a link to someone already in the tree): the sentence names only the two people ("Linked Jojy as Joy's brother."), and an **Undo** text button sits at the right, 48 high, the line at least 58 high so Undo is 8 or more clear of Edit in the top bar. No timer: it goes when the person leaves the page, makes another change or taps Undo. Offline, the yellow offline line sits under it. The line is fixed under the top bar while the page scrolls, and the page lands with the changed row in view.
 
 **Beta banner.** `surface` fill, radius 12, padding 14 × 16. A black BETA tag, then the sentence in 16px ink. Not dismissable.
 

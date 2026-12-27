@@ -11,18 +11,20 @@ Why: an elder learns once where "the main thing" is.
 |---|---|
 | Start | Start a family tree |
 | Home | None. "Add a family" is outlined |
-| Family page | Add someone to this family ("Add the first person" when empty) |
-| Person page | None. Each group of relatives ends with its own add row ("Add Joy's mother", "Add a son or daughter"), 5.6. "Edit" is in the top bar |
+| Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person" |
+| Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
 | Add or Edit form | Save |
 | Search | None. "Add a person" is a link |
 | Dates | None |
 | Share | The send-the-link button |
 | "How is Mini part of the Kokkad family?" | None. Every answer is a row |
 | Pickers ("Who is Mini's husband?", "Add to Joy's family") | None. Tapping a row chooses |
+| Find or add a relative ("Joy's brother or sister") | None. Tapping a person links them at once. When a typed name finds nobody, one outlined "Add Jojy as a new person" |
+| "Father or mother?", "Thomas can't be Joy's brother" | None. Choice rows, or outlined buttons |
 | Confirmation sheet | The choice that loses nothing ("Keep Joy", "Keep editing") |
 | Other sheets | None, or one "Done" |
 
-Pages you read (Home, Person page, Search, Dates) have no black button. Pages where you do one job (forms, Share, confirmations) have one. Open question for later: the Family page is read too, yet keeps its black "Add someone to this family"; decide after the person page ships whether it follows (Tony, 27 Dec 2026).
+Pages you read (Home, Family page, Person page, Search, Dates) have no black button. Pages where you do one job (forms, Share, confirmations) have one. The Family page follows the other pages you read (search-first audit, 27 Dec 2026): its only black button is "Add the first person", on an empty family, where there is nothing to read.
 
 **1.2 A temporary or state-specific action never takes the black button.**
 Why: the button's meaning must not change between two visits to the same page.
@@ -87,7 +89,7 @@ Don't: four full-width buttons 8 to 20 apart (wireframe 09, audit 1).
 
 **4.3 Every group of rows or actions starts with a group header.**
 Why: an add row or a hint needs something to belong to.
-Do: `PARENTS`, `CHILDREN`, `RELATIVES` (a person page with no relatives yet, 5.6), `ELDEST FIRST`, `NOT LINKED YET`.
+Do: `PARENTS`, `CHILDREN`, `RELATIVES` (a person page with no relatives yet, 5.6), `ELDEST FIRST`, `NOT LINKED YET`, and on the find screen `IS IT ONE OF THESE?` (guesses before typing) and `IN THE TREE` (people found by typing).
 An add row belongs to the group above it and needs no header of its own. The person's own details under the heading (birthday, full name, ormma) are part of the heading and need no header either.
 
 **4.4 Stacked links keep normal line height, 4 apart. The tap area grows invisibly to 48.**
@@ -112,9 +114,12 @@ Do: "Tap a person to link them to this family." once, under the header.
 Do: one "Children: Bibin, Binu" row with "Puthenpurakkal family" under it and a chevron, opening a sheet of the children (wireframe 05b).
 Don't: a separate link for each name; the links overlap once the line wraps (8.2).
 
-**5.4 An add row is a person row whose avatar is a plus on `surface`. Always last in its list or group.**
-A list has one. On a person page each group of relatives may have one (5.6), and "Add a relative" always closes the relatives. An open place may have two ("Add Joy's father", "Add Joy's mother").
-Do: "Add a son or daughter" closing Joy's children; "Add her husband" closing "Who is Mini's husband?"; "Add a relative" after the last group, before `FAMILIES`.
+**5.4 An add row is a quiet row: a thin plus and one grey line of words. Always last in its list or group.**
+Why: people outrank add rows on every page; the plus and the word "Add" still say what it does (search-first audit round 2, 27 Dec 2026).
+One component everywhere (person page, family page, find screen, pickers), as DESIGN.md "Quiet add row": a 20px plus in `inkMuted` with no circle, the label in `meta` 16/22 weight 500 `inkMuted`, no chevron, one line at normal text (6.7), the whole row a 48px target with a pressed state. Never lighter or smaller than that. If testing shows elders miss it, the label and plus go to `ink`; still no circle and no chevron.
+A list has one. On a person page each group of relatives has one (5.6). An open place may have two ("Add Joy's father", "Add Joy's mother"). Exceptions to "last": "Add a relative" sits under the person's details (5.6), and on a family page the parent row sits above the head it adds to (5.5). On the find screen "Add a new person" may be held at the foot of the screen, just above the keyboard; it is still the last row of its list, read last, and shown once.
+Do: "Add a child" closing Joy's children; "Add her husband" closing "Who is Mini's husband?".
+Don't: the old plus in a filled circle, a second line under an add row, a chevron on an add row.
 
 **5.5 A family page has one order and thin lines from each parent to their children.**
 Eldest generation at the top. Within a generation, and under each parent, eldest first. Someone with no birthday or age goes last in their group. There is no sort switch ("By seniority / By age" was removed, Tony, 27 Dec 2026, Concept 4 "Thread lines").
@@ -126,16 +131,17 @@ Why: the line shows who belongs to whom at a glance; one order means nothing to 
 - A wife or husband who married in sits straight under their spouse with the teal couple thread, as before. Children with an unnamed father (two or more) hang under one "Name not added" row, "Father of Joy and Jojy", which opens the form to add his name.
 - At 150% text and larger (8.3), set in the app or on the phone, the steps and lines go: one list, the same order, a divider between rows. `NOT LINKED YET` never has steps or lines: each household is a short list, divided from the next by a hairline.
 - Long names in stepped rows break between syllables ("Chem-pa-ka-mattom") at every text size; screen readers, copy and search get the plain name.
+- **Adding from the family page** (search-first audit round 2, "A only"): under `ELDEST FIRST` one hint, "Tap a person to add their relatives." (`meta`, weight 400, no plus, 16 above the next row). Above a head who has no father or mother added: "Add Ouseph's father or mother". Closing each top line (one per head), one step in and on the head's line: "Add a child of Ouseph" (no line when the head has no children yet). Last, after a hairline: "Add someone to this family". All are quiet add rows (5.4) and open the find screen. No other add rows, at any size: no row for the head's brother or sister, a second wife or husband or a second parent, and rows never appear or disappear as the family grows. Which lines get a row is one function in the page model, so the fallback (a row on every line with children, at most five) is a small change. At 150% text and up: hint, parent row, people, child row, foot row, in one flat list with hairlines.
 Don't: indent so far that names wrap to one word; draw a line under an avatar.
 
-**5.6 On a person page each group of relatives ends with its own add row, in place.**
-Concept 1 "Slots in place" (Tony, 27 Dec 2026). The row says what is missing, in that place:
-- `PARENTS`: "Add Joy's father or mother" when both are missing; else "Add Joy's father" or "Add Joy's mother" for the one missing. An unnamed parent is an open place, not a person row: "Add Joy's father" with "Name not added yet. Also the father of Jojy." under it.
+**5.6 On a person page each group of relatives ends with its own add row, in place, and "Add a relative" sits under the details.**
+Concept 1 "Slots in place" (Tony, 27 Dec 2026), with the search-first audit round 2. Group order stays: `PARENTS`, wife or husband, `CHILDREN`, `BROTHERS AND SISTERS`. Every add row is a quiet row (5.4), one line, and opens the find screen ("Joy's brother or sister"), where a person already in the tree is linked with one tap.
+- **"Add a relative"** sits directly under the person's details, above the first group, once (it is gone from the foot). It is in view on arrival at 375 × 812 and at 200% text. It opens the full choice, which always offers every relation, a second father, mother, wife or husband included, with no warning (Tony, 27 Dec 2026, answer 8). Screen readers hear "Add a relative of Joy".
+- `PARENTS`: "Add Joy's father or mother" when both are missing; else "Add Joy's father" or "Add Joy's mother" for the one missing. An unnamed parent is an open place, not a person row: "Add Joy's father", with no second line.
 - Wife or husband: "Add Joy's wife" (a man), "Add Mini's husband" (a woman), "Add … husband or wife" (no gender, opens a two-row choice). Shown only while they have none; a second husband or wife is added from "Add a relative".
-- `CHILDREN`: "Add a son or daughter". `BROTHERS AND SISTERS`: "Add a brother or sister", with "You don't need their father's name." while they have none and no father. Both ask Man or Woman in the form. Screen readers hear the person: "Add a son or daughter of Joy".
-- "Add a relative" closes the relatives on every person page, after the last group and before `FAMILIES` (a hairline 16 above it). It opens the full choice, which always has Husband or Wife, so a second marriage can be added; its second line names what can still be added ("Wife, child, brother or sister"). Why: once every group is full, there must still be a way to add (review, 27 Dec 2026).
-- A page with no relatives at all shows one `RELATIVES` group with only two rows: the one most likely place, then "Add a relative". The likely place is the wife or husband place for someone known to be 18 or older, else "Add Joy's father or mother" (also when no age is added: "Add Baby's wife" for someone who may be a child is a guess). Why: four headers each with only an add row is a form, not a page; a new person is usually added with a parent (a child) or a spouse (a grown-up).
-Don't: a black button; an add row above the people it adds to.
+- `CHILDREN`: "Add a child" (the same word as the family page's "Add a child of Joy"; the choice sheet keeps Son and Daughter). `BROTHERS AND SISTERS`: "Add a brother or sister". Screen readers hear the person: "Add a child of Joy".
+- A page with no relatives at all shows one `RELATIVES` group with only two rows: the one most likely place, then "Add a relative". The likely place is the wife or husband place for someone known to be 18 or older, else "Add Joy's father or mother" (also when no age is added). Why: four headers each with only an add row is a form, not a page.
+Don't: a black button; a group's add row above the people it adds to ("Add a relative" is the one exception); a second line under an add row.
 
 ## 6. Copy
 
@@ -148,6 +154,7 @@ Do: on Joy's page, "Father"; on the family page, "Ouseph's son".
 
 **6.3 Results show in the status line under the top bar. Never a toast, never a pop-up.**
 Why: toasts vanish before a slow reader finishes.
+The line is fixed under the top bar while the page scrolls. After a link to someone already in the tree it carries one "Undo" (a 48px target, 8 clear of Edit above it) and then has no timer: it stays until the person leaves the page, makes another change or taps Undo. Undo takes back everything the link did; then "Undone. Jojy is not Joy's brother now." (the usual 10 seconds), or "Couldn't undo. Jojy's family was changed." Offline, the result line with Undo stays, and the offline line sits under it.
 Don't: mark the saved person with a badge as well (the old yellow "NEW" tag). The status line already says it, and a badge that lasts one visit only adds noise.
 
 **6.4 A status line belongs to the screen where the action ended. It clears when the person leaves.**
@@ -164,7 +171,8 @@ Do: "Add a child of Joy". Don't: "Add a son or daughter of Joy".
 
 **6.8 Say only what happened, between the two people.**
 A status line after a link names the two people and how they're now related. Nothing more.
-Do: "Linked Jojy and Joy as brothers." "Linked Ouseph as Thomas's father." "Added Tony as Joy's son."
+One pattern for every link (search-first audit, section 5): **"Linked [person] as [person]'s [relation]."**
+Do: "Linked Jojy as Joy's brother." "Linked Ouseph as Thomas's father." "Added Tony as Joy's son."
 Don't: add the links that came with it ("Mariakutty is his mother; Joy and Jojy are his brothers"), or what is still missing ("Their father's name isn't added yet"). Those links are still made (see the search-first plan); the pages show them.
 
 **6.9 Name one person when one is enough.**
