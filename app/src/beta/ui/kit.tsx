@@ -331,6 +331,8 @@ export function PersonRow({
   square,
   indent = 0,
   hyphenate,
+  rowId,
+  noChevron,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -351,6 +353,10 @@ export function PersonRow({
   indent?: number;
   /** Long words break between syllables at every text size (stepped family page rows; Breakable keeps screen readers plain). */
   hyphenate?: boolean;
+  /** The person's id: the row is `row-<id>` on the web, so a page can bring a new row into view. */
+  rowId?: string;
+  /** A row whose tap explains instead of opening (find screen, "can't be linked"): no chevron (7.2). */
+  noChevron?: boolean;
 }) {
   const t = useVeedu();
   const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
@@ -383,20 +389,52 @@ export function PersonRow({
         )}
         {action}
       </View>
-      {onPress ? <Icon name="chev" color={t.color.border} size={20} /> : null}
+      {onPress && !noChevron ? <Icon name="chev" color={t.color.border} size={20} /> : null}
     </>
   );
   // A row you can't open is a plain container, not a disabled button, so a link inside it
   // ("Add his name") works from the keyboard and is not announced as disabled (QA BUG-3).
   const pad = { paddingLeft: t.space.gutter + indent, paddingRight: t.space.gutter };
-  if (!onPress) return <View style={[styles.prow, pad]}>{body}</View>;
+  const nativeID = rowId ? `row-${rowId}` : undefined;
+  if (!onPress)
+    return (
+      <View nativeID={nativeID} style={[styles.prow, pad]}>
+        {body}
+      </View>
+    );
   return (
     <Pressable
+      nativeID={nativeID}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [styles.prow, pad, { backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
       {body}
+    </Pressable>
+  );
+}
+
+/**
+ * The quiet add row (RULES.md 5.4, DESIGN.md "Quiet add row"): one component on every page. A
+ * 20 px plus with no circle in the avatar's column, one line of `meta` 500 in `inkMuted` lined up
+ * with the names, no chevron. The whole row is one 48 px target; pressed, `surfacePressed`.
+ * People outrank add rows: the row is there, never louder than the people it adds to.
+ */
+export function QuietAddRow({ label, accessibilityLabel, onPress, indent = 0, divider, style }: { label: string; accessibilityLabel?: string; onPress: () => void; indent?: number; divider?: boolean; style?: StyleProp<ViewStyle> }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.quiet, { minHeight: t.size.target, paddingLeft: t.space.gutter + indent, paddingRight: t.space.gutter, backgroundColor: pressed ? t.color.surfacePressed : 'transparent' }, style]}>
+      {divider ? <View style={[styles.prowRule, { left: t.space.gutter + indent, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
+      <View aria-hidden style={[styles.quietPlus, { height: Math.round(22 * t.textScale) }]}>
+        <Icon name="plus" size={20} strokeWidth={2} color={t.color.inkMuted} />
+      </View>
+      <Txt variant="meta" weight="medium" color={t.color.inkMuted} style={[{ flex: 1, minWidth: 0 }, styles.wrapAnywhere]}>
+        {label}
+      </Txt>
     </Pressable>
   );
 }
@@ -523,6 +561,8 @@ const styles = StyleSheet.create({
   prowRule: { position: 'absolute', top: 0, height: 1 },
   thread: { position: 'absolute', top: -14, height: 28, width: 2, borderRadius: 1 },
   plusAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  quiet: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 13, position: 'relative' },
+  quietPlus: { width: 48, alignItems: 'center', justifyContent: 'center' },
   kids: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingBottom: 12, marginTop: -4 },
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
   fcard: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1 },
