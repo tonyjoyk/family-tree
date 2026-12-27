@@ -3,17 +3,21 @@
 .frame.long{height:auto;min-height:844px}
 
 /* S4 line under the birth family field: what happens after Save */
-.note{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:16px;line-height:1.4;color:var(--ink);font-weight:500}
-.note .ic{width:18px;height:18px;margin-top:2px;stroke-width:2.5;color:var(--accent-ink)}
+.note{display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:16px;line-height:1.4;color:var(--ink);font-weight:500}
+.note .ic{width:18px;height:18px;margin-top:2px;stroke-width:2.5;color:var(--ink)}
 
-/* S4b choice rows and S4c person cards: family-card shape, 48px+ targets */
-.opts>.opt+.opt{margin-top:8px}
-.opt{display:flex;align-items:center;gap:14px;min-height:72px;padding:12px 14px 12px 16px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
-.opt .txt{flex:1;min-width:0}
-.opt .nm{font-size:19px;line-height:1.26;font-weight:600}
-.opt .meta{margin-top:2px}
-.opt .chev{color:var(--border);width:20px;height:20px;flex:none}
-.opt.add{border:1.5px dashed var(--border)}
+/* S4b choice rows: the live add-relative sheet row (SheetRow): title 17/26 500, meta line, hairline above,
+   no border, no fill. The last row in a group closes it with a hairline. Whole row is one 64px target. */
+.crows{margin-top:0}
+.crow{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 0;border-top:1px solid var(--hairline)}
+.crow:last-child{border-bottom:1px solid var(--hairline)}
+.crow .t{font-size:calc(17px*var(--k));line-height:1.53;font-weight:500}
+.crow .s{font-size:calc(16px*var(--k));line-height:1.4;color:var(--muted)}
+.crow.tap{background:var(--surface);margin:0 -20px;padding-left:20px;padding-right:20px;box-shadow:inset 4px 0 0 var(--focus)}
+.crow.tap .t{font-weight:700}
+.group+.crows .crow:first-child{border-top:0}
+
+/* S4c "Add her husband": a standard person row whose avatar is a plus on the surface tint */
 .av.plus{background:var(--surface)}
 .av.plus .ic{width:22px;height:22px}
 
@@ -33,10 +37,19 @@
 .lpanel{background:var(--surface);border-radius:12px;padding:16px}
 .lpanel .p{color:var(--ink)}
 
-/* S2 "Children:" line closing a couple: names only, aligned with the row text, no divider above */
-.kids{padding:4px var(--gutter) 16px 82px;margin-top:-8px;font-size:calc(16px*var(--k));line-height:1.75;color:var(--muted)}
-.kids span{white-space:nowrap}
-.kids a{padding:10px 0}
+/* S2 children sub-row: the couple's one extra line (RULES 5.3), drawn as one 48px+ target with the row chevron.
+   Text column lines up with the person rows (82px). No divider above: it belongs to the couple. */
+.kidsrow{display:flex;align-items:center;gap:14px;min-height:48px;padding:4px var(--gutter) 12px 82px;margin-top:-4px}
+.kidsrow .txt{flex:1;min-width:0}
+.kidsrow .k1{font-size:calc(16px*var(--k));line-height:1.4;color:var(--ink);font-weight:600}
+.kidsrow .k1 span{color:var(--muted);font-weight:400}
+.kidsrow .k2{font-size:calc(16px*var(--k));line-height:1.4;color:var(--muted)}
+.kidsrow .chev{color:var(--border);width:20px;height:20px}
+
+/* Sheet header with a visible Close (RULES 8.4), as in the live Sheet: title left, 48px close right */
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin-top:8px}
+.shead .x{width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-right:-12px;flex:none}
+.sheet .rows{margin:0 -20px}
 
 /* Bottom sheet over a 45% scrim */
 .scrim{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:3}

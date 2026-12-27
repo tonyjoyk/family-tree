@@ -1,5 +1,7 @@
 # UX audit v2: S3 Mini's page, not linked
 
+> Superseded on the button question by design/veedu/RULES.md rule 1.2: 'Add a relative' stays the black button; Link is outlined inside the grey panel.
+
 ## 08, "Not linked yet" list
 
 The After is an improvement. Every row matches the rest of the page, the count sits in the header, and one note explains the group. Yes, tapping a person opens their page, and the link button is there.

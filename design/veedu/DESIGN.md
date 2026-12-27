@@ -44,6 +44,8 @@ components:
 
 # Veedu design system
 
+Rules every screen must follow: [RULES.md](RULES.md)
+
 ## Brand and style
 
 Veedu means home. The interface is a clean white room: the family is the only decoration. We take the qualities of the owner's Plaid references (white canvas, near-black type, one solid black button, grey hairlines, small line-art illustrations with a few flat fills) and make them ours with two motifs: the **roof line** (the mark) and the **thread** (a teal line that joins people).
@@ -118,6 +120,8 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 
 **Person row.** Min height 76, padding 12 × 20. Avatar 48 with the first letter (19/700 ink) on the family tint. Line 1 `name`, with the yellow NEW tag or the slate "In memory" tag and lamp icon beside it. Line 2 `meta` in `inkMuted`. Chevron 20 in `border`. Rows are divided by a hairline that starts at the text, not the avatar. **Married in:** the row sits under the partner, no divider, and a 2px teal thread joins the two avatars.
 
+**Choice row** (live `SheetRow`, the add-relative sheet). Full width, no border, no fill. Title in `body` 500, an optional second line in `meta` `inkMuted`, a hairline above each row. Min height 56 (64 with two lines), 12 top and bottom. The whole row is one target. Used in sheets and on question screens such as "How is Mini part of the Kokkad family?". Pressed: `surface`.
+
 **Family card.** White, 1px hairline, radius 12, min height 80, padding 14 × 16. Square tinted avatar, name in `name`, count in `meta`, chevron. 8 between cards.
 
 **Segmented toggle.** `surface` track, radius 10, 4 padding, two equal halves 48 high. Selected: black fill, white 700 text and a tick, so state is not colour alone. Unselected: `inkMuted` 500.
@@ -138,7 +142,7 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 
 **Beta banner.** `surface` fill, radius 12, padding 14 × 16. A black BETA tag, then the sentence in 16px ink. Not dismissable.
 
-**Duplicate panel.** `yellowTint` fill, radius 12, padding 16, directly under the name field. Heading, sentence, the found person as a white mini row, then primary "Yes, it's the same Tony" and secondary "No, add a new Tony".
+**Duplicate panel.** `yellowTint` fill, radius 12, padding 16, directly under the name field. Heading, sentence, the found person as a white mini row, then two secondary buttons with white fill: "Yes, it's the same Tony" and "No, add a new Tony". The black button on this screen stays Save (RULES.md 1.2, 3.3).
 
 **Empty state.** Spot illustration, one sentence in `body`, centred, then the primary button. No second paragraph.
 

@@ -51,8 +51,13 @@ const illoEmpty = `<svg width="200" height="132" viewBox="0 0 200 132" fill="non
 <path d="M28 110h144" stroke="#111" stroke-width="1.5"/>
 <path d="M40 44h8M44 40v8" stroke="#111" stroke-width="1.5"/><circle cx="164" cy="40" r="2.5" stroke="#111" stroke-width="1.5"/><path d="M36 84h7" stroke="#111" stroke-width="1.5"/>
 </svg>`;
-// A choice row on S4b / a person card on S4c.
-const opt = (title, line, o = {}) => `<div class="opt${o.add ? ' add' : ''}">${o.avatar || ''}<div class="txt"><div class="nm">${title}</div><div class="meta">${line}</div></div>${ic('chev', 'chev')}</div>`;
+// A choice row on S4b: the live add-relative sheet row (title, second line, hairline).
+const crow = (title, line, hi) => `<div class="crow${hi ? ' tap' : ''}"><div class="txt"><div class="t">${title}</div><div class="s">${line}</div></div></div>`;
+// "Add her husband" on S4c: a standard person row with a plus avatar.
+const addRow = (title, line) => `<div class="prow"><div class="av plus">${ic('plus')}</div><div class="txt"><div class="nm">${title}</div><div class="rel">${line}</div></div>${ic('chev', 'chev')}</div>`;
+// Sheet header with a visible Close (RULES 8.4).
+const shead = (t) => `<div class="shead"><div class="heading">${t}</div><div class="x" aria-label="Close">${ic('close')}</div></div>`;
+const kidsRow = `<div class="kidsrow"><div class="txt"><div class="k1"><span>Children:</span> Bibin, Binu</div><div class="k2">Puthenpurakkal family</div></div>${ic('chev', 'chev')}</div>`;
 const sheetRow = (t, s, hi) => `<div class="srow${hi ? ' tap' : ''}"><div class="t">${t}</div><div class="s">${s}</div></div>`;
 
 const screens = [];
@@ -88,24 +93,25 @@ page('02-s4-filled', 'S4 Add form, Mini from Chempakamattom', 'He adds his mom, 
   <div class="btn primary tapme" style="margin-top:32px">Save</div>
 </div><div class="home-ind"></div>`);
 
-page('03-s4b-how', 'S4b How is Mini part of the Kokkad family? (new)', 'Mini is saved. New question: how is she part of the Kokkad family? Tony taps “She is someone’s wife”.', '', `${status}${topbar('back')}
+page('03-s4b-how', 'S4b How is Mini part of the Kokkad family? (new)', 'Mini is saved (“Added Mini.” shows here only). Three answers, then “Or” and the two ways out. Tony taps “She is someone’s wife”.', '', `${status}${topbar('back')}
 ${ok('Added Mini.')}
 <div class="body">
   <h1 class="title" style="padding-top:20px">How is Mini part of the Kokkad family?</h1>
   <p class="p" style="margin-top:8px;color:var(--muted)">Mini is from the Chempakamattom family.</p>
-  <div style="margin-top:20px" class="opts">
-    ${opt('She is someone’s wife', 'Choose her husband').replace('class="opt"', 'class="opt tapme"')}
-    ${opt('She is someone’s mother', 'Choose her son or daughter')}
-    ${opt('She is someone’s daughter', 'Choose her father or mother')}
+  ${group('Link her to someone')}
+  <div class="crows">
+    ${crow('She is someone’s wife', 'Choose her husband', true)}
+    ${crow('She is someone’s mother', 'Choose her son or daughter')}
+    ${crow('She is someone’s daughter', 'Choose her father or mother')}
   </div>
-  <div style="margin-top:20px" class="opts">
-    ${opt('Not now', 'She stays in the Kokkad family. Link her later.')}
-    ${opt('She is not in the Kokkad family', 'Keep her only in the Chempakamattom family')}
+  ${group('Or')}
+  <div class="crows">
+    ${crow('Not now', 'She stays in the Kokkad family. Link her later.')}
+    ${crow('She is not in the Kokkad family', 'Keep her only in the Chempakamattom family')}
   </div>
 </div><div class="home-ind abs"></div>`);
 
 page('04-s4-husband', 'S4 Mini’s husband, family preset Kokkad', 'Kokkad is empty, so there is no one to choose: the form for her husband opens, family set to Kokkad.', 'long', `${status}${topbar('back')}
-${ok('Added Mini.')}
 <div class="body">
   <p class="meta" style="padding-top:16px;font-weight:600">Add to the Kokkad family</p>
   <h1 class="title">Mini’s husband</h1>
@@ -137,33 +143,43 @@ page('06-s1-after', 'S1 Home, family counts', 'Home: Kokkad counts 2 people (Joy
   <div class="btn secondary" style="margin-top:16px">${ic('plus')}Add a family</div>
 </div>${tabs()}`);
 
-page('05b-s2-children', 'S2 Kokkad, a daughter who married out', 'Later: Joy’s sister Annu married into Puthenpurakkal. Her husband shows under her, then one line with their children’s names.', 'long', `${status}${topbar('back')}
+page('05b-s2-children', 'S2 Kokkad, a daughter who married out', 'Later: Joy’s sister Annu married into Puthenpurakkal. Saji shows under her, then one 48px “Children” row that opens a sheet.', 'long', `${status}${topbar('back')}
 <div class="body">
   <h1 class="title" style="padding-top:12px">Kokkad family</h1>
   <p class="meta" style="margin-top:4px">4 people · <a>Rename</a></p>
   <div class="seg" style="margin-top:16px"><div class="on">${ic('check')}By seniority</div><div>By age</div></div>
   ${group('Generation 1', 'the eldest')}
   <div class="rows">${prow('Joy', 'Kokkad family', 'mint')}${prow('Mini', 'Joy’s wife · from the Chempakamattom family', 'blue', { spouse: true })}${prow('Annu', 'Kokkad family', 'mint')}${prow('Saji', 'Annu’s husband · from the Puthenpurakkal family', 'yellow', { spouse: true })}
-    <div class="kids">Children: <a>Bibin</a>, <a>Binu</a> <span>(Puthenpurakkal family)</span></div></div>
+    ${kidsRow}</div>
   <div class="btn primary" style="margin-top:20px">${ic('plus')}Add someone to this family</div>
   <div style="height:24px"></div>
 </div>${tabs()}`);
 
-// ---------- branches ----------
-page('07-s4c-picker', 'S4c Who is Mini’s husband? (new)', 'When the family already has people: pick her husband, or add him.', '', `${status}${topbar('back')}
-${ok('Added Mini.')}
+page('05c-s2-children-sheet', 'S2 Annu’s children sheet', 'Tapping the row opens a small sheet: each child is a normal person row that opens their page.', '', `${status}${topbar('back')}
 <div class="body">
-  <p class="meta" style="padding-top:16px;font-weight:600">Kokkad family</p>
-  <h1 class="title">Who is Mini’s husband?</h1>
-  <div style="margin-top:20px" class="opts">
-    ${opt('Ouseph', 'Kokkad family · about 88', { avatar: av('Ouseph', 'mint') })}
-    ${opt('Joy', 'Ouseph’s son · age 62', { avatar: av('Joy', 'mint') })}
-    ${opt('Add her husband', 'He is not in the tree yet.', { add: true, avatar: `<div class="av sq plus">${ic('plus')}</div>` })}
-  </div>
+  <h1 class="title" style="padding-top:12px">Kokkad family</h1>
+  <p class="meta" style="margin-top:4px">4 people · <a>Rename</a></p>
+  <div class="seg" style="margin-top:16px"><div class="on">${ic('check')}By seniority</div><div>By age</div></div>
+  ${group('Generation 1', 'the eldest')}
+  <div class="rows">${prow('Joy', 'Kokkad family', 'mint')}${prow('Mini', 'Joy’s wife · from the Chempakamattom family', 'blue', { spouse: true })}${prow('Annu', 'Kokkad family', 'mint')}${prow('Saji', 'Annu’s husband · from the Puthenpurakkal family', 'yellow', { spouse: true })}</div>
+</div>${tabs()}
+<div class="scrim"></div>
+<div class="sheet">
+  <div class="handle"></div>
+  ${shead('Annu’s children')}
+  <div class="rows" style="margin-top:8px">${prow('Bibin', 'Annu’s son · Puthenpurakkal family', 'yellow')}${prow('Binu', 'Annu’s son · Puthenpurakkal family', 'yellow')}</div>
+</div>`);
+
+// ---------- branches ----------
+page('07-s4c-picker', 'S4c Who is Mini’s husband? (new)', 'When the family already has people: tap her husband, or add him. Same rows as the family page.', '', `${status}${topbar('back')}
+<div class="body">
+  <h1 class="title" style="padding-top:8px">Who is Mini’s husband?</h1>
+  ${group('Kokkad family', 'men with no wife added')}
+  <div class="rows">${prow('Ouseph', 'Kokkad family · about 88', 'mint')}${prow('Joy', 'Ouseph’s son · age 62', 'mint')}${addRow('Add her husband', 'He is not in the tree yet.')}</div>
 </div><div class="home-ind abs"></div>`);
 
 page('08-s2-not-linked', 'S2 “Not now”: Not linked yet, as plain rows', '“Not now”: Mini joins the plain rows under “Not linked yet”. Shown with 4 people to check it scales.', 'long', `${status}${topbar('back')}
-${ok('Added Mini. She is in the Kokkad family, not linked yet.')}
+${ok('Mini is in the Kokkad family. Not linked yet.')}
 <div class="body">
   <h1 class="title" style="padding-top:12px">Kokkad family</h1>
   <p class="meta" style="margin-top:4px">6 people · <a>Rename</a></p>
@@ -173,7 +189,7 @@ ${ok('Added Mini. She is in the Kokkad family, not linked yet.')}
   ${group('Not linked yet', '4 people')}
   <p class="meta" style="margin-top:8px">Tap a person to link them to this family.</p>
   <div class="rows">${prow('Mini', 'from the Chempakamattom family', 'blue', { isNew: true })}${prow('Thomas', 'Kokkad family', 'mint')}${prow('Rosamma', 'No family yet', 'slate')}${prow('Sherly', 'from the Chiramel family', 'coral')}</div>
-  <div class="btn primary" style="margin-top:28px">${ic('plus')}Add someone to this family</div>
+  <div class="btn primary" style="margin-top:20px">${ic('plus')}Add someone to this family</div>
   <div style="height:24px"></div>
 </div>${tabs()}`);
 
@@ -187,15 +203,15 @@ const miniPage = (big) => `${status}${topbar('back')}
       <p class="meta fl up"><a>Chempakamattom family</a></p><p class="meta fl down"><a>Also in the Kokkad family</a></p></div></div>
   <div class="lpanel" style="margin-top:24px">
     <p class="p">Mini is not linked to anyone in the Kokkad family yet.</p>
-    <div class="btn primary" style="margin-top:12px">${ic('link')}Link Mini to the Kokkad family</div>
+    <div class="btn secondary" style="margin-top:12px">${ic('link')}Link Mini to the Kokkad family</div>
   </div>
   <div class="btn secondary" style="margin-top:16px">${ic('edit')}Edit Mini’s details</div>
   <h2 class="group" style="margin-top:32px">Relatives</h2>
   <p class="meta">No relatives added yet.</p>
-  <div class="btn secondary" style="margin-top:16px">${ic('plus')}Add a relative</div>
+  <div class="btn primary" style="margin-top:16px">${ic('plus')}Add a relative</div>
   <div class="btn danger" style="margin-top:24px">Remove Mini from the tree</div>
 </div>${tabs()}`;
-page('09-s3-not-linked', 'S3 Mini’s page, not linked', 'Mini’s page: a quiet panel says she is not linked yet and holds the one black button. Relatives get their own header.', 'long', miniPage(false));
+page('09-s3-not-linked', 'S3 Mini’s page, not linked', 'Mini’s page: a grey panel says she is not linked yet, with an outlined Link button. “Add a relative” stays the black button.', 'long', miniPage(false));
 page('09-s3-not-linked-200', 'S3 Mini’s page, not linked, 200% text', 'The same page at 200% text: the panel grows, everything wraps.', 'long" style="--k:2', miniPage(true));
 
 page('10-s5-sheet', 'S5 Is Mini still part of the Kokkad family?', 'Later, someone changes Mini’s birth family away from Kokkad and nothing else ties her to it: ask first.', '', `${status}${topbar('back')}
@@ -208,14 +224,14 @@ page('10-s5-sheet', 'S5 Is Mini still part of the Kokkad family?', 'Later, someo
 <div class="scrim"></div>
 <div class="sheet">
   <div class="handle"></div>
-  <div class="heading" style="margin-top:20px">Is Mini still part of the Kokkad family?</div>
-  <div class="stack" style="margin-top:24px"><div class="btn primary">Yes, keep her in the Kokkad family</div><div class="btn secondary">No, only the Chempakamattom family</div></div>
+  ${shead('Is Mini still part of the Kokkad family?')}
+  <div class="stack" style="margin-top:16px"><div class="btn primary">Yes, keep Mini in the Kokkad family</div><div class="btn secondary">No, only the Chempakamattom family</div></div>
 </div><div class="home-ind abs"></div>`);
 
 page('11-repair-a', 'Repair 1: Mini’s page, Add a relative › Husband', 'Fix Tony’s saved record today: open Mini (Chempakamattom card or Search), tap “Add a relative”, then “Husband”.', '', `${status}${topbar('back')}
 <div class="body">
   ${trail('Chempakamattom family', 'Mini')}
-  <div style="display:flex;gap:16px;align-items:center">${av('Mini', 'blue', 'lg')}<div><h1 class="display">Mini</h1><p class="meta" style="margin-top:6px"><a>Chempakamattom family</a></p></div></div>
+  <div style="display:flex;gap:16px;align-items:center">${av('Mini', 'blue', 'lg')}<div><h1 class="display">Mini</h1><p class="meta" style="margin-top:4px"><a>Chempakamattom family</a></p></div></div>
 </div>
 <div class="scrim"></div>
 <div class="sheet tall">
@@ -301,7 +317,7 @@ figcaption{font-size:24px;font-weight:500;line-height:1.35;color:#2A2D33;margin-
 ${branch('Family already has people<small>S4b “wife” → pick him</small>', img('07-s4c-picker'))}
 ${branch('“Not now” on S4b<small>Plain rows; link from the person’s page</small>', img('08-s2-not-linked') + arrow('Tap Mini') + img('09-s3-not-linked'))}
 ${branch('Birth family edited later<small>On Save in S5</small>', img('10-s5-sheet'))}
-${branch('A Kokkad daughter who married out<small>“Children:” line under the couple</small>', img('05b-s2-children'))}
+${branch('A Kokkad daughter who married out<small>“Children” row under the couple opens a sheet</small>', img('05b-s2-children') + arrow('Tap') + img('05c-s2-children-sheet'))}
 ${branch('Fix Tony’s saved record<small>Works today, no new code</small>', img('11-repair-a') + arrow('Husband') + img('12-repair-b'))}
 </div>
 </body></html>`;

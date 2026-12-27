@@ -1,5 +1,7 @@
 # UX audit: the two "not linked" screens
 
+> Superseded on the button question by design/veedu/RULES.md rule 1.2: 'Add a relative' stays the black button; Link is outlined inside the grey panel.
+
 Scope: `08-s2-not-linked` and `09-s3-not-linked` in `design/wireframes/beta-married-in/`. Checked against `design/veedu/DESIGN.md` and the live beta.
 
 ## S2 Kokkad page, "Not linked yet"

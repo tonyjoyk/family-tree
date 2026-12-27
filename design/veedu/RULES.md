@@ -1,0 +1,169 @@
+# Veedu design rules
+
+Every screen must pass these. Tokens and components are in [DESIGN.md](DESIGN.md).
+
+## 1. Button roles are fixed per screen type
+
+**1.1 Each screen type has one black button, and it is always the same one.**
+Why: an elder learns once where "the main thing" is.
+
+| Screen type | The black button |
+|---|---|
+| Start | Start a family tree |
+| Home | None. "Add a family" is outlined |
+| Family page | Add someone to this family ("Add the first person" when empty) |
+| Person page | Add a relative |
+| Add or Edit form | Save |
+| Search | None. "Add a person" is a link |
+| Dates | None |
+| Share | The send-the-link button |
+| "How is Mini part of the Kokkad family?" | None. Every answer is a row |
+| Pickers ("Who is Mini's husband?", "Add to Joy's family") | None. Tapping a row chooses |
+| Confirmation sheet | The choice that loses nothing ("Keep Joy", "Keep editing") |
+| Other sheets | None, or one "Done" |
+
+**1.2 A temporary or state-specific action never takes the black button.**
+Why: the button's meaning must not change between two visits to the same page.
+Do: "Link Mini to the Kokkad family" is outlined, inside a panel; "Add a relative" stays black.
+Don't: turn "Add a relative" outlined while Mini is not linked.
+
+**1.3 A sheet counts as its own screen.**
+Why: the scrim hides the page behind it.
+
+## 2. Button hierarchy
+
+**2.1 At most one black button is visible per screen.**
+Why: two black buttons is a question with no answer.
+Don't: black "Yes, it's the same Tony" above black Save.
+
+**2.2 Second-level actions are outlined: white fill, 1.5px ink border.**
+Do: "Edit Joy's details".
+Don't: fill a button with yellow, grey, teal or red.
+
+**2.3 Low-emphasis actions are underlined links.**
+Do: "Rename", "Don't know the birthday? Type a rough age."
+
+**2.4 The action that removes or loses something is a red underlined link, placed last.**
+Why: the hardest action to undo should be the hardest to hit by mistake.
+Do: "Remove Joy from the tree" under everything else.
+Don't: a filled red button, or the destructive choice first in a sheet.
+
+**2.5 Edit, link, remove and confirmation buttons name the person or family.**
+Why: the label must make sense read alone or by a screen reader.
+Do: "Keep Joy", "Link Mini to the Kokkad family".
+Don't: "OK", "Yes", "Confirm".
+
+**2.6 Buttons are full width, stacked, 8 apart. Never side by side.**
+Why: labels wrap at 200% text.
+
+## 3. Panels and notices
+
+**3.1 Grey panel (`surface`): a status the person may act on later.**
+Why: quiet fill says "note this", not "stop".
+Do: "Mini is not linked to anyone in the Kokkad family yet." with its outlined button.
+
+**3.2 Yellow panel (`yellowTint`): a question to answer before going on, or a problem.**
+Why: yellow is our only "check this" colour.
+Do: "Already in the tree?", "You're offline."
+
+**3.3 A panel gets attention from its fill and position. Its buttons are outlined.**
+Why: rule 1.2.
+Do: put the panel directly under the thing it is about.
+
+**3.4 Panels have no border. One panel per screen. The panel is not tappable.**
+Why: a bordered box looks like a text field; a tappable box hides its button.
+Don't: the 1.5px grey box around "Mini is not linked…" (first draft of wireframe 09).
+
+## 4. Spacing and grouping
+
+**4.1 Use only 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Gutter 20.**
+
+**4.2 8 inside a group, 32 between groups.**
+Why: distance is how the eye knows what belongs together. A group header's 28 above and 4 below make the 32.
+Don't: four full-width buttons 8 to 20 apart (wireframe 09, audit 1).
+
+**4.3 Every group of rows or actions starts with a group header.**
+Why: "No relatives added yet." needs something to belong to.
+Do: `RELATIVES`, `PARENTS`, `NOT LINKED YET`.
+
+**4.4 Stacked links keep normal line height, 4 apart. The tap area grows invisibly to 48.**
+Why: tall lines split things that belong together.
+Do: "Chempakamattom family" / "Also in the Kokkad family".
+
+**4.5 Reading order: who, status, main action, other actions, remove.**
+
+## 5. Lists
+
+**5.1 Every row in a list has the same shape: avatar, name and tags, one second line, chevron.**
+Why: 15 people stay scannable.
+Don't: a new card or dashed border for one list.
+
+**5.2 No buttons on rows. The whole row is one target and opens the detail page; actions live there.**
+Why: one button per person doubles the list.
+Do: "Tap a person to link them to this family." once, under the header.
+
+**5.3 A row may carry one extra line, in `meta`. If it has links, each is its own 48px target.**
+Do: "Children: Bibin, Binu (Puthenpurakkal family)".
+
+## 6. Copy
+
+**6.1 Plain words a grandmother uses.**
+Do: "Family they were born in".
+Don't: "maiden family", "unlinked", "sync".
+
+**6.2 Labels are relative to the person shown.**
+Do: on Joy's page, "Father"; on the family page, "Ouseph's son".
+
+**6.3 Results show in the status line under the top bar. Never a toast, never a pop-up.**
+Why: toasts vanish before a slow reader finishes.
+
+**6.4 A status line belongs to the screen where the action ended. It clears when the person leaves.**
+Don't: "Removed Kunjamma from the tree." still showing on Search and Dates.
+
+**6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now".
+Don't: "Unknown", "Late", "Deceased", "Skip".
+
+**6.6 Sentence case. Never truncate a name.**
+
+## 7. Colour and type
+
+**7.1 Every ground is white. Colour appears only in avatars, tags, the thread and illustrations.**
+
+**7.2 Meaning never rests on colour alone.**
+Do: links underlined, selected toggle has a tick, "In memory" has a lamp and words.
+
+**7.3 Nothing that carries meaning is under 16px. Text pairs meet 7:1.**
+
+**7.4 Use a component from DESIGN.md. A new one is an exception (9.3).**
+
+## 8. Elder access
+
+**8.1 Every target is 48px or taller. Buttons and fields are 56.**
+Don't: the 21px "Kokkad family" link in the person header.
+
+**8.2 No target inside or overlapping another.**
+
+**8.3 At 200% text everything wraps in one column. No sideways scroll, nothing cut off.**
+Do: buttons grow; icon stays beside the label.
+
+**8.4 No hidden gestures. Everything a swipe or long-press does, a visible control also does.**
+Do: sheets close with a visible button.
+
+**8.5 Every focusable thing shows the 3px blue focus ring.**
+
+**8.6 Screen readers hear a name and a state.**
+Do: "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are headings. The status line is announced.
+
+## 9. Process
+
+**9.1 Every new or changed screen is checked against this file before Tony sees it.**
+
+**9.2 Audits cite rule numbers.**
+
+**9.3 An exception needs Tony's sign-off and is recorded below with the date, the screen and the reason.**
+
+**9.4 If a rule is wrong, change the rule here first, then the screens. Never the other way.**
+
+## Exceptions
+
+None.
