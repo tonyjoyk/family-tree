@@ -38,7 +38,7 @@ const pages = () => {
   return [
     ['Start', `/?new=1`, 'Start a family tree'],
     ['S1', `/t/${k}`, 'Chempakamattom family tree'],
-    ['S2', `/t/${k}/family/${tree.familyId}`, 'Generation 1'],
+    ['S2', `/t/${k}/family/${tree.familyId}`, 'Eldest first'],
     ['S3', `/t/${k}/person/appu?trail=f:${tree.familyId},p:joy`, h.personMarker('Appu')],
     ['S4', `/t/${k}/add?anchor=joy&relation=daughter`, "Joy's daughter"],
     ['S5', `/t/${k}/edit/mariakutty`, "Edit Mariakutty's details"],
@@ -70,13 +70,14 @@ async function sweep(label, contextOpts, query = '') {
         const small = await h.smallTargets(page);
         if (small.length) problems.push(`${name}: targets under 48px: ${small.slice(0, 6).join(', ')}`);
         if (name === 'S3') {
-          // The sheet too.
-          await u.tap('Add a relative to Appu');
+          // The add form an open place leads to, too (RULES.md 5.6).
+          await u.tap('Add a son or daughter of Appu');
+          await u.seeMarker("Appu's son or daughter", 10_000);
           await page.waitForTimeout(300);
           const s2 = await h.sideways(page);
-          if (s2.length) problems.push(`S3 sheet: scrolls sideways (${s2.join('; ')})`);
+          if (s2.length) problems.push(`S3 add form: scrolls sideways (${s2.join('; ')})`);
           const t2 = await h.smallTargets(page);
-          if (t2.length) problems.push(`S3 sheet: targets under 48px: ${t2.slice(0, 6).join(', ')}`);
+          if (t2.length) problems.push(`S3 add form: targets under 48px: ${t2.slice(0, 6).join(', ')}`);
         }
         if (errors.length) problems.push(`${name}: ${errors.join(' | ')}`);
       } catch (e) {
@@ -330,34 +331,31 @@ test('Every control has a spoken name; the status line is a live region', T, asy
   }
 });
 
-test('Choices expose their state to screen readers (By seniority/By age, Man/Woman, tabs) (BUG-2)', T, async () => {
+test('Choices expose their state to screen readers (Man/Woman, tabs) (BUG-2)', T, async () => {
   const context = await h.phone(browser);
   const page = await context.newPage();
   const u = h.ui(page);
   try {
-    await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
-    await u.expectText('Generation 1');
-    const seg = await page.getByRole('radio', { name: 'By seniority' }).filter({ visible: true }).last().getAttribute('aria-checked');
     await page.goto(`${h.BASE}/t/${tree.key}/edit/joy`);
     await u.expectText("Edit Joy's details");
     const man = await page.getByRole('radio', { name: 'Man', exact: true }).filter({ visible: true }).last().getAttribute('aria-checked');
     await page.goto(`${h.BASE}/t/${tree.key}/dates`);
     await u.expectText('Birthdays and ormmas in the next 12 months.');
     const tab = await page.getByRole('tab', { name: 'Dates' }).filter({ visible: true }).last().getAttribute('aria-selected');
-    assert.deepEqual({ seg, man, tab }, { seg: 'true', man: 'true', tab: 'true' });
+    assert.deepEqual({ man, tab }, { man: 'true', tab: 'true' });
   } finally {
     await context.close();
   }
 });
 
-test('"Add his name" on a "Name not added" father works from the keyboard and is not announced as disabled (BUG-3)', T, async () => {
+test('The open place for a "Name not added" father works from the keyboard and is not announced as disabled (BUG-3)', T, async () => {
   const context = await h.phone(browser);
   const page = await context.newPage();
   const u = h.ui(page);
   try {
     await page.goto(`${h.BASE}/t/${tree.key}/person/kunjamma`);
-    await u.expectText('Father · Name not added');
-    const link = page.getByRole('link', { name: "Add the name of Kunjamma's father" }).filter({ visible: true }).last();
+    await u.expectText('Name not added yet.');
+    const link = page.getByRole('button', { name: "Add Kunjamma's father. Name not added yet.", exact: true }).filter({ visible: true }).last();
     const disabledAncestor = await link.evaluate((e) => !!e.closest('[aria-disabled=true]'));
     let reached = false;
     for (let i = 0; i < 20 && !reached; i++) {

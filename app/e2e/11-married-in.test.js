@@ -40,9 +40,9 @@ async function kokkad(people = []) {
   return { ...tree, che, put, url: `${h.BASE}/t/${tree.key}/family/${K}` };
 }
 
-/** Headings and row labels of the family page, after the sort control. */
+/** Headings and row labels of the family page, after the top bar. */
 async function rows() {
-  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Rename|Sort|By seniority|By age|Add someone|Add the first)/.test(x.p)));
+  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Rename|Add someone|Add the first)/.test(x.p)));
 }
 
 /** The background colour of the visible button with this label. */
@@ -207,7 +207,7 @@ test('S5: changing the birth family away from Kokkad asks first; "Yes, keep" ope
   assert.equal(byName(snap, 'Anna').joinedFamilyId, tree.familyId);
 }));
 
-test('A daughter who married out: one "Children" row under the couple opens a sheet; not counted, not By age', T, h.guard(() => page, 'married-in-children', async () => {
+test('A daughter who married out: one "Children" row under the couple opens a sheet; not counted', T, h.guard(() => page, 'married-in-children', async () => {
   const tree = await kokkad(({ K, put }) => [
     { id: 'annu', calledName: 'Annu', gender: 'f', familyId: K, birthDate: '1963', spouseIds: ['saji'] },
     { id: 'saji', calledName: 'Saji', gender: 'm', familyId: put, spouseIds: ['annu'] },
@@ -215,7 +215,6 @@ test('A daughter who married out: one "Children" row under the couple opens a sh
     { id: 'binu', calledName: 'Binu', gender: 'm', familyId: put, birthDate: '1993', fatherId: 'saji', motherId: 'annu' },
   ]);
   await page.goto(tree.url);
-  await u.tap('By seniority', 'radio');
   await u.expectText('2 people');
   const label = "Children: Bibin, Binu. Puthenpurakkal family. Opens Annu's children.";
   const r = (await rows()).map((x) => x.p ?? `#${x.h}`);
@@ -227,11 +226,6 @@ test('A daughter who married out: one "Children" row under the couple opens a sh
   await u.shot('11-s2-children-sheet');
   await u.tapPerson('Bibin');
   await u.personPage('Bibin');
-  await page.goto(tree.url);
-  await u.tap('By age', 'radio');
-  await u.expectText('Oldest first');
-  assert.equal(await page.getByRole('button', { name: label }).count(), 0, 'no Children row By age');
-  await u.tap('By seniority', 'radio');
 }));
 
 test('A real father or mother is never replaced: no daughter row with both; with one, the form adds only the other', T, h.guard(() => page, 'married-in-real-parents', async () => {

@@ -226,9 +226,33 @@ function ui(page) {
       await h.tap(`Edit ${name}'s details`);
       await h.tap(`Remove ${name} from the tree`);
     },
+    /**
+     * Open the add form for `personName`'s `rel` ("Son", "Wife"…) from their page. With no relatives
+     * the page has "Add a relative" and its sheet; otherwise each group has its own add row
+     * (RULES.md 5.6), and the son-or-daughter, brother-or-sister and father-or-mother rows let
+     * Man or Woman decide.
+     */
     async openRelative(personName, rel) {
-      await h.tap(`Add a relative to ${personName}`);
-      await h.tap(`${rel}. ${personName}'s ${rel.toLowerCase()}`);
+      const r = rel.toLowerCase();
+      const row = (label) => vis(page.getByRole('button', { name: new RegExp(`^${escape(label)}(\\.|$)`) }));
+      const general = vis(page.getByRole('button', { name: `Add a relative to ${personName}`, exact: true }));
+      // Wait for the page's add rows first: any of them, so the check below is not a race.
+      const anyAdd = new RegExp(`^Add (a relative to |a son or daughter of |a brother or sister of )?${escape(personName)}\\b`);
+      await vis(page.getByRole('button', { name: anyAdd })).waitFor({ state: 'visible', timeout: T });
+      if (await general.isVisible().catch(() => false)) {
+        await general.click();
+        return h.tap(`${rel}. ${personName}'s ${r}`);
+      }
+      const direct = { wife: `Add ${personName}'s wife`, husband: `Add ${personName}'s husband`, father: `Add ${personName}'s father`, mother: `Add ${personName}'s mother` }[r];
+      if (direct && (await h.shown(row(direct), 3000))) return row(direct).click();
+      if (r === 'wife' || r === 'husband') {
+        await row(`Add ${personName}'s husband or wife`).click();
+        return h.tap(`${rel}. ${personName}'s ${r}`);
+      }
+      const generic = r === 'son' || r === 'daughter' ? `Add a son or daughter of ${personName}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${personName}` : `Add ${personName}'s father or mother`;
+      await row(generic).waitFor({ state: 'visible', timeout: T });
+      await row(generic).click();
+      await h.tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
     },
     /** Visible headings and person rows, in page order. */
     async outline() {

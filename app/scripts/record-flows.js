@@ -288,19 +288,26 @@ const FLOWS = {
     assert.equal(snap.people.filter((p) => p.calledName === 'Mini').length, 1, 'no second Mini');
   },
 
-  async '06-children-row'(k) {
+  async '06-thread-lines'(k) {
     const { u, page } = k;
     const tree = await kokkad(({ K, put }) => [
-      { id: 'annu', calledName: 'Annu', gender: 'f', familyId: K, birthDate: '1963', spouseIds: ['saji'] },
+      { id: 'ouseph', calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1930' },
+      { id: 'joy', calledName: 'Joy', gender: 'm', familyId: K, birthDate: '1960', fatherId: 'ouseph' },
+      { id: 'annu', calledName: 'Annu', gender: 'f', familyId: K, birthDate: '1963', fatherId: 'ouseph', spouseIds: ['saji'] },
       { id: 'saji', calledName: 'Saji', gender: 'm', familyId: put, spouseIds: ['annu'] },
+      { id: 'tony', calledName: 'Tony', gender: 'm', familyId: K, birthDate: '1990', fatherId: 'joy' },
       { id: 'bibin', calledName: 'Bibin', gender: 'm', familyId: put, birthDate: '1990', fatherId: 'saji', motherId: 'annu' },
       { id: 'binu', calledName: 'Binu', gender: 'm', familyId: put, birthDate: '1993', fatherId: 'saji', motherId: 'annu' },
     ]);
     const label = "Children: Bibin, Binu. Puthenpurakkal family. Opens Annu's children.";
-    await k.open(tree.url, 'Annu married out, to Saji of Puthenpurakkal');
-    await u.tap('By seniority', 'radio');
-    await k.screen('2 people');
-    await k.step("A 'Children' row sits under the couple");
+    const names = async () => (await u.outline()).filter((x) => x.p && /^(Ouseph|Joy|Annu|Saji|Tony)\./.test(x.p)).map((x) => x.p.split('.')[0]);
+    await k.open(tree.url, 'The Kokkad family page: one order, eldest first');
+    await k.screen('Eldest first');
+    assert.equal(await page.getByRole('radio', { name: 'By age' }).count(), 0, 'no sort switch');
+    await k.step('Ouseph at the top; thin lines join him to Joy and Annu');
+    assert.deepEqual(await names(), ['Ouseph', 'Joy', 'Tony', 'Annu', 'Saji']);
+    await k.look(2500);
+    await k.step("Tony hangs under Joy; Annu's sons are one 'Children' row");
     await k.button(label).waitFor();
     await k.look(2000);
     await k.step('Tap the Children row');
@@ -310,17 +317,13 @@ const FLOWS = {
     await k.step('Tap Bibin to open his page');
     await u.tapPerson('Bibin');
     await k.person('Bibin');
-    await k.step('Back on Kokkad, sort By age');
-    await page.goto(tree.url);
-    await u.tap('By age', 'radio');
-    await k.screen('Oldest first');
-    await k.step('By age has no Children row');
-    assert.equal(await page.getByRole('button', { name: label }).count(), 0);
-    await k.look();
-    await k.step('By seniority again: the row is back');
-    await u.tap('By seniority', 'radio');
-    await k.button(label).waitFor();
-    await k.look();
+    await k.step('At 200% text the lines go: one list, the same order');
+    await page.goto(`${tree.url}?textScale=2`);
+    await k.screen('Eldest first');
+    assert.deepEqual(await names(), ['Ouseph', 'Joy', 'Tony', 'Annu', 'Saji']);
+    await k.look(2500);
+    await page.goto(`${tree.url}?textScale=1`);
+    await k.screen('Eldest first');
   },
 
   async '07-remove-and-discard'(k) {
@@ -419,8 +422,8 @@ const FLOWS = {
     await k.step('Then his relatives: father, wife, son');
     await u.vis(page.getByRole('heading', { name: 'Children', exact: true })).scrollIntoViewIfNeeded();
     await k.look(2500);
-    await k.step("'Add a relative' closes the list, then his families");
-    await u.vis(page.getByRole('button', { name: 'Add a relative to Joy', exact: true })).scrollIntoViewIfNeeded();
+    await k.step('Each group ends with its own add row; then his families');
+    await u.vis(page.getByRole('button', { name: 'Add a brother or sister of Joy', exact: true })).scrollIntoViewIfNeeded();
     await k.look();
     await u.vis(page.getByRole('heading', { name: 'Families', exact: true })).scrollIntoViewIfNeeded();
     await k.look(2000);

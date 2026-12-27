@@ -1,8 +1,9 @@
 'use strict';
 /**
- * Suite 3: the family page sorts. By seniority for three generations with a married-in wife,
- * an unlinked person and a contradictory link; By age with exact dates, a rough age and
- * unknown ages last. Also the S1 counts. The family is seeded through the public API.
+ * Suite 3: the family page order and thread lines (Concept 4, 27 Dec 2026; RULES.md 5.5). One
+ * fixed order, no sort switch: eldest generation at the top, eldest first under each parent, no
+ * age last; three generations with a married-in wife, an unlinked person and a contradictory
+ * link. Lines are decorative and drop at 200% text. Also the S1 counts. Seeded through the API.
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,7 +49,7 @@ after(async () => {
   await h.cleanupTrees();
 });
 
-/** Group the outline into {heading: [row labels]} after the sort control. */
+/** Group the outline into {heading: [row labels]}. */
 async function sections() {
   const o = await u.outline();
   const out = [];
@@ -58,9 +59,31 @@ async function sections() {
       if (x.h === 'Veedu' || x.h === 'Kokkad family' || x.h === 'Chiramel family' || x.h === 'No family yet') continue;
       cur = { h: x.h, rows: [] };
       out.push(cur);
-    } else if (cur && /\. /.test(x.p) && !/^(By |Add |Rename)/.test(x.p)) cur.rows.push(x.p);
+    } else if (cur && /\. /.test(x.p) && !/^(Add |Rename)/.test(x.p)) cur.rows.push(x.p);
   }
   return out;
+}
+
+/** Each person row's left edge, in page order, keyed by name: the thread's steps. */
+async function lefts() {
+  return page.evaluate(() => {
+    const out = {};
+    for (const el of document.querySelectorAll('[role=button][aria-label]')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      const av = el.querySelector('[aria-hidden=true]');
+      out[el.getAttribute('aria-label').split('.')[0]] = Math.round((av ?? el).getBoundingClientRect().left);
+    }
+    return out;
+  });
+}
+
+/** Thread lines on screen: aria-hidden 2px-wide bars. */
+async function lineCount() {
+  return page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width === 2 && r.height > 10 && getComputedStyle(e).backgroundColor === 'rgb(201, 204, 210)';
+  }).length);
 }
 
 test('S1 counts born-in people plus married-in husbands and wives (Chiramel: Mini and her husband Joy); most people first; "No family yet" last', T, h.guard(() => page, 's1-counts', async () => {
@@ -71,26 +94,35 @@ test('S1 counts born-in people plus married-in husbands and wives (Chiramel: Min
   assert.deepEqual(cards, ['Kokkad family. 8 people', 'Chiramel family. 2 people', 'No family yet. 1 person']);
 }));
 
-test('By seniority: grandfather, son, son\'s wife and grandchild are Generation 1, 2, 2, 3, the wife directly under her husband', T, h.guard(() => page, 'seniority', async () => {
+test('One fixed order, no switch: grandfather at the top, his sons one step in, eldest first and no age last; the wife under her husband; grandson two steps in', T, h.guard(() => page, 'thread-order', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
-  await u.expectText('Generation 1');
-  await u.shot('03-by-seniority');
+  await u.expectText('Eldest first');
+  await u.shot('03-thread-lines');
+  assert.equal(await page.getByRole('radio', { name: 'By seniority' }).count(), 0, 'no sort switch');
+  assert.equal(await page.getByRole('radio', { name: 'By age' }).count(), 0);
   const s = await sections();
-  const titles = s.map((x) => x.h);
-  assert.deepEqual(titles.map((t) => t.replace(/the eldest/, '').trim()), ['Generation 1', 'Generation 2', 'Generation 3', 'Not linked yet'], JSON.stringify(titles));
-  assert.match(titles[0], /the eldest/);
-  const [g1, g2, g3, loose] = s.map((x) => x.rows);
-  assert.deepEqual(g1, [`Mathew. Kokkad family · age ${age(1935, 3, 10)}`]);
-  const g2NoLeela = g2.filter((r) => !r.startsWith('Leela.'));
-  assert.deepEqual(g2NoLeela, [
+  assert.deepEqual(s.map((x) => x.h), ['Eldest first', 'Not linked yet']);
+  const [main, loose] = s.map((x) => x.rows);
+  assert.deepEqual(main, [
+    `Mathew. Kokkad family · age ${age(1935, 3, 10)}`,
     `Joy. Mathew's son · age ${age(1964, 8, 14)}`,
     "Mini. Joy's wife · from the Chiramel family",
+    `Appu. Joy's son · age ${age(1990, 6, 26)}`,
     "Baby. Mathew's son · about 58",
+    `Leela. Mathew's daughter · age ${age(1970)}`,
     "Lissy. Mathew's daughter",
-  ], 'Generation 2: elder first, the wife under her husband, rough age after exact years, unknown last');
-  assert.ok(g3.includes(`Appu. Joy's son · age ${age(1990, 6, 26)}`), JSON.stringify(g3));
+  ], 'eldest first under Mathew; rough age after exact years; no age last; Appu on his father\'s line');
   assert.deepEqual(loose, ['Kunjamma. Kokkad family']);
   await u.expectText('Tap a person to link them to this family.');
+  const x = await lefts();
+  assert.equal(x.Joy - x.Mathew, 32, 'children one step (32) in');
+  assert.equal(x.Mini, x.Joy, 'the wife at her husband\'s step');
+  assert.equal(x.Appu - x.Joy, 32, 'grandson one more step in');
+  assert.equal(x.Lissy, x.Joy);
+  assert.equal(x.Kunjamma, x.Mathew, 'Not linked yet starts at the left');
+  assert.ok((await lineCount()) >= 3, 'thin grey lines are drawn');
+  const hidden = await page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => e.getBoundingClientRect().width === 2).every((e) => !e.textContent));
+  assert.ok(hidden, 'lines are empty and hidden from screen readers');
 }));
 
 test('Contradictory links break nothing: everyone shows exactly once', T, h.guard(() => page, 'contradiction', async () => {
@@ -101,33 +133,33 @@ test('Contradictory links break nothing: everyone shows exactly once', T, h.guar
   assert.equal(all.length, 8);
 }));
 
-test('By age: one flat list oldest first, rough age by its year, unknown ages last under "Age not added" A to Z; the choice is remembered', T, h.guard(() => page, 'by-age', async () => {
-  await u.tap('By age', 'radio');
-  await u.expectText('Age not added');
-  await u.shot('03-by-age');
-  const s = await sections();
-  assert.deepEqual(s.map((x) => x.h), ['Oldest first', 'Age not added']);
-  assert.deepEqual(s[0].rows, [
-    `Mathew. Kokkad family · age ${age(1935, 3, 10)}`,
-    `Joy. Mathew's son · age ${age(1964, 8, 14)}`,
-    `Mini. Joy's wife · age ${age(1967, 1, 5)}`,
-    "Baby. Mathew's son · about 58",
-    `Leela. Mathew's daughter · age ${age(1970)}`,
-    `Appu. Joy's son · age ${age(1990, 6, 26)}`,
-  ]);
-  assert.deepEqual(s[1].rows, ['Kunjamma. Kokkad family', "Lissy. Mathew's daughter"]);
-  await page.reload();
-  await u.expectText('Age not added');
-  assert.deepEqual((await sections()).map((x) => x.h), ['Oldest first', 'Age not added'], 'By age is remembered after a reload');
-  await u.tap('By seniority', 'radio');
-  await u.expectText('Generation 1');
+test('At 200% text the lines and steps go; the same order stays, nothing scrolls sideways at 320 wide', T, h.guard(() => page, 'thread-200', async () => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=2`);
+  await u.expectText('Eldest first');
+  await u.shot('03-thread-200-320');
+  assert.equal(await lineCount(), 0, 'no thread lines at 200%');
+  const x = await lefts();
+  assert.equal(x.Joy, x.Mathew, 'no steps at 200%');
+  assert.equal(x.Appu, x.Mathew);
+  assert.deepEqual(await h.sideways(page), []);
+  assert.deepEqual(await h.smallTargets(page), []);
+  const names = (await sections()).flatMap((y) => y.rows.map((r) => r.split('.')[0]));
+  assert.deepEqual(names, ['Mathew', 'Joy', 'Mini', 'Appu', 'Baby', 'Leela', 'Lissy', 'Kunjamma']);
+  // 320 wide at normal text: lines stay, with the narrow 24 step.
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
+  await u.expectText('Eldest first');
+  const n = await lefts();
+  assert.equal(n.Joy - n.Mathew, 24, 'step 24 under 360 wide');
+  assert.deepEqual(await h.sideways(page), []);
+  await u.shot('03-thread-320');
+  await page.setViewportSize({ width: 375, height: 812 });
 }));
 
 test('A married-in wife also shows on her own family page with her husband under her, and her children in one row', T, h.guard(() => page, 'two-families', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${chiramel}`);
   await u.expectText('2 people');
-  await u.tap('By seniority', 'radio');
-  await u.expectText('Generation 1');
+  await u.expectText('Eldest first');
   const rows = (await sections()).flatMap((x) => x.rows);
   // Appu is Kokkad by birth: one "Children" row under Mini, not counted (wireframe 05b).
   assert.deepEqual(rows, [`Mini. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband · from the Kokkad family", "Children: Appu. Kokkad family. Opens Mini's children."]);

@@ -129,10 +129,43 @@ const check = (ok, what) => {
     if (m) await chooseMonth(field, m);
     if (y) await fill(`${field}: year`, y);
   };
+  /**
+   * Opens the add form for a relative (RULES.md 5.6): on a page with no relatives through
+   * "Add a relative" and its sheet; otherwise through the group's own add row.
+   */
   const openRelative = async (person, rel) => {
-    await tap(`Add a relative to ${person}`);
-    await tap(`${rel}. ${person}'s ${rel.toLowerCase()}`);
+    const r = rel.toLowerCase();
+    const row = (label) => vis(page.getByRole('button', { name: new RegExp(`^${label}(\\.|$)`) }));
+    if (await vis(page.getByRole('button', { name: `Add a relative to ${person}`, exact: true })).isVisible().catch(() => false)) {
+      await tap(`Add a relative to ${person}`);
+      return tap(`${rel}. ${person}'s ${r}`);
+    }
+    const direct = { wife: `Add ${person}'s wife`, husband: `Add ${person}'s husband`, father: `Add ${person}'s father`, mother: `Add ${person}'s mother` }[r];
+    if (direct && (await row(direct).isVisible().catch(() => false))) {
+      await row(direct).click();
+      return page.waitForTimeout(250);
+    }
+    const generic = r === 'son' || r === 'daughter' ? `Add a son or daughter of ${person}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${person}` : `Add ${person}'s father or mother`;
+    await row(generic).waitFor({ state: 'visible', timeout: 10000 });
+    await row(generic).click();
+    await page.waitForTimeout(250);
+    await tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
   };
+  /** The thread lines on a family page: thin 2px bars in the line grey (RULES.md 5.5). */
+  const threadLines = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('div')].filter((d) => {
+        const r = d.getBoundingClientRect();
+        return r.width === 2 && r.height > 0 && getComputedStyle(d).backgroundColor === 'rgb(201, 204, 210)';
+      }).length,
+    );
+  /** Person rows on the page, by name, in reading order. */
+  const rowNames = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role=button][aria-label]')]
+        .filter((e) => e.getBoundingClientRect().height > 0)
+        .map((e) => e.getAttribute('aria-label').split('.')[0]),
+    );
   const wideOrSideways = () =>
     page.evaluate(() => {
       const w = window.innerWidth;
@@ -254,14 +287,21 @@ const check = (ok, what) => {
   await tap("Yes, it's the same Tony");
   check(await see("Linked Tony as Joy's son."), 'Yes links the existing person and adds no one');
 
-  // ---- S2 sorts ----
-  console.log('S2 sorts');
+  // ---- S2 thread lines, one fixed order (RULES.md 5.5) ----
+  console.log('S2 thread lines');
   await tapPerson('Kokkad family');
-  check(await see('Generation 1'), 'By seniority shows generations');
-  await shot('s2-by-seniority', true);
-  await tap('By age', 'radio');
-  await shot('s2-by-age', true);
-  await tap('By seniority', 'radio');
+  check(await see('Eldest first'), 'the family page has one order, eldest first');
+  check(!(await page.getByRole('radio', { name: 'By age' }).count()), 'no sort switch');
+  const order = (await rowNames()).filter((x) => ['Ouseph', 'Mariakutty', 'Joy', 'Mini', 'Tony', 'Tina'].includes(x));
+  check(JSON.stringify(order) === JSON.stringify(['Ouseph', 'Mariakutty', 'Joy', 'Mini', 'Tony', 'Tina']), `eldest generation at the top, eldest first under each parent ${JSON.stringify(order)}`);
+  check((await threadLines()) >= 2, 'thin lines join each parent to their children');
+  check(await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(201, 204, 210)' && d.getBoundingClientRect().width === 2).every((d) => d.closest('[aria-hidden=true]'))), 'the lines are hidden from screen readers');
+  await shot('s2-thread-lines', true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.waitForTimeout(300);
+  check(!(await wideOrSideways()), 'family page at 320px: nothing scrolls sideways');
+  await shot('s2-thread-lines-320', true);
+  await page.setViewportSize({ width: 375, height: 812 });
 
   // ---- S5 Edit ----
   console.log('S5 Edit');
@@ -400,7 +440,14 @@ const check = (ok, what) => {
   await page.goto(`${treeUrl}?textScale=2`);
   await tapPerson('Kokkad family');
   check(!(await wideOrSideways()), 'family page at 200%: nothing scrolls sideways');
+  check((await threadLines()) === 0, 'family page at 200%: no lines, one list in the same order (RULES.md 5.5)');
   await shot('s2-family-200', true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.waitForTimeout(300);
+  check(!(await wideOrSideways()), 'family page at 200% on 320px: nothing scrolls sideways');
+  const small320 = await smallTargets();
+  check(small320.length === 0, `family page at 200% on 320px: targets 48px or taller ${small320.length ? JSON.stringify(small320.slice(0, 5)) : ''}`);
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(`${BASE}/?new=1&textScale=2`);
   await shot('s0-start-200');
   console.log('deep link reload', joyUrl);
@@ -450,6 +497,25 @@ const check = (ok, what) => {
   await tap("Children: Bibin. Puthenpurakkal family. Opens Tina's children.");
   check(await see("Tina's children"), 'the Children row opens a sheet');
   await shot('s2-children-sheet');
+  await tap('Close');
+
+  // ---- Slots in place (RULES.md 5.6): a page with no relatives, and one with every group ----
+  console.log('Slots in place');
+  await tap('Add someone to this family');
+  await fill('Name the family uses', 'Kuttan');
+  await tap('Man', 'radio');
+  await tap('Save');
+  check(await see('Added Kuttan.'), '"Added Kuttan."');
+  await tapPerson('Kuttan');
+  check(await see("Add Kuttan's wife"), 'a page with no relatives shows one likely place');
+  check(await see('Add a relative'), 'and "Add a relative" for the rest');
+  check(!(await page.getByRole('heading', { name: 'Brothers and sisters', exact: true }).count()), 'no empty groups on a page with no relatives');
+  await shot('s3-person-empty', true);
+  await tap('Back');
+  await tapPerson('Tony');
+  check(await see('Add a son or daughter'), 'Children ends with its add row');
+  check(await see('Add a brother or sister'), 'Brothers and sisters ends with its add row');
+  await shot('s3-person-slots', true);
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();
