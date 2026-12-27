@@ -1,6 +1,7 @@
 import { router, useNavigation, type Href } from 'expo-router';
 import { useCallback } from 'react';
 
+import type { JoinRole } from './model/familyPage';
 import type { Id, Relation } from './model/types';
 
 /**
@@ -49,10 +50,17 @@ export function personHref(key: string, id: Id, trail: Crumb[] = []): Href {
   return { pathname: '/t/[key]/person/[id]', params };
 }
 
+/** Where the married-in questions (S4b, S4c) were opened from, so they can return there. */
+export type JoinFrom = 'add' | 'family' | 'person';
+
 export interface AddContext {
   anchor?: Id;
-  relation?: Relation;
+  /** 'child' and 'parent' leave Man or Woman to the form ("Add her son or daughter"). */
+  relation?: Relation | 'child' | 'parent';
   family?: Id;
+  /** Married-in flow: adding `anchor`'s relative links her to this family (clears joinedFamilyId). */
+  link?: Id;
+  from?: JoinFrom;
 }
 
 export function addHref(key: string, ctx: AddContext = {}): Href {
@@ -60,8 +68,19 @@ export function addHref(key: string, ctx: AddContext = {}): Href {
   if (ctx.anchor) params.anchor = ctx.anchor;
   if (ctx.relation) params.relation = ctx.relation;
   if (ctx.family) params.family = ctx.family;
+  if (ctx.link) params.link = ctx.link;
+  if (ctx.from) params.from = ctx.from;
   return { pathname: '/t/[key]/add', params };
 }
+
+/** S4b "How is Mini part of the Kokkad family?" */
+export const howHref = (key: string, id: Id, family: Id, from: JoinFrom): Href => ({ pathname: '/t/[key]/how/[id]', params: { key, id, family, from } });
+
+/** S4c "Who is Mini's husband?" */
+export const chooseHref = (key: string, id: Id, family: Id, role: JoinRole, from: JoinFrom): Href => ({
+  pathname: '/t/[key]/choose/[id]',
+  params: { key, id, family, role, from },
+});
 
 export const editHref = (key: string, id: Id): Href => ({ pathname: '/t/[key]/edit/[id]', params: { key, id } });
 
@@ -132,6 +151,30 @@ export function useTrail(key: string, trail: Crumb[], current: Crumb) {
   );
 
   return { crumbs, openPerson, openFamily, openCrumb: cutTo };
+}
+
+/**
+ * Back to the nearest page below in the stack that shows `target` (a family or a person), however
+ * many screens up; after a reload, when it is not there, open it in place.
+ */
+export function useReturnTo() {
+  const navigation = useNavigation();
+  return useCallback(
+    (target: Crumb, fallback: Href) => {
+      const state = navigation.getState?.() as { routes?: NavRoute[]; index?: number } | undefined;
+      const routes = state?.routes ?? [];
+      const top = state?.index ?? routes.length - 1;
+      for (let i = top - 1; i >= 0; i--) {
+        const r = routes[i];
+        if (r?.name?.startsWith(target.kind === 'f' ? 'family' : 'person') && String(r.params?.id) === target.id) {
+          router.dismiss(top - i);
+          return;
+        }
+      }
+      router.replace(fallback);
+    },
+    [navigation],
+  );
 }
 
 export const firstParam = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

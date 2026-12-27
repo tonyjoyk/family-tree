@@ -4,16 +4,18 @@ import { View } from 'react-native';
 
 import { ageOn, dateProblem, formatDateWords, formatPartial, isRoughAge, parsePartial, type DateParts } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
-import { addFamilyEdit, addPersonEdits, changedFieldNames, defaultFamilyFor, linkExistingEdits, updatePersonEdits, type PersonFields } from '@/beta/model/edits';
-import { addedMessage, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine } from '@/beta/model/labels';
-import { RELATION_GENDER, RELATIONS, type Person, type Relation } from '@/beta/model/types';
+import { addFamilyEdit, addPersonEdits, applyEdits, changedFieldNames, defaultFamilyFor, linkExistingEdits, setJoinedFamilyEdits, updatePersonEdits, type PersonFields } from '@/beta/model/edits';
+import { pagePeople } from '@/beta/model/familyPage';
+import { TreeIndex } from '@/beta/model/graph';
+import { addedMessage, birthFamilyId, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, parentWord, spouseWord } from '@/beta/model/labels';
+import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
-import { familyHref, goBack, personHref, treeHref } from '../nav';
+import { familyHref, goBack, howHref, personHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { getToday } from '../today';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
-import { Button, PersonRow, TextLink, Txt } from '../ui/kit';
+import { Button, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { AddFamilySheet } from './HomeScreen';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
@@ -46,6 +48,13 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const relParam = useParam('relation');
   const familyParam = useParam('family');
   const relation = mode === 'add' && relParam && (RELATIONS as string[]).includes(relParam) ? (relParam as Relation) : undefined;
+  /** "Add her son or daughter" / "Add her father or mother" (S4c): Man or Woman decides the relation. */
+  const generic = mode === 'add' && (relParam === 'child' || relParam === 'parent') ? relParam : undefined;
+  /** Married-in flow: adding the anchor's relative links the anchor to this family. */
+  const linkParam = useParam('link');
+  const fromParam = useParam('from');
+  const from: JoinFrom = fromParam === 'person' ? 'person' : fromParam === 'add' ? 'add' : 'family';
+  const returnTo = useReturnTo();
   const anchor = anchorId ? index.get(anchorId) : undefined;
   const editing = mode === 'edit' && editId ? index.get(editId) : undefined;
   // The person as the server last sent them: unsent changes on this phone are never "someone else" (M8).
@@ -58,6 +67,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const leaving = useRef(false);
   const familyTouched = useRef(false);
   const [confirmLeave, setConfirmLeave] = useState<null | (() => void)>(null);
+  /** S5: the birth family changed away from a family nothing else ties them to. */
+  const [keepAsk, setKeepAsk] = useState<null | { edits: Edit[]; family: string; name: string; gender: 'm' | 'f' | null; newFamily: string | null; saved: string }>(null);
 
   const initial = useMemo(() => {
     if (editing) {
@@ -129,9 +140,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       overline = 'Add the name';
       title = placeholderChild ? `${placeholderChild.calledName}'s ${placeholderChild.fatherId === editing!.id ? 'father' : 'mother'}` : 'A parent';
     } else title = `Edit ${editing!.calledName}'s details`;
-  } else if (relation && anchor) {
-    overline = `Add to ${anchorName}'s family`;
-    title = `${anchorName}'s ${relation}`;
+  } else if ((relation || generic) && anchor) {
+    const linkFamily = linkParam ? index.family(linkParam) : undefined;
+    overline = linkFamily ? `Add to the ${familyLabel(linkFamily.name)}` : `Add to ${anchorName}'s family`;
+    title = `${anchorName}'s ${relation ?? (generic === 'child' ? 'son or daughter' : 'father or mother')}`;
   } else if (familyParam && index.family(familyParam)) title = `Add to the ${familyLabel(index.family(familyParam)!.name)}`;
   else title = 'Add a person';
 
@@ -145,6 +157,17 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const deathParts = toParts(death);
   const deathProblem = inMemory ? dateProblem(deathParts, today) : null;
   const deathEcho = inMemory && !deathProblem && (deathParts.year || deathParts.month) ? formatDateWords(formatPartial(deathParts)) : null;
+
+  /** The relation to save: given, or from Man or Woman for "son or daughter" and "father or mother". */
+  const relationFor = (g: 'm' | 'f' | null | undefined): Relation | undefined =>
+    relation ?? (generic === 'child' ? (g === 'f' ? 'daughter' : 'son') : generic === 'parent' ? (g === 'f' ? 'mother' : 'father') : undefined);
+  /** The family page the form was opened from, when the chosen birth family is another one. */
+  const pageFamily = familyParam && index.family(familyParam) ? familyParam : null;
+  const asksHow = mode === 'add' && !!pageFamily && !anchor && familyId !== pageFamily;
+  /** Married-in flow, adding a relative on the spot: clear the anchor's "added from" and go back. */
+  const linking = mode === 'add' && !!anchor && !!linkParam && !!index.family(linkParam);
+  const linkBack = () => (from === 'person' ? returnTo({ kind: 'p', id: anchor!.id }, personHref(key, anchor!.id)) : returnTo({ kind: 'f', id: linkParam! }, familyHref(key, linkParam!)));
+  const unjoinAnchor = (): Edit[] => (linking && anchor!.joinedFamilyId === linkParam ? setJoinedFamilyEdits(state.view!, anchor!.id, null) : []);
 
   const checkDuplicates = (): Person[] => {
     if (mode !== 'add' || !calledName.trim()) return [];
@@ -195,7 +218,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       familyId,
     };
 
-    leaving.current = true;
     if (mode === 'edit' && editing) {
       const initialFields = fieldsOf(initial);
       const current = store.serverPerson(editing.id);
@@ -205,29 +227,81 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const theirs = changedElsewhere ? changedFieldNames(basePerson.current, current) : [];
       const mine = (Object.keys(fields) as (keyof PersonFields)[]).filter((k) => JSON.stringify(fields[k] ?? null) !== JSON.stringify(initialFields[k] ?? null));
       const clash = theirs.some((k) => (mine as string[]).includes(k));
-      store.apply(updatePersonEdits(state.view!, editing.id, fields, base, initialFields));
+      const edits = updatePersonEdits(state.view!, editing.id, fields, base, initialFields);
+      let saved = `Saved ${fields.calledName}'s details.`;
+      // S5: the birth family changed away from F. Still tied to F by a husband, wife or child: say so.
+      // Nothing else ties them to F: ask first (beta-married-in-flow.md, wireframe 10).
+      const oldFamily = editing.isPlaceholder ? null : birthFamilyId(index, editing);
+      if (oldFamily && fields.familyId !== oldFamily && !changedElsewhere) {
+        const next = new TreeIndex(applyEdits(state.view!, edits));
+        const famName = familyLabel(index.family(oldFamily)!.name);
+        if (!pagePeople(next, oldFamily).ids.includes(editing.id)) {
+          const nf = fields.familyId ? index.family(fields.familyId) : undefined;
+          setKeepAsk({ edits, family: oldFamily, name: fields.calledName, gender: g, newFamily: nf ? familyLabel(nf.name) : null, saved });
+          return;
+        }
+        const me = next.get(editing.id)!;
+        const spouse = next.spouses(me).find((x) => !x.isPlaceholder && birthFamilyId(next, x) === oldFamily);
+        const child = next.children(me).find((x) => !x.isPlaceholder && birthFamilyId(next, x) === oldFamily);
+        const rel = spouse ? `${spouse.calledName}'s ${spouseWord(me)}` : child ? `${child.calledName}'s ${parentWord(me)}` : null;
+        if (rel) saved = `${saved} ${g === 'f' ? 'She stays' : g === 'm' ? 'He stays' : 'They stay'} in the ${famName} as ${rel}.`;
+      }
+      leaving.current = true;
+      store.apply(edits);
       store.showFlash(
         !changedElsewhere
-          ? `Saved ${fields.calledName}'s details.`
+          ? saved
           : clash
             ? `Someone else changed ${fields.calledName} while you were editing. Where you both changed the same detail, yours was saved.`
             : `Someone else also changed ${fields.calledName}. Both changes were saved.`,
       );
-    } else {
-      const r = addPersonEdits(state.view!, fields, anchor?.id, relation);
+    } else if (linking) {
+      const rel = relationFor(g)!;
+      const r = addPersonEdits(state.view!, fields, anchor!.id, rel);
+      leaving.current = true;
+      store.apply([...r.edits, ...unjoinAnchor()]);
+      store.markNew(r.personId);
+      store.showFlash(addedMessage(fields.calledName, anchorName, rel));
+      return linkBack();
+    } else if (asksHow) {
+      // Saved first, so nothing is lost; then S4b asks how they are part of the family page they started on.
+      const r = addPersonEdits(state.view!, { ...fields, joinedFamilyId: pageFamily });
+      leaving.current = true;
       store.apply(r.edits);
       store.markNew(r.personId);
-      store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, relation ?? null));
+      store.showFlash(addedMessage(fields.calledName, null, null));
+      return router.replace(howHref(key, r.personId, pageFamily!, 'add'));
+    } else {
+      const rel = relationFor(g);
+      const r = addPersonEdits(state.view!, fields, anchor?.id, rel);
+      leaving.current = true;
+      store.apply(r.edits);
+      store.markNew(r.personId);
+      store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null));
     }
     goBack(fallback);
   };
 
   const sameAs = (p: Person) => {
     leaving.current = true;
-    if (anchor && relation) {
-      store.apply(linkExistingEdits(state.view!, p.id, anchor.id, relation));
-      store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${relation}.`);
+    const rel = relationFor(p.gender);
+    if (anchor && rel) {
+      store.apply([...linkExistingEdits(state.view!, p.id, anchor.id, rel), ...unjoinAnchor()]);
+      store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.`);
+      if (linking) return linkBack();
       goBack(fallback);
+    } else if (pageFamily && !anchor) {
+      // From a family page: no one is added. Already on the page: say so. Else she joins it and S4b asks how.
+      const fam = familyLabel(index.family(pageFamily)!.name);
+      if (pagePeople(index, pageFamily).ids.includes(p.id)) {
+        store.showFlash(`${p.calledName} is already in the ${fam}.`);
+        router.replace(personHref(key, p.id));
+      } else {
+        const edits = setJoinedFamilyEdits(state.view!, p.id, pageFamily);
+        if (edits.length) store.apply(edits);
+        store.clearFlash();
+        router.replace(howHref(key, p.id, pageFamily, 'family'));
+      }
     } else {
       router.replace(personHref(key, p.id));
     }
@@ -264,11 +338,21 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     if (hit && hit.id !== familyId) setFamilyId(hit.id);
   };
 
+  const pageFamilyName = pageFamily ? familyLabel(index.family(pageFamily)!.name) : '';
   const familyBlock = (
     <FieldBlock label={familyQuestion} hint={marriedIn ? 'Pick one, or add a new family. You can leave it for now.' : undefined}>
       <View style={{ marginTop: 8 }}>
         <SelectButton label={familyQuestion} value={familyText} onPress={() => setFamOpen(true)} />
       </View>
+      {asksHow ? (
+        // Says up front that they will not vanish from the page they started on (wireframe 02).
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 8 }} accessibilityLiveRegion="polite" aria-live="polite">
+          <Icon name="next" size={18} strokeWidth={2.5} style={{ marginTop: 2 }} />
+          <Txt variant="meta" weight="medium" style={{ flex: 1 }}>
+            {calledName.trim() ? `After you save, we'll ask how ${calledName.trim()} is part of the ${pageFamilyName}.` : `After you save, we'll ask how they are part of the ${pageFamilyName}.`}
+          </Txt>
+        </View>
+      ) : null}
     </FieldBlock>
   );
   const dupLine = (p: Person) => [p.calledName, headerRelationLine(index, p), familyNameOf(index, p)].filter(Boolean).join(', ');
@@ -426,14 +510,42 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
           setAddFamOpen(false);
         }}
       />
+      {keepAsk ? (
+        <KeepSheet
+          ask={keepAsk}
+          familyName={familyLabel(index.family(keepAsk.family)?.name ?? '')}
+          onYes={(openHow) => {
+            const id = editing!.id;
+            leaving.current = true;
+            store.apply([...keepAsk.edits, ...setJoinedFamilyEdits(state.view!, id, keepAsk.family)]);
+            setKeepAsk(null);
+            if (openHow) {
+              store.showFlash(keepAsk.saved);
+              router.replace(howHref(key, id, keepAsk.family, 'person'));
+            } else {
+              const w = keepAsk.gender === 'f' ? 'She stays' : keepAsk.gender === 'm' ? 'He stays' : 'They stay';
+              store.showFlash(`${keepAsk.saved} ${w} in the ${familyLabel(index.family(keepAsk.family)?.name ?? '')}, not linked yet.`);
+              goBack(fallback);
+            }
+          }}
+          onNo={() => {
+            leaving.current = true;
+            store.apply(keepAsk.edits);
+            store.showFlash(keepAsk.saved);
+            setKeepAsk(null);
+            goBack(fallback);
+          }}
+        />
+      ) : null}
       <Sheet visible={!!confirmLeave} title={editing ? `Discard your changes to ${editing.calledName || 'this person'}?` : 'Discard this new person?'} onClose={() => setConfirmLeave(null)}>
         <Txt variant="body" style={{ marginTop: 4 }}>
           {"What you typed here hasn't been saved."}
         </Txt>
         <View style={{ gap: 8, marginTop: 20 }}>
           <Button label="Keep editing" onPress={() => setConfirmLeave(null)} />
+          {/* The choice that loses what was typed: a red link, last (RULES.md 2.4, 8.4). */}
           <Button
-            kind="secondary"
+            kind="danger"
             label="Discard"
             onPress={() => {
               const go = confirmLeave;
@@ -444,5 +556,30 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         </View>
       </Sheet>
     </Screen>
+  );
+}
+
+/**
+ * S5 "Is Mini still part of the Kokkad family?" (wireframe 10). Black: the choice that loses
+ * nothing (RULES.md 1.1). Close also keeps her, without the next question (8.4).
+ */
+function KeepSheet({
+  ask,
+  familyName,
+  onYes,
+  onNo,
+}: {
+  ask: { name: string; newFamily: string | null };
+  familyName: string;
+  onYes: (openHow: boolean) => void;
+  onNo: () => void;
+}) {
+  return (
+    <Sheet visible title={`Is ${ask.name} still part of the ${familyName}?`} onClose={() => onYes(false)}>
+      <View style={{ gap: 8, marginTop: 4 }}>
+        <Button label={`Yes, keep ${ask.name} in the ${familyName}`} onPress={() => onYes(true)} />
+        <Button kind="secondary" label={ask.newFamily ? `No, only the ${ask.newFamily}` : `No, ${ask.name} is not in the ${familyName}`} onPress={onNo} />
+      </View>
+    </Sheet>
   );
 }

@@ -3,15 +3,15 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { ageView, countText, familyCount, seniorityView } from '@/beta/model/familyPage';
-import { cleanFamilyName, familyCardLine, familyLabel } from '@/beta/model/labels';
+import { ageView, childrenFamilies, countText, familyCount, memberLine, seniorityView, type ChildrenRow as ChildrenRowData } from '@/beta/model/familyPage';
+import { birthFamilyId, childWord, cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
 import { addHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
 import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
-import { Button, GroupHeader, Muted, PersonRow, Segmented, SvgPicture, TextLink, Txt } from '../ui/kit';
+import { Button, ChildrenRow, GroupHeader, Muted, PersonRow, Segmented, SvgPicture, TextLink, Txt } from '../ui/kit';
 import { Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
@@ -50,6 +50,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const nav = useTrail(key, trail, { kind: 'f', id: idParam });
   const [sort, setSort] = useSort();
   const [renaming, setRenaming] = useState(false);
+  const [kids, setKids] = useState<ChildrenRowData | null>(null);
   const today = getToday();
 
   if (familyId && !family) return <BadLink text="This family is no longer in the tree." />;
@@ -120,18 +121,29 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
                 ) : null}
                 <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
                   {sec.rows.map((row, i) => {
+                    if (row.kind === 'children') {
+                      const names = row.children.map((c) => c.calledName).join(', ');
+                      const fams = childrenFamilies(index, row);
+                      return (
+                        <ChildrenRow
+                          key={`${si}-kids-${row.parent.id}`}
+                          names={names}
+                          family={fams}
+                          accessibilityLabel={`Children: ${names}. ${fams}. Opens ${row.parent.calledName}'s children.`}
+                          onPress={() => setKids(row)}
+                        />
+                      );
+                    }
                     const p = row.person;
-                    const marriedIn = !!row.partner;
-                    const thread = marriedIn && sort === 'seniority';
                     return (
                       <PersonRow
                         key={`${si}-${p.id}`}
                         name={p.calledName}
-                        line={familyCardLine(index, p, familyId, today, row.partner, sort === 'age')}
+                        line={memberLine(index, row, familyId, today, sort === 'age')}
                         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
                         isNew={state.newIds.has(p.id)}
                         inMemory={p.inMemory}
-                        thread={thread}
+                        thread={!!row.under && sort === 'seniority'}
                         divider={i > 0}
                         onPress={() => nav.openPerson(p.id)}
                       />
@@ -146,6 +158,28 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
           </View>
         </>
       )}
+
+      <Sheet visible={!!kids} title={kids ? `${kids.parent.calledName}'s children` : ''} onClose={() => setKids(null)}>
+        <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
+          {(kids?.children ?? []).map((c, i) => {
+            const fam = index.family(birthFamilyId(index, c));
+            return (
+              <PersonRow
+                key={c.id}
+                name={c.calledName}
+                line={[`${kids!.parent.calledName}'s ${childWord(c)}`, fam ? familyLabel(fam.name) : null].filter(Boolean).join(' · ')}
+                tintIndex={tintIndexOf(index, c.familyId)}
+                inMemory={c.inMemory}
+                divider={i > 0}
+                onPress={() => {
+                  setKids(null);
+                  nav.openPerson(c.id);
+                }}
+              />
+            );
+          })}
+        </View>
+      </Sheet>
 
       {family ? (
         <RenameSheet

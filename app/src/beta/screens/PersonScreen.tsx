@@ -3,12 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { ageOn, ageText, formatDateWords, isRoughAge, parsePartial } from '@/beta/model/dates';
-import { relationsFor, removalImpact, removePersonEdits } from '@/beta/model/edits';
-import { birthFamilyId, cap, displayName, familyLabel, headerRelationLine, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
+import { relationsFor, removalImpact, removePersonEdits, strandedByRemoval } from '@/beta/model/edits';
+import { birthFamilyId, cap, displayName, familyLabel, headerRelationLine, NO_FAMILY_YET, otherFamilies, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
 import type { Person } from '@/beta/model/types';
-import { useVeedu } from '@/theme/veedu';
+import { textStyle, useVeedu } from '@/theme/veedu';
 
-import { addHref, editHref, familyHref, goBack, goFamilies, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
+import { addHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
 import { getToday } from '../today';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
 import { Avatar, Button, Fact, GroupHeader, Muted, PersonRow, Tag, TextLink, Txt } from '../ui/kit';
@@ -60,6 +60,10 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const famId = birthFamilyId(index, p);
   const fam = index.family(famId);
   const tint = tintIndexOf(index, famId);
+  // Families besides the birth family: married in, a child's family, or added from (not linked yet).
+  const other = otherFamilies(index, p);
+  const alsoIn = [...other.linked, ...(other.notLinked ? [other.notLinked] : [])].map((id) => index.family(id)!).filter(Boolean);
+  const notLinkedFamily = other.notLinked ? index.family(other.notLinked) : undefined;
 
   // Trail crumbs before this page.
   const crumbLabel = (c: Crumb) => (c.kind === 'f' ? (c.id === 'none' ? 'No family yet' : familyLabel(index.family(c.id)?.name ?? 'Family')) : index.get(c.id)?.calledName ?? '…');
@@ -114,9 +118,27 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
     impact.spouses.length ? `${name}'s ${impact.spouses.length === 1 ? spouseWord(impact.spouses[0]) : 'husband or wife'}` : null,
     impact.children.length ? `${impact.children.length} ${impact.children.length === 1 ? 'child' : 'children'}` : null,
   ].filter(Boolean);
-  const removeBody = stays.length
-    ? `${stays.join(' and ')} ${stays.length > 1 || impact.spouses.length > 1 || impact.children.length > 1 ? 'stay' : 'stays'} in the tree, but will no longer be linked to ${name}. It cannot be undone.`
-    : `This removes ${name} for everyone. It cannot be undone.`;
+  // Only while the Remove sheet is open: it rebuilds the tree without this person.
+  const stranded = (removing ? strandedByRemoval(state.view!, p.id) : [])
+    .map((x) => `${x.person.calledName} stays in the ${familyLabel(index.family(x.familyId)?.name ?? '')}, not linked.`)
+    .join(' ');
+  const removeBody = [
+    stays.length
+      ? `${stays.join(' and ')} ${stays.length > 1 || impact.spouses.length > 1 || impact.children.length > 1 ? 'stay' : 'stays'} in the tree, but will no longer be linked to ${name}. It cannot be undone.`
+      : `This removes ${name} for everyone. It cannot be undone.`,
+    stranded,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  // Stacked family links: normal line height, 4 apart; each tap area grows away from the other to 48 (RULES.md 4.4).
+  const linkExtra = Math.max(0, t.size.target - (textStyle(t, 'meta').lineHeight ?? 22));
+  const linkCount = (fam ? 1 : 0) + alsoIn.length;
+  const stackStyle = (i: number) => {
+    if (linkCount < 2) return undefined;
+    if (i === 0) return { minHeight: 0, paddingTop: linkExtra, marginTop: -linkExtra + 2 };
+    if (i === linkCount - 1) return { minHeight: 0, marginTop: 4, paddingBottom: linkExtra, marginBottom: -linkExtra };
+    return { marginTop: 4 };
+  };
 
   const overwritten = state.overwritten.includes(p.id) && state.overwrittenAt && Date.now() - state.overwrittenAt < 60000;
 
@@ -147,16 +169,29 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
           ) : null}
           {/* Its own line, so the link is a full 48 px target at any text size (QA walkthrough issue 12). */}
           {fam ? (
-            <TextLink label={familyLabel(fam.name)} onPress={() => nav.openFamily(fam.id)} />
+            <TextLink label={familyLabel(fam.name)} onPress={() => nav.openFamily(fam.id)} style={stackStyle(0)} />
           ) : (
             <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 2 }}>
-              Family not added
+              {NO_FAMILY_YET}
             </Txt>
           )}
+          {alsoIn.map((f, i) => (
+            <TextLink key={f.id} label={`Also in the ${familyLabel(f.name)}`} onPress={() => nav.openFamily(f.id)} style={stackStyle(i + (fam ? 1 : 0))} />
+          ))}
         </View>
       </View>
 
-      <View style={{ marginTop: 20, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.color.hairline }}>
+      {notLinkedFamily ? (
+        // A status they may act on later: grey panel, outlined button; "Add a relative" stays black (RULES.md 1.2, 3.1, 3.3).
+        <View style={{ backgroundColor: t.color.surface, borderRadius: t.radius.card, padding: 16, marginTop: 24 }}>
+          <Txt variant="body">{`${name} is not linked to anyone in the ${familyLabel(notLinkedFamily.name)} yet.`}</Txt>
+          <View style={{ marginTop: 12 }}>
+            <Button kind="secondary" icon="link" label={`Link ${name} to the ${familyLabel(notLinkedFamily.name)}`} onPress={() => router.push(howHref(key, p.id, notLinkedFamily.id, 'person'))} />
+          </View>
+        </View>
+      ) : null}
+
+      <View style={{ marginTop: notLinkedFamily ? 16 : 20, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.color.hairline }}>
         {(() => {
           const facts: ReactNode[] = [];
           if (p.legalName)
@@ -182,7 +217,7 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
               <Fact key="fam" icon="home" label="Family" first={facts.length === 0}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <Txt variant="body" weight="medium">
-                    Family not added
+                    {NO_FAMILY_YET}
                   </Txt>
                   <TextLink label="Add family" accessibilityLabel={`Add ${name}'s family`} onPress={() => router.push(editHref(key, p.id))} />
                 </View>
@@ -207,7 +242,10 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
       {section('Children', children, 'child')}
       {section('Brothers and sisters', siblings, 'sibling')}
       {none ? (
-        <Muted style={{ marginTop: 24 }}>No relatives added yet.</Muted>
+        <View>
+          <GroupHeader title="Relatives" />
+          <Muted style={{ marginTop: 4 }}>No relatives added yet.</Muted>
+        </View>
       ) : null}
 
       <View style={{ marginTop: 20 }}>

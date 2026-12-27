@@ -139,7 +139,22 @@ export function enterPresses(onPress: () => void): object {
 }
 
 /** A link inside text or on its own: blue, semibold, underlined, 48 tall when standalone. */
-export function TextLink({ label, onPress, accessibilityLabel, variant = 'meta', inline }: { label: string; onPress: () => void; accessibilityLabel?: string; variant?: TextVariant; inline?: boolean }) {
+export function TextLink({
+  label,
+  onPress,
+  accessibilityLabel,
+  variant = 'meta',
+  inline,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  variant?: TextVariant;
+  inline?: boolean;
+  /** Standalone only: e.g. stacked links whose 48 px tap areas grow away from each other (RULES.md 4.4). */
+  style?: StyleProp<ViewStyle>;
+}) {
   const t = useVeedu();
   const text = (
     <Txt variant={variant} weight="semibold" color={t.color.link} style={[styles.underline, styles.wrapAnywhere]}>
@@ -154,7 +169,7 @@ export function TextLink({ label, onPress, accessibilityLabel, variant = 'meta',
     );
   }
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} {...enterPresses(onPress)} style={{ minHeight: t.size.target, justifyContent: 'center', alignSelf: 'flex-start', maxWidth: '100%', flexShrink: 1 }}>
+    <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} {...enterPresses(onPress)} style={[{ minHeight: t.size.target, justifyContent: 'center', alignSelf: 'flex-start', maxWidth: '100%', flexShrink: 1 }, style]}>
       {text}
     </Pressable>
   );
@@ -265,6 +280,7 @@ export function PersonRow({
   placeholder,
   action,
   accessibilityLabel,
+  icon,
 }: {
   name: string;
   line: ReactNode;
@@ -277,6 +293,8 @@ export function PersonRow({
   placeholder?: boolean;
   action?: ReactNode;
   accessibilityLabel?: string;
+  /** "Add her husband" on S4c: a plus in a grey circle instead of the initial. */
+  icon?: 'plus';
 }) {
   const t = useVeedu();
   const label = accessibilityLabel ?? [name, isNew ? 'New' : null, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
@@ -284,7 +302,13 @@ export function PersonRow({
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View style={[styles.thread, { left: t.space.gutter + 23, backgroundColor: t.color.accent }]} /> : null}
-      <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} />
+      {icon ? (
+        <View aria-hidden style={[styles.plusAvatar, { backgroundColor: t.color.surface }]}>
+          <Icon name={icon} size={22} />
+        </View>
+      ) : (
+        <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} />
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
           <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={{ flexShrink: 1 }}>
@@ -315,6 +339,35 @@ export function PersonRow({
       onPress={onPress}
       style={({ pressed }) => [styles.prow, { paddingHorizontal: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
       {body}
+    </Pressable>
+  );
+}
+
+/**
+ * "Children: Bibin, Binu" / "Puthenpurakkal family": the one extra line under a couple on a
+ * family page (RULES.md 5.3), for children who belong to another family. Lined up with the row
+ * text, the whole row is one 48 px target that opens a sheet (wireframe 05b).
+ */
+export function ChildrenRow({ names, family, onPress, accessibilityLabel }: { names: string; family: string; onPress: () => void; accessibilityLabel: string }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [styles.kids, { paddingLeft: t.space.gutter + 62, paddingRight: t.space.gutter, minHeight: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="meta" weight="semibold">
+          <Txt variant="meta" color={t.color.inkMuted}>
+            {'Children: '}
+          </Txt>
+          {names}
+        </Txt>
+        <Txt variant="meta" color={t.color.inkMuted}>
+          {family}
+        </Txt>
+      </View>
+      <Icon name="chev" color={t.color.border} size={20} />
     </Pressable>
   );
 }
@@ -432,6 +485,8 @@ const styles = StyleSheet.create({
   prow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 12, position: 'relative' },
   prowRule: { position: 'absolute', top: 0, height: 1 },
   thread: { position: 'absolute', top: -14, height: 28, width: 2, borderRadius: 1 },
+  plusAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  kids: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingBottom: 12, marginTop: -4 },
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
   fcard: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1 },
   fact: { flexDirection: 'row', gap: 14, alignItems: 'flex-start', paddingVertical: 14 },

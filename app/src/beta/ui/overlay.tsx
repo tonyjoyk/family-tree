@@ -9,7 +9,7 @@ import { Button, Icon, Txt } from './kit';
 
 /**
  * Bottom sheet: the only surface with a shadow. Title, Close, then content.
- * `noClose` is for the remove confirmation: no Close, Back means Keep.
+ * Every sheet has a visible Close (RULES.md 8.4); `noClose` is kept for a sheet that must be answered.
  */
 export function Sheet({
   visible,
@@ -96,7 +96,11 @@ export function SheetRow({ title, sub, current, onPress, icon }: { title: string
   );
 }
 
-/** A confirmation with two verbs and no Close (S3 Remove). Back means the safe choice. */
+/**
+ * A confirmation (S3 Remove). The choice that loses nothing ("Keep Joy") is the black button; the
+ * destructive one ("Remove Joy") is a red underlined link, placed last (RULES.md 1.1, 2.4).
+ * Close and Back mean the safe choice (8.4).
+ */
 export function Confirm({
   visible,
   title,
@@ -114,15 +118,14 @@ export function Confirm({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const t = useVeedu();
   return (
-    <Sheet visible={visible} title={title} onClose={onCancel} noClose>
+    <Sheet visible={visible} title={title} onClose={onCancel}>
       <Txt variant="body" style={{ marginBottom: 20 }}>
         {body}
       </Txt>
       <View style={{ gap: 8 }}>
-        <Button label={confirmLabel} onPress={onConfirm} kind="primary" style={{ backgroundColor: t.color.danger }} />
-        <Button label={cancelLabel} onPress={onCancel} kind="secondary" />
+        <Button label={cancelLabel} onPress={onCancel} />
+        <Button label={confirmLabel} onPress={onConfirm} kind="danger" />
       </View>
     </Sheet>
   );
