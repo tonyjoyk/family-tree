@@ -11,6 +11,20 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Explore: fold a person's line on the family page.** (Tony, 27 Dec 2026. Explore first; build only if it turns out to be a real problem.)
+  Question: with grandparents, children and grandchildren all listed, will finding one person on a big family page (30 to 40 people) get tiresome? The person page already shows only parents, wife or husband, children and brothers and sisters. You go one level down by opening a child.
+  - **Known patterns:**
+    - a chevron on a row that folds the people under it, as in file trees, outlines and Reddit's "collapse thread";
+    - a summary row such as "Joy's children (4) ›", like today's "Children: Bibin, Binu" row at depth;
+    - "Show more" after the first few.
+    The chevron fold is the most widely recognised, but it adds a control to every parent row, which works against a calm page.
+  - **Before building, check:** how people actually find someone. Search finds a name in one step; the person page shows the close family. In the elder test, time "Find Tina" on a 30-person page and watch whether people scroll, use Search or open a parent.
+  - **If it is needed, cheapest first:**
+    1. fold automatically below the third step (already done as the Children row);
+    2. fold long lines of more than 6 children into "Joy's children (8) ›";
+    3. a chevron on head rows only.
+    Remember the fold state per phone, and never hide anyone from Search.
+
 - [ ] **Search first when adding a relative, from the person page and the family page.** (Tony, 27 Dec 2026) **Plan drafted, waiting for Tony's review:** `planning-artifacts/search-first-add-relative.md`.
   Connecting people is the app's main job. As the tree grows, the brother, father or wife being added is usually in it already, so an add row should open a search, not an empty form: likely people listed first (best guess at the top, each with its reason), type to search the whole tree, and "Add a new person" always in reach above the keyboard. Tapping a person shows what the link will change, in sentences, before it is saved. The app does what a link means and says so; it asks before changing anyone else; it never replaces a real parent. The family page gets quiet add rows on its lines ("Add a son or daughter of Joy", "Add Ouseph's father or mother") that open the same flow, and its black button becomes an add row, which would settle the open question below. Seven open questions for Tony are in the plan. Builds on ideas B, C and H below.
 
