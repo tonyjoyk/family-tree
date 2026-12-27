@@ -4,6 +4,19 @@ Sally, UX. 27 Dec 2026. For Tony. Screens: S3 (every person page) and, for Remov
 
 Tony's brief: the name and the relatives should get the attention, not "Edit details" and "Add a relative".
 
+## Decision, 27 Dec 2026
+
+Tony approved all three improvements with one change, in his words: "currently the details, like birthday, are below the family members. Those should be at the top alongside the person's profile information. Details that are directly relevant to that individual should be at the top." He also asked for the design system to be updated so the change reflects everywhere.
+
+So the built page is: heading (name, how they are related, family), then the person's own details as short lines right under it, then the relatives, the add row, and `FAMILIES`. There is no `DETAILS` group below the relatives. Sections 2 to 4 below are updated to match; where they differ from the first proposal, the change is marked "(changed 27 Dec)".
+
+**Details at the top, as built:**
+
+- 16 below the heading, one line per detail, 4 apart, full width from the gutter. Icon 20 in `inkMuted`, 12 gap, then the label in `body` `inkMuted` and the value in `body` 500 ink on the same line ("Birthday 14 August 1964 · age 62"). The line wraps under itself at 200%. No box, no hairlines, no group header: the lines belong to the heading.
+- Lines, in this order: Birthday (or "Born" with a month or year only, or "Age" with "About 88 years old" for a rough age); "Ormma" with the date for someone in memory; "Full name" when one was added; and, for someone with no family yet, an "Add family" link on its own 48 line with a house icon.
+- A detail that has not been added is left out, not shown as "Not added yet". Edit is where it gets added, and an empty line says nothing a reader needs. A person with no details at all goes straight from the heading to the relatives. The same goes for "Ormma day not added" and "Age not added".
+- The not-linked panel comes after the details: who (with their details), status, relatives.
+
 ## 1. What the eye goes to today
 
 Joy's page (`beta-10-s3-person-joy.png`), heaviest first:
@@ -42,15 +55,15 @@ Cost to elders, and how we hold group 8:
 - Remove is one tap further away. That suits rule 2.4: the hardest action to undo should be the hardest to hit by mistake.
 - Test with two elders before release: "change Joy's birthday" and "add Joy's sister". If either fails, the fallback is an "Edit Joy's details" row at the foot of the Details group.
 
-### 2. Put the relatives straight under the name
+### 2. Put the relatives straight under the person
 
-**Change:** the relatives follow the header; the birthday and other facts move below them under a `DETAILS` header.
+**Change (changed 27 Dec):** the relatives follow the heading and the person's own details; nothing else sits between them.
 
-What it looks like: header, then `PARENTS`, `WIFE`, `CHILDREN`, `BROTHERS AND SISTERS` as today (same rows, same order, 28 above each header), then the add row, then `DETAILS` (Full name, Birthday, In memory: today's fact rows, unchanged). The first relative starts about 250px from the top instead of 535, so Joy's parents and wife show without scrolling.
+What it looks like: heading, the details lines (see "Details at the top" above), then `PARENTS`, `WIFE`, `CHILDREN`, `BROTHERS AND SISTERS` as today (same rows, same order, 28 above each header), then the add row. The first relative starts about 340px from the top instead of 504, so Joy's parents show without scrolling.
 
 Pattern: iOS Contacts and WhatsApp lead with what you came for and put the rest below. FamilySearch and Ancestry give family its own block on the person page. NN/g's reading studies: people give most of their attention to the top of a screen, so the most used content goes there.
 
-Cost to elders: the birthday is one scroll lower. It is still in the Dates tab, and each relative's age stays in their row. Nothing gets smaller. Rule 4.3 is kept: Details gets a header.
+Cost to elders: none for the birthday: it stays at the top, now as one line instead of a boxed row. Each extra detail (full name, ormma) adds one 26 line above the relatives.
 
 ### 3. A calmer header that says who this is
 
@@ -70,6 +83,8 @@ Cost to elders: the family is no longer one tap from the header. It is still in 
 ## 3. Rule changes this needs
 
 Change RULES.md first, then the screens (9.4).
+
+Applied to `design/veedu/RULES.md` and `DESIGN.md` on 27 Dec 2026, adjusted for details at the top.
 
 **1.1, table row.** Replace `| Person page | Add a relative |` with:
 
@@ -100,11 +115,15 @@ Change RULES.md first, then the screens (9.4).
 
 **4.5.** Replace with:
 
-> Reading order on a person page: who, status, relatives, add row, details, families. On a form: fields, Save, remove.
+> Reading order on a person page: who (name, relationship, family, then their own details), status, relatives, add row, families. On a form: fields, Save, remove. (changed 27 Dec)
 
 **New 5.4:**
 
 > An add row is a person row whose avatar is a plus on `surface`. One per list, always last.
+
+**4.3, add (changed 27 Dec):**
+
+> The person's own details under the heading are part of the heading and need no header.
 
 **Open deviations:** delete the "S3 person header" row.
 
@@ -112,10 +131,10 @@ Change RULES.md first, then the screens (9.4).
 
 Screens affected:
 
-- **S3, every variant:** typical, in memory, no family yet (its "Add family" link stays in Details), not linked, parent without a name, 200% text.
-- **Not-linked panel (Mini, Rosamma):** stays grey with its outlined button, directly under the header. It is now the only button on the page, so it gets the attention the v2 audit wanted without breaking 1.2. With no relatives: `RELATIVES`, "No relatives added yet.", then the add row.
+- **S3, every variant:** typical, in memory, no family yet (its "Add family" link is a details line), not linked, parent without a name, 200% text.
+- **Not-linked panel (Mini, Rosamma):** stays grey with its outlined button, directly under the heading and its details. It is now the only button on the page, so it gets the attention the v2 audit wanted without breaking 1.2. With no relatives: `RELATIVES`, "No relatives added yet.", then the add row.
 - **Edit form:** gains the Remove link at the foot. Save stays black.
-- **200% text:** the top bar holds Back, the mark and "Edit" (about 70 wide at 200%). In the header the avatar moves above the name so a long name gets the full width (8.3). All rows wrap as today.
+- **200% text:** the top bar holds Back, the mark and "Edit" (about 70 wide at 200%). In the header the avatar moves above the name so a long name gets the full width (8.3). Details lines and all rows wrap as today.
 - **Family page:** not changed here. It is the one page you read that keeps a black button. Decide after this ships whether it follows.
 
 ## 4. Spec for the drawing
@@ -141,11 +160,12 @@ Four frames, drawn with `design/wireframes/beta-married-in/build.js` and `wire.c
 1. Top bar: Back; mark and "Veedu"; right: pencil icon 20 and "Edit", 17/600 ink, no border, no underline.
 2. Trail, as before.
 3. Identity row, 12 below: avatar "J" 72 mint. Beside it: "Joy" `display`; 2 below, "Ouseph's son" 17/26 weight 500 ink; 2 below, "Kokkad family" `meta` `inkMuted`. No links, no hairline under the header.
+3a. (changed 27 Dec) 16 below: cake icon 20 `inkMuted`, "Birthday" `body` `inkMuted`, "14 August 1964 · age 62" `body` 500 ink, one line.
 4. `PARENTS` (28 above): the two rows from A.
 5. `WIFE`: Mini's row from A.
 6. `CHILDREN`: Tony and Tina from A.
 7. 16 below the last row, full-width hairline, then `addRow('Add a relative', 'Parent, husband or wife, child, brother or sister')`.
-8. `DETAILS` (28 above): fact row from A (cake, "Birthday", "14 August 1964 · age 62"). No hairline box around it; the group header's line is enough.
+8. (changed 27 Dec) No `DETAILS` group: the birthday is line 3a.
 9. `FAMILIES` (28 above): two rows in `prow` shape with a square avatar (radius 12): "K" mint, "Kokkad family", "Born in this family"; "C" blue, "Chempakamattom family", "Also in this family". Hairline between them starting at the text. Chevrons.
 10. 24 of white, then the tab bar. No black, no red, no outlined box anywhere.
 
@@ -156,7 +176,7 @@ Four frames, drawn with `design/wireframes/beta-married-in/build.js` and `wire.c
 3. Identity: avatar "M" 72 blue; "Mini" `display`; "Chempakamattom family" `meta` `inkMuted`. No relationship line (she is not linked).
 4. 24 below: `.lpanel`: "Mini is not linked to anyone in the Kokkad family yet." in `body` ink; 12 below, `.btn.secondary` with link icon: "Link Mini to the Kokkad family".
 5. `RELATIVES` (32 above): "No relatives added yet." in `meta` `inkMuted`; 8 below, the add row from B.
-6. `DETAILS`: cake, "Birthday", "Not added yet".
+6. (changed 27 Dec) No details line: Mini has no birthday yet, and an empty detail is left out. With a birthday it would sit under her heading, above the panel.
 7. `FAMILIES`: "C" blue, "Chempakamattom family", "Born in this family"; "K" mint, "Kokkad family", "Not linked yet".
 8. Tab bar.
 
@@ -167,7 +187,7 @@ Four frames, drawn with `design/wireframes/beta-married-in/build.js` and `wire.c
 3. Identity in one column: avatar 72 (does not scale), then "Joy" at 64px across the full width, then "Ouseph's son", then "Kokkad family", each on its own line.
 4. Group headers wrap ("BROTHERS AND SISTERS" takes two lines where shown). Rows grow; avatars and chevrons keep their size; second lines wrap ("Wife · from the Chempakamattom family" takes three lines).
 5. Add row: "Add a relative" on one line; its second line wraps to three.
-6. Details: "14 August 1964 · age 62" wraps to two lines.
+6. Details, under the heading: "Birthday 14 August 1964 · age 62" wraps to two lines.
 7. Families rows wrap the same way. Nothing is cut off; no sideways scroll.
 
 Caption each frame with one line. Put A and B side by side on the first sheet so Tony sees the weight move from the buttons to the names.

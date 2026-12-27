@@ -33,6 +33,10 @@ const topbarEdit = (who) => `<div class="topbar"><div class="slot">${ic('back')}
 // 200% text: trail collapses to Families › 1 more › Name (DESIGN.md, Spacing).
 const trailBig = (who) => `<nav class="trail" style="padding-top:12px"><a>${ic('home')}Families</a>${sep}<a style="text-decoration:underline">1 more</a>${sep}<b>${who}</b></nav>`;
 const fact = (label, value) => `<div class="fact">${ic('cake')}<div><small>${label}</small>${value}</div></div>`;
+// Details at the top (Tony, 27 Dec 2026): one line per detail under the heading, icon 20 in inkMuted,
+// label in body inkMuted, value in body 500 ink. A detail not added yet is left out (Edit adds it).
+const detail = (icon, label, value) => `<div class="d">${ic(icon)}<p><span class="dl-l">${label}</span> <b>${value}</b></p></div>`;
+const details = (...lines) => (lines.length ? `<div class="dl" data-callout="details">${lines.join('')}</div>` : '');
 // Family row: person-row shape with the family's square avatar (radius 12).
 const frow = (name, line, tint) => prow(name, line, tint).replace(`class="av ${tint} "`, `class="av ${tint} sq"`);
 
@@ -76,20 +80,19 @@ page('A-before-joy', 'S3 Joy, today', 'Today: the two big buttons are the darkes
 const joyAfter = (big) => `${status}${topbarEdit('Joy')}
 <div class="body end24">
   ${big ? trailBig('Joy') : trail('Kokkad family', 'Joy')}
-  <div class="ident" data-callout="head">${av('Joy', 'mint', 'lg')}
+  <div data-callout="head"><div class="ident">${av('Joy', 'mint', 'lg')}
     <div class="who"><h1 class="display">Joy</h1><p class="rl">Ouseph’s son</p><p class="meta fm">Kokkad family</p></div></div>
+  ${details(detail('cake', 'Birthday', '14 August 1964 · age 62'))}</div>
   <div data-callout="rel">${joyRelatives}</div>
   <div class="addsep"></div>
   ${addRel}
-  ${group('Details')}
-  ${fact('Birthday', '14 August 1964 · age 62')}
   ${group('Families')}
   <div class="rows">${frow('Kokkad family', 'Born in this family', 'mint')}${frow('Chempakamattom family', 'Also in this family', 'blue')}</div>
 </div>${tabs()}`;
-page('B-after-joy', 'S3 Joy, proposed', 'Proposed: name and relatives first; Edit in the top bar; Add a relative is the last row.', '', joyAfter(false));
+page('B-after-joy', 'S3 Joy, proposed', 'Approved: name and birthday, then the relatives; Edit in the top bar; Add a relative is the last row.', '', joyAfter(false));
 
 // C. After: Mini, not linked. Started from miniPage(false) in the married-in kit.
-page('C-after-mini-not-linked', 'S3 Mini, not linked, proposed', 'Proposed, Mini not linked: the grey panel and its outlined Link button are the only button on the page.', '', `${status}${topbarEdit('Mini')}
+page('C-after-mini-not-linked', 'S3 Mini, not linked, proposed', 'Approved, Mini not linked: no birthday yet, so no details line; the outlined Link button is the only button.', '', `${status}${topbarEdit('Mini')}
 <div class="body end24">
   ${trail('Kokkad family', 'Mini')}
   <div class="ident">${av('Mini', 'blue', 'lg')}
@@ -101,15 +104,13 @@ page('C-after-mini-not-linked', 'S3 Mini, not linked, proposed', 'Proposed, Mini
   <h2 class="group" style="margin-top:32px">Relatives</h2>
   <p class="meta">No relatives added yet.</p>
   <div style="margin-top:8px">${addRel}</div>
-  ${group('Details')}
-  ${fact('Birthday', 'Not added yet')}
   ${group('Families')}
   <div class="rows">${frow('Chempakamattom family', 'Born in this family', 'blue')}${frow('Kokkad family', 'Not linked yet', 'mint')}</div>
 </div>${tabs()}`);
 
 // At 200% "Chempakamattom" is wider than the row's text column. A soft hyphen makes it break as
 // "Chempaka-" / "mattom" instead of at an arbitrary letter (see README, "Looked off once drawn").
-page('D-after-joy-200', 'S3 Joy, proposed, 200% text', 'Proposed at 200% text: one column, everything wraps, nothing cut off.', '--k:2', joyAfter(true).replace(/Chempakamattom/g, 'Chempaka&shy;mattom'));
+page('D-after-joy-200', 'S3 Joy, proposed, 200% text', 'Approved, 200% text: one column, everything wraps, nothing cut off.', '--k:2', joyAfter(true).replace(/Chempakamattom/g, 'Chempaka&shy;mattom'));
 
 // ---------- render ----------
 (async () => {
@@ -180,27 +181,28 @@ ol li strong{font-weight:700}
   const mb = marks['B-after-joy'];
 
   await sheet('compare-joy.png', `
-<header>${logo}<h1>Joy’s page: today and proposed</h1><p>Same people, same order. Only the weight moves.</p></header>
+<header>${logo}<h1>Joy’s page: today and approved</h1><p>Same people. Only the weight moves.</p></header>
 <div class="pair">
   <figure><div class="lbl">Today</div><div class="sub">The buttons are the darkest things on the page.</div><div class="shot"><img src="A-before-joy.png"></div></figure>
-  <figure><div class="lbl">Proposed</div><div class="sub">The name and the relatives come first.</div><div class="shot"><img src="B-after-joy.png">
+  <figure><div class="lbl">Approved</div><div class="sub">Who Joy is, then the relatives.</div><div class="shot"><img src="B-after-joy.png">
     ${bracket(1, mb.edit)}${bracket(3, mb.head)}${bracket(2, mb.rel, 0)}${bracket(1, mb.add, 0)}</div></figure>
 </div>
 <ol>
   <li><b class="n">1</b><span><strong>Fewer buttons.</strong> “Edit” moves to the top corner, “Add a relative” is the last row, “Remove” goes inside Edit.</span></li>
-  <li><b class="n">2</b><span><strong>Relatives first.</strong> Parents, wife and children sit right under the name, with no scrolling to find them.</span></li>
-  <li><b class="n">3</b><span><strong>A calmer heading.</strong> Name, how they are related, and family, with no blue links. Families move to the bottom.</span></li>
+  <li><b class="n">2</b><span><strong>Relatives next.</strong> Parents, wife and children sit right under Joy’s own details, with no buttons in between.</span></li>
+  <li><b class="n">3</b><span><strong>A calmer heading.</strong> Name, how they are related, family and birthday, with no blue links. Families move to the bottom.</span></li>
 </ol>`);
 
   await sheet('compare-mini.png', `
-<header>${logo}<h1>Someone not linked yet: today and proposed</h1></header>
+<header>${logo}<h1>Someone not linked yet: today and approved</h1></header>
 <div class="pair" style="gap:72px">
   <figure><div class="lbl">Today</div><div class="sub">Live beta, shown with Rosamma.</div><div class="shot" style="padding-top:44px"><img style="width:375px" src="${root}/app/screenshots/beta-35-s3-not-linked.png"></div></figure>
-  <figure><div class="lbl">Proposed</div><div class="sub">Mini, from the Chempakamattom family.</div><div class="shot"><img src="C-after-mini-not-linked.png"></div></figure>
+  <figure><div class="lbl">Approved</div><div class="sub">Mini, from the Chempakamattom family.</div><div class="shot"><img src="C-after-mini-not-linked.png"></div></figure>
 </div>
 <ol>
   <li><span>The grey note and its “Link Mini to the Kokkad family” button are the only button on the page.</span></li>
-  <li><span>“Add a relative” is a row under “No relatives added yet.”, then her birthday and her two families.</span></li>
+  <li><span>No birthday added yet, so there is no details line; “Edit” adds one. It would sit right under her name, above the grey note.</span></li>
+  <li><span>“Add a relative” is a row under “No relatives added yet.”, then her two families.</span></li>
 </ol>
 <p class="note">Today’s status line (“Rosamma is in the Kokkad family. Not linked yet.”) shows only right after that step, so it is not drawn.</p>`);
 

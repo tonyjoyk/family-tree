@@ -20,3 +20,13 @@
 /* 24 of white above the tab bar */
 .frame.long .body.end24{padding-bottom:24px}
 
+
+/* Details at the top (Tony, 27 Dec 2026): the person's own details, right under the heading, before the relatives.
+   One line each, 16 below the heading, 4 apart: icon 20 inkMuted, label body inkMuted, value body 500 ink. No box, no header. */
+.dl{margin-top:16px}
+.dl .d{display:flex;gap:12px;align-items:flex-start}
+.dl .d+.d{margin-top:4px}
+.dl .d .ic{width:20px;height:20px;flex:none;margin-top:3px;color:var(--muted)}
+.dl .d p{flex:1;min-width:0;font-size:calc(17px*var(--k));line-height:1.53;color:var(--ink);overflow-wrap:break-word}
+.dl .d .dl-l{color:var(--muted)}
+.dl .d b{font-weight:500}

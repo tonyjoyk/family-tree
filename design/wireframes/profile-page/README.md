@@ -1,6 +1,6 @@
 # Person page: before and after wireframes
 
-For Tony's approval. The three improvements, the rule changes and the drawing spec are in `_bmad-output/planning-artifacts/profile-page-recommendations.md`. These frames draw section 4 of that doc.
+Approved by Tony on 27 Dec 2026, with one change: the person's own details (birthday and the rest) sit at the top, right under the heading, not in a Details group below the relatives. B, C, D and both compare sheets are redrawn that way. The three improvements, the rule changes and the drawing spec are in `_bmad-output/planning-artifacts/profile-page-recommendations.md`. These frames draw section 4 of that doc.
 
 ## Files
 
@@ -9,8 +9,8 @@ For Tony's approval. The three improvements, the rule changes and the drawing sp
 | `png/compare-joy.png` | Start here. Today and proposed side by side, with numbered callouts on the proposed page and one line per improvement. |
 | `png/compare-mini.png` | Someone not linked yet: today's live screen (`app/screenshots/beta-35-s3-not-linked.png`) beside frame C. |
 | `png/A-before-joy.png` | A. Joy's page today, drawn to match `app/screenshots/beta-10-s3-person-joy.png`. |
-| `png/B-after-joy.png` | B. Joy's page, proposed. |
-| `png/C-after-mini-not-linked.png` | C. Mini's page, not linked yet, proposed. |
+| `png/B-after-joy.png` | B. Joy's page, approved: heading, birthday line, relatives, add row, families. |
+| `png/C-after-mini-not-linked.png` | C. Mini's page, not linked yet, approved. No birthday added, so no details line. |
 | `png/D-after-joy-200.png` | D. Frame B at 200% text. |
 
 Phone frame 390 px wide, rendered at 2x. Same tokens and parts as `design/veedu/comps` and the married-in kit.
@@ -31,14 +31,14 @@ To rebuild: `node design/wireframes/profile-page/build.js`. It reuses the marrie
 - **Edit in the top bar is easy to overlook.** At normal size it is a quiet word at the far right, away from where the reader is looking. That is the point of the change, but it is also the risk. The doc's test ("change Joy's birthday") and its fallback (an "Edit Joy's details" row at the foot of Details) still stand.
 - **At 200% text, "Edit" is bigger than "Veedu".** The word grows to 34 px while the mark and name stay 18 px, so Edit becomes the heaviest thing in the top bar. It fits on one line and does not touch the mark.
 - **"Add a relative" has the same weight as a relative's name.** The plus avatar, the second line and the hairline above set it apart, but it is still a row in the list. That is what the doc asks for.
-- **The birthday is below the fold** on an 844 px phone in B. That is the cost the doc accepts for improvement 2.
-- **Where the first relative starts.** Measured from the top of the phone frame, including the 44 px status bar: today 504 px (without the status line), proposed 296 px (the PARENTS header is at about 274).
+- **The birthday is one line under the heading** in B (Tony's change). Label in grey, value in ink 500, cake icon in grey: quieter than the name, louder than nothing.
+- **Where the first relative starts.** Measured from the top of the phone frame, including the 44 px status bar: today 504 px (without the status line), approved 338 px.
 
 ## Rules check, against the proposed wording in the doc
 
 | Frame | Result |
 |---|---|
-| B | No black, red or outlined button (1.1 new row and note). Edit is a word with its icon, and screen readers hear "Edit Joy's details" (2.5 addition). The add row comes last in the relatives, has a plus avatar on `surface` and no header of its own (4.3 addition, new 5.4). Order: who, relatives, add row, details, families (4.5 new). Details has a header (4.3). Rows 76 high, Edit 48 high and 80 wide (8.1). |
-| C | The outlined Link button in the grey panel is the only button on the page (1.2 new Do). Order: who, status panel, relatives, add row, details, families (4.5 new). "No relatives added yet." sits under a RELATIVES header (4.3). |
+| B | No black, red or outlined button (1.1 new row and note). Edit is a word with its icon, and screen readers hear "Edit Joy's details" (2.5 addition). The add row comes last in the relatives, has a plus avatar on `surface` and no header of its own (4.3 addition, new 5.4). Order: who (with the birthday line), relatives, add row, families (4.5 new). The details lines belong to the heading and have no header (4.3 addition). Rows 76 high, Edit 48 high and 80 wide (8.1). |
+| C | The outlined Link button in the grey panel is the only button on the page (1.2 new Do). Order: who, status panel, relatives, add row, families (4.5 new). "No relatives added yet." sits under a RELATIVES header (4.3). |
 | D | One column, no sideways scroll, nothing cut off (8.3). Edit stays on one line in a 56 px top bar. Avatars and chevrons keep their size. |
 | A | Today's screen, drawn for comparison. Not checked against the new wording. |
