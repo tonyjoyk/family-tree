@@ -1,7 +1,7 @@
 import { applyEdits, removalImpact, removePersonEdits, strandedByRemoval } from './edits';
 import { isMember, threadView } from './familyPage';
 import { TreeIndex } from './graph';
-import { birthFamilyId, cap, familyLabel, nameInLabel, otherFamilies } from './labels';
+import { birthFamilyId, cap, familyLabel, nameInLabel, otherFamilies, parentWord, spouseWord } from './labels';
 import type { Id, Person, Snapshot } from './types';
 
 /**
@@ -10,9 +10,11 @@ import type { Id, Person, Snapshot } from './types';
  * - Names when three or fewer stay; otherwise the roles ("Joy's wife and 4 children").
  * - Someone who drops off a family page they have no other tie to (strandedByRemoval) gets the
  *   sentence that says where ("Mini stays in the Kokkad family, not linked yet.") and is left out
- *   of the "stay in the tree" sentence, which comes first.
- * - When the family page splits (someone who stays ends up in a different group from the rest of
- *   the page), the "stay in the tree" sentence says so: ", not linked to the rest of the family".
+ *   of the "stay in the tree" sentence, which comes first. With no name, their role: "Joy's wife
+ *   stays in the Kokkad family, not linked yet." (code review m3).
+ * - When the people who stay leave the main lines of a family page (they end up under "Not linked
+ *   yet" while others stay on top), the "stay in the tree" sentence says so: ", not linked to the
+ *   rest of the family". Not when they keep the top and the others leave it (code review m4).
  * - It ends by naming the act: "Removing Joy can't be undone." Nobody stays: one sentence. No name:
  *   "This removes them for everyone and can't be undone." (the title has just said "this person").
  */
@@ -32,10 +34,14 @@ export function removeSheetText(snapshot: Pick<Snapshot, 'people' | 'families'>,
     const named = stays.length <= 3 && stays.every((x) => x.calledName.trim());
     const who = named ? listNames(stays.map((x) => x.calledName.trim())) : `${name}'s ${roles(stays.filter((x) => impact.spouses.some((s) => s.id === x.id)), stays.filter((x) => !impact.spouses.some((s) => s.id === x.id)))}`;
     const verb = stays.length === 1 ? 'stays' : 'stay';
-    const split = pageSplits(index, snapshot, p, stays.map((x) => x.id), strandedIds);
+    const split = pageSplits(index, snapshot, p, stays.map((x) => x.id));
     sentences.push(`${cap(who)} ${verb} in the tree${split ? ', not linked to the rest of the family' : ''}.`);
   }
-  for (const x of stranded) sentences.push(`${x.person.calledName} stays in the ${familyLabel(index.family(x.familyId)?.name ?? '')}, not linked yet.`);
+  for (const x of stranded) {
+    const own = x.person.calledName.trim();
+    const who = own || `${name}'s ${index.spouses(p).some((s) => s.id === x.person.id) ? spouseWord(x.person) : parentWord(x.person)}`;
+    sentences.push(`${who} stays in the ${familyLabel(index.family(x.familyId)?.name ?? '')}, not linked yet.`);
+  }
   if (!sentences.length) return `This removes ${name} for everyone and can't be undone.`;
   sentences.push(`Removing ${name} can't be undone.`);
   return sentences.join(' ');
@@ -72,20 +78,18 @@ function groupsOn(index: TreeIndex, familyId: Id | null): Map<Id, string> {
 }
 
 /**
- * True when removing `p` leaves someone who stays in a different group of a family page from the
- * rest of the people who were on its main lines with them (spec section 3, rule 5).
+ * True when removing `p` takes someone who stays off the main lines of a family page they were on,
+ * while someone else stays on them (spec section 3, rule 5; code review m4). Uses the same top-group
+ * rule as the page (generations.ts), so the sentence matches the page after.
  */
-function pageSplits(index: TreeIndex, snapshot: Pick<Snapshot, 'people' | 'families'>, p: Person, stayIds: Id[], strandedIds: Set<Id>): boolean {
+function pageSplits(index: TreeIndex, snapshot: Pick<Snapshot, 'people' | 'families'>, p: Person, stayIds: Id[]): boolean {
   const after = new TreeIndex(applyEdits({ ...snapshot, tree: { key: '', name: '', createdAt: '' }, version: 0 }, removePersonEdits(snapshot, p.id)));
   const pages = [birthFamilyId(index, p), ...otherFamilies(index, p).linked].filter((f, i, all) => f !== null && all.indexOf(f) === i);
   for (const f of pages) {
     const before = groupsOn(index, f);
     const now = groupsOn(after, f);
-    const others = [...before].filter(([id, g]) => g === 'main' && id !== p.id && !strandedIds.has(id) && !stayIds.includes(id)).map(([id]) => id);
-    for (const s of stayIds) {
-      if (before.get(s) !== 'main' || !now.has(s)) continue;
-      if (others.some((o) => now.has(o) && now.get(o) !== now.get(s))) return true;
-    }
+    const leave = stayIds.some((s) => before.get(s) === 'main' && now.has(s) && now.get(s) !== 'main');
+    if (leave && [...now.values()].includes('main')) return true;
   }
   return false;
 }

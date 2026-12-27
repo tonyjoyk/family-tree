@@ -94,6 +94,32 @@ describe('removeSheetText', () => {
     expect(removeSheetText(s, 'tina')).toBe("Roy stays in the tree. Anu stays in the Kokkad family, not linked yet. Removing Tina can't be undone.");
   });
 
+  it('a stranded person with no name: the role names them (code review m3)', () => {
+    const wife = snap([
+      person('ouseph', { gender: 'm', birthDate: '1938' }),
+      person('joy', { gender: 'm', birthDate: '1964', fatherId: 'ouseph', spouseIds: ['mini'] }),
+      person('mini', { gender: 'f', familyId: 'che', calledName: '', spouseIds: ['joy'] }),
+    ]);
+    expect(removeSheetText(wife, 'joy')).toBe("Joy's wife stays in the Kokkad family, not linked yet. Removing Joy can't be undone.");
+    const mother = snap([person('anu', { gender: 'f', familyId: 'che', calledName: ' ' }), person('tina', { gender: 'f', birthDate: '1993', motherId: 'anu' })]);
+    expect(removeSheetText(mother, 'tina')).toBe("Tina's mother stays in the Kokkad family, not linked yet. Removing Tina can't be undone.");
+  });
+
+  it('the people who stay keep the main lines while the rest leave them: no "not linked to the rest of the family" (code review m4)', () => {
+    // Joy and Annie both born here; Annie has no parents. Without Joy, Annie and the children (three born
+    // here) stay on top and Ouseph alone goes under "Not linked yet": it is not Annie who is cut off.
+    const s = snap([
+      person('ouseph', { gender: 'm', birthDate: '1938' }),
+      person('joy', { gender: 'm', birthDate: '1964', fatherId: 'ouseph', spouseIds: ['annie'] }),
+      person('annie', { gender: 'f', birthDate: '1967', spouseIds: ['joy'] }),
+      person('tony', { gender: 'm', birthDate: '1990', fatherId: 'joy', motherId: 'annie' }),
+      person('tina', { gender: 'f', birthDate: '1993', fatherId: 'joy', motherId: 'annie' }),
+    ]);
+    expect(removeSheetText(s, 'joy')).toBe("Annie, Tony and Tina stay in the tree. Removing Joy can't be undone.");
+    const after = new TreeIndex(applyEdits(s, removePersonEdits(s, 'joy')));
+    expect(threadView(after, 'kok').map((sec) => sec.key)).toEqual(['main', 'loose']);
+  });
+
   it('no name: "This removes them…", never "this person" twice', () => {
     const s = snap([person('x', { calledName: '', gender: 'm' }), person('tony', { gender: 'm', fatherId: 'x' })]);
     expect(removeSheetText(s, 'x')).toBe("This removes them for everyone and can't be undone.");
