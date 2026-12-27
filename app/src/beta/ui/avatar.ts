@@ -41,7 +41,7 @@ export function avatarMark(o: { name: string; gender?: Gender; placeholder?: boo
 /**
  * An avatar's colours (B2): the circle's ground and the figure's or letter's colour. A person's
  * colour says man or woman, never the family; family squares keep their family's tint.
- * - man: `manInk` on `manTint`; woman: `womanInk` on `womanTint`; no gender: `ink` on slate;
+ * - man: `manInk` on `manTint`; woman: `womanInk` on `womanTint`; no gender: the letter in `inkMuted` on slate;
  * - "Name not added": white, the figure in its man or woman ink, or "?" in `inkMuted`;
  * - a family square: its tint (slate with no family) and `ink`.
  * The inks are for the figure only, never for text (DESIGN.md "Avatar").
@@ -58,7 +58,8 @@ export function avatarPaint(o: { gender?: Gender; placeholder?: boolean; square?
   if (o.placeholder) return { ground: c.bg, mark: man ? c.manInk : woman ? c.womanInk : c.inkMuted };
   if (man) return { ground: c.manTint, mark: c.manInk };
   if (woman) return { ground: c.womanTint, mark: c.womanInk };
-  return { ground: c.memoryTint, mark: c.ink };
+  // The letter in inkMuted (7.3:1 on slate), so it does not pull the eye before the name (built audit fix 2).
+  return { ground: c.memoryTint, mark: c.inkMuted };
 }
 
 /**

@@ -129,7 +129,7 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 |---|---|
 | Man (`gender: 'm'`) | `manTint` circle; head and shoulders, no face, in `manInk`: an outlined head with short hair drawn as one solid fill swept across the top, and a short shoulder arc |
 | Woman (`gender: 'f'`) | `womanTint` circle; the same shoulders, in `womanInk`, with a solid bob (fringe over the forehead, sides to the jaw) framing an open face. The bob is the one fill |
-| No gender added | `memoryTint` (slate) circle, the first letter 19/700 in `ink`. There is no third figure |
+| No gender added | `memoryTint` (slate) circle, the first letter 19/600 in `inkMuted` (7.3:1), so it never pulls the eye before the name. There is no third figure. A family square's letter stays 19/700 `ink`: there the letter is the mark |
 | "Name not added" | White ground, dashed 1.5px `border` ring. Inside, the man or woman figure in `manInk` or `womanInk`, full strength, no tint. No gender: "?" in `inkMuted` |
 | Family (square) | The family's tint and its first letter. Squares are families, circles are people |
 

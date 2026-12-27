@@ -484,7 +484,7 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender
       {mark.kind === 'figure' ? (
         <SvgImg svg={figureSvg(mark.figure, paint.mark, size)} width={figureBox(size).box} height={figureBox(size).box} figure={mark.figure} />
       ) : (
-        <Text style={[textStyle(t, 'name', 'bold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: paint.mark }]}>{mark.letter}</Text>
+        <Text style={[textStyle(t, 'name', square ? 'bold' : 'semibold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: paint.mark }]}>{mark.letter}</Text>
       )}
       {uri ? <AvatarPhoto key={uri} uri={uri} hash={photo?.hash} /> : null}
       {busy ? (

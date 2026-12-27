@@ -34,10 +34,10 @@ describe('avatarPaint: colour by man or woman, never by family (B2)', () => {
   it('the B2 values', () => {
     expect([c.manInk, c.manTint, c.womanInk, c.womanTint]).toEqual(['#5985E8', '#EEF3FF', '#D6628F', '#FFF0F5']);
   });
-  it('man: blue figure on the blue tint; woman: pink on pink; no gender: ink on slate', () => {
+  it('man: blue figure on the blue tint; woman: pink on pink; no gender: the letter in inkMuted on slate', () => {
     expect(avatarPaint({ gender: 'm' })).toEqual({ ground: c.manTint, mark: c.manInk });
     expect(avatarPaint({ gender: 'f' })).toEqual({ ground: c.womanTint, mark: c.womanInk });
-    expect(avatarPaint({ gender: null })).toEqual({ ground: c.memoryTint, mark: c.ink });
+    expect(avatarPaint({ gender: null })).toEqual({ ground: c.memoryTint, mark: c.inkMuted });
   });
   it('a person\'s family never changes the colour (one avatar on every screen)', () => {
     for (const tintIndex of [-1, 0, 1, 2, 3, 7]) {

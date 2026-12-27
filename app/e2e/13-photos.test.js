@@ -13,6 +13,8 @@ const assert = require('node:assert/strict');
 const h = require('./helpers');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'synthetic-portrait.jpg');
+// A second synthetic drawing (another ground, face and shirt), so two people never share a picture.
+const FIXTURE_2 = path.join(__dirname, 'fixtures', 'synthetic-portrait-2.jpg');
 let browser, context, page, u, errors, tree;
 const T = { timeout: 180_000 };
 const joy = (s) => s.people.find((p) => p.id === 'joy');
@@ -384,6 +386,31 @@ test('320 px wide at 200% text: the photo link, nothing scrolls sideways, target
   } finally {
     await small.close();
   }
+}));
+
+test('Two people with different photos show different pictures (avatar v2 built audit fix 1)', T, h.guard(() => page, 'photo-two-people', async () => {
+  /** Adds a photo from a person's page through the link, with the given fixture. */
+  const addPhoto = async (id, name, file) => {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/${id}`);
+    await u.personPage(name);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), u.tap(`Add a photo of ${name}`, 'link')]);
+    await chooser.setFiles(file);
+    await u.vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'visible', timeout: 20_000 });
+    await page.waitForTimeout(500);
+    await u.tap('Use this photo');
+    await u.waitStatus(new RegExp(`^Saved ${name}'s photo\\.$`), 30_000);
+  };
+  if (!joy(await h.getTree(tree.key)).photo) await addPhoto('joy', 'Joy', FIXTURE);
+  await addPhoto('appu', 'Appu', FIXTURE_2);
+  const snap = await h.getTree(tree.key, (s) => !!joy(s).photo && !!s.people.find((p) => p.id === 'appu').photo);
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
+  const shown = await waitPhotos((l) => l.length === 2 && l.every((x) => x.loaded));
+  assert.notEqual(shown[0].src, shown[1].src, 'two image addresses');
+  const [a, b] = await Promise.all(shown.map((x) => fetchBytes(x.src)));
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
+  assert.ok(!a.bytes.equals(b.bytes), 'two different pictures');
+  assert.ok(snap.people.find((p) => p.id === 'appu').photo.id !== joy(snap).photo.id);
 }));
 
 test('No page errors', () => {
