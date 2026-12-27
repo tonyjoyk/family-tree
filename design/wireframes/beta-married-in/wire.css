@@ -17,9 +17,21 @@
 .av.plus{background:var(--surface)}
 .av.plus .ic{width:22px;height:22px}
 
-/* S3 family links under the name: each on its own 48px line */
-.meta.hl{display:flex;align-items:center;min-height:48px}
-.meta.hl+.meta.hl{margin-top:-4px}
+/* S3 identity: avatar, name, then the two family links in meta 16/22, 4 apart.
+   Tap areas extend invisibly (first 24 up, second 24 down), so each is 48 high with no visible gap. */
+.ident{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.ident .who{flex:1;min-width:calc(140px*var(--k))}
+.meta.fl a{overflow-wrap:anywhere}
+.meta.fl{line-height:1.375}
+.meta.fl+.meta.fl{margin-top:4px}
+.meta.fl a{position:relative}
+.meta.fl.up a:after,.meta.fl.down a:after{content:"";position:absolute;left:0;right:0}
+.meta.fl.up a:after{top:-24px;bottom:-2px}
+.meta.fl.down a:after{top:-2px;bottom:-24px}
+
+/* S3 link panel: the duplicate-panel shape in surface, no border. Not tappable itself. */
+.lpanel{background:var(--surface);border-radius:12px;padding:16px}
+.lpanel .p{color:var(--ink)}
 
 /* S2 "Children:" line closing a couple: names only, aligned with the row text, no divider above */
 .kids{padding:4px var(--gutter) 16px 82px;margin-top:-8px;font-size:calc(16px*var(--k));line-height:1.75;color:var(--muted)}
@@ -39,3 +51,6 @@
 
 /* Wireframe marker: the control Tony taps next (focus-blue ring, not part of the UI) */
 .tapme{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--focus)}
+
+/* Icons keep their size when a button label wraps at 200% text */
+.btn .ic{flex:none}

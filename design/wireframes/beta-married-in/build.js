@@ -177,22 +177,26 @@ ${ok('Added Mini. She is in the Kokkad family, not linked yet.')}
   <div style="height:24px"></div>
 </div>${tabs()}`);
 
-page('09-s3-not-linked', 'S3 Mini’s page, not linked', 'Mini’s page: a fact row says she is not linked yet. Linking her is the one black button.', 'long', `${status}${topbar('back')}
+// 09 follows the "Revised layout for 09" in _bmad-output/planning-artifacts/ux-audit-s3-not-linked-v2.md.
+// big = the 200% text check: --k:2, trail collapsed as on design/veedu/comps/s3-person-200.html.
+const miniPage = (big) => `${status}${topbar('back')}
 <div class="body">
-  ${trail('Kokkad family', 'Mini')}
-  <div style="display:flex;gap:16px;align-items:center">${av('Mini', 'blue', 'lg')}
-    <div style="flex:1;min-width:0"><h1 class="display">Mini</h1>
-      <p class="meta hl"><a>Chempakamattom family</a></p><p class="meta hl"><a>Also in the Kokkad family</a></p></div></div>
-  <div class="facts">
-    <div class="fact">${ic('link')}<div><small>Kokkad family</small>Not linked to anyone yet</div></div>
+  ${big ? `<nav class="trail" style="padding-top:12px"><a>${ic('home')}Families</a>${sep}<a style="text-decoration:underline">1 more</a>${sep}<b>Mini</b></nav>` : trail('Kokkad family', 'Mini')}
+  <div class="ident">${av('Mini', 'blue', 'lg')}
+    <div class="who"><h1 class="display">Mini</h1>
+      <p class="meta fl up"><a>Chempakamattom family</a></p><p class="meta fl down"><a>Also in the Kokkad family</a></p></div></div>
+  <div class="lpanel" style="margin-top:24px">
+    <p class="p">Mini is not linked to anyone in the Kokkad family yet.</p>
+    <div class="btn primary" style="margin-top:12px">${ic('link')}Link Mini to the Kokkad family</div>
   </div>
-  <div class="btn primary" style="margin-top:20px">${ic('link')}Link Mini to the Kokkad family</div>
-  <div class="btn secondary" style="margin-top:8px">${ic('edit')}Edit Mini’s details</div>
-  <p class="meta" style="margin-top:28px">No relatives added yet.</p>
-  <div class="btn secondary" style="margin-top:20px">${ic('plus')}Add a relative</div>
-  <div class="btn danger" style="margin-top:12px">Remove Mini from the tree</div>
-  <div style="height:16px"></div>
-</div>${tabs()}`);
+  <div class="btn secondary" style="margin-top:16px">${ic('edit')}Edit Mini’s details</div>
+  <h2 class="group" style="margin-top:32px">Relatives</h2>
+  <p class="meta">No relatives added yet.</p>
+  <div class="btn secondary" style="margin-top:16px">${ic('plus')}Add a relative</div>
+  <div class="btn danger" style="margin-top:24px">Remove Mini from the tree</div>
+</div>${tabs()}`;
+page('09-s3-not-linked', 'S3 Mini’s page, not linked', 'Mini’s page: a quiet panel says she is not linked yet and holds the one black button. Relatives get their own header.', 'long', miniPage(false));
+page('09-s3-not-linked-200', 'S3 Mini’s page, not linked, 200% text', 'The same page at 200% text: the panel grows, everything wraps.', 'long" style="--k:2', miniPage(true));
 
 page('10-s5-sheet', 'S5 Is Mini still part of the Kokkad family?', 'Later, someone changes Mini’s birth family away from Kokkad and nothing else ties her to it: ask first.', '', `${status}${topbar('back')}
 <div class="body">

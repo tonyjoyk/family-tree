@@ -4,8 +4,10 @@ Tony's case. He opens the empty Kokkad family, adds his mom Mini and picks her b
 
 - Flow strategy (source of truth): `_bmad-output/planning-artifacts/beta-married-in-flow.md`
 - UX audit of the two "not linked" screens: `_bmad-output/planning-artifacts/ux-audit-married-in-not-linked.md`
+- Second audit of screen 09: `_bmad-output/planning-artifacts/ux-audit-s3-not-linked-v2.md`
 - Overview of all screens: `png/flow-overview.png`
-- Before and after for the redrawn screens: `png/compare-08.png`, `png/compare-09.png`. These two are fixed snapshots; `build.js` does not remake them.
+- Before and after for the redrawn screens: `png/compare-08.png`, `png/compare-09.png`, and for 09's second redraw `png/compare-09-v3.png` (Before, Audit 1, Now). These are fixed snapshots; `build.js` does not remake them.
+- Screen 09 at 200% text: `png/09-s3-not-linked-200.png` (built by `build.js`, not in the overview).
 - Phone frame 390 px wide, rendered at 2x. Same tokens and parts as `design/veedu/comps`.
 - A blue ring around a control shows what Tony taps next. The ring is not part of the app.
 - To rebuild: `node design/wireframes/beta-married-in/build.js`
@@ -27,7 +29,7 @@ Tony's case. He opens the empty Kokkad family, adds his mom Mini and picks her b
 |---|---|---|
 | 07 | S4c "Who is Mini's husband?" | New screen, used when the family already has people. Shows men born in Kokkad with no wife, elder first, then "Add her husband". Tapping a person links them at once. |
 | 08 | S2 after "Not now" | Today Mini would not be on Kokkad at all. Now she is under "Not linked yet". Drawn with 4 unlinked people so you can see how it scales: Mini ("from the Chempakamattom family", NEW), Thomas (born in Kokkad, "Kokkad family"), Rosamma ("No family yet", slate avatar) and Sherly ("from the Chiramel family"), under Ouseph and Mariakutty. Every row is a plain person row with no button. The header says "4 people" and one note says "Tap a person to link them to this family." The one black button is "Add someone to this family". Count "6 people". |
-| 09 | S3 Mini's page, not linked | Top to bottom: trail; avatar and name; "Chempakamattom family" and "Also in the Kokkad family", each on its own 48px line; a fact row like Birthday (link icon, "Kokkad family", "Not linked to anyone yet"), no box; black "Link Mini to the Kokkad family"; outlined "Edit Mini's details"; "No relatives added yet."; outlined "Add a relative"; the remove link. |
+| 09 | S3 Mini's page, not linked | Redrawn after the second audit (`ux-audit-s3-not-linked-v2.md`, "Revised layout for 09"). Top to bottom: trail; avatar and name, with "Chempakamattom family" and "Also in the Kokkad family" in `meta` 16/22, 4px apart (each tap area extends 24px invisibly, so both are 48px high with no visible gap); 24px below, a quiet panel (`surface` #F5F6F8, no border, radius 12, padding 16) with "Mini is not linked to anyone in the Kokkad family yet." and, 12px below, the only black button "Link Mini to the Kokkad family"; 16px below, outlined "Edit Mini's details"; 32px gap, then a RELATIVES group header and "No relatives added yet."; 16px below, outlined "Add a relative"; 24px below, the remove link. No birthday row, because Mini's birthday is not known here. At 200% text (`png/09-s3-not-linked-200.png`) the panel grows, the avatar moves above the name and everything wraps. Three rounds side by side: `png/compare-09-v3.png`. |
 | 05b | S2 Kokkad, a daughter who married out | Later in the tree. Joy's sister Annu (born Kokkad) with her husband Saji under her: "Annu's husband · from the Puthenpurakkal family". Under the couple, one line: "Children: Bibin, Binu (Puthenpurakkal family)". Each name is a link that opens that person. They are not counted: the page says "4 people". |
 | 10 | S5 sheet "Is Mini still part of the Kokkad family?" | New. Shown on Save when someone changes her birth family away from Kokkad and nothing else ties her to it. |
 | 11–12 | Fix Tony's saved record | Nothing new. This works in the live beta today: Mini's page, then Add a relative, then Husband. Type "Joy", change "His family" to Kokkad, Save. |
@@ -51,6 +53,7 @@ Screens 11 and 12 show this path because Tony can use it today. The strategy doc
 
 - **08** dropped the outlined "Link Mini to this family" button under each person. With 15 unlinked people that was 15 buttons, and no other row on the page has a button. Linking now starts on the person's page.
 - **09** dropped the bordered note, which looked like a text field. The status is now a fact row, and linking is the one black button, placed straight under it.
+- **09, second audit.** The fact row read as something to read, not something to fix, and the page became four equal rectangles. Now the status sentence and the black button share one quiet panel, relatives have a group header, and the family links sit 4px apart.
 - **05b is new.** It shows the "Children:" rule Tony chose. It is a separate screen so that 05 can stay as Tony's case: Kokkad was empty, Joy was just added, and the page says 2 people.
 - **The daughter question is settled.** If Mini is linked as someone's daughter, she has no card on the Kokkad page. She shows as a name in the "Children:" line under her mother. See the strategy doc.
 
