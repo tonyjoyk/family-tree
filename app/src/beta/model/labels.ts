@@ -126,6 +126,20 @@ export function spouseLine(index: TreeIndex, p: Person, partner?: Person): strin
 export const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 /**
+ * A row's second line as shown (batch 1 audit, B1): it wraps only between phrases. The words inside
+ * each " · " phrase, and the space before the dot, are joined by a no-break space (U+00A0); the
+ * space after the dot stays plain. "Jojy's son · age 34" never breaks as "age / 34", and the dot
+ * stays at the end of the first phrase. A phrase longer than the line still wraps, never cut.
+ * Spoken labels keep the plain line.
+ */
+export function keepPhrases(line: string): string {
+  return line
+    .split(' · ')
+    .map((phrase) => phrase.replace(/ /g, '\u00A0'))
+    .join('\u00A0· ');
+}
+
+/**
  * Line 2 of a person card on a family page (S2).
  * - Married in: "Joy's wife" (the link alone, search-first audit section 5); with no birth
  *   family "Mathew's wife · about 84".
@@ -135,7 +149,9 @@ export const join = (...parts: (string | null | undefined)[]) => parts.filter(Bo
 export function familyCardLine(index: TreeIndex, p: Person, pageFamilyId: Id | null, today: Date, partner?: Person): string {
   const own = birthFamilyId(index, p);
   const age = ageText(p, today);
-  if (partner && own !== pageFamilyId) {
+  // Under their husband or wife: married in, or born here too with no father or mother on the
+  // page (backlog batch 1, item 4, case A). The link alone.
+  if (partner) {
     if (!own) return join(spouseLine(index, p, partner), age);
     return spouseLine(index, p, partner)!;
   }

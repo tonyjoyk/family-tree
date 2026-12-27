@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { plainText, softHyphens } from '@/beta/model/labels';
+import { keepPhrases, plainText, softHyphens } from '@/beta/model/labels';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
@@ -351,6 +351,7 @@ export function PersonRow({
   hyphenate,
   rowId,
   noChevron,
+  extraLine,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -373,9 +374,14 @@ export function PersonRow({
   rowId?: string;
   /** A row whose tap explains instead of opening (find screen, "can't be linked"): no chevron (7.2). */
   noChevron?: boolean;
+  /**
+   * The one extra `meta` line under line 2 that only says something (RULES 5.3, 5.5): the husband or
+   * wife of a couple both born in the family ("Annie's husband"). No dot, 4 above at every text size.
+   */
+  extraLine?: string | null;
 }) {
   const t = useVeedu();
-  const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
+  const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null, extraLine].filter(Boolean).join('. ');
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
@@ -391,12 +397,18 @@ export function PersonRow({
         {typeof line === 'string' ? (
           line ? (
             <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
-              <Breakable always={hyphenate}>{line}</Breakable>
+              {/* Wraps only between phrases (keepPhrases); the label above keeps the plain line. */}
+              <Breakable always={hyphenate}>{keepPhrases(line)}</Breakable>
             </Txt>
           ) : null
         ) : (
           line
         )}
+        {extraLine ? (
+          <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 4 }, styles.wrapAnywhere]}>
+            <Breakable always={hyphenate}>{keepPhrases(extraLine)}</Breakable>
+          </Txt>
+        ) : null}
         {action}
       </View>
       {onPress && !noChevron ? <Icon name="chev" color={t.color.border} size={20} /> : null}

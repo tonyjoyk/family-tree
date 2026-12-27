@@ -276,6 +276,69 @@ test('Batch 1, item 2: each household under "Not linked yet" has its label in in
   await u.expectText('Eldest first');
 }));
 
+test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'s wife"; case B: no thread, both rows keep their line and add the husband or wife', T, h.guard(() => page, 'same-family-couples', async () => {
+  const t3 = await h.createTree('Kokkad', '03-family-order');
+  const K = t3.familyId;
+  const P = (id, f) => h.put(h.person({ id, ...f }));
+  await h.seed(t3.key, [
+    P('ouseph', { calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1938-02-02' }),
+    P('thomas', { calledName: 'Thomas', gender: 'm', familyId: K, birthDate: '1967-06-01', fatherId: 'ouseph', spouseIds: ['annie'] }),
+    P('annie', { calledName: 'Annie', gender: 'f', familyId: K, birthDate: '1971-05-01', spouseIds: ['thomas'] }),
+    P('mathew', { calledName: 'Mathew', gender: 'm', familyId: K, birthDate: '1940-01-01', fatherId: 'ouseph' }),
+  ]);
+  await page.goto(`${h.BASE}/t/${t3.key}/family/${K}`);
+  await u.expectText('Eldest first');
+  await u.expectText('4 people');
+  let main = (await sections())[0].rows;
+  const thomasA = main.find((r) => r.startsWith('Thomas'));
+  assert.equal(main[main.indexOf(thomasA) + 1], "Annie. Thomas's wife", 'case A: Annie straight under Thomas, the link alone');
+  const thread = await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 2).length);
+  assert.equal(thread, 1, 'case A: the teal couple thread joins them');
+  await u.shot('03-couple-case-a');
+  // From A to B: link Mathew as Annie's father from her page. The status line names only the two.
+  await u.tapPerson('Annie');
+  await u.personPage('Annie');
+  await u.tap("Add Annie's father or mother");
+  await u.fill("Annie's father or mother. Type a name", 'Mathew');
+  await u.vis(page.getByRole('button', { name: /^Mathew, / })).click();
+  await u.waitStatus(/^Linked Mathew as Annie's father\./);
+  assert.doesNotMatch(await u.status(), /Thomas|Ouseph/, 'the status line names only the two people linked');
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+  assert.doesNotMatch(focused, /^(Annie|Thomas|Mathew)\b/, `focus is not on a row that moved (${focused})`);
+  await page.goto(`${h.BASE}/t/${t3.key}/family/${K}`);
+  await u.expectText('Eldest first');
+  main = (await sections())[0].rows;
+  assert.ok(main.includes(`Thomas. Ouseph's son · age ${age(1967, 6, 1)}. Annie's husband`), JSON.stringify(main));
+  assert.ok(main.includes(`Annie. Mathew's daughter · age ${age(1971, 5, 1)}. Thomas's wife`), JSON.stringify(main));
+  assert.ok(main.indexOf(main.find((r) => r.startsWith('Annie'))) === main.indexOf(main.find((r) => r.startsWith('Mathew'))) + 1, 'Annie is in her father\'s line');
+  const b = await page.evaluate(() => {
+    const thread = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 2).length;
+    const extra = [...document.querySelectorAll('div[dir]')].find((e) => e.textContent.replace(/\u00a0/g, ' ') === "Annie's husband");
+    const line = extra.previousElementSibling;
+    return { thread, gap: Math.round(extra.getBoundingClientRect().top - line.getBoundingClientRect().bottom), button: !!extra.closest('[role=button]') && extra.closest('[role=button]').getAttribute('aria-label').startsWith('Thomas') };
+  });
+  assert.equal(b.thread, 0, 'case B: no thread');
+  assert.equal(b.gap, 4, '4 above the extra line');
+  assert.ok(b.button, 'the extra line is part of Thomas\'s row, not a target of its own');
+  await u.shot('03-couple-case-b');
+  // 200% and 320: the extra line keeps its 4 above and the line breaks only between phrases.
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=2`);
+  await u.expectText('Eldest first');
+  const big = await page.evaluate(() => {
+    const extra = [...document.querySelectorAll('div[dir]')].find((e) => e.textContent.replace(/\u00a0/g, ' ') === "Annie's husband");
+    const line = extra.previousElementSibling;
+    return { gap: Math.round(extra.getBoundingClientRect().top - line.getBoundingClientRect().bottom), text: line.textContent };
+  });
+  assert.equal(big.gap, 4, '4 above the extra line at 200%');
+  assert.equal(big.text, `Ouseph's\u00a0son\u00a0· age\u00a0${age(1967, 6, 1)}`, 'words inside a phrase are joined by no-break spaces');
+  assert.deepEqual(await h.sideways(page), []);
+  await u.shot('03-couple-case-b-200-320');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=1`);
+  await u.expectText('Eldest first');
+}));
+
 test('no page or console errors', T, () => {
   assert.deepEqual(errors, []);
 });

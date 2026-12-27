@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { findDuplicates } from '@/beta/model/duplicates';
-import { plainText, searchLine } from '@/beta/model/labels';
+import { keepPhrases, plainText, searchLine } from '@/beta/model/labels';
 import { searchPeople } from '@/beta/model/search';
 import { groupDates, upcomingDates } from '@/beta/model/upcoming';
 import { useVeedu } from '@/theme/veedu';
@@ -109,7 +109,7 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
                       <Txt variant="meta" weight="semibold" color={t.color.ink}>
                         {kind}
                       </Txt>
-                      {` · ${rest.join(' · ')}`}
+                      {`\u00A0· ${keepPhrases(rest.join(' · '))}`}
                     </Txt>
                   }
                   tintIndex={tintIndexOf(index, r.person.familyId)}

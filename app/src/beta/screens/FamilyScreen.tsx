@@ -2,7 +2,7 @@ import { router, useRoute } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { childrenFamilies, countText, familyAddRows, familyCount, memberLine, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, memberLine, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
@@ -96,6 +96,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       <PersonRow
         name={p.calledName}
         line={memberLine(index, row, familyId, today)}
+        extraLine={coupleLine(index, row, familyId)}
         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
         inMemory={p.inMemory}
         // The couple thread goes with the steps and lines in the flat list, and never under NOT LINKED YET (RULES.md 5.5; UX audit m6).

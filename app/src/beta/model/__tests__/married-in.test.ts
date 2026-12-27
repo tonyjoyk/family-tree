@@ -15,6 +15,7 @@ import {
 } from '../edits';
 import {
   childrenFamilies,
+  coupleLine,
   familyCards,
   familyCount,
   isMember,
@@ -31,7 +32,7 @@ import {
   type UnnamedRow,
 } from '../familyPage';
 import { TreeIndex } from '../graph';
-import { otherFamilies, searchLine } from '../labels';
+import { otherFamilies, roleLine, searchLine } from '../labels';
 import { searchPeople } from '../search';
 import type { Person, Snapshot } from '../types';
 
@@ -557,5 +558,124 @@ describe('batch 1, item 2: a label for each household under "Not linked yet"', (
       ['jojy', 'Jojy, Jaya and Kiran'],
     ]);
     expect(sec.rows[1].household?.label).toBe('Jojy, Jaya and Kiran');
+  });
+});
+
+describe('batch 1, item 4: a couple both born in the same family', () => {
+  const shapeOf = (secs: ThreadSection[]) => secs.map((sec) => sec.rows.map((r) => (isMember(r.row) ? `${r.row.person.id}@${r.depth}` : r.row.kind === 'children' ? `children:${r.row.parent.id}` : 'unnamed')));
+  const lineOf = (index: TreeIndex, secs: ThreadSection[], id: string) => memberLine(index, secs.flatMap((sec) => sec.rows).map((r) => r.row).find((r) => isMember(r) && r.person.id === id) as PageMember, 'kok', today);
+  const extraOf = (index: TreeIndex, secs: ThreadSection[], id: string) => coupleLine(index, secs.flatMap((sec) => sec.rows).map((r) => r.row).find((r) => isMember(r) && r.person.id === id) as PageMember, 'kok');
+  const onceEach = (index: TreeIndex, secs: ThreadSection[]) => {
+    const all = secs.flatMap((sec) => ids(plain(sec)));
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.length).toBe(familyCount(index, 'kok'));
+  };
+  const base = (over: { thomas?: Partial<Person>; annie?: Partial<Person> } = {}) => [
+    person('ouseph', { gender: 'm', birthDate: '1938' }),
+    person('thomas', { gender: 'm', birthDate: '1967-06-01', fatherId: 'ouseph', spouseIds: ['annie'], ...over.thomas }),
+    person('annie', { gender: 'f', birthDate: '1971-05-01', spouseIds: ['thomas'], ...over.annie }),
+  ];
+
+  it('case A: Annie has no father or mother on the page, so she sits under Thomas with the thread: "Thomas\'s wife"', () => {
+    const index = new TreeIndex(snap(base()));
+    const page = pagePeople(index, 'kok');
+    expect(page.under.get('thomas')?.map((m) => [m.kind, m.person.id, m.under])).toEqual([['spouse', 'annie', true]]);
+    const secs = threadView(index, 'kok');
+    expect(shapeOf(secs)).toEqual([['ouseph@0', 'thomas@1', 'annie@1']]);
+    expect(lineOf(index, secs, 'annie')).toBe("Thomas's wife");
+    expect(lineOf(index, secs, 'thomas')).toBe("Ouseph's son · age\u00A059");
+    expect(extraOf(index, secs, 'thomas')).toBeNull();
+    expect(familyCount(index, 'kok')).toBe(3);
+    onceEach(index, secs);
+  });
+
+  it('case A, husband under wife: only Annie has a parent on the page, so Thomas sits under her: "Annie\'s husband"', () => {
+    const index = new TreeIndex(snap([...base({ thomas: { fatherId: null } }), person('mathew', { gender: 'm', birthDate: '1940' })].map((p) => (p.id === 'annie' ? { ...p, fatherId: 'mathew' } : p))));
+    const secs = threadView(index, 'kok');
+    // Ouseph, no longer Thomas's father here, is not linked to them.
+    expect(shapeOf(secs)).toEqual([['mathew@0', 'annie@1', 'thomas@1'], ['ouseph@0']]);
+    expect(lineOf(index, secs, 'thomas')).toBe("Annie's husband");
+    onceEach(index, secs);
+  });
+
+  it('case A, neither has a parent: the wife under the husband; no gender: the younger under the elder', () => {
+    const index = new TreeIndex(snap(base({ thomas: { fatherId: null } }).filter((p) => p.id !== 'ouseph')));
+    expect(shapeOf(threadView(index, 'kok'))).toEqual([['thomas@0', 'annie@0']]);
+    const older = new TreeIndex(snap(base({ thomas: { fatherId: null, birthDate: '1975' } }).filter((p) => p.id !== 'ouseph')));
+    expect(shapeOf(threadView(older, 'kok'))).toEqual([['thomas@0', 'annie@0']]);
+    const noGender = new TreeIndex(snap(base({ thomas: { fatherId: null, gender: null, birthDate: '1975' }, annie: { gender: null } }).filter((p) => p.id !== 'ouseph')));
+    expect(shapeOf(threadView(noGender, 'kok'))).toEqual([['annie@0', 'thomas@0']]);
+    expect(lineOf(noGender, threadView(noGender, 'kok'), 'thomas')).toBe("Annie's husband or wife");
+  });
+
+  it('case A with two children: they hang from the lower avatar, the line starts under Annie', () => {
+    const index = new TreeIndex(
+      snap([...base(), person('anil', { gender: 'm', birthDate: '1995', fatherId: 'thomas', motherId: 'annie' }), person('asha', { gender: 'f', birthDate: '1998', fatherId: 'thomas', motherId: 'annie' })]),
+    );
+    const secs = threadView(index, 'kok');
+    expect(shapeOf(secs)).toEqual([['ouseph@0', 'thomas@1', 'annie@1', 'anil@2', 'asha@2']]);
+    const marks = secs[0].rows.map((r) => r.lines.filter((l) => l.level === 1).map((l) => l.kind).join(''));
+    expect(marks).toEqual(['', '', 'start', 'pass', 'end']);
+    expect(lineOf(index, secs, 'anil')).toBe("Thomas's son · age\u00A031");
+    onceEach(index, secs);
+  });
+
+  it('case B: both have a parent on the page; each stays in their parents\' line, two lines each, the age kept', () => {
+    const index = new TreeIndex(snap([...base({ annie: { fatherId: 'mathew' } }), person('mathew', { gender: 'm' })]));
+    const secs = threadView(index, 'kok');
+    expect(shapeOf(secs)).toEqual([['ouseph@0', 'thomas@1', 'mathew@0', 'annie@1']]);
+    expect(lineOf(index, secs, 'thomas')).toBe("Ouseph's son · age\u00A059");
+    expect(extraOf(index, secs, 'thomas')).toBe("Annie's husband");
+    expect(lineOf(index, secs, 'annie')).toBe("Mathew's daughter · age\u00A055");
+    expect(extraOf(index, secs, 'annie')).toBe("Thomas's wife");
+    // No thread: neither sits under the other.
+    expect([...pagePeople(index, 'kok').under.values()].flat()).toEqual([]);
+    expect(extraOf(index, secs, 'ouseph')).toBeNull();
+    expect(familyCount(index, 'kok')).toBe(4);
+    onceEach(index, secs);
+  });
+
+  it('case B with two children: under the father only; Annie gets no "Children:" row', () => {
+    const index = new TreeIndex(
+      snap([
+        ...base({ annie: { fatherId: 'mathew' } }),
+        person('mathew', { gender: 'm' }),
+        person('anil', { gender: 'm', birthDate: '1995', fatherId: 'thomas', motherId: 'annie' }),
+        person('asha', { gender: 'f', birthDate: '1998', fatherId: 'thomas', motherId: 'annie' }),
+      ]),
+    );
+    const secs = threadView(index, 'kok');
+    expect(shapeOf(secs)).toEqual([['ouseph@0', 'thomas@1', 'anil@2', 'asha@2', 'mathew@0', 'annie@1']]);
+    onceEach(index, secs);
+  });
+
+  it('more than one husband or wife born here: the extra line names the first', () => {
+    const index = new TreeIndex(
+      snap([
+        ...base({ thomas: { spouseIds: ['annie', 'rosy'] }, annie: { fatherId: 'mathew' } }),
+        person('mathew', { gender: 'm' }),
+        person('rosy', { gender: 'f', birthDate: '1972', fatherId: 'mathew', spouseIds: ['thomas'] }),
+      ]),
+    );
+    const secs = threadView(index, 'kok');
+    expect(extraOf(index, secs, 'thomas')).toBe("Annie's husband");
+    expect(extraOf(index, secs, 'rosy')).toBe("Thomas's wife");
+    onceEach(index, secs);
+  });
+
+  it('from A to B: adding Annie\'s father moves her from under Thomas to Mathew\'s line', () => {
+    const s = snap([...base(), person('mathew', { gender: 'm', birthDate: '1940' })]);
+    expect(depthOf(threadView(new TreeIndex(s), 'kok'), 'annie')).toBe(1);
+    const moved = applyEdits(s, [{ op: 'putPerson', person: { id: 'annie', fatherId: 'mathew' } }]);
+    const index = new TreeIndex(moved);
+    const secs = threadView(index, 'kok');
+    expect(shapeOf(secs)).toEqual([['ouseph@0', 'thomas@1', 'mathew@0', 'annie@1']]);
+    expect(extraOf(index, secs, 'annie')).toBe("Thomas's wife");
+    onceEach(index, secs);
+  });
+
+  it('the person page: Thomas\'s wife is "Wife", with no "from the … family" part', () => {
+    const index = new TreeIndex(snap(base()));
+    expect(roleLine(index, index.get('thomas')!, index.get('annie')!, 'spouse', today)).toBe('Wife · age\u00A055');
   });
 });

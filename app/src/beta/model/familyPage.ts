@@ -2,7 +2,7 @@ import { ageText, compareElder } from './dates';
 import { generationsFor } from './generations';
 import type { TreeIndex } from './graph';
 import { openParentSlots } from './edits';
-import { birthFamilyId, childByJoin, displayName, familyCardLine, familyLabel, join, nameInLabel, NO_FAMILY_YET, parentWord, spouseWord } from './labels';
+import { birthFamilyId, childByJoin, displayName, familyCardLine, familyLabel, join, nameInLabel, NO_FAMILY_YET, parentWord, spouseLine, spouseWord } from './labels';
 import type { Family, Id, Person } from './types';
 
 /**
@@ -72,6 +72,31 @@ export function pagePeople(index: TreeIndex, familyId: Id | null): PagePeople {
         addUnder(p.id, { kind: 'spouse', person: s, partner: p, under: true });
       }
     }
+    // A couple both born here (backlog batch 1, item 4; RULES 5.5). Case A: when one of them has no
+    // father or mother on the page, that one has no parents' line to leave and sits under the other
+    // with the couple thread; neither has one: the wife under the husband, else the younger under the
+    // elder. Case B (both have one): each stays in their parents' line (coupleLine says the link).
+    // Every real father or mother of someone born here is on the page (rule 3).
+    const hasParent = (x: Person) => index.parents(x).some((q) => !q.isPlaceholder);
+    const lowered = new Set<Id>();
+    const raised = new Set<Id>();
+    for (const p of index.sortElder(bornIn)) {
+      for (const s of index.spouses(p)) {
+        if (s.isPlaceholder || s.id === p.id || !bornSet.has(s.id)) continue;
+        const pa = hasParent(p);
+        const sa = hasParent(s);
+        if (pa && sa) continue;
+        let [high, low] = pa ? [p, s] : sa ? [s, p] : [p, s];
+        if (!pa && !sa) {
+          if (s.gender === 'm' && p.gender === 'f') [high, low] = [s, p];
+          else if (!(p.gender === 'm' && s.gender === 'f') && compareElder(s, p) < 0) [high, low] = [s, p];
+        }
+        if (lowered.has(low.id) || lowered.has(high.id) || raised.has(low.id)) continue;
+        lowered.add(low.id);
+        raised.add(high.id);
+        addUnder(high.id, { kind: 'spouse', person: low, partner: high, under: true });
+      }
+    }
     for (const c of index.sortElder(bornIn)) {
       for (const q of index.parents(c)) {
         if (q.isPlaceholder || bornSet.has(q.id) || placed.has(q.id)) continue;
@@ -124,6 +149,21 @@ export function memberLine(index: TreeIndex, m: PageMember, familyId: Id | null,
     default:
       return familyCardLine(index, p, familyId, today);
   }
+}
+
+/**
+ * The one extra line of a couple both born here who both have a father or mother on the page
+ * (backlog batch 1, item 4, case B; RULES 5.3, 5.5): "Annie's husband" under "Ouseph's son · age 59".
+ * Each stays in their parents' line, so the words carry the link. With more than one husband or
+ * wife born here, the first is named (6.9). Null for every other row.
+ */
+export function coupleLine(index: TreeIndex, m: PageMember | UnnamedRow, familyId: Id | null): string | null {
+  if (familyId === null || m.kind !== 'born') return null;
+  const p = m.person;
+  const hasParent = (x: Person) => index.parents(x).some((q) => !q.isPlaceholder);
+  if (!hasParent(p)) return null;
+  const s = index.spouses(p).find((x) => !x.isPlaceholder && x.id !== p.id && birthFamilyId(index, x) === familyId);
+  return s && hasParent(s) ? spouseLine(index, p, s) : null;
 }
 
 /** Children of a person born here who belong to another family and are not on this page. */
@@ -247,8 +287,11 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
   const joinedSet = new Set(page.joined.map((p) => p.id));
   const { generation, notLinked } = generationsFor(index, page.ids.filter((id) => !joinedSet.has(id)));
   const looseSet = new Set([...notLinked, ...joinedSet]);
+  // Someone born here who sits under their husband or wife (item 4, case A) heads no line.
+  const bornIds = new Set(page.bornIn.map((p) => p.id));
+  const underBorn = new Set([...page.under.values()].flat().map((m) => m.person.id).filter((id) => bornIds.has(id)));
   const heads: PageMember[] = [
-    ...page.bornIn.map((p): PageMember => ({ kind: 'born', person: p })),
+    ...page.bornIn.filter((p) => !underBorn.has(p.id)).map((p): PageMember => ({ kind: 'born', person: p })),
     ...page.parents,
     ...page.childOf,
     ...page.joined.map((p): PageMember => ({ kind: 'joined', person: p })),
@@ -257,7 +300,17 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
   /** Head of each page person: themselves, or the head an under row sits under. */
   const headOf = new Map<Id, Id>();
   for (const h of heads) headOf.set(h.person.id, h.person.id);
-  for (const [k, list] of page.under) for (const m of list) if (!headOf.has(m.person.id)) headOf.set(m.person.id, k);
+  // Rows under a head, and under someone born here who sits under them (their own married-in
+  // husband or wife, or the other parent of their child, comes after them).
+  const underOf = (id: Id, seen = new Set<Id>([id])): PageMember[] => {
+    const out: PageMember[] = [];
+    for (const m of page.under.get(id) ?? []) {
+      out.push(m);
+      if (underBorn.has(m.person.id) && !seen.has(m.person.id)) out.push(...underOf(m.person.id, new Set([...seen, m.person.id])));
+    }
+    return out;
+  };
+  for (const h of heads) for (const m of underOf(h.person.id)) if (!headOf.has(m.person.id)) headOf.set(m.person.id, h.person.id);
   const loose = (id: Id) => looseSet.has(headOf.get(id) ?? id);
 
   // Each head's parent on the line: father first, else mother; a "Name not added" one only when shared.
@@ -305,7 +358,7 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
   const build = (id: Id, stack: Set<Id>): Node => {
     covered.add(id);
     const head = headById.get(id) ?? unnamed.get(id)!;
-    const under = headById.has(id) ? (page.under.get(id) ?? []) : [];
+    const under = headById.has(id) ? underOf(id) : [];
     for (const m of under) covered.add(m.person.id);
     const kids: Node[] = [];
     for (const k of index.sortElder(kidsOf.get(id) ?? [])) {

@@ -134,13 +134,14 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
     expect(shape(secs)).toEqual([['mathew@0', 'joy@1', 'appu@2', 'baby@1', 'lissy@1']]);
     expect(lineMarks(secs[0])).toEqual(['0s', '0 1s', '0 1e', '0', '0e']);
   });
-  it('heads of lines go by generation, then eldest first: a son-in-law with no parents heads a line below his wife\'s father', () => {
+  it('a son-in-law born here with no parents sits under his wife, on her father\'s line', () => {
     const s = snap([
       person('mathew', { gender: 'm', birthDate: '1935' }),
       person('tina', { gender: 'f', birthDate: '1965', fatherId: 'mathew', spouseIds: ['sunny'] }),
       person('sunny', { gender: 'm', birthDate: '1960', spouseIds: ['tina'] }),
     ]);
-    expect(shape(threadView(new TreeIndex(s), 'kok'))).toEqual([['mathew@0', 'tina@1', 'sunny@0']]);
+    // Batch 1, item 4 (case A): Sunny, born here too with no parents on the page, now sits under Tina.
+    expect(shape(threadView(new TreeIndex(s), 'kok'))).toEqual([['mathew@0', 'tina@1', 'sunny@1']]);
   });
   it('brothers added without their father\'s name share one line headed by "Name not added"; not counted', () => {
     const s = snap([
