@@ -45,38 +45,44 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
         <Input label="Search for a person" value={q} onChangeText={(v) => setQ(plainText(v))} autoFocus placeholder="Search for a person" style={{ paddingLeft: 50 }} returnKeyType="search" />
       </View>
       <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }} accessibilityLiveRegion="polite">
-        {results.map((p, i) => (
-          <PersonRow
-            key={p.id}
-            name={p.calledName}
-            line={searchInfo(index, p).text}
-            gender={p.gender}
-            lineNamesRelation={searchInfo(index, p).relation}
-            tintIndex={tintIndexOf(index, p.familyId)}
-            inMemory={p.inMemory}
-            divider={i > 0}
-            onPress={() => router.push(personHref(key, p.id))}
-          />
-        ))}
+        {results.map((p, i) => {
+          const info = searchInfo(index, p);
+          return (
+            <PersonRow
+              key={p.id}
+              name={p.calledName}
+              line={info.text}
+              gender={p.gender}
+              lineNamesRelation={info.relation}
+              tintIndex={tintIndexOf(index, p.familyId)}
+              inMemory={p.inMemory}
+              divider={i > 0}
+              onPress={() => router.push(personHref(key, p.id))}
+            />
+          );
+        })}
       </View>
       {q.trim() && results.length === 0 ? (
         <Txt variant="body" style={{ marginTop: 16 }}>{near.length ? `No one called "${q.trim()}". Did you mean:` : `No one called "${q.trim()}" yet.`}</Txt>
       ) : null}
       {near.length ? (
         <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>
-          {near.map((p, i) => (
-            <PersonRow
-              key={p.id}
-              name={p.calledName}
-              line={searchInfo(index, p).text}
-            gender={p.gender}
-            lineNamesRelation={searchInfo(index, p).relation}
-              tintIndex={tintIndexOf(index, p.familyId)}
-              inMemory={p.inMemory}
-              divider={i > 0}
-              onPress={() => router.push(personHref(key, p.id))}
-            />
-          ))}
+          {near.map((p, i) => {
+            const info = searchInfo(index, p);
+            return (
+              <PersonRow
+                key={p.id}
+                name={p.calledName}
+                line={info.text}
+                gender={p.gender}
+                lineNamesRelation={info.relation}
+                tintIndex={tintIndexOf(index, p.familyId)}
+                inMemory={p.inMemory}
+                divider={i > 0}
+                onPress={() => router.push(personHref(key, p.id))}
+              />
+            );
+          })}
         </View>
       ) : null}
       {!q.trim() ? <Muted style={{ marginTop: 16 }}>Type a name or a family name.</Muted> : null}

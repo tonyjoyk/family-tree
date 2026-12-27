@@ -216,19 +216,22 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
         <>
           <GroupHeader title={fam} sub={note} />
           <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
-            {candidates.map((c, i) => (
-              <PersonRow
-                key={c.id}
-                name={c.calledName}
-                line={familyCardInfo(index, c, familyId, today).text}
-                gender={c.gender}
-                lineNamesRelation={familyCardInfo(index, c, familyId, today).relation}
-                tintIndex={tintIndexOf(index, c.familyId)}
-                inMemory={c.inMemory}
-                divider={i > 0}
-                onPress={() => pick(c)}
-              />
-            ))}
+            {candidates.map((c, i) => {
+              const info = familyCardInfo(index, c, familyId, today);
+              return (
+                <PersonRow
+                  key={c.id}
+                  name={c.calledName}
+                  line={info.text}
+                  gender={c.gender}
+                  lineNamesRelation={info.relation}
+                  tintIndex={tintIndexOf(index, c.familyId)}
+                  inMemory={c.inMemory}
+                  divider={i > 0}
+                  onPress={() => pick(c)}
+                />
+              );
+            })}
             {/* The quiet add row, as on every page (RULES.md 5.4; code review minor 10). */}
             <QuietAddRow label={addLabel} divider={candidates.length > 0} onPress={() => router.push(addHref(key, addFor(p, role, familyId, from)))} />
           </View>

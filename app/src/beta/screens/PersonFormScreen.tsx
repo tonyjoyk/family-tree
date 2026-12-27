@@ -23,7 +23,7 @@ import { pagePeople } from '@/beta/model/familyPage';
 import { removeSheetText } from '@/beta/model/removeSheet';
 import { cantLink } from '@/beta/model/suggest';
 import { TreeIndex } from '@/beta/model/graph';
-import { addedMessage, birthFamilyId, cleanFamilyName, familyCardInfo, familyCardLine, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
+import { addedMessage, birthFamilyId, cleanFamilyName, familyCardInfo, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
 import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -180,6 +180,13 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       });
     });
   }, [navigation]);
+
+  // The Remove sheet's body rebuilds the tree without this person: only while the sheet is open,
+  // and once per open sheet and tree version, not on every render (spec section 3; code review m5).
+  const removeBody = useMemo(
+    () => (removing && editing && !editing.isPlaceholder ? removeSheetText(state.view!, editing.id) : ''),
+    [removing, state.view, editing?.id, editing?.isPlaceholder], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   if (mode === 'edit' && !editing) return <BadLink text="This person is no longer in the tree." />;
   if (parentOnly === 'none') return <BadLink text={`${anchor!.calledName}'s father and mother are already in the tree.`} />;
@@ -419,8 +426,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const removable = mode === 'edit' && !!editing && !editing.isPlaceholder;
   // "this person" when they have no name: never "Remove  from the tree" (nameInLabel).
   const removeName = nameInLabel(editing);
-  // Rebuilds the tree without this person, so only while the sheet is open (spec section 3).
-  const removeBody = removable && removing ? removeSheetText(state.view!, editing!.id) : '';
   const remove = () => {
     const id = editing!.id;
     const fam = birthFamilyId(index, editing!);
@@ -544,14 +549,17 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
           <Txt variant="meta" style={{ marginTop: 2, color: t.color.ink }}>
             {`We found ${dups.map(dupLine).join('; ')}.`}
           </Txt>
-          {dups.slice(0, 3).map((p) => (
-            <View key={p.id} style={{ marginTop: 12 }}>
-              <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginBottom: 8 }}>
-                <PersonRow name={p.calledName} line={familyCardLine(index, p, p.familyId, today)} gender={p.gender} lineNamesRelation={familyCardInfo(index, p, p.familyId, today).relation} tintIndex={tintIndexOf(index, p.familyId)} inMemory={p.inMemory} />
+          {dups.slice(0, 3).map((p) => {
+            const info = familyCardInfo(index, p, p.familyId, today);
+            return (
+              <View key={p.id} style={{ marginTop: 12 }}>
+                <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginBottom: 8 }}>
+                  <PersonRow name={p.calledName} line={info.text} gender={p.gender} lineNamesRelation={info.relation} tintIndex={tintIndexOf(index, p.familyId)} inMemory={p.inMemory} />
+                </View>
+                <Button label={`Yes, it's the same ${p.calledName}`} onPress={() => sameAs(p)} />
               </View>
-              <Button label={`Yes, it's the same ${p.calledName}`} onPress={() => sameAs(p)} />
-            </View>
-          ))}
+            );
+          })}
           <Button
             kind="secondary"
             label={`No, add a new ${calledName.trim()}`}
