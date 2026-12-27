@@ -187,9 +187,15 @@ test('Search and Dates on a new, empty tree', T, h.guard(() => page, 'empty-tabs
 test('A family with people: a plain grey line says when it can be removed; it is not a control (R2)', T, h.guard(() => page, 'edit-family-people', async () => {
   const snap = await h.getTree(key);
   const kokkad = snap.families.find((f) => f.name === 'Kokkad').id;
-  await h.seed(key, [{ op: 'putFamily', family: { id: h.uid(), name: 'Chiramel' } }, h.put(h.person({ id: h.uid(), calledName: 'Joy', gender: 'm', familyId: kokkad }))]);
-  await page.goto(`${h.BASE}/t/${key}/family/${kokkad}`);
-  await u.expectText('1 person');
+  const joyId = h.uid();
+  await h.seed(key, [{ op: 'putFamily', family: { id: h.uid(), name: 'Chiramel' } }, h.put(h.person({ id: joyId, calledName: 'Joy', gender: 'm', familyId: kokkad }))]);
+  // Production reads can lag about a minute: wait until the server has Joy, then until the page shows him.
+  await h.getTree(key, (s) => s.people.some((p) => p.id === joyId) && s.families.length === 2);
+  for (const end = Date.now() + 90_000; ; ) {
+    await page.goto(`${h.BASE}/t/${key}/family/${kokkad}`);
+    if (await u.shown(page.getByText('1 person', { exact: true }), 5_000)) break;
+    if (Date.now() > end) assert.fail('Joy never reached the family page');
+  }
   await u.tap('Edit the Kokkad family');
   const sheet = await sheetState();
   assert.deepEqual(sheet.controls, ['What is this family called?', 'Save'], 'no Remove control while people are in it');

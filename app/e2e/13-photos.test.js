@@ -83,6 +83,21 @@ async function choosePhoto(how = 'add') {
   await u.tap('Use this photo');
 }
 
+/**
+ * Polls a photo address until it answers 404: on production the CDN can serve a deleted file for a
+ * while, so each try asks past the cache with a fresh query (live run of 0560aa5).
+ */
+async function untilGone(url, timeout = h.LIVE ? 60_000 : 10_000) {
+  const end = Date.now() + timeout;
+  let r;
+  do {
+    r = await fetchBytes(`${url}?gone=${Date.now()}`);
+    if (r.status === 404) return r;
+    await new Promise((res) => setTimeout(res, h.LIVE ? 1000 : 200));
+  } while (Date.now() < end);
+  return r;
+}
+
 async function fetchBytes(url) {
   const res = await fetch(new URL(url, h.BASE));
   return { status: res.status, type: res.headers.get('content-type'), bytes: Buffer.from(await res.arrayBuffer()) };
@@ -186,13 +201,8 @@ test('Change photo: the new one shows and the old files are deleted', T, h.guard
   await choosePhoto('change');
   await u.waitStatus(/^Saved Joy's photo\.$/, 30_000);
   const snap = await h.getTree(tree.key, (s) => joy(s).photo && joy(s).photo.id !== firstPhoto.id);
-  const end = Date.now() + 10_000;
-  let old;
-  do {
-    old = await fetchBytes(`${snap.photoBase}${firstPhoto.id}.webp`);
-  } while (old.status !== 404 && Date.now() < end && (await new Promise((r) => setTimeout(r, 200)), true));
-  assert.equal(old.status, 404, 'the old profile file is gone');
-  assert.equal((await fetchBytes(`${snap.photoBase}${firstPhoto.id}.t.webp`)).status, 404, 'the old list file is gone');
+  assert.equal((await untilGone(`${snap.photoBase}${firstPhoto.id}.webp`)).status, 404, 'the old profile file is gone');
+  assert.equal((await untilGone(`${snap.photoBase}${firstPhoto.id}.t.webp`)).status, 404, 'the old list file is gone');
 }));
 
 test('Remove photo asks first ("Keep Joy\'s photo" first), then the figure comes back, also after a reload', T, h.guard(() => page, 'photo-remove', async () => {
@@ -221,12 +231,7 @@ test('Remove photo asks first ("Keep Joy\'s photo" first), then the figure comes
   await u.expectText('Add photo');
   const snap = await h.getTree(tree.key, (s) => !joy(s).photo);
   assert.equal(joy(snap).photo, undefined);
-  const end = Date.now() + 10_000;
-  let gone;
-  do {
-    gone = await fetchBytes(`${snap.photoBase}${current.id}.webp`);
-  } while (gone.status !== 404 && Date.now() < end && (await new Promise((r) => setTimeout(r, 200)), true));
-  assert.equal(gone.status, 404, 'the files are deleted');
+  assert.equal((await untilGone(`${snap.photoBase}${current.id}.webp`)).status, 404, 'the files are deleted');
   await page.reload();
   await u.personPage('Joy');
   await u.expectText('Add photo');
