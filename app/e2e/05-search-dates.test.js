@@ -52,7 +52,7 @@ const results = async () => (await u.outline()).filter((x) => x.p && /\. /.test(
 
 /** The focused element is the Search field (its label), and no stand-in field is left behind. */
 const searchFocus = () =>
-  page.evaluate(() => ({ label: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName, standIns: document.querySelectorAll('input[aria-hidden="true"]').length }));
+  page.evaluate(() => ({ label: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName, standIns: document.querySelectorAll('input[data-standin]').length }));
 
 test('Search: the cursor is in the field on arrival, from the tab and from a link (keyboard open at once)', T, h.guard(() => page, 'search-focus', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);

@@ -46,6 +46,8 @@ These are things we chose to accept for the family beta and must revisit before 
   2. From Dates, tap Search: the same. Open a Search link directly: the cursor is in the field (the keyboard may wait for one tap; that is the accepted fallback).
   3. Scroll the results by hand: the keyboard closes.
   4. No page zoom when the keyboard opens, and nothing flashes at the top left.
+  5. Open a result, then go back: the typed word and the results are still there, and the keyboard does not cover the first result (built-screens audit fix 3).
+  - If iPhone Safari still needs a tap, accept "cursor in the field, one tap opens it" and say so in the release note; no hint line.
   - Fallback whatever the phone does: the cursor is in the field and one tap opens the keyboard.
 - [ ] **Malayalam kinship words.** They need a "me", or a chosen viewpoint, and are not in the beta.
 - [ ] **Native apps.** The beta is a web app. Use `expo-image-manipulator` for photos if we ship native.

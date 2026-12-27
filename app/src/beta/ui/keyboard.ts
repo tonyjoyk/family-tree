@@ -9,21 +9,33 @@ import { Platform } from 'react-native';
  * says no, the cursor is in the field and one tap opens the keyboard. Native apps need none of this.
  */
 let standIn: HTMLInputElement | null = null;
+let before: Element | null = null;
 let dropTimer: ReturnType<typeof setTimeout> | null = null;
 
 function drop() {
   if (dropTimer) clearTimeout(dropTimer);
   dropTimer = null;
-  standIn?.remove();
+  const el = standIn;
   standIn = null;
+  if (!el) return;
+  // Still holding the focus (the Search field never came): give it back to where it was, then let go.
+  if (document.activeElement === el) {
+    el.blur();
+    if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+  }
+  before = null;
+  el.remove();
 }
 
 /** On the tab's press: hold the keyboard open in a stand-in field until the real field takes it. */
 export function holdKeyboard(): void {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return;
   drop();
+  before = document.activeElement;
   const el = document.createElement('input');
-  el.setAttribute('aria-hidden', 'true');
+  // Named like the field it stands in for, so a screen reader that catches it says something true.
+  el.setAttribute('aria-label', 'Search for a person');
+  el.setAttribute('data-standin', '');
   el.setAttribute('tabindex', '-1');
   el.setAttribute('autocomplete', 'off');
   // 16 px so iPhone Safari does not zoom the page; 1 px and transparent so nothing shows.
@@ -35,8 +47,14 @@ export function holdKeyboard(): void {
   dropTimer = setTimeout(drop, 3000);
 }
 
-/** On the Search screen's arrival: the field takes the focus (and the keyboard) from the stand-in. */
-export function takeKeyboard(field: { focus(): void } | null | undefined): void {
+/**
+ * On the Search screen's arrival: the field takes the focus (and the keyboard) from the stand-in.
+ * Returns anything typed into the stand-in meanwhile, for the field to start with.
+ */
+export function takeKeyboard(field: { focus(): void } | null | undefined): string {
+  const typed = standIn?.value ?? '';
+  if (standIn) before = null; // the focus goes to the field, not back
   field?.focus();
   drop();
+  return typed;
 }

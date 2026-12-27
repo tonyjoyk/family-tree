@@ -27,7 +27,10 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
   const [q, setQ] = useState('');
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   // The cursor in the field and the keyboard open on arrival, from the tab or a link (Tony, 27 Dec 2026).
-  useEffect(() => takeKeyboard(field.current), []);
+  useEffect(() => {
+    const typed = takeKeyboard(field.current);
+    if (typed) setQ(plainText(typed));
+  }, []);
   const results = searchPeople(index, q);
   // No match: offer names one letter away ("Lisy" finds Lissy), as the duplicate check does.
   const near = q.trim() && results.length === 0 ? findDuplicates(index, { calledName: q.trim() }).slice(0, 5) : [];
