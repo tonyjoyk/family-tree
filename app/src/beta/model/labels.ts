@@ -125,18 +125,43 @@ export function spouseLine(index: TreeIndex, p: Person, partner?: Person): strin
 
 export const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
 
+/** A phrase of this many words or more flows with the line (UX audit M1; code review M1). */
+const LONG_PHRASE_WORDS = 4;
+
+/** One phrase of a row's second line as shown: `keep` when it is short enough to keep whole. */
+export interface PhraseRun {
+  text: string;
+  keep: boolean;
+}
+
 /**
- * A row's second line as shown (batch 1 audit, B1): it wraps only between phrases. The words inside
- * each " · " phrase, and the space before the dot, are joined by a no-break space (U+00A0); the
- * space after the dot stays plain. "Jojy's son · age 34" never breaks as "age / 34", and the dot
- * stays at the end of the first phrase. A phrase longer than the line still wraps, never cut.
+ * A row's second line as shown (batch 1 audit, B1; UX audit M1), one run per " · " phrase; one rule
+ * for the web and native. The dot ends its phrase (a no-break space, U+00A0, before it); the space
+ * after it stays plain.
+ * - A phrase of three words or fewer is kept whole (`keep`): "Jojy's son · age 34" never breaks as
+ *   "age / 34". The web shows it as an inline block, which still wraps at its own (plain) spaces when
+ *   it is longer than the line; native joins its words by no-break spaces (keepPhrases).
+ * - A phrase of four words or more flows with the line on both: only its first two and its last two
+ *   words are joined ("from the" + "Chempakamattom family"), so it never strands the phrase before
+ *   it ("Wife ·" alone) and never forces a cut inside a word on native.
  * Spoken labels keep the plain line.
  */
+export function phraseRuns(line: string): PhraseRun[] {
+  if (!line) return [];
+  const parts = line.split(' · ');
+  return parts.map((phrase, i) => {
+    const words = phrase.split(' ');
+    const keep = words.length < LONG_PHRASE_WORDS;
+    const text = keep ? phrase : [words.slice(0, 2).join('\u00A0'), ...words.slice(2, -2), words.slice(-2).join('\u00A0')].join(' ');
+    return { text: i < parts.length - 1 ? `${text}\u00A0·` : text, keep };
+  });
+}
+
+/** phraseRuns as one string for native text (kit.tsx Phrases): a kept phrase's words joined by no-break spaces. */
 export function keepPhrases(line: string): string {
-  return line
-    .split(' · ')
-    .map((phrase) => phrase.replace(/ /g, '\u00A0'))
-    .join('\u00A0· ');
+  return phraseRuns(line)
+    .map((r) => (r.keep ? r.text.replace(/ /g, '\u00A0') : r.text))
+    .join(' ');
 }
 
 /**

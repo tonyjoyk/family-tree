@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { keepPhrases, plainText, softHyphens } from '@/beta/model/labels';
+import { keepPhrases, phraseRuns, plainText, softHyphens } from '@/beta/model/labels';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { avatarMark, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
@@ -72,18 +72,18 @@ export function Breakable({ children, always }: { children: string; always?: boo
 }
 
 /**
- * A second line built from phrases (DESIGN.md "Person row"), for use inside a Txt. It wraps only
- * between phrases: on the web each phrase is an inline block that ends with its dot, so a phrase that
- * fits is never split, and one longer than the line wraps at its own spaces, never cut mid-word.
- * Elsewhere the no-break spaces of keepPhrases do the same. Screen readers get the plain line.
+ * A second line built from phrases (DESIGN.md "Person row"), for use inside a Txt. Web and native
+ * follow one rule (labels.phraseRuns): a phrase of three words or fewer is kept whole and ends with
+ * its dot (on the web an inline block, so one longer than the line wraps at its own spaces, never
+ * cut mid-word); a phrase of four words or more flows with the line, its first two and last two
+ * words kept together. Native gets the same text with no-break spaces. Screen readers get the plain line.
  */
 export function Phrases({ line, always }: { line: string; always?: boolean }) {
   const br = useBreakable(always);
   if (Platform.OS !== 'web') return <Breakable always={always}>{keepPhrases(line)}</Breakable>;
-  const parts = line.split(' · ');
-  const spans = parts.flatMap((phrase, i) => [
+  const spans = phraseRuns(line).flatMap((run, i) => [
     ...(i > 0 ? [' '] : []),
-    createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, i < parts.length - 1 ? `${br(phrase)}\u00A0·` : br(phrase)),
+    run.keep ? createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, br(run.text)) : br(run.text),
   ]);
   // Plain text reads as it is; with soft hyphens (large text) screen readers get a plain copy, as in Breakable.
   if (br(line) === line) return <>{spans}</>;
