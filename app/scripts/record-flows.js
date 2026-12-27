@@ -405,8 +405,8 @@ const FLOWS = {
     const tree = await kokkad(({ K, che }) => [
       { id: 'ouseph', calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1930' },
       { id: 'joy', calledName: 'Joy', legalName: 'Joy Antony', gender: 'm', familyId: K, birthDate: '1964-08-14', fatherId: 'ouseph', spouseIds: ['mini'] },
-      { id: 'mini', calledName: 'Mini', gender: 'f', familyId: che, birthDate: '1967-03-11', spouseIds: ['joy'] },
-      { id: 'tony', calledName: 'Tony', gender: 'm', familyId: K, birthDate: '1992-09-05', fatherId: 'joy', motherId: 'mini' },
+      { id: 'mini', calledName: 'Mini', gender: 'f', familyId: che, birthDate: '1966-06-20', spouseIds: ['joy'] },
+      { id: 'tony', calledName: 'Tony', gender: 'm', familyId: K, birthDate: '1990-12-26', fatherId: 'joy', motherId: 'mini' },
     ]);
     const box = (loc) => u.vis(loc).boundingBox();
     await k.open(tree.url, 'The Kokkad family page');
