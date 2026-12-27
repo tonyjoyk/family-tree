@@ -95,7 +95,7 @@ const check = (ok, what) => {
   };
   /** A person row, by name (its label also holds NEW, In memory and the line). */
   const tapPerson = async (name, p = page) => {
-    const el = vis(p.getByRole('button', { name: new RegExp(`^${name}\\.`) }));
+    const el = vis(p.getByRole('button', { name: new RegExp(`^${name}(, (man|woman))?\\.`) }));
     await el.waitFor({ state: 'visible', timeout: 10000 });
     await el.click();
     await p.waitForTimeout(250);
@@ -177,7 +177,7 @@ const check = (ok, what) => {
     page.evaluate(() =>
       [...document.querySelectorAll('[role=button][aria-label]')]
         .filter((e) => e.getBoundingClientRect().height > 0)
-        .map((e) => e.getAttribute('aria-label').split('.')[0]),
+        .map((e) => e.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '')),
     );
   const wideOrSideways = () =>
     page.evaluate(() => {
@@ -592,6 +592,116 @@ const check = (ok, what) => {
   await fill("Tony's mother. Type a name", 'Mari');
   check(await page.getByRole('button', { name: /^Mariakutty, Tony's grandmother\./ }).count() > 0, 'found by typing, her line says "Tony\'s grandmother" first');
   await shot('s8-find-ancestor');
+
+  // ---- Backlog batch 1: figures, households, same-family couples, the split (new shots last) ----
+  console.log('Batch 1');
+  /** Types a name; a name close to someone already here asks first (on leaving the field), and these are new people. */
+  const nameNew = async (name) => {
+    await fill('Name the family uses', name);
+    await page.keyboard.press('Tab'); // the panel opens when the name field is left
+    const no = vis(page.getByRole('button', { name: `No, add a new ${name}`, exact: true }));
+    if (await no.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+      await no.click();
+      await page.waitForTimeout(250);
+    }
+  };
+  const toFamily = async () => {
+    await page.goto(`${treeUrl}?textScale=1`);
+    await tapPerson('Kokkad family');
+    await page.waitForTimeout(400);
+  };
+  await toFamily();
+  const label = (re) => page.evaluate((src) => [...document.querySelectorAll('[role=button][aria-label]')].map((e) => e.getAttribute('aria-label').replace(/\u00a0/g, ' ')).find((l) => new RegExp(src).test(l)) ?? null, re.source);
+  check(/^Ouseph, man\. Kokkad family/.test((await label(/^Ouseph/)) ?? ''), `a row whose line names no relation says "man" (${await label(/^Ouseph/)})`);
+  check(/^Tony\. Joy's son/.test((await label(/^Tony/)) ?? ''), `"Joy's son" adds nothing (${await label(/^Tony/)})`);
+  check((await page.getByRole('img').count()) === 0, 'avatars are hidden from screen readers');
+  const figures = await page.evaluate(() => [...document.querySelectorAll('img')].filter((i) => decodeURIComponent(i.getAttribute('src') || '').includes('viewBox="0 0 24 24" fill="none" color=')).length);
+  check(figures >= 6, `people are drawn with figures (${figures})`);
+  // A household not linked to the rest: Jojy, his wife Jaya and their son Kiran.
+  await tap('Add someone to this family');
+  await nameNew('Jojy');
+  await tap('Man', 'radio');
+  await birthday('1', 'February', '1962');
+  await tap('Save');
+  await page.waitForTimeout(3000); // the result line stays on its own page for a moment
+  await tapPerson('Jojy');
+  await openRelative('Jojy', 'Wife');
+  await nameNew('Jaya');
+  await tap('Save');
+  await page.waitForTimeout(3000); // the result line stays on its own page for a moment
+  await tap('Add a child of Jojy');
+  await throughFind();
+  await nameNew('Kiran');
+  await tap('Man', 'radio');
+  await birthday('5', 'May', '1992');
+  await tap('Save');
+  await page.waitForTimeout(3000); // the result line stays on its own page for a moment
+  await toFamily();
+  check(await see('Jojy, Jaya and Kiran'), 'the household label names Jojy, Jaya and Kiran');
+  check(await see('Tap a person to link them.'), 'the shorter hint');
+  check((await page.getByRole('group', { name: 'Jojy, Jaya and Kiran. Not linked to the rest of the family yet.', exact: true }).count()) === 1, 'the household is one group for screen readers');
+  check(/^Kiran\. Jojy's son/.test((await label(/^Kiran/)) ?? ''), `"Jojy's son" adds nothing to the label (${await label(/^Kiran/)})`);
+  await shot('b1-family-households', true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=2`);
+  await page.waitForTimeout(800);
+  check(!(await wideOrSideways()), 'households at 200% on 320px: nothing scrolls sideways');
+  await shot('b1-family-households-200-320', true);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=1`);
+  await page.waitForTimeout(800);
+  // Same-family couple, case A: Thomas, Ouseph's son, marries Annie, born a Kokkad too.
+  await tapPerson('Ouseph');
+  await openRelative('Ouseph', 'Son');
+  await nameNew('Thomas');
+  await birthday('1', 'June', '1967');
+  await tap('Save');
+  await page.waitForTimeout(3000); // the result line stays on its own page for a moment
+  await tapPerson('Thomas');
+  await openRelative('Thomas', 'Wife');
+  await nameNew('Annie');
+  await birthday('1', 'May', '1971');
+  await vis(page.getByRole('button', { name: /^Her family before she married/ })).click();
+  await tap('Kokkad family');
+  await tap('Save');
+  await page.waitForTimeout(3000); // the result line stays on its own page for a moment
+  await toFamily();
+  check(/^Annie\. Thomas's wife$/.test((await label(/^Annie/)) ?? ''), `case A: "Thomas's wife" (${await label(/^Annie/)})`);
+  await shot('b1-couple-case-a', true);
+  // Case B: Annie's father Mathew is added; each stays in their parents' line, two lines each.
+  await tapPerson('Annie');
+  await openRelative('Annie', 'Father');
+  await nameNew('Mathew');
+  await tap('Save');
+  await page.waitForTimeout(3000); // the result line stays on its own page for a moment
+  await toFamily();
+  check(/Annie's husband$/.test((await label(/^Thomas/)) ?? ''), `case B: Thomas's row adds "Annie's husband" (${await label(/^Thomas/)})`);
+  check(/Thomas's wife$/.test((await label(/^Annie/)) ?? ''), `case B: Annie's row adds "Thomas's wife" (${await label(/^Annie/)})`);
+  await shot('b1-couple-case-b', true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=2`);
+  await page.waitForTimeout(800);
+  check(!(await wideOrSideways()), 'case B at 200% on 320px: nothing scrolls sideways');
+  await shot('b1-couple-case-b-200-320', true);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${page.url().split('?')[0]}?textScale=1`);
+  await page.waitForTimeout(800);
+  // The person heading at 72 with the figure, and "Joy, man" on the name.
+  await tapPerson('Joy');
+  check((await page.getByRole('heading', { name: 'Joy, man', exact: true }).count()) > 0, 'the heading says "Joy, man" once');
+  await shot('b1-person-heading');
+  // The split: removing Joy leaves Ouseph and Mariakutty on top; Mini, Tony and Tina a household.
+  await tap("Edit Joy's details");
+  await tap('Remove Joy from the tree');
+  check(await see("Mini, Tony and Tina stay in the tree, not linked to the rest of the family. Removing Joy can't be undone."), 'the Remove sheet says the family splits');
+  await shot('b1-remove-sheet');
+  await tap('Remove Joy');
+  await page.waitForTimeout(800);
+  check(await see('Removed Joy from the tree.'), 'Joy removed');
+  const after = await rowNames();
+  check(after.indexOf('Ouseph') >= 0 && after.indexOf('Ouseph') < after.indexOf('Mini'), `the family's eldest stays on top (${JSON.stringify(after)})`);
+  check(await see('Mini, Tony and 2 more'), 'Mini, Tony, Tina and Saji are a household under "Not linked yet"');
+  await shot('b1-after-remove-joy', true);
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();
