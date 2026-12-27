@@ -729,6 +729,22 @@ describe('person page add rows, one per open place (Concept 1, 27 Dec 2026)', ()
     const after = applyEdits(s, r.edits);
     expect(after.people.filter((p) => p.fatherId === r.personId).map((p) => p.id).sort()).toEqual(['jojy', 'joy']);
   });
+  it('QA of batch 1: the family page\'s "Name not added · Father of Appu and Ammu" and Appu\'s "Add Appu\'s father" are one open place (RULES 5.5, 5.6)', () => {
+    const s = snap([
+      person('ph', { isPlaceholder: true, calledName: '', gender: 'm' }),
+      person('appu', { gender: 'm', fatherId: 'ph' }),
+      person('ammu', { gender: 'f', fatherId: 'ph' }),
+      person('ouseph', { gender: 'm', birthDate: '1938' }),
+    ]);
+    const unnamed = (x: Snapshot) => threadView(new TreeIndex(x), 'kok').flatMap((sec) => sec.rows.filter((r) => r.row.kind === 'unnamed').map((r) => unnamedLine(r.row as UnnamedRow)));
+    // The family page draws him as a row because he heads two children's line; Appu's page has his open place, no person row.
+    expect(unnamed(s)).toEqual(['Father of Appu and Ammu']);
+    expect(titles(s, 'appu').filter((x) => x.startsWith('parent'))).toEqual(["parent: Add Appu's father", "parent: Add Appu's mother"]);
+    // Filling it from Appu's page, with someone already in the tree, fills it for Ammu too: the family page row goes.
+    const after = applyEdits(s, linkExistingEdits(s, 'ouseph', 'appu', 'father'));
+    expect(after.people.filter((p) => p.fatherId === 'ouseph').map((p) => p.id).sort()).toEqual(['ammu', 'appu']);
+    expect(unnamed(after)).toEqual([]);
+  });
   it('a real mother and no father: only "Add Joy\'s father"; screen reader labels name the person', () => {
     const s = snap([person('ma', { gender: 'f' }), person('joy', { gender: 'm', motherId: 'ma' })]);
     expect(titles(s, 'joy')[0]).toBe("parent: Add Joy's father");
