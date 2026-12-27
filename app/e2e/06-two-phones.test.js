@@ -116,6 +116,25 @@ test('Editing the same person on two phones: the later save wins and says "Someo
   console.log(`# after both saves Joy's full name is "${find(snap, 'joy').legalName}"`);
 }));
 
+test('Removed on the other phone while the Edit form is open: the form says "This person is no longer in the tree."', T, h.guard(() => A, 'removed-elsewhere', async () => {
+  await h.seed(tree.key, [h.put(h.person({ id: 'kunju', calledName: 'Kunju', gender: 'm', familyId: tree.familyId }))]);
+  await A.goto(`${h.BASE}/t/${tree.key}/edit/kunju`);
+  await ua.expectText("Edit Kunju's details");
+  await ua.fill('Full name (if you know it)', 'Kunju Kokkad');
+  // B removes Kunju from his Edit form.
+  await B.goto(`${h.BASE}/t/${tree.key}/person/kunju`);
+  await ub.personPage('Kunju');
+  await ub.tap("Edit Kunju's details");
+  await ub.tap('Remove Kunju from the tree');
+  await ub.tap('Remove Kunju');
+  await ub.waitStatus(/^Removed Kunju from the tree\./);
+  await h.getTree(tree.key, (s) => !find(s, 'kunju'));
+  // A picks the change up on its next refresh (focus refetches; polls every 60 s).
+  await A.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await ua.expectText('This person is no longer in the tree.', h.SYNC_TIMEOUT);
+  assert.equal(await A.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).count(), 0, 'the form is gone, nothing to save');
+}));
+
 test('no page or console errors on either phone', T, () => {
   assert.deepEqual([...errorsA, ...errorsB], []);
 });

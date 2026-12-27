@@ -219,6 +219,91 @@ test('Keyboard: Tab moves through the controls and the focused control shows a v
   }
 });
 
+test('Edit form reading order is fields, Save, remove (RULES.md 4.5): Tab and screen readers reach Save before Remove; Save still sits at the foot of the screen', T, async () => {
+  const context = await h.phone(browser);
+  const page = await context.newPage();
+  const errors = h.watch(page);
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}/edit/appu`);
+    await u.expectText("Edit Appu's details");
+    const save = u.vis(page.getByRole('button', { name: 'Save', exact: true }));
+    const remove = u.vis(page.getByRole('button', { name: 'Remove Appu from the tree', exact: true }));
+    // Document (and so accessibility-tree) order: the last field, then Save, then Remove.
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll('[role=button],[role=radio],input')]
+        .filter((e) => e.getBoundingClientRect().height > 0)
+        .map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim())
+        .slice(-3),
+    );
+    assert.deepEqual(order.map((n) => n.replace(/:.*/, '')), ['Family they were born in', 'Save', 'Remove Appu from the tree']);
+    // Keyboard: from the last field, Tab goes to Save, then to Remove.
+    await u.vis(page.getByRole('button', { name: /^Family they were born in/ })).focus();
+    const focused = async () => page.evaluate(() => (document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '').trim());
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(), 'Save');
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(), 'Remove Appu from the tree');
+    // On screen: Save is docked at the foot when the form opens; Remove is under it, at the end of the scroll.
+    await page.goto(`${h.BASE}/t/${tree.key}/edit/appu`);
+    await u.expectText("Edit Appu's details");
+    const vh = page.viewportSize().height;
+    const s1 = await save.boundingBox();
+    assert.ok(Math.abs(s1.y + s1.height + 16 - vh) <= 2, `Save is docked at the foot: ${JSON.stringify(s1)} in ${vh}`);
+    assert.ok(!(await remove.isVisible()) || (await remove.boundingBox()).y >= vh, 'Remove is below the fold until the end of the form');
+    await remove.scrollIntoViewIfNeeded();
+    const [s2, r2] = [await save.boundingBox(), await remove.boundingBox()];
+    assert.ok(r2.y >= s2.y + s2.height + 31, `Remove is 32 below Save: ${JSON.stringify({ s2, r2 })}`);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('200% text: names and lines broken with soft hyphens are read, found and copied as plain words', T, async () => {
+  const context = await h.phone(browser, { viewport: { width: 360, height: 780 } });
+  const page = await context.newPage();
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/mathew?textScale=2`);
+    await u.personPage('Mathew');
+    assert.ok(await page.evaluate(() => document.body.textContent.includes('\u00AD')), 'the page does break long words with soft hyphens');
+    // Screen readers: the family line and the full-name detail have plain accessible text.
+    const spoken = await page.evaluate(() => {
+      const out = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.data.includes('\u00AD')) continue;
+        if (!n.parentElement.closest('[aria-hidden=true]')) out.push(n.data);
+      }
+      return out;
+    });
+    assert.deepEqual(spoken, [], 'no text with soft hyphens is exposed to screen readers');
+    await u.vis(page.getByText('Chempakamattom family', { exact: true })).waitFor();
+    await u.vis(page.getByText('Mathew Ouseph Chempakamattom', { exact: true })).waitFor();
+    // Copy: selecting the family line copies the plain words.
+    const copied = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('[aria-hidden=true]')].find((e) => e.textContent.replace(/\u00AD/g, '') === 'Chempakamattom family');
+      const range = document.createRange();
+      range.selectNodeContents(el.parentElement);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      const ev = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+      document.dispatchEvent(ev);
+      return ev.clipboardData.getData('text/plain');
+    });
+    assert.equal(copied, 'Chempakamattom family');
+    // Search: a pasted name with soft hyphens still finds him.
+    await page.goto(`${h.BASE}/t/${tree.key}/search?textScale=2`);
+    await u.fill('Search for a person', 'Chem\u00ADpa\u00ADka\u00ADmattom');
+    assert.equal(await page.getByLabel('Search for a person', { exact: true }).filter({ visible: true }).last().inputValue(), 'Chempakamattom');
+    await u.personRow('Mathew').waitFor({ timeout: 10_000 });
+  } finally {
+    await context.close();
+  }
+});
+
 test('Every control has a spoken name; the status line is a live region', T, async () => {
   const context = await h.phone(browser);
   const page = await context.newPage();

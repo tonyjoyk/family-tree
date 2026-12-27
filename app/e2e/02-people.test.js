@@ -268,6 +268,8 @@ test('A brother for someone with no parents makes a "Name not added" father; "Ad
   // A pointer tap works; keyboard use of this link is checked in suite 9 (it sits inside a disabled row).
   await u.vis(page.getByRole('link', { name: "Add the name of Kunjamma's father" })).click({ force: true });
   await u.expectText("Kunjamma's father");
+  // A "Name not added" parent is not someone to remove yet: the form has no Remove link.
+  assert.equal(await page.getByRole('button', { name: /^Remove / }).filter({ visible: true }).count(), 0, 'no Remove on a "Name not added" parent');
   await u.fill('Name the family uses', 'Varkey');
   await u.tap('Save');
   await expectRow('Varkey. Father');
@@ -381,6 +383,24 @@ test('The form refuses a birthday in the future, a day not in the month, and a b
   await u.expectText('Please check the fields above.');
   const snap = await h.getTree(tree.key);
   assert.ok(!byName(snap, 'Future'), 'nothing was saved');
+}));
+
+test('Someone saved without a name: labels say "this person", never "Name not added\'s" or "Remove  from the tree"', T, h.guard(() => page, 'remove-no-name', async () => {
+  const id = h.uid();
+  await h.seed(tree.key, [h.put(h.person({ id, calledName: '', gender: 'm', familyId: tree.familyId }))]);
+  await page.goto(`${h.BASE}/t/${tree.key}/person/${id}`);
+  await u.vis(page.getByRole('heading', { name: 'Name not added', exact: true })).waitFor({ timeout: 15_000 });
+  await u.tap("Edit this person's details");
+  await u.expectText("Edit this person's details");
+  await u.tap('Remove this person from the tree');
+  await u.expectText('Remove this person from the tree?');
+  await u.expectText('This removes this person for everyone. It cannot be undone.');
+  await u.tap('Remove this person');
+  await u.waitStatus(/^Removed the person with no name from the tree\./);
+  const labels = (await u.outline()).map((x) => x.h ?? x.p).join(' | ');
+  assert.ok(!/Name not added's|Remove +from/.test(labels), labels);
+  const snap = await h.getTree(tree.key, (s) => !s.people.some((p) => p.id === id));
+  assert.ok(!snap.people.some((p) => p.id === id), 'removed on the server');
 }));
 
 test('no page or console errors', T, () => {

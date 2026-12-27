@@ -22,6 +22,11 @@ before(async () => {
     h.put(h.person({ id: 'joy', calledName: 'Joy', gender: 'm', familyId: K, birthDate: '1964-08-14', fatherId: 'mathew' })),
     h.put(h.person({ id: 'appu', calledName: 'Appu', gender: 'm', familyId: K, birthDate: '1990-06-26', fatherId: 'joy' })),
     h.put(h.person({ id: 'loner', calledName: 'Loner', gender: 'm', familyId: null })),
+    // Removed by the tests below, one each.
+    h.put(h.person({ id: 'kuttan', calledName: 'Kuttan', gender: 'm', familyId: K, fatherId: 'mathew' })),
+    h.put(h.person({ id: 'chacko', calledName: 'Chacko', gender: 'm', familyId: K, fatherId: 'mathew' })),
+    h.put(h.person({ id: 'thomas', calledName: 'Thomas', gender: 'm', familyId: K, fatherId: 'mathew' })),
+    h.put(h.person({ id: 'drifter', calledName: 'Drifter', gender: 'm', familyId: null })),
   ]);
   browser = await h.launch();
 });
@@ -157,6 +162,115 @@ test('A link to a removed person or family says so, with a way back', T, async (
     await u.expectText('This family is no longer in the tree.');
     await page.goto(`${h.BASE}/t/${tree.key}/edit/no-such-person`);
     await u.expectText('This person is no longer in the tree.');
+  } finally {
+    await context.close();
+  }
+});
+
+/*
+ * Remove (S5) leaves every screen about the removed person in one navigation: back to where their
+ * page was opened from, or, with nothing under it, to their family page alone. Back must not show
+ * their page again; where the web cannot avoid it (an entry from before a reload) the page says
+ * "This person is no longer in the tree." with a way out.
+ */
+const removeFromForm = async (u, name) => {
+  await u.tap(`Edit ${name}'s details`);
+  await u.tap(`Remove ${name} from the tree`);
+  await u.tap(`Remove ${name}`);
+  await u.waitStatus(new RegExp(`^Removed ${name} from the tree\\.`));
+};
+const path = (page) => new URL(page.url()).pathname;
+const familyPath = () => `/t/${tree.key}/family/${tree.familyId}`;
+
+test('Remove from a person page opened by a link lands on their family page; Back does not reach their page', T, async () => {
+  const context = await h.phone(browser);
+  const page = await context.newPage();
+  const errors = h.watch(page);
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/kuttan`);
+    await u.personPage('Kuttan');
+    await removeFromForm(u, 'Kuttan');
+    assert.equal(path(page), familyPath(), 'on the Kokkad family page');
+    await u.expectText('Generation 1');
+    assert.ok(!(await u.personRow('Kuttan').isVisible()), 'Kuttan is gone from the family page');
+    // Their page and the form were both replaced: Back leaves the app instead of showing them.
+    await page.goBack();
+    await page.waitForTimeout(800);
+    assert.ok(!/\/(person|edit)\/kuttan/.test(page.url()), `Back went to ${page.url()}`);
+    assert.equal(await page.getByText('This person is no longer in the tree.').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Remove after a reload on the Edit form lands on their family page; Back shows "no longer in the tree" with a way out', T, async () => {
+  const context = await h.phone(browser);
+  const page = await context.newPage();
+  const errors = h.watch(page);
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/chacko`);
+    await u.personPage('Chacko');
+    await u.tap("Edit Chacko's details");
+    await u.expectText("Edit Chacko's details");
+    await page.reload();
+    await u.tap('Remove Chacko from the tree');
+    await u.tap('Remove Chacko');
+    await u.waitStatus(/^Removed Chacko from the tree\./);
+    assert.equal(path(page), familyPath(), 'on the Kokkad family page');
+    await u.expectText('Generation 1');
+    // The browser keeps the entry for his page from before the reload: it says so and offers a way out.
+    await page.goBack();
+    await u.expectText('This person is no longer in the tree.');
+    await u.tap('Go to Families');
+    await u.expectText('Kokkad family tree');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Families › family › person › Edit, change a field, Remove: no Discard question, back on the family page, Back goes home', T, async () => {
+  const context = await h.phone(browser);
+  const page = await context.newPage();
+  const errors = h.watch(page);
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}`);
+    await u.tapPerson('Kokkad family');
+    await u.tapPerson('Thomas');
+    await u.personPage('Thomas');
+    await u.tap("Edit Thomas's details");
+    await u.fill('Full name (if you know it)', 'Thomas Mathew Kokkad');
+    await u.tap('Remove Thomas from the tree');
+    await u.tap('Remove Thomas');
+    await u.waitStatus(/^Removed Thomas from the tree\./);
+    // A change typed before Remove is not "lost work": no Discard sheet.
+    await u.expectNoText("What you typed here hasn't been saved.");
+    await u.expectNoText('Discard your changes to Thomas?');
+    assert.equal(path(page), familyPath(), 'back on the Kokkad family page');
+    await u.expectText('Generation 1');
+    await page.goBack();
+    await u.expectText('Kokkad family tree');
+    assert.equal(path(page), `/t/${tree.key}`, 'Back goes to Families, not to Thomas');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Remove someone with no family from a link lands on Families', T, async () => {
+  const context = await h.phone(browser);
+  const page = await context.newPage();
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/drifter`);
+    await u.personPage('Drifter');
+    await removeFromForm(u, 'Drifter');
+    assert.equal(path(page), `/t/${tree.key}`);
+    await u.expectText('Kokkad family tree');
   } finally {
     await context.close();
   }
