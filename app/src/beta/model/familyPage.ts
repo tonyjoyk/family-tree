@@ -1,7 +1,8 @@
 import { ageText, elderKey } from './dates';
 import { generationsFor } from './generations';
 import type { TreeIndex } from './graph';
-import { birthFamilyId, familyCardLine, familyLabel, join, NO_FAMILY_YET, parentWord } from './labels';
+import { openParentSlots } from './edits';
+import { birthFamilyId, childByJoin, displayName, familyCardLine, familyLabel, join, NO_FAMILY_YET, parentWord, spouseWord } from './labels';
 import type { Family, Id, Person } from './types';
 
 /**
@@ -10,13 +11,15 @@ import type { Family, Id, Person } from './types';
  * 1. Born in: their birth family is F.
  * 2. Husband or wife: their husband or wife was born in F.
  * 3. Mother or father: their child was born in F.
- * 4. Added here, not linked yet: `joinedFamilyId` is F and nothing above is true.
+ * 4. Added here, not linked yet: `joinedFamilyId` is F and nothing above is true. If they have
+ *    no birth family and a father or mother born in F, they are linked: that parent's child, a
+ *    normal card (labels.childByJoin).
  * familyId null is the "No family yet" page: everyone with no birth family (rule 1 only).
  * "Name not added" placeholders are never on a page. labels.otherFamilies reads the same
  * rules from the person's side.
  */
 
-export type MemberKind = 'born' | 'spouse' | 'parent' | 'joined';
+export type MemberKind = 'born' | 'spouse' | 'parent' | 'child' | 'joined';
 
 export interface PageMember {
   kind: MemberKind;
@@ -44,6 +47,8 @@ export interface PagePeople {
   under: Map<Id, PageMember[]>;
   /** A mother or father of a child born here, with no partner on the page (3): their own row. */
   parents: PageMember[];
+  /** Added from this page with no birth family, linked as the child of someone born here (4). */
+  childOf: PageMember[];
   /** Added from this page and not linked yet (4). */
   joined: Person[];
   /** Everyone on the page, born-in first. */
@@ -56,6 +61,7 @@ export function pagePeople(index: TreeIndex, familyId: Id | null): PagePeople {
   const under = new Map<Id, PageMember[]>();
   const parents: PageMember[] = [];
   const joined: Person[] = [];
+  const childOf: PageMember[] = [];
   const placed = new Set<Id>();
   const addUnder = (key: Id, m: PageMember) => under.set(key, [...(under.get(key) ?? []), m]);
   if (familyId !== null) {
@@ -79,11 +85,12 @@ export function pagePeople(index: TreeIndex, familyId: Id | null): PagePeople {
       for (const p of index.people) {
         if (p.isPlaceholder || bornSet.has(p.id) || placed.has(p.id) || p.joinedFamilyId !== familyId) continue;
         placed.add(p.id);
-        joined.push(p);
+        if (childByJoin(index, p)) childOf.push({ kind: 'child', person: p });
+        else joined.push(p);
       }
     }
   }
-  return { bornIn, under, parents, joined, ids: [...bornIn.map((p) => p.id), ...placed] };
+  return { bornIn, under, parents, childOf, joined, ids: [...bornIn.map((p) => p.id), ...placed] };
 }
 
 /** "14 people": everyone on the page. Names in a "Children" row are not counted. */
@@ -177,7 +184,7 @@ export function seniorityView(index: TreeIndex, familyId: Id | null): Section[] 
   // People added here and not linked are never placed by the graph: they wait under "Not linked yet".
   const { generation, notLinked } = generationsFor(index, page.ids.filter((id) => !joinedSet.has(id)));
   const notLinkedSet = new Set(notLinked);
-  const heads: PageMember[] = [...page.bornIn.map((p): PageMember => ({ kind: 'born', person: p })), ...page.parents];
+  const heads: PageMember[] = [...page.bornIn.map((p): PageMember => ({ kind: 'born', person: p })), ...page.parents, ...page.childOf];
   const byGen = new Map<number, PageMember[]>();
   const loose: PageMember[] = page.joined.map((p) => ({ kind: 'joined', person: p }));
   for (const h of heads) {
@@ -213,6 +220,7 @@ export function ageView(index: TreeIndex, familyId: Id | null): Section[] {
   for (const p of page.bornIn) member.set(p.id, { kind: 'born', person: p });
   for (const list of page.under.values()) for (const m of list) member.set(m.person.id, { ...m, under: false });
   for (const m of page.parents) member.set(m.person.id, m);
+  for (const m of page.childOf) member.set(m.person.id, m);
   for (const p of page.joined) member.set(p.id, { kind: 'joined', person: p });
   const all = page.ids.map((id) => index.byId.get(id)!);
   const known = index.sortElder(all.filter((p) => elderKey(p) != null));
@@ -286,4 +294,27 @@ export function joinCandidates(index: TreeIndex, personId: Id, familyId: Id, rol
     });
   }
   return index.sortElder(list);
+}
+
+/**
+ * The father or mother that can still be added to `p` (empty or "Name not added"): S4b shows
+ * "She is someone's daughter" only when `open`, and S4c and the add form ask for `word`
+ * ("father or mother", "father", "mother"). A real father or mother is never replaced (code review M1).
+ */
+export function openParentWord(index: TreeIndex, p: Person): { word: 'father or mother' | 'father' | 'mother'; open: boolean } {
+  const { father, mother } = openParentSlots(index, p);
+  return { word: father && mother ? 'father or mother' : father ? 'father' : 'mother', open: father || mother };
+}
+
+/**
+ * S4c opened when the link is already made (a reload, or another phone linked her meanwhile):
+ * the status line for her page, or null when there is still something to choose (code review 3).
+ */
+export function joinAlreadyDone(index: TreeIndex, personId: Id, role: JoinRole): string | null {
+  const p = index.get(personId);
+  if (!p || p.isPlaceholder) return null;
+  const spouse = index.spouses(p).find((s) => !s.isPlaceholder);
+  if (role === 'spouse' && spouse) return `${displayName(p)} is already linked as ${spouse.calledName}'s ${spouseWord(p)}.`;
+  if (role === 'child' && !openParentWord(index, p).open) return `${displayName(p)}'s father and mother are already in the tree.`;
+  return null;
 }

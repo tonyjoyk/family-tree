@@ -65,9 +65,35 @@ export function otherFamilies(index: TreeIndex, p: Person): { linked: Id[]; notL
   };
   for (const s of index.spouses(p)) if (!s.isPlaceholder) push(birthFamilyId(index, s));
   for (const c of index.children(p)) if (!c.isPlaceholder) push(birthFamilyId(index, c));
+  if (childByJoin(index, p)) push(p.joinedFamilyId!);
   const j = p.joinedFamilyId;
   const notLinked = j && j !== own && index.family(j) && !linked.includes(j) ? j : null;
   return { linked, notLinked };
+}
+
+/**
+ * Someone with no birth family yet, added from family F's page (`joinedFamilyId`), whose father
+ * or mother was born in F: they are that parent's child on F's page, a normal card, not "Not
+ * linked yet" (S4b "She is someone's daughter" for a person whose family is "Not sure yet").
+ * A person with a birth family of their own shows only as a name in the parent's Children row.
+ */
+export function childByJoin(index: TreeIndex, p: Person): boolean {
+  const j = p.joinedFamilyId;
+  if (p.isPlaceholder || !j || !index.family(j) || birthFamilyId(index, p) !== null) return false;
+  return index.parents(p).some((q) => !q.isPlaceholder && birthFamilyId(index, q) === j);
+}
+
+/**
+ * True when `p` shows on family F's page without `joinedFamilyId`: born there, a husband, wife
+ * or child born there (rules 1 to 3), or a name in a Children row (a birth family of their own
+ * and a father or mother born in F). Only then may a link clear `joinedFamilyId`.
+ */
+export function showsWithoutJoin(index: TreeIndex, p: Person, familyId: Id): boolean {
+  const own = birthFamilyId(index, p);
+  if (own === familyId) return true;
+  const bornHere = (q: Person) => !q.isPlaceholder && birthFamilyId(index, q) === familyId;
+  if (index.spouses(p).some(bornHere) || index.children(p).some(bornHere)) return true;
+  return own !== null && index.parents(p).some(bornHere);
 }
 
 /** "Mathew's son": the father's name first, else the mother's. Placeholders are skipped. */

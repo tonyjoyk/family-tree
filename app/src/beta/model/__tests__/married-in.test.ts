@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
 
-import { addPersonEdits, applyEdits, joinLinkEdits, removePersonEdits, setJoinedFamilyEdits, strandedByRemoval, updatePersonEdits, type PersonFields } from '../edits';
-import { ageView, childrenFamilies, familyCards, familyCount, isMember, joinCandidates, memberLine, pagePeople, seniorityView, type ChildrenRow, type PageMember, type PageRow } from '../familyPage';
+import {
+  addPersonEdits,
+  applyEdits,
+  clearJoinIfShownEdits,
+  joinLinkEdits,
+  linkExistingEdits,
+  linkWouldReplaceParent,
+  openParentSlots,
+  removePersonEdits,
+  setJoinedFamilyEdits,
+  strandedByRemoval,
+  updatePersonEdits,
+  type PersonFields,
+} from '../edits';
+import {
+  ageView,
+  childrenFamilies,
+  familyCards,
+  familyCount,
+  isMember,
+  joinAlreadyDone,
+  joinCandidates,
+  memberLine,
+  openParentWord,
+  pagePeople,
+  seniorityView,
+  type ChildrenRow,
+  type PageMember,
+  type PageRow,
+} from '../familyPage';
 import { TreeIndex } from '../graph';
 import { otherFamilies, searchLine } from '../labels';
 import { searchPeople } from '../search';
@@ -269,5 +297,200 @@ describe('joinedFamilyId edits', () => {
     ]);
     expect(strandedByRemoval(s, 'joy')).toEqual([]);
     expect(removePersonEdits(s, 'joy')).toEqual([{ op: 'deletePerson', id: 'joy' }]);
+  });
+});
+
+describe('code review M1: a real father or mother is never replaced', () => {
+  // Mini already has a real father and mother; Kokkad has no one who could be her parent.
+  const tree = () =>
+    snap([
+      person('appan', { gender: 'm', familyId: 'che', spouseIds: ['amma'] }),
+      person('amma', { gender: 'f', familyId: 'che', spouseIds: ['appan'] }),
+      person('mini', { gender: 'f', familyId: 'che', fatherId: 'appan', motherId: 'amma', joinedFamilyId: 'kok' }),
+      person('tom', { gender: 'm' }),
+    ]);
+  const f = (over: Partial<PersonFields> = {}): PersonFields => ({ calledName: 'Pa', gender: 'm', inMemory: false, familyId: 'kok', ...over });
+  const mini = (s: Snapshot) => s.people.find((p) => p.id === 'mini')!;
+
+  it('S4b: with both parents real, "She is someone\'s daughter" is not offered; a "Name not added" parent leaves the row', () => {
+    const index = new TreeIndex(tree());
+    expect(openParentSlots(index, index.get('mini')!)).toEqual({ father: false, mother: false });
+    expect(openParentWord(index, index.get('mini')!).open).toBe(false);
+    const ph = snap([...tree().people.filter((p) => p.id !== 'appan'), person('appan', { gender: 'm', familyId: 'che', isPlaceholder: true, calledName: '' })]);
+    const i2 = new TreeIndex(ph);
+    expect(openParentWord(i2, i2.get('mini')!)).toEqual({ word: 'father', open: true });
+  });
+
+  it('the add form: with only the mother\'s place free, the form can only add her mother', () => {
+    const s = snap([person('appan', { gender: 'm', familyId: 'che' }), person('mini', { gender: 'f', familyId: 'che', fatherId: 'appan' })]);
+    const index = new TreeIndex(s);
+    expect(openParentSlots(index, index.get('mini')!)).toEqual({ father: false, mother: true });
+    expect(openParentWord(index, index.get('mini')!).word).toBe('mother');
+    expect(joinCandidates(new TreeIndex(snap([...s.people, person('tom', { gender: 'm' }), person('tina', { gender: 'f' })])), 'mini', 'kok', 'child').map((p) => p.id)).toEqual(['tina']);
+  });
+
+  it('adding a father to someone with a real father: the person is added, not linked; her father stays', () => {
+    const s = tree();
+    const r = addPersonEdits(s, f(), 'mini', 'father');
+    expect(r.linked).toBe(false);
+    const after = applyEdits(s, r.edits);
+    expect(mini(after).fatherId).toBe('appan');
+    expect(mini(after).motherId).toBe('amma');
+    expect(after.people.some((p) => p.id === r.personId)).toBe(true);
+    expect(linkWouldReplaceParent(s, 'mini', 'father')).toBe(true);
+    expect(linkWouldReplaceParent(s, 'mini', 'mother')).toBe(true);
+  });
+
+  it('a "Name not added" father is still replaced, as before', () => {
+    const s = snap([person('ph', { gender: 'm', familyId: 'che', isPlaceholder: true, calledName: '' }), person('mini', { gender: 'f', familyId: 'che', fatherId: 'ph' })]);
+    expect(linkWouldReplaceParent(s, 'mini', 'father')).toBe(false);
+    const r = addPersonEdits(s, f(), 'mini', 'father');
+    expect(r.linked).toBe(true);
+    const after = applyEdits(s, r.edits);
+    expect(mini(after).fatherId).toBe(r.personId);
+    expect(after.people.some((p) => p.id === 'ph')).toBe(false);
+  });
+
+  it('S4c: linking her as a daughter does nothing when that parent is already a real person', () => {
+    expect(joinLinkEdits(tree(), 'mini', 'tom', 'child')).toEqual([]);
+    // As someone's mother: the child's real mother is kept too.
+    const s = snap([...tree().people, person('lissy', { gender: 'f', familyId: 'che' }), person('kid', { gender: 'm', motherId: 'lissy' })]);
+    expect(joinLinkEdits(s, 'mini', 'kid', 'parent')).toEqual([]);
+  });
+
+  it('the duplicate path ("Yes, it\'s the same…") never replaces a real father or mother either', () => {
+    const s = tree();
+    // "Add her father or mother", then "Yes, it's the same Tom".
+    expect(linkWouldReplaceParent(s, 'mini', 'father', 'tom')).toBe(true);
+    expect(linkExistingEdits(s, 'tom', 'mini', 'father')).toEqual([]);
+    // Already her father: no change, not refused.
+    expect(linkWouldReplaceParent(s, 'mini', 'father', 'appan')).toBe(false);
+    // "Add her son or daughter", then "Yes, it's the same Kid": Kid's real mother stays.
+    const s2 = snap([...s.people, person('lissy', { gender: 'f', familyId: 'che' }), person('kid', { gender: 'm', motherId: 'lissy' })]);
+    expect(linkWouldReplaceParent(s2, 'mini', 'son', 'kid')).toBe(true);
+    expect(linkExistingEdits(s2, 'kid', 'mini', 'son')).toEqual([]);
+  });
+
+  it('an existing son linked to a father keeps his real mother; an empty mother place takes the wife', () => {
+    const s = snap([
+      person('joy', { gender: 'm', spouseIds: ['mini'] }),
+      person('mini', { gender: 'f', familyId: 'che', spouseIds: ['joy'] }),
+      person('rosa', { gender: 'f', familyId: 'put' }),
+      person('appu', { gender: 'm', motherId: 'rosa' }),
+      person('binu', { gender: 'm' }),
+    ]);
+    const a = applyEdits(s, linkExistingEdits(s, 'appu', 'joy', 'son')).people.find((p) => p.id === 'appu')!;
+    expect([a.fatherId, a.motherId]).toEqual(['joy', 'rosa']);
+    const b = applyEdits(s, linkExistingEdits(s, 'binu', 'joy', 'son')).people.find((p) => p.id === 'binu')!;
+    expect([b.fatherId, b.motherId]).toEqual(['joy', 'mini']);
+  });
+});
+
+describe('code review M2: someone with no birth family linked as a daughter stays on the page', () => {
+  const tree = () =>
+    snap([
+      person('ouseph', { gender: 'm', birthDate: '1940' }),
+      person('tina', { gender: 'f', birthDate: '1965', fatherId: 'ouseph' }),
+      person('anu', { gender: 'f', familyId: null, birthDate: '1990', joinedFamilyId: 'kok' }),
+    ]);
+
+  it('S4c: the link keeps joinedFamilyId; she is Tina\'s daughter on the Kokkad page, a normal card, counted', () => {
+    const s = tree();
+    expect(familyCount(new TreeIndex(s), 'kok')).toBe(3);
+    const edits = joinLinkEdits(s, 'anu', 'tina', 'child');
+    expect(JSON.stringify(edits)).not.toContain('joinedFamilyId');
+    const after = applyEdits(s, edits);
+    const anu = after.people.find((p) => p.id === 'anu')!;
+    expect(anu.motherId).toBe('tina');
+    expect(anu.joinedFamilyId).toBe('kok');
+    const index = new TreeIndex(after);
+    expect(familyCount(index, 'kok')).toBe(3);
+    const page = pagePeople(index, 'kok');
+    expect(page.joined).toEqual([]);
+    expect(page.childOf.map((m) => m.person.id)).toEqual(['anu']);
+    const sections = seniorityView(index, 'kok');
+    expect(sections.map((sec) => sec.title)).toEqual(['Generation 1 · the eldest', 'Generation 2', 'Generation 3']);
+    expect(ids(sections[2].rows)).toEqual(['anu']);
+    expect(memberLine(index, sections[2].rows[0] as PageMember, 'kok', today)).toBe("Tina's daughter · age 36");
+    expect(ageView(index, 'kok').flatMap((sec) => ids(sec.rows))).toEqual(['ouseph', 'tina', 'anu']);
+    // Her page: "Also in the Kokkad family", no "not linked" panel; Search finds her by Kokkad.
+    expect(otherFamilies(index, index.get('anu')!)).toEqual({ linked: ['kok'], notLinked: null });
+    expect(searchPeople(index, 'kokkad').map((p) => p.id)).toContain('anu');
+    // Still on the "No family yet" card until a birth family is set.
+    expect(pagePeople(index, null).bornIn.map((p) => p.id)).toEqual(['anu']);
+  });
+
+  it('"Add her father or mother" on the spot: the new mother is born here, so Anu stays', () => {
+    const s = tree();
+    const r = addPersonEdits(s, { calledName: 'Leela', gender: 'f', inMemory: false, familyId: 'kok' }, 'anu', 'mother');
+    expect(clearJoinIfShownEdits(s, r.edits, 'anu')).toEqual([]);
+    expect(pagePeople(new TreeIndex(applyEdits(s, r.edits)), 'kok').ids).toContain('anu');
+  });
+
+  it('a husband added on the spot in another family does not take her off the page either', () => {
+    const s = tree();
+    const r = addPersonEdits(s, { calledName: 'Saji', gender: 'm', inMemory: false, familyId: 'put' }, 'anu', 'husband');
+    expect(clearJoinIfShownEdits(s, r.edits, 'anu')).toEqual([]);
+    const ok = addPersonEdits(s, { calledName: 'Joy', gender: 'm', inMemory: false, familyId: 'kok' }, 'anu', 'husband');
+    expect(clearJoinIfShownEdits(s, ok.edits, 'anu')).toEqual([{ op: 'putPerson', person: { id: 'anu', joinedFamilyId: null } }]);
+  });
+
+  it('with a birth family of her own she is still cleared and shows as a name in Tina\'s Children row', () => {
+    const s = snap([...tree().people.filter((p) => p.id !== 'anu'), person('anu', { gender: 'f', familyId: 'che', joinedFamilyId: 'kok' })]);
+    const after = applyEdits(s, joinLinkEdits(s, 'anu', 'tina', 'child'));
+    expect(after.people.find((p) => p.id === 'anu')!.joinedFamilyId).toBeNull();
+    const rows = seniorityView(new TreeIndex(after), 'kok').flatMap((sec) => sec.rows);
+    expect(rows.some((r) => r.kind === 'children' && r.children[0].id === 'anu')).toBe(true);
+  });
+
+  it('removing Tina moves Anu to "Not linked yet"; she does not vanish', () => {
+    const s = applyEdits(tree(), joinLinkEdits(tree(), 'anu', 'tina', 'child'));
+    const index = new TreeIndex(applyEdits(s, removePersonEdits(s, 'tina')));
+    expect(pagePeople(index, 'kok').joined.map((p) => p.id)).toEqual(['anu']);
+  });
+});
+
+describe('code review 3: S4c opened after the link was made', () => {
+  it('husband: says she is already linked; no second husband is offered', () => {
+    const s = snap([person('joy', { gender: 'm', spouseIds: ['mini'] }), person('mini', { gender: 'f', familyId: 'che', spouseIds: ['joy'] })]);
+    const index = new TreeIndex(s);
+    expect(joinAlreadyDone(index, 'mini', 'spouse')).toBe("Mini is already linked as Joy's wife.");
+    expect(joinAlreadyDone(index, 'mini', 'parent')).toBeNull();
+  });
+  it('father or mother: both real is "already in the tree"; one free place is still a choice', () => {
+    const both = snap([person('a', { gender: 'm', familyId: 'che' }), person('b', { gender: 'f', familyId: 'che' }), person('mini', { gender: 'f', familyId: 'che', fatherId: 'a', motherId: 'b' })]);
+    expect(joinAlreadyDone(new TreeIndex(both), 'mini', 'child')).toBe("Mini's father and mother are already in the tree.");
+    const one = snap([person('a', { gender: 'm', familyId: 'che' }), person('mini', { gender: 'f', familyId: 'che', fatherId: 'a' })]);
+    expect(joinAlreadyDone(new TreeIndex(one), 'mini', 'child')).toBeNull();
+    expect(joinAlreadyDone(new TreeIndex(one), 'mini', 'spouse')).toBeNull();
+  });
+});
+
+describe('code review 5 and 2: joinedFamilyId when a family goes, and never over another family', () => {
+  it('removing a family on this phone clears joinedFamilyId, as the server does', () => {
+    const s = snap([person('mini', { gender: 'f', familyId: 'che', joinedFamilyId: 'put' }), person('rosa', { gender: 'f', familyId: 'che', joinedFamilyId: 'kok' })]);
+    const after = applyEdits(s, [{ op: 'deleteFamily', id: 'put' }]);
+    expect('joinedFamilyId' in after.people.find((p) => p.id === 'mini')!).toBe(false);
+    expect(after.people.find((p) => p.id === 'rosa')!.joinedFamilyId).toBe('kok');
+  });
+
+  it('keepOther: not over a family where she is still "Not linked yet"; over a stale one, or none, yes', () => {
+    const waiting = snap([person('mini', { gender: 'f', familyId: 'che', joinedFamilyId: 'put' })]);
+    expect(setJoinedFamilyEdits(waiting, 'mini', 'kok', { keepOther: true })).toEqual([]);
+    // Without keepOther ("Not now", S5 Close) it is set: one slot, so Puthenpurakkal loses her (reported).
+    expect(setJoinedFamilyEdits(waiting, 'mini', 'kok')).toEqual([{ op: 'putPerson', person: { id: 'mini', joinedFamilyId: 'kok' } }]);
+    // Linked in Puthenpurakkal by her husband: the old value places no one, so it may go.
+    const stale = snap([person('mini', { gender: 'f', familyId: 'che', joinedFamilyId: 'put', spouseIds: ['saji'] }), person('saji', { gender: 'm', familyId: 'put', spouseIds: ['mini'] })]);
+    expect(setJoinedFamilyEdits(stale, 'mini', 'kok', { keepOther: true })).toEqual([{ op: 'putPerson', person: { id: 'mini', joinedFamilyId: 'kok' } }]);
+    const none = snap([person('mini', { gender: 'f', familyId: 'che' })]);
+    expect(setJoinedFamilyEdits(none, 'mini', 'kok', { keepOther: true })).toHaveLength(1);
+  });
+
+  it('a link clears joinedFamilyId only when it now shows her on that family\'s page', () => {
+    // Waiting in Puthenpurakkal, linked as wife of a Kokkad man: Puthenpurakkal keeps her.
+    const s = snap([person('joy', { gender: 'm' }), person('mini', { gender: 'f', familyId: 'che', joinedFamilyId: 'put' })]);
+    const edits = joinLinkEdits(s, 'mini', 'joy', 'spouse');
+    expect(JSON.stringify(edits)).not.toContain('joinedFamilyId');
+    expect(pagePeople(new TreeIndex(applyEdits(s, edits)), 'put').joined.map((p) => p.id)).toEqual(['mini']);
   });
 });

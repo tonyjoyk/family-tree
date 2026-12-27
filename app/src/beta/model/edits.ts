@@ -1,5 +1,5 @@
 import { TreeIndex } from './graph';
-import { birthFamilyId, otherFamilies } from './labels';
+import { birthFamilyId, otherFamilies, showsWithoutJoin } from './labels';
 import { newId, RELATION_GENDER, type Edit, type Family, type Id, type Person, type Relation, type Snapshot } from './types';
 
 /**
@@ -59,6 +59,12 @@ export function applyEdits(s: Snapshot, edits: Edit[]): Snapshot {
       }
       case 'deleteFamily':
         families = families.filter((f) => f.id !== e.id);
+        // As the server does: nobody stays "added from" a family that is gone.
+        people = people.map((p) => {
+          if (p.joinedFamilyId !== e.id) return p;
+          const { joinedFamilyId: _j, ...rest } = p;
+          return rest as Person;
+        });
         break;
       case 'renameTree':
         tree = { ...tree, name: e.name };
@@ -246,9 +252,48 @@ export function relationsFor(index: TreeIndex, anchor: Person): Relation[] {
   return out;
 }
 
-/** Set `target` as `slot` parent of `anchor`, replacing a "Name not added" placeholder. */
-function setParent(b: Batch, anchorId: Id, slot: 'fatherId' | 'motherId', targetId: Id) {
+type ParentSlot = 'fatherId' | 'motherId';
+
+/**
+ * True when `slot` of `child` may take `targetId`: it is empty, already them, or a "Name not
+ * added" placeholder. A real father or mother is never replaced (code review M1).
+ */
+function slotOpen(get: (id: Id | null | undefined) => Person | undefined, child: Person, slot: ParentSlot, targetId?: Id): boolean {
+  const cur = get(child[slot]);
+  return !cur || cur.id === targetId || !!cur.isPlaceholder;
+}
+
+/** The parent slots of a person that can still take a father or mother (empty or "Name not added"). */
+export function openParentSlots(index: TreeIndex, p: Person): { father: boolean; mother: boolean } {
+  const get = (id: Id | null | undefined) => index.get(id);
+  return { father: slotOpen(get, p, 'fatherId'), mother: slotOpen(get, p, 'motherId') };
+}
+
+/**
+ * True when linking `targetId` to `anchorId` as `relation` would replace a real father or mother,
+ * so the link is refused: a father or mother of the anchor, or the anchor as the father or mother
+ * of an existing son or daughter. `targetId` is left out for a new person.
+ */
+export function linkWouldReplaceParent(snapshot: Pick<Snapshot, 'people' | 'families'>, anchorId: Id, relation: Relation, targetId?: Id): boolean {
+  const index = new TreeIndex(snapshot);
+  const anchor = index.get(anchorId);
+  if (!anchor) return false;
+  const get = (id: Id | null | undefined) => index.get(id);
+  if (relation === 'father' || relation === 'mother') return !slotOpen(get, anchor, relation === 'father' ? 'fatherId' : 'motherId', targetId);
+  if ((relation === 'son' || relation === 'daughter') && targetId) {
+    const target = index.get(targetId);
+    return !!target && !slotOpen(get, target, anchor.gender === 'f' ? 'motherId' : 'fatherId', anchorId);
+  }
+  return false;
+}
+
+/**
+ * Set `target` as `slot` parent of `anchor`, replacing a "Name not added" placeholder.
+ * A real father or mother is never replaced: then nothing changes and it returns false.
+ */
+function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id): boolean {
   const anchor = b.get(anchorId)!;
+  if (!slotOpen((id) => b.get(id), anchor, slot, targetId)) return false;
   const old = b.get(anchor[slot]);
   if (old && old.id !== targetId && old.isPlaceholder) {
     for (const c of b.childrenOf(old.id)) {
@@ -271,17 +316,17 @@ function setParent(b: Batch, anchorId: Id, slot: 'fatherId' | 'motherId', target
   const f = b.get(a2.fatherId);
   const m = b.get(a2.motherId);
   if (f && m && !f.isPlaceholder && !m.isPlaceholder && f.spouseIds.length === 0 && m.spouseIds.length === 0) b.link(f.id, m.id);
+  return true;
 }
 
-function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id) {
+/** Make the link. False when it was refused because it would replace a real father or mother. */
+function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id): boolean {
   const anchor = b.get(anchorId)!;
   switch (relation) {
     case 'father':
-      setParent(b, anchorId, 'fatherId', targetId);
-      break;
+      return setParent(b, anchorId, 'fatherId', targetId);
     case 'mother':
-      setParent(b, anchorId, 'motherId', targetId);
-      break;
+      return setParent(b, anchorId, 'motherId', targetId);
     case 'husband':
     case 'wife':
       b.link(anchorId, targetId);
@@ -290,8 +335,12 @@ function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id) 
     case 'daughter': {
       const anchorSlot = anchor.gender === 'f' ? 'motherId' : 'fatherId';
       const otherSlot = anchorSlot === 'fatherId' ? 'motherId' : 'fatherId';
+      const target = b.get(targetId)!;
+      const get = (id: Id | null | undefined) => b.get(id);
+      // An existing son or daughter ("Yes, it's the same Appu") keeps a real father or mother.
+      if (!slotOpen(get, target, anchorSlot, anchorId)) return false;
       const partner = anchor.spouseIds.map((id) => b.get(id)).find((s) => s && !s.isPlaceholder);
-      b.update(targetId, { [anchorSlot]: anchorId, ...(partner ? { [otherSlot]: partner.id } : {}) });
+      b.update(targetId, { [anchorSlot]: anchorId, ...(partner && slotOpen(get, target, otherSlot, partner.id) ? { [otherSlot]: partner.id } : {}) });
       break;
     }
     case 'brother':
@@ -318,11 +367,14 @@ function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id) 
       break;
     }
   }
+  return true;
 }
 
 export interface AddResult {
   personId: Id;
   edits: Edit[];
+  /** False when the link was refused (it would replace a real father or mother): the person is added, not linked. */
+  linked: boolean;
 }
 
 /** Add a new person, linked to `anchorId` as `relation` when given. */
@@ -331,27 +383,49 @@ export function addPersonEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, 
   const b = new Batch(index);
   const person = newPerson({ ...fields, gender: relation ? RELATION_GENDER[relation] : fields.gender });
   b.put(person);
-  if (anchorId && relation && index.get(anchorId)) linkRelative(b, anchorId, relation, person.id);
-  return { personId: person.id, edits: b.edits() };
+  let linked = true;
+  if (anchorId && relation && index.get(anchorId)) linked = linkRelative(b, anchorId, relation, person.id);
+  return { personId: person.id, edits: b.edits(), linked };
 }
 
-/** "Yes, it's the same Appu": link the existing person, add no one. */
+/**
+ * "Yes, it's the same Appu": link the existing person, add no one.
+ * Nothing (no edits) when the link would replace a real father or mother.
+ */
 export function linkExistingEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, existingId: Id, anchorId: Id, relation: Relation): Edit[] {
   const index = new TreeIndex(snapshot);
   if (!index.get(existingId) || !index.get(anchorId) || existingId === anchorId) return [];
   const b = new Batch(index);
-  linkRelative(b, anchorId, relation, existingId);
+  if (!linkRelative(b, anchorId, relation, existingId)) return [];
   return b.edits();
+}
+
+const asSnapshot = (s: Pick<Snapshot, 'people' | 'families'>): Snapshot => ({ ...s, tree: { key: '', name: '', createdAt: '' }, version: 0 });
+
+/**
+ * After `edits` link someone, clear their `joinedFamilyId` when they now show on that family's
+ * page without it (labels.showsWithoutJoin). Kept otherwise, so a link never takes them off the
+ * page: someone with no birth family linked as a daughter stays as her parent's child (M2).
+ */
+export function clearJoinIfShownEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, edits: Edit[], personId: Id): Edit[] {
+  const after = new TreeIndex(applyEdits(asSnapshot(snapshot), edits));
+  const p = after.get(personId);
+  const j = p?.joinedFamilyId;
+  if (!p || !j || !showsWithoutJoin(after, p, j)) return [];
+  return [{ op: 'putPerson', person: { id: personId, joinedFamilyId: null } }];
 }
 
 /**
  * Set or clear the family a person was added from (`joinedFamilyId`). S4b "Not now" sets it,
  * "She is not in the Kokkad family" clears it. No edit when nothing changes.
+ * `keepOther`: leave it alone when it holds another family where they are still "Not linked yet"
+ * (one slot: setting it would take them off that family's page).
  */
-export function setJoinedFamilyEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id, familyId: Id | null): Edit[] {
+export function setJoinedFamilyEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id, familyId: Id | null, opts: { keepOther?: boolean } = {}): Edit[] {
   const index = new TreeIndex(snapshot);
   const p = index.get(id);
   if (!p || (p.joinedFamilyId ?? null) === familyId) return [];
+  if (opts.keepOther && p.joinedFamilyId && otherFamilies(index, p).notLinked === p.joinedFamilyId) return [];
   const b = new Batch(index);
   b.update(id, { joinedFamilyId: familyId });
   return b.edits();
@@ -359,8 +433,9 @@ export function setJoinedFamilyEdits(snapshot: Pick<Snapshot, 'people' | 'famili
 
 /**
  * S4c: link a person who was added from a family page to someone born there, and clear
- * `joinedFamilyId` (the link now places them). `role` is the person's side: 'spouse' (her
- * husband), 'parent' (she is the other person's mother) or 'child' (she is their daughter).
+ * `joinedFamilyId` when the link now places them (clearJoinIfShownEdits). `role` is the person's
+ * side: 'spouse' (her husband), 'parent' (she is the other person's mother) or 'child' (she is
+ * their daughter). Nothing (no edits) when the link would replace a real father or mother.
  */
 export function joinLinkEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, personId: Id, otherId: Id, role: 'spouse' | 'parent' | 'child'): Edit[] {
   const index = new TreeIndex(snapshot);
@@ -368,10 +443,12 @@ export function joinLinkEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, p
   const o = index.get(otherId);
   if (!p || !o || p.id === o.id) return [];
   const b = new Batch(index);
-  if (role === 'spouse') linkRelative(b, o.id, p.gender === 'm' ? 'husband' : 'wife', p.id);
-  else if (role === 'parent') linkRelative(b, o.id, p.gender === 'm' ? 'father' : 'mother', p.id);
-  else linkRelative(b, p.id, o.gender === 'f' ? 'mother' : 'father', o.id);
-  if (b.get(p.id)?.joinedFamilyId) b.update(p.id, { joinedFamilyId: null });
+  let ok: boolean;
+  if (role === 'spouse') ok = linkRelative(b, o.id, p.gender === 'm' ? 'husband' : 'wife', p.id);
+  else if (role === 'parent') ok = linkRelative(b, o.id, p.gender === 'm' ? 'father' : 'mother', p.id);
+  else ok = linkRelative(b, p.id, o.gender === 'f' ? 'mother' : 'father', o.id);
+  if (!ok) return [];
+  if (clearJoinIfShownEdits(snapshot, b.edits(), p.id).length) b.update(p.id, { joinedFamilyId: null });
   return b.edits();
 }
 
@@ -430,7 +507,7 @@ export function strandedByRemoval(snapshot: Pick<Snapshot, 'people' | 'families'
   const index = new TreeIndex(snapshot);
   const p = index.get(id);
   if (!p) return [];
-  const after = new TreeIndex(applyEdits({ ...snapshot, tree: { key: '', name: '', createdAt: '' }, version: 0 }, [{ op: 'deletePerson', id }]));
+  const after = new TreeIndex(applyEdits(asSnapshot(snapshot), [{ op: 'deletePerson', id }]));
   const out: { person: Person; familyId: Id }[] = [];
   const seen = new Set<Id>();
   for (const q of [...index.spouses(p), ...index.parents(p)]) {
