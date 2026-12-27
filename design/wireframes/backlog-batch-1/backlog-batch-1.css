@@ -2,23 +2,25 @@
    ../relations/relations.css and ../search-first/search-first.css. Same tokens; no new colour. */
 
 /* ---------- item 1: the figure in the avatar ----------
-   Drawn on a 24 grid, round caps and joins, no fill. The box is 28 at 48 and 42 at 72, centred.
+   Round 2 (UX audit 1-C1, 1-M1): two figures, man and woman. A person with no gender added keeps today's letter.
+   Drawn on a 24 grid, round caps and joins. The man's cap of hair is the one fill. The box is 28 at 48 and 42 at 72, centred.
    Stroke as drawn: 2 px at 48 (1.7143 grid units x 28/24) and 2.5 px at 72 (1.4286 x 42/24). Ink on every tint. */
 .av .fig{width:28px;height:28px;fill:none;stroke:var(--ink);stroke-width:1.7143;stroke-linecap:round;stroke-linejoin:round}
+.av .fig .cap{fill:var(--ink)}
 .av.lg .fig{width:42px;height:42px;stroke-width:1.4286}
-/* "Name not added": white ground, the dashed 1.5 ring in `border` as today; inside, the plain figure in `border`. */
+/* "Name not added": white ground, the dashed 1.5 ring in `border` as today; inside, the man or woman figure, faint and solid,
+   in `border` (option A, audit 1-m2). No gender added: today's "?". */
 .av.nn{background:var(--bg);border:1.5px dashed var(--border);color:var(--muted)}
 .av.nn .fig{stroke:var(--border)}
-/* Option B: the figure dashed too (2 px dashes, 2 px gaps, square ends so the dashes are fair) */
-.av.nn .fig.dash{stroke-dasharray:1.7143 1.7143;stroke-linecap:butt}
+.av.nn .fig .cap{fill:var(--border)}
 .prow.nnrow .nm{color:var(--muted)}
 
 /* Zoomed avatars on the states sheet (not part of the UI): exactly 2x, stroke and ring included */
-.av.x2{width:96px;height:96px}
+.av.x2{width:96px;height:96px;font-size:38px}
 .av.x2 .fig{width:56px;height:56px}
 .av.x2.nn{border-width:3px}
 .av.x2.sq{border-radius:24px;font-size:38px}
-.av.x2.lg{width:144px;height:144px}
+.av.x2.lg{width:144px;height:144px;font-size:56px}
 .av.x2.lg .fig{width:84px;height:84px}
 .av.lg.sq2{font-size:28px}
 
@@ -34,10 +36,23 @@
 
 /* ---------- item 2: NOT LINKED YET ---------- */
 .nlh{margin-top:4px}
-/* Household label: meta 16/22, weight 500, inkMuted, at the gutter. 16 above (after the hairline), 4 below.
-   Plain text: not a button, not a heading. */
-.hhl{position:relative;padding:16px var(--gutter) 4px;font-size:calc(16px*var(--k));line-height:1.375;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
-.hhl.dv:before{content:"";position:absolute;left:calc(var(--gutter) + 62px);right:var(--gutter);top:0;height:1px;background:var(--hairline)}
+/* Household label (round 2, audit 2-M2, 2-m1): meta 16/22, weight 500, in ink (not grey: it must not read as a second hint),
+   at the gutter. 16 above after the hint; 24 above after a hairline; 4 below. Plain text: not a button, not a heading. */
+.hhl{position:relative;padding:16px var(--gutter) 4px;font-size:calc(16px*var(--k));line-height:1.375;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+.hhl.dvf{padding-top:24px}
+/* The hairline between households (audit 2-M1): from the gutter to the right gutter, at every text size. Full width means
+   "a new household"; the inset hairline (at the text column) means "the next person in the same household". */
+.thread .prow.dvf:before,.hhl.dvf:before,.qadd.dvf:before{display:block;content:"";position:absolute;left:var(--gutter);right:var(--gutter);top:0;height:1px;background:var(--hairline)}
+/* Header at 150% and over (audit 2-m3): the count drops to its own line under the header. */
+.group.stk{flex-wrap:wrap;row-gap:2px}
+.group.stk:after{order:2}
+.group.stk span{order:3;flex-basis:100%}
+
+/* ---------- item 4: the extra line (RULES 5.3; audit 4-M1) ----------
+   The husband or wife on a line of its own: meta, inkMuted, no dot, 4 below the second line. Not a target. */
+.prow .rel2{margin-top:4px}
+/* A second line in phrases: a wrap falls between phrases, never inside one. */
+.prow .rel .ph{display:inline-block}
 
 /* ---------- spec panels (not part of the UI) ---------- */
 .spec{padding:20px var(--gutter) 28px}
@@ -49,4 +64,7 @@
 .spec .avs figure{display:flex;flex-direction:column;align-items:center;gap:4px}
 .spec .avs figcaption{font-size:13px;line-height:16px;color:var(--muted);font-weight:500}
 .spec .grey{filter:grayscale(1)}
+.spec .blur .av{filter:blur(1.2px)}
+.spec .blur.grey .av{filter:blur(1.2px) grayscale(1)}
+.spec .px1{display:block;margin-top:8px}
 .spec .rows{margin-top:4px}
