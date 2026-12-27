@@ -65,11 +65,11 @@ describe('removeSheetText', () => {
     expect(removeSheetText(s, 'joy')).toBe("Joy's wife and 2 children stay in the tree. Removing Joy can't be undone.");
   });
 
-  it('the wife would drop off the page: she stays in the family, not linked yet; she is not counted twice', () => {
+  it('the wife with no family of her own would drop off the page: she stays in the family, not linked yet; she is not counted twice', () => {
     const s = snap([
       person('ouseph', { gender: 'm', birthDate: '1938' }),
       person('joy', { gender: 'm', birthDate: '1964', fatherId: 'ouseph', spouseIds: ['mini'] }),
-      person('mini', { gender: 'f', familyId: 'che', birthDate: '1967', spouseIds: ['joy'] }),
+      person('mini', { gender: 'f', familyId: null, birthDate: '1967', spouseIds: ['joy'] }),
     ]);
     const text = removeSheetText(s, 'joy');
     expect(text).toBe("Mini stays in the Kokkad family, not linked yet. Removing Joy can't be undone.");
@@ -80,14 +80,14 @@ describe('removeSheetText', () => {
     expect(loose.rows.filter((r) => isMember(r.row)).map((r) => isMember(r.row) && r.row.person.id)).toEqual(['mini']);
   });
 
-  it('a mother would drop off the page (removing Tina; her mother is Anu)', () => {
-    const s = snap([person('anu', { gender: 'f', familyId: 'che', birthDate: '1960' }), person('tina', { gender: 'f', birthDate: '1993', motherId: 'anu' })]);
+  it('a mother with no family of her own would drop off the page (removing Tina; her mother is Anu)', () => {
+    const s = snap([person('anu', { gender: 'f', familyId: null, birthDate: '1960' }), person('tina', { gender: 'f', birthDate: '1993', motherId: 'anu' })]);
     expect(removeSheetText(s, 'tina')).toBe("Anu stays in the Kokkad family, not linked yet. Removing Tina can't be undone.");
   });
 
   it('both kinds at once: the plain sentence first', () => {
     const s = snap([
-      person('anu', { gender: 'f', familyId: 'che', birthDate: '1960' }),
+      person('anu', { gender: 'f', familyId: null, birthDate: '1960' }),
       person('tina', { gender: 'f', birthDate: '1993', motherId: 'anu', spouseIds: ['roy'] }),
       person('roy', { gender: 'm', birthDate: '1990', spouseIds: ['tina'] }),
     ]);
@@ -98,11 +98,56 @@ describe('removeSheetText', () => {
     const wife = snap([
       person('ouseph', { gender: 'm', birthDate: '1938' }),
       person('joy', { gender: 'm', birthDate: '1964', fatherId: 'ouseph', spouseIds: ['mini'] }),
-      person('mini', { gender: 'f', familyId: 'che', calledName: '', spouseIds: ['joy'] }),
+      person('mini', { gender: 'f', familyId: null, calledName: '', spouseIds: ['joy'] }),
     ]);
     expect(removeSheetText(wife, 'joy')).toBe("Joy's wife stays in the Kokkad family, not linked yet. Removing Joy can't be undone.");
-    const mother = snap([person('anu', { gender: 'f', familyId: 'che', calledName: ' ' }), person('tina', { gender: 'f', birthDate: '1993', motherId: 'anu' })]);
+    const mother = snap([person('anu', { gender: 'f', familyId: null, calledName: ' ' }), person('tina', { gender: 'f', birthDate: '1993', motherId: 'anu' })]);
     expect(removeSheetText(mother, 'tina')).toBe("Tina's mother stays in the Kokkad family, not linked yet. Removing Tina can't be undone.");
+  });
+
+  it('QA of batch 1: someone born in another family is never "in the X family, not linked yet" for their husband\'s or wife\'s family; they stay in the tree', () => {
+    // Removing Mini (born a Chempakamattom): Joy, a Kokkad with his parents there, only leaves her family page.
+    const s = beta12();
+    s.people.find((p) => p.id === 'mariakutty')!.familyId = 'kok';
+    const mini = removeSheetText(s, 'mini');
+    expect(mini).toBe("Joy, Tony and Tina stay in the tree. Removing Mini can't be undone.");
+    expect(mini).not.toMatch(/Chempakamattom|not linked/);
+    // The data is as before: Joy is still kept on her family page, under "Not linked yet".
+    const after = new TreeIndex(applyEdits(s, removePersonEdits(s, 'mini')));
+    expect(after.get('joy')!.joinedFamilyId).toBe('che');
+    // Removing Joy: Mini, born a Chempakamattom, stays in the tree (her own family is unchanged).
+    const wife = snap([
+      person('ouseph', { gender: 'm', birthDate: '1938' }),
+      person('joy', { gender: 'm', birthDate: '1964', fatherId: 'ouseph', spouseIds: ['mini'] }),
+      person('mini', { gender: 'f', familyId: 'che', birthDate: '1967', spouseIds: ['joy'] }),
+    ]);
+    expect(removeSheetText(wife, 'joy')).toBe("Mini stays in the tree. Removing Joy can't be undone.");
+  });
+
+  it('QA of batch 1: a married-in wife removed (Leela, Rosamma): her Kokkad husband just stays in the tree', () => {
+    const s = snap([
+      person('ouseph', { gender: 'm', birthDate: '1938' }),
+      person('baby', { gender: 'm', birthDate: '1968', fatherId: 'ouseph', spouseIds: ['leela'] }),
+      person('leela', { gender: 'f', familyId: 'che', birthDate: '1970', spouseIds: ['baby'] }),
+      person('varkey', { gender: 'm', birthDate: '1960', fatherId: 'ouseph', spouseIds: ['rosamma'] }),
+      person('rosamma', { gender: 'f', familyId: 'che', birthDate: '1962', spouseIds: ['varkey'] }),
+      ...['anu', 'biju', 'cicily', 'dani'].map((k, i) => person(k, { gender: i % 2 ? 'm' : 'f', birthDate: String(1985 + i), fatherId: 'varkey', motherId: 'rosamma' })),
+    ]);
+    expect(removeSheetText(s, 'leela')).toBe("Baby stays in the tree. Removing Leela can't be undone.");
+    expect(removeSheetText(s, 'rosamma')).toBe("Rosamma's husband and 4 children stay in the tree. Removing Rosamma can't be undone.");
+  });
+
+  it('QA of batch 1: a mother born in another family is not mentioned when her daughter is removed', () => {
+    const s = snap([person('anu', { gender: 'f', familyId: 'che', birthDate: '1960' }), person('tina', { gender: 'f', birthDate: '1993', motherId: 'anu' })]);
+    expect(removeSheetText(s, 'tina')).toBe("This removes Tina for everyone and can't be undone.");
+  });
+
+  it('QA of batch 1: leaving a husband\'s family page is not "not linked to the rest of the family"', () => {
+    // Mini's parents are on the Chempakamattom page; without her, Joy (a Kokkad) leaves its main lines.
+    const s = beta12();
+    s.people.push(person('appan', { gender: 'm', familyId: 'che', birthDate: '1940' }));
+    s.people.find((p) => p.id === 'mini')!.fatherId = 'appan';
+    expect(removeSheetText(s, 'mini')).toBe("Joy, Tony and Tina stay in the tree. Removing Mini can't be undone.");
   });
 
   it('the people who stay keep the main lines while the rest leave them: no "not linked to the rest of the family" (code review m4)', () => {

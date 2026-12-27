@@ -195,6 +195,7 @@ Rules for the body:
 | One person stays | "Mini stays in the tree. Removing Joy can't be undone." |
 | More than three stay, or one of them has no name | "Joy's wife and 4 children stay in the tree. Removing Joy can't be undone." |
 | The wife or husband would drop off this family's page (`strandedByRemoval`) | "Mini stays in the Kokkad family, not linked yet. Removing Joy can't be undone." |
+| *Changed after live QA (27 Dec 2026):* the row above and the two below apply only to someone with **no family of their own** (that page is then their only family). Someone born in another family only leaves their husband's, wife's or child's family page; their own family is unchanged, so "Joy stays in the Chiramel family, not linked yet" (removing Mini) read as if Joy moved or was cut off. A husband or wife born elsewhere is one of those who "stay in the tree"; a father or mother is not mentioned. The split wording also counts only people on their own family's page. | "Joy, Tony and Tina stay in the tree. Removing Mini can't be undone." |
 | A father or mother would drop off the page (removing Tina; her mother is Anu) | "Anu stays in the Kokkad family, not linked yet. Removing Tina can't be undone." |
 | Both kinds at once | "Roy stays in the tree. Anu stays in the Kokkad family, not linked yet. Removing Tina can't be undone." |
 | No name ("this person") | "This removes them for everyone and can't be undone." Title and buttons as today (the title has just said "this person"; audit 3-m2). |

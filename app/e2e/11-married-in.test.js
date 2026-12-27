@@ -289,7 +289,7 @@ test('The duplicate panel from a family page: "Yes, it\'s the same Mini" adds no
   assert.equal(snap.people.filter((p) => p.calledName === 'Mini').length, 1, 'no second Mini');
 }));
 
-test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Close; his wife stays in Kokkad, not linked', T, h.guard(() => page, 'married-in-remove', async () => {
+test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Close; his wife stays in the tree (on the Kokkad page, not linked)', T, h.guard(() => page, 'married-in-remove', async () => {
   const tree = await kokkad(({ K, che }) => [
     { id: 'joy', calledName: 'Joy', gender: 'm', familyId: K, spouseIds: ['mini'] },
     { id: 'mini', calledName: 'Mini', gender: 'f', familyId: che, spouseIds: ['joy'] },
@@ -297,7 +297,8 @@ test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Cl
   await page.goto(tree.url);
   await u.tapPerson('Joy');
   await u.openRemove('Joy');
-  await u.expectText("Mini stays in the Kokkad family, not linked yet. Removing Joy can't be undone.");
+  // Mini, born a Chempakamattom, simply stays in the tree (QA of batch 1); the page still keeps her under "Not linked yet".
+  await u.expectText("Mini stays in the tree. Removing Joy can't be undone.");
   assert.equal(await bg('Keep Joy'), BLACK, 'Keep is the black button');
   const order = await page.evaluate(() => {
     const dialog = [...document.querySelectorAll('[role=dialog]')].pop();

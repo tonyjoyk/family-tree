@@ -8,10 +8,15 @@ import type { Id, Person, Snapshot } from './types';
  * The body of the Remove sheet, "Remove Joy from the tree?" (backlog batch 1, spec section 3).
  * - Each person is named once. Who stays is said; "no longer linked to Joy" goes without saying.
  * - Names when three or fewer stay; otherwise the roles ("Joy's wife and 4 children").
- * - Someone who drops off a family page they have no other tie to (strandedByRemoval) gets the
- *   sentence that says where ("Mini stays in the Kokkad family, not linked yet.") and is left out
- *   of the "stay in the tree" sentence, which comes first. With no name, their role: "Joy's wife
- *   stays in the Kokkad family, not linked yet." (code review m3).
+ * - Someone with no family of their own who drops off the family page they were on
+ *   (strandedByRemoval) gets the sentence that says where ("Mini stays in the Kokkad family, not
+ *   linked yet.": that page is then the only family they are in) and is left out of the "stay in
+ *   the tree" sentence, which comes first. With no name, their role: "Joy's wife stays in the
+ *   Kokkad family, not linked yet." (code review m3). Someone born in another family is only off
+ *   their husband's or wife's family page; their own family is unchanged, so the sentence would read
+ *   as if they moved or were cut off (QA of batch 1: removing Mini, "Joy stays in the Chiramel
+ *   family" for Joy, a Kokkad): a husband or wife is one of those who "stay in the tree", and a
+ *   father or mother is not mentioned.
  * - When the people who stay leave the main lines of a family page (they end up under "Not linked
  *   yet" while others stay on top), the "stay in the tree" sentence says so: ", not linked to the
  *   rest of the family". Not when they keep the top and the others leave it (code review m4).
@@ -25,7 +30,8 @@ export function removeSheetText(snapshot: Pick<Snapshot, 'people' | 'families'>,
   if (!p.calledName.trim() || p.isPlaceholder) return 'This removes them for everyone and can\'t be undone.';
   const name = nameInLabel(p);
   const impact = removalImpact(snapshot, id);
-  const stranded = strandedByRemoval(snapshot, id);
+  // Only someone with no family of their own is told where they stay (see above).
+  const stranded = strandedByRemoval(snapshot, id).filter((x) => birthFamilyId(index, x.person) === null);
   const strandedIds = new Set(stranded.map((x) => x.person.id));
   const stays = [...impact.spouses, ...impact.children].filter((x, i, all) => !strandedIds.has(x.id) && all.findIndex((y) => y.id === x.id) === i);
 
@@ -88,7 +94,14 @@ function pageSplits(index: TreeIndex, snapshot: Pick<Snapshot, 'people' | 'famil
   for (const f of pages) {
     const before = groupsOn(index, f);
     const now = groupsOn(after, f);
-    const leave = stayIds.some((s) => before.get(s) === 'main' && now.has(s) && now.get(s) !== 'main');
+    // Only on their own family's page (or with no family of their own): leaving a husband's or
+    // wife's family page is not being cut off from the rest of the family (QA of batch 1).
+    const ownPage = (s: Id) => {
+      const q = after.get(s);
+      const own = q ? birthFamilyId(after, q) : null;
+      return own === f || own === null;
+    };
+    const leave = stayIds.some((s) => before.get(s) === 'main' && now.has(s) && now.get(s) !== 'main' && ownPage(s));
     if (leave && [...now.values()].includes('main')) return true;
   }
   return false;
