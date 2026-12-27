@@ -1,6 +1,8 @@
 import createPica from 'pica';
 import { rgbaToThumbHash } from 'thumbhash';
 
+import { WEBP_VERSION } from './webpVersion';
+
 /**
  * The photo pipeline, in the browser (photos-architecture.md section 5). Loaded only with the
  * cropper. The original photo never leaves the phone: we upload a 512 (or smaller) square and a 128
@@ -11,7 +13,7 @@ import { rgbaToThumbHash } from 'thumbhash';
  * 2. Crop the square the person chose, on white.
  * 3. Resize with pica to the profile side and 128.
  * 4. Encode WebP at quality 70 (Step 3 quality test) with Google's libwebp encoder, served from
- *    /wasm/webp/ and loaded with the browser's own import(), never bundled.
+ *    /wasm/webp/<version>/ and loaded with the browser's own import(), never bundled.
  * 5. Make the thumbhash blur preview from the small image.
  */
 
@@ -58,7 +60,8 @@ let encoder: Promise<{ module: Encoder; defaults: Record<string, number> }> | nu
 /** Starts loading the encoder (about 350 KB). Called when the cropper opens, so it is ready by "Use this photo". */
 export function loadEncoder() {
   encoder ??= (async () => {
-    const base = `${window.location.origin}/wasm/webp/`;
+    // A folder per encoder version: the files are cached for a year, so an upgrade gets new addresses.
+    const base = `${window.location.origin}/wasm/webp/${WEBP_VERSION}/`;
     const [codec, meta] = await Promise.all([nativeImport(`${base}${simd() ? 'webp_enc_simd.js' : 'webp_enc.js'}`), nativeImport(`${base}meta.js`)]);
     const factory = codec.default as (opts: object) => Promise<Encoder>;
     const module = await factory({ noInitialRun: true });
@@ -95,10 +98,30 @@ function ctx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
   return g;
 }
 
+/** The picture's size from its header, without decoding all of it (an <img> decodes on paint, not on load). */
+function measure(file: Blob): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    const done = (v: { width: number; height: number } | null) => {
+      URL.revokeObjectURL(url);
+      resolve(v);
+    };
+    img.onload = () => done(img.naturalWidth && img.naturalHeight ? { width: img.naturalWidth, height: img.naturalHeight } : null);
+    img.onerror = () => done(null);
+    img.src = url;
+  });
+}
+
 async function decode(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; close?: () => void }> {
   if (typeof createImageBitmap === 'function') {
     try {
-      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      // Decode at the size we keep, not the camera's 12 MP: much less memory on older phones. Only the
+      // long side is given, so the picture keeps its shape whichever way the phone applies the rotation.
+      const size = await measure(file);
+      const shrink = size && Math.max(size.width, size.height) > MAX_DECODE;
+      const resize: ImageBitmapOptions = !shrink ? {} : size.width >= size.height ? { resizeWidth: MAX_DECODE, resizeQuality: 'high' } : { resizeHeight: MAX_DECODE, resizeQuality: 'high' };
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image', ...resize });
       return { source: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close() };
     } catch {
       // Fall through to <img> (older Safari).
