@@ -112,3 +112,58 @@ describe('removeSheetText', () => {
     }
   });
 });
+
+describe('the split fix: the part with the eldest born-here head of a line stays on top', () => {
+  const sections = (s: Snapshot) =>
+    threadView(new TreeIndex(s), 'kok').map((sec) => ({ key: sec.key, title: sec.title, ids: sec.rows.filter((r) => isMember(r.row)).map((r) => (isMember(r.row) ? r.row.person.id : '')), labels: sec.rows.map((r) => r.household?.label ?? null).filter(Boolean) }));
+
+  it('removing Joy from the beta-12 family: Ouseph and Mariakutty stay under ELDEST FIRST; Mini, Tony and Tina are a household under NOT LINKED YET', () => {
+    const s = beta12();
+    const after = applyEdits(s, removePersonEdits(s, 'joy'));
+    expect(sections(after)).toEqual([
+      { key: 'main', title: 'Eldest first', ids: ['ouseph', 'mariakutty'], labels: [] },
+      { key: 'loose', title: 'Not linked yet · 3 people', ids: ['mini', 'tony', 'tina'], labels: ['Mini, Tony and Tina'] },
+    ]);
+    // The sheet said exactly that.
+    expect(removeSheetText(s, 'joy')).toContain('Mini, Tony and Tina stay in the tree, not linked to the rest of the family.');
+  });
+
+  it('before removing anyone the page is whole, as before', () => {
+    expect(sections(beta12()).map((x) => x.ids)).toEqual([['ouseph', 'mariakutty', 'joy', 'mini', 'tony', 'tina']]);
+  });
+
+  it('the eldest head wins over a bigger group', () => {
+    const s = snap([
+      person('ouseph', { gender: 'm', birthDate: '1930' }),
+      person('jojy', { gender: 'm', birthDate: '1962', spouseIds: ['jaya'] }),
+      person('jaya', { gender: 'f', familyId: null, spouseIds: ['jojy'] }),
+      person('kiran', { gender: 'm', birthDate: '1992', fatherId: 'jojy', motherId: 'jaya' }),
+    ]);
+    expect(sections(s).map((x) => x.ids)).toEqual([['ouseph'], ['jojy', 'jaya', 'kiran']]);
+  });
+
+  it('ties (heads with no age): the most people born here, then the most people', () => {
+    // Born here: Babu and his son (2) against Lissy alone with a married-in husband and his mother (1).
+    const born = snap([
+      person('lissy', { gender: 'f', spouseIds: ['roy'] }),
+      person('roy', { gender: 'm', familyId: 'che', spouseIds: ['lissy'], motherId: 'roymother' }),
+      person('roymother', { gender: 'f', familyId: 'che' }),
+      person('babu', { gender: 'm' }),
+      person('binu', { gender: 'm', fatherId: 'babu' }),
+    ]);
+    expect(sections(born)[0].ids).toEqual(['babu', 'binu']);
+    // Same number born here (1 each): the group with more people on the page.
+    const people = snap([person('babu', { gender: 'm' }), person('lissy', { gender: 'f', spouseIds: ['roy'] }), person('roy', { gender: 'm', familyId: 'che', spouseIds: ['lissy'] })]);
+    expect(sections(people)[0].ids).toEqual(['lissy', 'roy']);
+  });
+
+  it('a group with no born-here head (a married-in mother over her children) never beats one with a head', () => {
+    const s = snap([
+      person('kunjamma', { gender: 'f' }),
+      person('mini', { gender: 'f', familyId: 'che', birthDate: '1967' }),
+      person('tony', { gender: 'm', birthDate: '1990', motherId: 'mini' }),
+      person('tina', { gender: 'f', birthDate: '1993', motherId: 'mini' }),
+    ]);
+    expect(sections(s).map((x) => x.ids)).toEqual([['kunjamma'], ['mini', 'tony', 'tina']]);
+  });
+});

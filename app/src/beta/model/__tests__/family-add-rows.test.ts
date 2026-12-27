@@ -74,7 +74,7 @@ describe('family page add rows (round 2: A only)', () => {
     expect([...a.after.values()][0].depth).toBe(1);
   });
   it('a head who married in (a mother from another family) gets none; "Not linked yet" gets none', () => {
-    const people = [person('ma', { gender: 'f', familyId: 'che' }), person('joy', { gender: 'm', motherId: 'ma' }), person('jojy', { gender: 'm' })];
+    const people = [person('ma', { gender: 'f', familyId: 'che' }), person('joy', { gender: 'm', motherId: 'ma' }), person('jojy', { gender: 'm', familyId: null, joinedFamilyId: 'kok' })];
     expect(quietRows(people)).toEqual([]);
   });
   it('a head born here with a real parent in another family gets the child row only', () => {

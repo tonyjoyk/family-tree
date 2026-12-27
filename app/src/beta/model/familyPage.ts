@@ -290,7 +290,7 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
   const page = pagePeople(index, familyId);
   const onPage = new Set(page.ids);
   const joinedSet = new Set(page.joined.map((p) => p.id));
-  const { generation, notLinked } = generationsFor(index, page.ids.filter((id) => !joinedSet.has(id)));
+  const { generation, notLinked } = generationsFor(index, page.ids.filter((id) => !joinedSet.has(id)), page.bornIn.map((p) => p.id));
   const looseSet = new Set([...notLinked, ...joinedSet]);
   // Someone born here who sits under their husband or wife (item 4, case A) heads no line.
   const bornIds = new Set(page.bornIn.map((p) => p.id));

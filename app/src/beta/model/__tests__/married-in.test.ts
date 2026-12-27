@@ -590,10 +590,9 @@ describe('batch 1, item 4: a couple both born in the same family', () => {
   });
 
   it('case A, husband under wife: only Annie has a parent on the page, so Thomas sits under her: "Annie\'s husband"', () => {
-    const index = new TreeIndex(snap([...base({ thomas: { fatherId: null } }), person('mathew', { gender: 'm', birthDate: '1940' })].map((p) => (p.id === 'annie' ? { ...p, fatherId: 'mathew' } : p))));
+    const index = new TreeIndex(snap([...base({ thomas: { fatherId: null } }).filter((p) => p.id !== 'ouseph'), person('mathew', { gender: 'm', birthDate: '1940' })].map((p) => (p.id === 'annie' ? { ...p, fatherId: 'mathew' } : p))));
     const secs = threadView(index, 'kok');
-    // Ouseph, no longer Thomas's father here, is not linked to them.
-    expect(shapeOf(secs)).toEqual([['mathew@0', 'annie@1', 'thomas@1'], ['ouseph@0']]);
+    expect(shapeOf(secs)).toEqual([['mathew@0', 'annie@1', 'thomas@1']]);
     expect(lineOf(index, secs, 'thomas')).toBe("Annie's husband");
     onceEach(index, secs);
   });
