@@ -182,3 +182,11 @@ Frame size: about 12 x 533 = 6400 wide, and 240 + 1534 (O7) + 120 = about 1900 t
 A1 needs no new upload: its first screenful is unchanged (the new headers and foot line are below the fold in the HTML). Taller images need their y re-centred: y = 240 + (new display height ÷ 2).
 
 Budget: 12 new uploads plus 10 replacements, at 3 calls each, is about 66 Miro calls, plus the frame and its title.
+
+## Married-in flow (placed 27 Dec 2026)
+Frame "Beta: married-in flow (live 27 Dec 2026)": `3458764694340662489`, board top-left (0, 44000), 6820 × 5100. Images come from raw.githubusercontent.com at commit `79065ac`.
+- **Row 1, approved wireframes** (`design/wireframes/beta-married-in/png/`): 01 to 12 including 05b, 05c and 09 at 200%. Fifteen images, 390 wide.
+- **Row 2, live app after the review fixes** (`app/screenshots/`): beta-31 to 37, beta-10, beta-17 and beta-16. Ten images, 375 wide.
+- **Flow overview:** `3458764694340662577`.
+- **Rules fixes:** `3458764694340662571`.
+- **Title text:** `3458764694340662502`.
