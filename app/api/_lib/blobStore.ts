@@ -1,8 +1,10 @@
-import { BlobError, BlobNotFoundError, BlobPreconditionFailedError, del, get, head, put } from '@vercel/blob';
-import { AlreadyExistsError, PreconditionFailedError, type ReadOptions, type ReadResult, type TreeStore, type WriteOptions } from './store';
+import { BlobError, BlobNotFoundError, BlobPreconditionFailedError, del, get, head, list, put } from '@vercel/blob';
+import { afterResponse } from './http';
+import { AlreadyExistsError, type FileStore, PreconditionFailedError, type ReadOptions, type ReadResult, type TreeStore, type WriteOptions } from './store';
 
 /**
- * Production TreeStore on Vercel Blob (`@vercel/blob@^3`). Never calls list().
+ * Production TreeStore on Vercel Blob (`@vercel/blob@^3`). Calls list() only to empty a deleted tree's
+ * photo folder (photos-architecture.md section 3); never in normal use.
  *
  * Why versioned paths on the public store: in production (26 Dec 2026) the public store's CDN kept
  * serving the old copy of an overwritten blob for about 5 minutes, whatever its max-age, and query
@@ -38,6 +40,9 @@ export interface BlobApi {
   ): Promise<{ status: 200; body: string; etag: string } | { status: 304; etag: string } | null>;
   put(path: string, body: string, opts: { access: 'public' | 'private'; createOnly: boolean; ifMatch?: string; cacheMaxAge?: number }): Promise<{ etag: string }>;
   del(paths: string[]): Promise<void>;
+  /** Photo files: public, never overwritten; "already exists" is success. Returns the file's public URL. */
+  putFile?(path: string, bytes: Uint8Array, opts: { contentType: string; cacheMaxAge: number }): Promise<{ url: string | null }>;
+  list?(prefix: string): Promise<string[]>;
 }
 
 /** The real SDK calls, with errors mapped to the store's own error types. */
@@ -84,7 +89,40 @@ export function sdkBlobApi(token = process.env.BLOB_READ_WRITE_TOKEN): BlobApi {
     async del(paths) {
       for (let i = 0; i < paths.length; i += 500) await del(paths.slice(i, i + 500), { token });
     },
+    async putFile(path, bytes, opts) {
+      try {
+        const res = await put(path, Buffer.from(bytes), {
+          access: 'public',
+          token,
+          contentType: opts.contentType,
+          addRandomSuffix: false,
+          allowOverwrite: false,
+          cacheControlMaxAge: opts.cacheMaxAge,
+        });
+        return { url: res.url };
+      } catch (err) {
+        if (err instanceof BlobError && /already exists/i.test(err.message)) return { url: null };
+        throw err;
+      }
+    },
+    async list(prefix) {
+      const out: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await list({ prefix, cursor, token, limit: 1000 });
+        for (const b of page.blobs) out.push(b.pathname);
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor);
+      return out;
+    },
   };
+}
+
+/** The public store's address, from BLOB_PUBLIC_BASE (for example https://<store>.public.blob.vercel-storage.com). */
+export function blobPublicBase(env: string | undefined = process.env.BLOB_PUBLIC_BASE): string | null {
+  const v = env?.trim();
+  if (!v || !/^https:\/\/[a-z0-9.-]+(\/[^\s?#]*)?$/i.test(v)) return null;
+  return v.endsWith('/') ? v : `${v}/`;
 }
 
 const TREE_FILE = /^(.*)\/tree\.json$/;
@@ -120,18 +158,7 @@ export function prunePaths(dir: string, seq: number): string[] {
   return out;
 }
 
-/**
- * Runs work after the response on Vercel (the same request-context hook `@vercel/functions`
- * `waitUntil` uses); elsewhere the promise simply runs on.
- */
-export function afterResponse(p: Promise<unknown>) {
-  const ctx = (globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } } | undefined>)[
-    Symbol.for('@vercel/request-context')
-  ]?.get?.();
-  if (ctx?.waitUntil) ctx.waitUntil(p);
-}
-
-export class BlobTreeStore implements TreeStore {
+export class BlobTreeStore implements TreeStore, FileStore {
   private api: BlobApi;
   private access: 'public' | 'private';
   /** Latest seq seen per tree in this function instance (warm instances serve many requests). */
@@ -309,6 +336,23 @@ export class BlobTreeStore implements TreeStore {
     const old = prunePaths(dir, next);
     if (old.length) this.defer(this.api.del(old).catch(() => undefined));
     return { etag: seqEtag(next) };
+  }
+
+  publicBase(): string | null {
+    return blobPublicBase();
+  }
+
+  async putFile(path: string, bytes: Uint8Array, opts: { contentType: string; cacheMaxAge: number }): Promise<void> {
+    if (!this.api.putFile) throw new Error('this Blob API cannot put files');
+    const { url } = await this.api.putFile(path, bytes, opts);
+    // BLOB_PUBLIC_BASE must name this store (architecture section 6): say so in the logs if it does not.
+    const base = this.publicBase();
+    if (url && base && url !== `${base}${path}`) console.log(JSON.stringify({ msg: 'photo url does not match BLOB_PUBLIC_BASE', path }));
+  }
+
+  list(prefix: string): Promise<string[]> {
+    if (!this.api.list) throw new Error('this Blob API cannot list');
+    return this.api.list(prefix);
   }
 
   async delete(paths: string[]): Promise<void> {

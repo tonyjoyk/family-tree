@@ -42,6 +42,16 @@ export function verifyAdminToken(secret: string, key: string, token: unknown): b
   return given.length === expected.length && timingSafeEqual(expected, given);
 }
 
+/**
+ * The folder of a tree's photo files (photos-architecture.md section 1): the first 22 characters of
+ * base64url HMAC-SHA256(secret, `photos:<key>`). A photo link never holds the tree key, and the
+ * folder cannot be turned back into it.
+ */
+export function photoDir(secret: string, key: string): string {
+  requireSecret(secret);
+  return createHmac('sha256', secret).update(`photos:${key}`).digest('base64url').slice(0, 22);
+}
+
 function requireSecret(secret: string) {
   if (!secret || secret.length < 16) throw new Error('TREE_KEY_SECRET is missing or too short');
 }

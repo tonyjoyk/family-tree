@@ -35,8 +35,20 @@ export interface Person {
   extraFatherIds?: Id[];
   extraMotherIds?: Id[];
   spouseIds: Id[];
+  /** Profile photo (photos-architecture.md section 1). Set only by POST /photos; putPerson may only clear it. */
+  photo?: PersonPhoto;
   updatedAt: string;
   [extra: string]: unknown;
+}
+
+/**
+ * A profile photo: the files are `<photoBase><id>.webp` (profile, `w` × `w`) and `<photoBase><id>.t.webp`
+ * (list, 128 × 128). `hash` is the thumbhash blur preview, base64.
+ */
+export interface PersonPhoto {
+  id: string;
+  hash: string;
+  w: number;
 }
 
 export interface Family {
@@ -56,6 +68,8 @@ export interface TreeStats {
   month: string;
   /** Advanced Blob operations (puts) made for this tree this month. */
   writes: number;
+  /** Photos uploaded this month (each also counts 3 writes). Missing in older trees. */
+  photos?: number;
 }
 
 /** Kinds of change the app reports with a save, counted per month. Never names (search-first plan, answer 7). */
@@ -90,6 +104,8 @@ export interface Snapshot {
   people: Person[];
   /** True once the monthly write cap is reached; edits then return 423. */
   readOnly: boolean;
+  /** Where this tree's photo files are served, ending in '/'. Missing when photos are not set up. */
+  photoBase?: string;
 }
 
 export type Edit =

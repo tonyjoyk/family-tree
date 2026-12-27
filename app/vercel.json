@@ -8,6 +8,7 @@
   },
   "rewrites": [
     { "source": "/api/trees/:key/edits", "destination": "/api/edits?key=:key" },
+    { "source": "/api/trees/:key/photos", "destination": "/api/photos?key=:key" },
     { "source": "/api/trees/:key", "destination": "/api/tree?key=:key" },
     { "source": "/api/trees", "destination": "/api/create" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
@@ -24,6 +25,10 @@
     {
       "source": "/api/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "private, no-cache" }]
+    },
+    {
+      "source": "/wasm/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ]
 }

@@ -53,3 +53,14 @@ export async function readJson(req: Request, maxBytes: number): Promise<Body> {
     return { ok: false, response: error(400, 'bad-json', 'The request body is not valid JSON.') };
   }
 }
+
+/**
+ * Runs work after the response on Vercel (the same request-context hook `@vercel/functions`
+ * `waitUntil` uses); elsewhere the promise simply runs on.
+ */
+export function afterResponse(p: Promise<unknown>) {
+  const ctx = (globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } } | undefined>)[
+    Symbol.for('@vercel/request-context')
+  ]?.get?.();
+  if (ctx?.waitUntil) ctx.waitUntil(p);
+}

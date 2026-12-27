@@ -58,3 +58,21 @@ export interface StoreCounters {
 }
 
 export const emptyCounters = (): StoreCounters => ({ reads: 0, freshReads: 0, writes: 0, preconditionFailures: 0, deletes: 0 });
+
+/**
+ * FileStore: the photo files port (photos-architecture.md). The same three stores implement it: Blob
+ * in production, memory in tests, local files on the dev server.
+ */
+export interface FileStore {
+  /** The public address of the store's root, ending in '/', or null when files cannot be served. */
+  publicBase(): string | null;
+  /** Put bytes at `path`, never overwriting. A file already there counts as success, so a retry is safe. */
+  putFile(path: string, bytes: Uint8Array, opts: { contentType: string; cacheMaxAge: number }): Promise<void>;
+  /** Every path under `prefix`. Costs one advanced operation per 1,000 on Blob: tree delete only. */
+  list(prefix: string): Promise<string[]>;
+  delete(paths: string[]): Promise<void>;
+}
+
+/** A tree's photo folder and its two files per photo. */
+export const photoFolder = (dir: string) => `photos/${dir}/`;
+export const photoFiles = (dir: string, id: string) => [`photos/${dir}/${id}.webp`, `photos/${dir}/${id}.t.webp`];

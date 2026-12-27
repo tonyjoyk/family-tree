@@ -302,7 +302,7 @@ describe('DELETE /api/trees/:key (admin clean-up)', () => {
     expect(store.files.has(treePath(key))).toBe(true);
     const ok = await del(adminToken);
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ deleted: 2 });
+    expect(await ok.json()).toEqual({ deleted: 2, photos: 0 });
     expect(store.files.size).toBe(0);
     expect((await read(key)).status).toBe(404);
   });

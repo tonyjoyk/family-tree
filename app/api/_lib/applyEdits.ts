@@ -1,5 +1,5 @@
 import { LIMITS } from './limits';
-import type { ApplyResult, Edit, Family, Id, Person, Rejection, TreeDoc } from './types';
+import type { ApplyResult, Edit, Family, Id, Person, PersonPhoto, Rejection, TreeDoc } from './types';
 import { checkEdit } from './validate';
 
 /**
@@ -501,4 +501,28 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
   doc.families = [...families.values()];
   rejected.sort((a, b) => a.index - b.index);
   return { doc, overwritten: [...overwritten], rejected, changed };
+}
+
+/** Photo ids that some person in the tree still uses (photos-architecture.md section 3). */
+export function photoIds(doc: Pick<TreeDoc, 'people'>): Set<string> {
+  const out = new Set<string>();
+  for (const p of doc.people) {
+    const id = (p.photo as PersonPhoto | undefined)?.id;
+    if (typeof id === 'string') out.add(id);
+  }
+  return out;
+}
+
+/**
+ * Set a person's photo (POST /photos). Null when the person is missing or was removed (409); the
+ * same doc, unchanged, when they already have this photo (a retry after a lost reply saves nothing).
+ */
+export function setPhoto(input: TreeDoc, personId: Id, photo: PersonPhoto, now: string): { doc: TreeDoc; changed: boolean } | null {
+  if (input.deleted[personId]) return null;
+  const at = input.people.findIndex((p) => p.id === personId);
+  if (at < 0) return null;
+  if ((input.people[at].photo as PersonPhoto | undefined)?.id === photo.id) return { doc: input, changed: false };
+  const doc = clone(input);
+  doc.people[at] = { ...doc.people[at], photo: { id: photo.id, hash: photo.hash, w: photo.w }, updatedAt: now };
+  return { doc, changed: true };
 }

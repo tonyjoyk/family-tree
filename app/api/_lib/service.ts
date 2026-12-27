@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { applyEdits } from './applyEdits';
-import { empty, error, json, keyFrom, methodNotAllowed, readJson } from './http';
-import { adminToken, mintKey, verifyAdminToken, verifyKey } from './keys';
+import { applyEdits, photoIds, setPhoto } from './applyEdits';
+import { afterResponse, empty, error, json, keyFrom, methodNotAllowed, readJson } from './http';
+import { adminToken, mintKey, photoDir, verifyAdminToken, verifyKey } from './keys';
 import { LIMITS } from './limits';
-import { AlreadyExistsError, backupPath, PreconditionFailedError, treePath, type TreeStore } from './store';
-import type { ChangeCounts, Snapshot, TreeDoc } from './types';
+import { AlreadyExistsError, backupPath, type FileStore, photoFiles, photoFolder, PreconditionFailedError, type ReadResult, treePath, type TreeStore } from './store';
+import type { ApplyResult, ChangeCounts, PersonPhoto, Snapshot, TreeDoc } from './types';
 import type { CountsReport } from './validate';
-import { checkCreateRequest, checkEditsRequest } from './validate';
+import { checkCreateRequest, checkEditsRequest, checkPhotoFields } from './validate';
+import { readWebp } from './webp';
 
 /**
  * The three endpoints, written against injected dependencies so tests can run them on
@@ -20,20 +21,33 @@ export interface Deps {
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
+  /** Photo files (photos-architecture.md). Missing: photos are off and the snapshot has no photoBase. */
+  files?: FileStore;
+  /** Where work after the response goes (deleting unused photo files). Tests await it. */
+  defer?: (p: Promise<unknown>) => void;
 }
 
 const CACHE_MAX_AGE = 60;
 const monthOf = (d: Date) => d.toISOString().slice(0, 7);
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-export function toSnapshot(doc: TreeDoc, now: Date): Snapshot {
+export function toSnapshot(doc: TreeDoc, now: Date, deps?: Pick<Deps, 'files' | 'secret'>): Snapshot {
+  const photoBase = deps ? photoBaseOf(deps, doc.tree.key) : null;
   return {
     tree: doc.tree,
     version: doc.version,
     families: doc.families,
     people: doc.people,
     readOnly: isReadOnly(doc, now),
+    ...(photoBase ? { photoBase } : {}),
   };
+}
+
+/** The public address of a tree's photo folder, ending in '/'; null when photos are not set up. */
+export function photoBaseOf(deps: Pick<Deps, 'files' | 'secret'>, key: string): string | null {
+  const base = deps.files?.publicBase();
+  if (!base || !deps.secret || deps.secret.length < 16) return null;
+  return `${base}${photoFolder(photoDir(deps.secret, key))}`;
 }
 
 function isReadOnly(doc: TreeDoc, now: Date): boolean {
@@ -99,7 +113,7 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
   };
   try {
     const { etag } = await deps.store.write(treePath(key), JSON.stringify(doc), { createOnly: true, cacheMaxAge: CACHE_MAX_AGE });
-    return json(201, { key, snapshot: toSnapshot(doc, now), adminToken: adminToken(deps.secret, key) }, { ETag: etag, 'Cache-Control': 'no-store' });
+    return json(201, { key, snapshot: toSnapshot(doc, now, deps), adminToken: adminToken(deps.secret, key) }, { ETag: etag, 'Cache-Control': 'no-store' });
   } catch (err) {
     if (err instanceof AlreadyExistsError) return unavailable();
     deps.log?.('create failed', { err: String(err) });
@@ -129,7 +143,7 @@ export async function getTree(req: Request, deps: Deps): Promise<Response> {
   if (res.status === 304) return empty(304, { ETag: res.etag });
   const doc = parseDoc(res.body);
   if (!doc) return unreadable();
-  return json(200, toSnapshot(doc, (deps.now ?? (() => new Date()))()), { ETag: res.etag });
+  return json(200, toSnapshot(doc, (deps.now ?? (() => new Date()))(), deps), { ETag: res.etag });
 }
 
 /**
@@ -157,28 +171,31 @@ export async function getStats(req: Request, deps: Deps): Promise<Response> {
   return json(200, { month: doc.stats.month, writes: doc.stats.writes, counts: doc.counts ?? {} }, { 'Cache-Control': 'no-store' });
 }
 
-/** POST /api/trees/:key/edits {baseVersion, edits} -> 200 {snapshot, overwritten, rejected} | 423 | 404 | 400 | 503 */
-export async function postEdits(req: Request, deps: Deps): Promise<Response> {
-  if (req.method !== 'POST') return methodNotAllowed('POST');
-  const bad = configured(deps);
-  if (bad) return bad;
-  const key = keyFrom(req);
-  if (!verifyKey(deps.secret, key)) return notFound();
-  const body = await readJson(req, LIMITS.maxBodyBytes);
-  if (!body.ok) return body.response;
-  const checked = checkEditsRequest(body.value);
-  if (!checked.ok) return error(400, 'bad-request', checked.reason);
+/** What one attempt of the compare-and-swap loop does with the tree it read. */
+type Step =
+  | { kind: 'answer'; response: Response }
+  | { kind: 'save'; next: TreeDoc; result: Pick<ApplyResult, 'overwritten' | 'rejected'>; counts?: CountsReport | null; extraWrites?: number; photos?: number };
 
+/**
+ * Read fresh, change, write only if nobody wrote meanwhile; up to LIMITS.casAttempts times. Shared by
+ * edits and photos. After a save, photo ids no person uses any more are deleted, both files, after
+ * the response (photos-architecture.md section 3): worked out from the save that won, so a file
+ * still in use is never deleted.
+ */
+async function casSave(deps: Deps, key: string, versionHint: number | undefined, step: (doc: TreeDoc, now: Date, etag: string) => Step, initial?: ReadResult): Promise<Response> {
   const sleep = deps.sleep ?? defaultSleep;
   const path = treePath(key);
   for (let attempt = 1; attempt <= LIMITS.casAttempts; attempt++) {
     const now = (deps.now ?? (() => new Date()))();
-    let res;
-    try {
-      res = await deps.store.read(path, { fresh: true, versionHint: checked.value.baseVersion ?? undefined });
-    } catch (err) {
-      deps.log?.('fresh read failed', { err: String(err) });
-      return unavailable();
+    let res: ReadResult | null;
+    if (attempt === 1 && initial) res = initial;
+    else {
+      try {
+        res = await deps.store.read(path, { fresh: true, versionHint });
+      } catch (err) {
+        deps.log?.('fresh read failed', { err: String(err) });
+        return unavailable();
+      }
     }
     if (!res) return notFound();
     if (res.status !== 200) return unavailable();
@@ -187,19 +204,14 @@ export async function postEdits(req: Request, deps: Deps): Promise<Response> {
 
     const month = monthOf(now);
     if (doc.stats.month !== month) doc.stats = { month, writes: 0 };
-    if (doc.stats.writes >= LIMITS.monthlyWriteCap) {
-      return json(423, { error: 'read-only', message: 'This family tree is read-only until next month.', snapshot: toSnapshot(doc, now) });
-    }
-
-    const result = applyEdits(doc, checked.value.edits, now.toISOString());
-    if (!result.changed) {
-      return json(200, { snapshot: toSnapshot(doc, now), overwritten: result.overwritten, rejected: result.rejected }, { ETag: res.etag, 'Cache-Control': 'no-store' });
-    }
-    const next = result.doc;
+    const todo = step(doc, now, res.etag);
+    if (todo.kind === 'answer') return todo.response;
+    const next = todo.next;
     next.version = doc.version + 1;
-    addCounts(next, month, checked.value.counts);
+    addCounts(next, month, todo.counts ?? null);
     const backup = next.version % LIMITS.backupEvery === 0;
-    next.stats = { month, writes: doc.stats.writes + 1 + (backup ? 1 : 0) };
+    const photos = (doc.stats.photos ?? 0) + (todo.photos ?? 0);
+    next.stats = { month, writes: doc.stats.writes + 1 + (backup ? 1 : 0) + (todo.extraWrites ?? 0), ...(photos ? { photos } : {}) };
     const text = JSON.stringify(next);
 
     try {
@@ -209,7 +221,8 @@ export async function postEdits(req: Request, deps: Deps): Promise<Response> {
           .write(backupPath(key, next.version), text, { createOnly: true, cacheMaxAge: CACHE_MAX_AGE })
           .catch((err) => deps.log?.('backup failed', { version: next.version, err: String(err) }));
       }
-      return json(200, { snapshot: toSnapshot(next, now), overwritten: result.overwritten, rejected: result.rejected }, { ETag: etag, 'Cache-Control': 'no-store' });
+      dropUnusedPhotos(deps, key, doc, next);
+      return json(200, { snapshot: toSnapshot(next, now, deps), overwritten: todo.result.overwritten, rejected: todo.result.rejected }, { ETag: etag, 'Cache-Control': 'no-store' });
     } catch (err) {
       if (!(err instanceof PreconditionFailedError)) {
         deps.log?.('write failed', { err: String(err) });
@@ -224,9 +237,162 @@ export async function postEdits(req: Request, deps: Deps): Promise<Response> {
   return unavailable();
 }
 
+/** Delete the files of photo ids that were in `before` and are in no one's record in `after`. Best effort, logged. */
+function dropUnusedPhotos(deps: Deps, key: string, before: TreeDoc, after: TreeDoc) {
+  if (!deps.files) return;
+  const still = photoIds(after);
+  const gone = [...photoIds(before)].filter((id) => !still.has(id));
+  if (!gone.length) return;
+  const dir = photoDir(deps.secret, key);
+  const paths = gone.flatMap((id) => photoFiles(dir, id));
+  const work = deps.files.delete(paths).catch((err) => deps.log?.('photo delete failed', { count: paths.length, err: String(err) }));
+  (deps.defer ?? afterResponse)(work);
+}
+
+/** POST /api/trees/:key/edits {baseVersion, edits} -> 200 {snapshot, overwritten, rejected} | 423 | 404 | 400 | 503 */
+export async function postEdits(req: Request, deps: Deps): Promise<Response> {
+  if (req.method !== 'POST') return methodNotAllowed('POST');
+  const bad = configured(deps);
+  if (bad) return bad;
+  const key = keyFrom(req);
+  if (!verifyKey(deps.secret, key)) return notFound();
+  const body = await readJson(req, LIMITS.maxBodyBytes);
+  if (!body.ok) return body.response;
+  const checked = checkEditsRequest(body.value);
+  if (!checked.ok) return error(400, 'bad-request', checked.reason);
+
+  return casSave(deps, key, checked.value.baseVersion ?? undefined, (doc, now, etag) => {
+    if (doc.stats.writes >= LIMITS.monthlyWriteCap) {
+      return { kind: 'answer', response: json(423, { error: 'read-only', message: 'This family tree is read-only until next month.', snapshot: toSnapshot(doc, now, deps) }) };
+    }
+    const result = applyEdits(doc, checked.value.edits, now.toISOString());
+    if (!result.changed) {
+      return { kind: 'answer', response: json(200, { snapshot: toSnapshot(doc, now, deps), overwritten: result.overwritten, rejected: result.rejected }, { ETag: etag, 'Cache-Control': 'no-store' }) };
+    }
+    return { kind: 'save', next: result.doc, result, counts: checked.value.counts };
+  });
+}
+
+/** Reads a multipart body, refusing anything over `maxBytes` (photos-architecture.md section 2). */
+async function readForm(req: Request, maxBytes: number): Promise<{ ok: true; form: FormData } | { ok: false; response: Response }> {
+  const tooLarge = () => error(413, 'too-large', `The request is larger than ${maxBytes} bytes.`);
+  const declared = Number(req.headers.get('content-length') ?? '0');
+  if (declared > maxBytes) return { ok: false, response: tooLarge() };
+  const type = req.headers.get('content-type') ?? '';
+  if (!/^multipart\/form-data;/i.test(type)) return { ok: false, response: error(400, 'bad-request', 'Send the photo as multipart/form-data.') };
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength > maxBytes) return { ok: false, response: tooLarge() };
+  try {
+    return { ok: true, form: (await new Response(buf, { headers: { 'content-type': type } }).formData()) as unknown as FormData };
+  } catch {
+    return { ok: false, response: error(400, 'bad-request', 'The photo upload could not be read.') };
+  }
+}
+
+async function fileBytes(v: FormDataEntryValue | null): Promise<Uint8Array | null> {
+  if (!v || typeof v === 'string') return null;
+  return new Uint8Array(await v.arrayBuffer());
+}
+
+const notWebp = (what: string, reason: string) => error(415, 'bad-photo', `The ${what} file was refused: ${reason}.`);
+
+/**
+ * POST /api/trees/:key/photos (multipart: files `photo`, `thumb`; fields `person`, `id`, `hash`, `w`)
+ * -> 200 {snapshot, overwritten, rejected} | 404 | 413 | 415 | 409 | 423 | 429 | 503.
+ * One request puts both files and sets the person's photo, so every photo is counted exactly
+ * (3 saves) and a photo reference can only enter the tree together with its files.
+ */
+export async function postPhoto(req: Request, deps: Deps): Promise<Response> {
+  if (req.method !== 'POST') return methodNotAllowed('POST');
+  const bad = configured(deps);
+  if (bad) return bad;
+  const key = keyFrom(req);
+  if (!verifyKey(deps.secret, key)) return notFound();
+  const files = deps.files;
+  if (!files || !photoBaseOf(deps, key)) return error(503, 'photos-off', "Photos can't be added right now.");
+  const body = await readForm(req, LIMITS.maxBodyBytes);
+  if (!body.ok) return body.response;
+  const form = body.form;
+  const field = (name: string) => {
+    const v = form.get(name);
+    return typeof v === 'string' ? v : undefined;
+  };
+  const checked = checkPhotoFields({ person: field('person'), id: field('id'), hash: field('hash'), w: field('w') });
+  if (!checked.ok) return error(400, 'bad-request', checked.reason);
+  const { person, photo } = checked.value;
+
+  const profile = await fileBytes(form.get('photo'));
+  const thumb = await fileBytes(form.get('thumb'));
+  if (!profile || !thumb) return error(400, 'bad-request', 'Both files, photo and thumb, are needed.');
+  const p = readWebp(profile);
+  if (!p.ok) return notWebp('photo', p.reason);
+  if (profile.length > LIMITS.photoMaxBytes) return notWebp('photo', `it is larger than ${LIMITS.photoMaxBytes} bytes`);
+  if (p.width !== p.height || p.width !== photo.w) return notWebp('photo', `it must be ${photo.w} × ${photo.w}`);
+  const t = readWebp(thumb);
+  if (!t.ok) return notWebp('thumb', t.reason);
+  if (thumb.length > LIMITS.thumbMaxBytes) return notWebp('thumb', `it is larger than ${LIMITS.thumbMaxBytes} bytes`);
+  if (t.width !== LIMITS.thumbSide || t.height !== LIMITS.thumbSide) return notWebp('thumb', `it must be ${LIMITS.thumbSide} × ${LIMITS.thumbSide}`);
+
+  /** The checks before any file is put, run again on every attempt against the tree as read. */
+  const refuse = (doc: TreeDoc, now: Date): Response | null => {
+    if (doc.deleted[person] || !doc.people.some((x) => x.id === person)) return error(409, 'person-removed', 'This person was removed, so the photo was not saved.');
+    if (doc.stats.writes + LIMITS.photoWrites > LIMITS.monthlyWriteCap) {
+      return json(423, { error: 'read-only', message: 'This family tree is read-only until next month.', snapshot: toSnapshot(doc, now, deps) });
+    }
+    if ((doc.stats.photos ?? 0) >= LIMITS.monthlyPhotoCap) return error(429, 'photo-limit', "This month's photo limit is reached. Add more next month.");
+    return null;
+  };
+  const already = (doc: TreeDoc) => (doc.people.find((x) => x.id === person)?.photo as PersonPhoto | undefined)?.id === photo.id;
+
+  // A fresh read first: no file is put for a person who is gone or a tree that is read only.
+  let first: ReadResult | null;
+  try {
+    first = await deps.store.read(treePath(key), { fresh: true });
+  } catch (err) {
+    deps.log?.('fresh read failed', { err: String(err) });
+    return unavailable();
+  }
+  if (!first) return notFound();
+  if (first.status !== 200) return unavailable();
+  const doc0 = parseDoc(first.body);
+  if (!doc0) return unreadable();
+  const now0 = (deps.now ?? (() => new Date()))();
+  if (doc0.stats.month !== monthOf(now0)) doc0.stats = { month: monthOf(now0), writes: 0 };
+  // A retry after a lost reply: the person already has this photo; nothing is put or saved.
+  if (already(doc0)) return json(200, { snapshot: toSnapshot(doc0, now0, deps), overwritten: [], rejected: [] }, { ETag: first.etag, 'Cache-Control': 'no-store' });
+  const no = refuse(doc0, now0);
+  if (no) return no;
+
+  const dir = photoDir(deps.secret, key);
+  const [profilePath, thumbPath] = photoFiles(dir, photo.id);
+  try {
+    // Never overwritten: "already exists" is success, so a retry is safe.
+    await files.putFile(profilePath, profile, { contentType: 'image/webp', cacheMaxAge: LIMITS.photoCacheSeconds });
+    await files.putFile(thumbPath, thumb, { contentType: 'image/webp', cacheMaxAge: LIMITS.photoCacheSeconds });
+  } catch (err) {
+    deps.log?.('photo put failed', { err: String(err) });
+    return unavailable();
+  }
+
+  return casSave(
+    deps,
+    key,
+    undefined,
+    (doc, now, etag) => {
+      if (already(doc)) return { kind: 'answer', response: json(200, { snapshot: toSnapshot(doc, now, deps), overwritten: [], rejected: [] }, { ETag: etag, 'Cache-Control': 'no-store' }) };
+      const no = refuse(doc, now);
+      if (no) return { kind: 'answer', response: no };
+      const set = setPhoto(doc, person, photo, now.toISOString());
+      if (!set) return { kind: 'answer', response: error(409, 'person-removed', 'This person was removed, so the photo was not saved.') };
+      return { kind: 'save', next: set.doc, result: { overwritten: [], rejected: [] }, extraWrites: LIMITS.photoWrites - 1, photos: 1 };
+    },
+    first,
+  );
+}
+
 /**
  * DELETE /api/trees/:key with `Authorization: Bearer <adminToken>` (from the create response).
- * Removes the tree and its backups. Internal clean-up only; the app never calls it.
+ * Removes the tree, its backups and its photo files. Internal clean-up only; the app never calls it.
  */
 export async function deleteTree(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'DELETE') return methodNotAllowed('DELETE');
@@ -243,5 +409,17 @@ export async function deleteTree(req: Request, deps: Deps): Promise<Response> {
   const paths = [treePath(key)];
   for (let v = LIMITS.backupEvery; doc && v <= doc.version; v += LIMITS.backupEvery) paths.push(backupPath(key, v));
   await deps.store.delete(paths);
-  return json(200, { deleted: paths.length }, { 'Cache-Control': 'no-store' });
+  // The photo folder: one list() per tree delete finds files that were put but never linked too
+  // (photos-architecture.md section 3). Best effort: the tree is gone whatever happens here.
+  let photos = 0;
+  if (deps.files) {
+    try {
+      const found = await deps.files.list(photoFolder(photoDir(deps.secret, key)));
+      if (found.length) await deps.files.delete(found);
+      photos = found.length;
+    } catch (err) {
+      deps.log?.('photo folder delete failed', { err: String(err) });
+    }
+  }
+  return json(200, { deleted: paths.length, photos }, { 'Cache-Control': 'no-store' });
 }

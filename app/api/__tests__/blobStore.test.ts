@@ -43,6 +43,14 @@ class FakeBlob implements BlobApi {
     this.ops.del++;
     for (const p of paths) this.files.delete(p);
   }
+  async putFile(path: string, bytes: Uint8Array) {
+    this.ops.put++;
+    if (!this.files.has(path)) this.files.set(path, { body: Buffer.from(bytes).toString('base64'), etag: `"b${++this.n}"` });
+    return { url: `https://store.public.blob.test/${path}` };
+  }
+  async list(prefix: string) {
+    return [...this.files.keys()].filter((p) => p.startsWith(prefix));
+  }
 }
 
 const SECRET = 'test-secret-0123456789abcdef';

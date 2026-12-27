@@ -1,5 +1,5 @@
 import { LIMITS } from './limits';
-import type { Edit, Person } from './types';
+import type { Edit, Person, PersonPhoto } from './types';
 
 /**
  * Shape checks for request bodies. Envelope problems become 400s; a bad single edit
@@ -105,7 +105,14 @@ function checkPersonPatch(raw: unknown): Checked<Partial<Person> & { id: string 
   let extras = 0;
   for (const [key, v] of Object.entries(raw)) {
     if (key === 'id' || IGNORED_FIELDS.has(key) || v === undefined) continue;
-    if (PHOTO_RE.test(key)) return { ok: false, reason: `photo fields are not stored in the beta (${key})` };
+    // `photo: null` removes the photo (photos-architecture.md section 1). Only POST /photos sets one,
+    // so any other photo value, and any other photo-like key, is still refused.
+    if (key === 'photo' && v === null) {
+      out.photo = null;
+      continue;
+    }
+    if (key === 'photo') return { ok: false, reason: 'a photo is set only by uploading it' };
+    if (PHOTO_RE.test(key)) return { ok: false, reason: `photo fields are not stored (${key})` };
     const kind = Object.hasOwn(PERSON_FIELDS, key) ? PERSON_FIELDS[key] : undefined;
     if (kind) {
       if (kind === 'date' && v === '') {
@@ -272,6 +279,29 @@ export function checkEditsRequest(body: unknown): Checked<EditsRequest> {
     return { ok: false, reason: 'baseVersion must be a whole number' };
   }
   return { ok: true, value: { baseVersion: typeof bv === 'number' ? bv : null, edits: body.edits, counts: checkCounts(body.counts, body.edits.length) } };
+}
+
+/** A photo id: 22 characters made on the phone with crypto.getRandomValues. */
+export const PHOTO_ID_RE = /^[A-Za-z0-9_-]{22}$/;
+const HASH_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
+export interface PhotoFields {
+  person: string;
+  photo: PersonPhoto;
+}
+
+/** The text fields of POST /photos: `person`, `id`, `hash`, `w` (photos-architecture.md section 2). */
+export function checkPhotoFields(raw: { person?: unknown; id?: unknown; hash?: unknown; w?: unknown }): Checked<PhotoFields> {
+  if (!isId(raw.person)) return { ok: false, reason: 'person is missing or invalid' };
+  if (typeof raw.id !== 'string' || !PHOTO_ID_RE.test(raw.id)) return { ok: false, reason: 'id must be 22 letters, digits, - or _' };
+  if (typeof raw.hash !== 'string' || !raw.hash || raw.hash.length > LIMITS.photoHashMaxLength || !HASH_RE.test(raw.hash)) {
+    return { ok: false, reason: `hash must be base64 of at most ${LIMITS.photoHashMaxLength} characters` };
+  }
+  const w = typeof raw.w === 'string' && /^\d{1,4}$/.test(raw.w) ? Number(raw.w) : raw.w;
+  if (typeof w !== 'number' || !Number.isInteger(w) || w < LIMITS.photoMinSide || w > LIMITS.photoMaxSide) {
+    return { ok: false, reason: `w must be a whole number from ${LIMITS.photoMinSide} to ${LIMITS.photoMaxSide}` };
+  }
+  return { ok: true, value: { person: raw.person, photo: { id: raw.id, hash: raw.hash, w } } };
 }
 
 export interface CreateRequest {

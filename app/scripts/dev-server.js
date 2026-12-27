@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Local full-stack server for the Veedu beta: serves dist/ (SPA fallback to index.html) and the
- * /api handlers from api/*.ts, storing trees as files under .data/ (FileTreeStore).
+ * /api handlers from api/*.ts, storing trees as files under .data/ (FileTreeStore). Photo files are
+ * stored there too and served at /_blob/ (the local stand-in for the public Blob store).
  *
  *   npx expo export --platform web      # build dist/ first
  *   node scripts/dev-server.js --port 8787 [--data .data] [--dist dist]
@@ -77,7 +78,23 @@ const MIME = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.map': 'application/json',
+  '.webp': 'image/webp',
+  '.wasm': 'application/wasm',
+  '.mjs': 'text/javascript; charset=utf-8',
 };
+
+/** Photo files as the public Blob store serves them: immutable names, a long cache, 404 when gone. */
+function serveBlob(req, res, pathname) {
+  const rel = decodeURIComponent(pathname.slice('/_blob/'.length));
+  const file = path.resolve(dataDir, rel);
+  if (!rel.startsWith('photos/') || !file.startsWith(dataDir + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain' });
+    return res.end('not found');
+  }
+  res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000' });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).pipe(res);
+}
 
 const handlers = {};
 async function handler(name) {
@@ -89,9 +106,10 @@ async function handler(name) {
 function route(pathname) {
   let m;
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/edits\/?$/))) return { file: 'edits', key: m[1] };
+  if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/photos\/?$/))) return { file: 'photos', key: m[1] };
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/?$/))) return { file: 'tree', key: m[1] };
   if (/^\/api\/trees\/?$/.test(pathname)) return { file: 'create' };
-  if ((m = pathname.match(/^\/api\/(create|tree|edits)\/?$/))) return { file: m[1] };
+  if ((m = pathname.match(/^\/api\/(create|tree|edits|photos)\/?$/))) return { file: m[1] };
   return null;
 }
 
@@ -138,6 +156,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const r = route(url.pathname);
     if (r) await serveApi(req, res, r, url);
+    else if (url.pathname.startsWith('/_blob/')) serveBlob(req, res, url.pathname);
     else if (url.pathname.startsWith('/api/')) {
       res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'not-found' }));

@@ -1,13 +1,19 @@
-import { AlreadyExistsError, emptyCounters, PreconditionFailedError, type ReadOptions, type ReadResult, type TreeStore, type WriteOptions } from './store';
+import { AlreadyExistsError, emptyCounters, type FileStore, PreconditionFailedError, type ReadOptions, type ReadResult, type TreeStore, type WriteOptions } from './store';
 
 /**
  * In-memory TreeStore for tests. Every call yields to the event loop (optionally after a delay),
  * so parallel requests interleave the way they would against Blob.
  */
-export class MemoryTreeStore implements TreeStore {
+export class MemoryTreeStore implements TreeStore, FileStore {
   readonly files = new Map<string, { body: string; etag: string }>();
   readonly counters = emptyCounters();
   private seq = 0;
+  /** Photo files, by path. */
+  readonly blobs = new Map<string, { bytes: Uint8Array; contentType: string; cacheMaxAge: number }>();
+  readonly fileCounters = { puts: 0, lists: 0, deletes: 0 };
+  /** Set to make the next file calls fail (tests of best-effort deletes). */
+  failFiles = false;
+  base: string | null = 'https://blob.test/';
   /** Milliseconds each read waits before returning, to force read/read/write/write interleaving. */
   readDelayMs = 0;
 
@@ -36,7 +42,29 @@ export class MemoryTreeStore implements TreeStore {
   }
 
   async delete(paths: string[]): Promise<void> {
-    this.counters.deletes += paths.length;
-    for (const p of paths) this.files.delete(p);
+    if (this.failFiles && paths.some((p) => this.blobs.has(p))) throw new Error('blob delete failed');
+    for (const p of paths) {
+      if (this.blobs.delete(p)) this.fileCounters.deletes++;
+      else {
+        this.counters.deletes++;
+        this.files.delete(p);
+      }
+    }
+  }
+
+  publicBase(): string | null {
+    return this.base;
+  }
+
+  async putFile(path: string, bytes: Uint8Array, opts: { contentType: string; cacheMaxAge: number }): Promise<void> {
+    await Promise.resolve();
+    if (this.failFiles) throw new Error('blob put failed');
+    this.fileCounters.puts++;
+    if (!this.blobs.has(path)) this.blobs.set(path, { bytes, contentType: opts.contentType, cacheMaxAge: opts.cacheMaxAge });
+  }
+
+  async list(prefix: string): Promise<string[]> {
+    this.fileCounters.lists++;
+    return [...this.blobs.keys()].filter((p) => p.startsWith(prefix));
   }
 }
