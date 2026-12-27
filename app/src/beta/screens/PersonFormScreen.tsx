@@ -75,8 +75,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const relParam = useParam('relation');
   const familyParam = useParam('family');
   const relation = mode === 'add' && relParam && (RELATIONS as string[]).includes(relParam) ? (relParam as Relation) : undefined;
-  /** "Add her son or daughter" / "Add her father or mother" (S4c): Man or Woman decides the relation. */
-  const generic = mode === 'add' && (relParam === 'child' || relParam === 'parent') ? relParam : undefined;
+  /**
+   * "Add her son or daughter" / "Add her father or mother" (S4c) / "Add a brother or sister" (the
+   * person page's add rows, RULES.md 5.6): Man or Woman decides the relation.
+   */
+  const generic = mode === 'add' && (relParam === 'child' || relParam === 'parent' || relParam === 'sibling') ? relParam : undefined;
   /** Married-in flow: adding the anchor's relative links the anchor to this family. */
   const linkParam = useParam('link');
   const fromParam = useParam('from');
@@ -116,7 +119,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         familyId: editing.familyId && index.family(editing.familyId) ? editing.familyId : null,
       };
     }
-    const fam = familyParam && index.family(familyParam) ? familyParam : defaultFamilyFor(index, anchor, relation);
+    // A son or daughter, or a brother or sister, takes the family a son or a brother would; a father
+    // or mother waits for Man or Woman (a mother is usually from another family).
+    const guess: Relation | undefined = relation ?? (generic === 'child' ? 'son' : generic === 'sibling' ? 'brother' : undefined);
+    const fam = familyParam && index.family(familyParam) ? familyParam : defaultFamilyFor(index, anchor, guess);
     return { calledName: '', legalName: '', gender: null, birth: emptyDate, rough: false, roughAge: '', inMemory: false, death: emptyDate, familyId: fam };
     // The form starts once; later changes to the tree do not reset it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,7 +192,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   } else if ((relation || generic) && anchor) {
     const linkFamily = linkParam ? index.family(linkParam) : undefined;
     overline = linkFamily ? `Add to the ${familyLabel(linkFamily.name)}` : `Add to ${anchorName}'s family`;
-    title = `${anchorName}'s ${relation ?? (generic === 'child' ? 'son or daughter' : parentOnly === 'm' ? 'father' : parentOnly === 'f' ? 'mother' : 'father or mother')}`;
+    title = `${anchorName}'s ${relation ?? (generic === 'child' ? 'son or daughter' : generic === 'sibling' ? 'brother or sister' : parentOnly === 'm' ? 'father' : parentOnly === 'f' ? 'mother' : 'father or mother')}`;
   } else if (familyParam && index.family(familyParam)) title = `Add to the ${familyLabel(index.family(familyParam)!.name)}`;
   else title = 'Add a person';
 
@@ -203,7 +209,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   /** The relation to save: given, or from Man or Woman for "son or daughter" and "father or mother". */
   const relationFor = (g: 'm' | 'f' | null | undefined): Relation | undefined =>
-    relation ?? (generic === 'child' ? (g === 'f' ? 'daughter' : 'son') : generic === 'parent' ? (g === 'f' ? 'mother' : 'father') : undefined);
+    relation ??
+    (generic === 'child' ? (g === 'f' ? 'daughter' : 'son') : generic === 'parent' ? (g === 'f' ? 'mother' : 'father') : generic === 'sibling' ? (g === 'f' ? 'sister' : 'brother') : undefined);
   /** "Added Joy. Mini's father is already in the tree, so Joy is not linked to Mini." (the link was refused, M1). */
   const notLinkedText = (name: string, rel: Relation) => `Added ${name}. ${anchorName}'s ${rel} is already in the tree, so ${name} is not linked to ${anchorName}.`;
   /** The family page the form was opened from, when the chosen birth family is another one. */
@@ -321,7 +328,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const r = addPersonEdits(state.view!, fields, anchor?.id, rel);
       leaving.current = true;
       store.apply(r.edits);
-      if (r.linked || !rel) store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null));
+      // A brother or sister of someone with no father or mother shares a "Name not added" father (CONCEPTS.md, shared copy).
+      const unnamed = (rel === 'brother' || rel === 'sister') && !!anchor && !index.father(anchor) && !index.mother(anchor) && r.linked;
+      if (unnamed) store.showFlash(`${addedMessage(fields.calledName, anchorName, rel)} Their father's name isn't added yet.`);
+      else if (r.linked || !rel) store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null));
       else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
     }
     goBack(fallback);
@@ -440,8 +450,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   };
 
   const families = index.families;
-  const marriedIn = relation === 'wife' || relation === 'husband' || relation === 'mother';
-  const familyQuestion = relation === 'wife' || relation === 'mother' ? 'Her family before she married' : relation === 'husband' ? 'His family' : 'Family they were born in';
+  // "Add Joy's father or mother": once Woman is chosen she is asked about as a mother (married in).
+  const asked = relation ?? (generic === 'parent' && gender ? relationFor(gender) : undefined);
+  const marriedIn = asked === 'wife' || asked === 'husband' || asked === 'mother';
+  const familyQuestion = asked === 'wife' || asked === 'mother' ? 'Her family before she married' : asked === 'husband' ? 'His family' : 'Family they were born in';
   const familyText = familyId ? familyLabel(index.family(familyId)?.name ?? '') : marriedIn ? 'Not sure yet (you can skip this)' : 'Not sure yet';
   const chooseFamily = (id: string | null) => {
     familyTouched.current = true;
@@ -568,6 +580,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             onChange={(g) => {
               setGender(g);
               if (errors.gender) setErrors({ ...errors, gender: null });
+              // A father takes the person's family; a mother waits ("Not sure yet") until chosen.
+              if (generic === 'parent' && anchor && !familyTouched.current && !familyParam) setFamilyId(g === 'm' ? defaultFamilyFor(index, anchor, 'father') : null);
             }}
             options={[
               { value: 'm', label: 'Man' },

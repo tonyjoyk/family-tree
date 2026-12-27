@@ -55,8 +55,8 @@ export type JoinFrom = 'add' | 'family' | 'person';
 
 export interface AddContext {
   anchor?: Id;
-  /** 'child' and 'parent' leave Man or Woman to the form ("Add her son or daughter"). */
-  relation?: Relation | 'child' | 'parent';
+  /** 'child', 'parent' and 'sibling' leave Man or Woman to the form ("Add her son or daughter"). */
+  relation?: Relation | 'child' | 'parent' | 'sibling';
   family?: Id;
   /** Married-in flow: adding `anchor`'s relative links her to this family (clears joinedFamilyId). */
   link?: Id;

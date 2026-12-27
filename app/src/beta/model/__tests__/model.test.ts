@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
 import { findDuplicates, withinOneLetter } from '../duplicates';
-import { addPersonEdits, applyEdits, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
+import { addPersonEdits, addSlots, applyEdits, likelySlot, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
 import { familyCards, familyCount, threadView, unnamedLine, type PageMember, type ThreadSection, type UnnamedRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
@@ -569,5 +569,39 @@ describe('person page (S3, approved 27 Dec 2026)', () => {
     expect(softHyphens('Kokkad family')).toBe('Kokkad family');
     expect(softHyphens('Wife · from the Puthenpurackal family').replace(/\u00AD/g, '-')).toBe('Wife · from the Puthen-pu-rackal family');
     expect(softHyphens('Chempakamattom').replace(/\u00AD/g, '')).toBe('Chempakamattom');
+  });
+});
+
+describe('person page add rows, one per open place (Concept 1, 27 Dec 2026)', () => {
+  const titles = (s: Snapshot, id: string) => addSlots(new TreeIndex(s), new TreeIndex(s).get(id)!).map((x) => `${x.group}: ${x.title}${x.line ? ` / ${x.line}` : ''}`);
+  it('an open place has its row; a full one has none', () => {
+    expect(titles(kokkad(), 'joy')).toEqual(['child: Add a son or daughter', 'sibling: Add a brother or sister']);
+    expect(titles(kokkad(), 'tony')).toEqual(["spouse: Add Tony's wife", 'child: Add a son or daughter', 'sibling: Add a brother or sister']);
+    expect(titles(kokkad(), 'mathew')).toEqual(["parent: Add Mathew's father or mother", 'child: Add a son or daughter', "sibling: Add a brother or sister / You don't need their father's name."]);
+    expect(titles(snap([person('x', { gender: 'f' })]), 'x')).toContain("spouse: Add X's husband");
+    const unknown = addSlots(new TreeIndex(snap([person('x')])), person('x')).find((a) => a.group === 'spouse')!;
+    expect([unknown.title, unknown.target]).toEqual(["Add X's husband or wife", ['husband', 'wife']]);
+  });
+  it('a "Name not added" father is an open place that says whose father he is too', () => {
+    const s = snap([person('ph', { isPlaceholder: true, calledName: '', gender: 'm' }), person('joy', { gender: 'm', fatherId: 'ph' }), person('jojy', { gender: 'm', fatherId: 'ph' })]);
+    expect(titles(s, 'joy').filter((x) => x.startsWith('parent'))).toEqual(["parent: Add Joy's father / Name not added yet. Also the father of Jojy.", "parent: Add Joy's mother"]);
+    const slot = addSlots(new TreeIndex(s), new TreeIndex(s).get('joy')!)[0];
+    expect([slot.target, slot.label]).toEqual(['father', "Add Joy's father"]);
+    // Filling the place from Joy's page makes Ouseph the father of both.
+    const r = addPersonEdits(s, fields({ calledName: 'Ouseph' }), 'joy', 'father');
+    const after = applyEdits(s, r.edits);
+    expect(after.people.filter((p) => p.fatherId === r.personId).map((p) => p.id).sort()).toEqual(['jojy', 'joy']);
+  });
+  it('a real mother and no father: only "Add Joy\'s father"; screen reader labels name the person', () => {
+    const s = snap([person('ma', { gender: 'f' }), person('joy', { gender: 'm', motherId: 'ma' })]);
+    expect(titles(s, 'joy')[0]).toBe("parent: Add Joy's father");
+    const labels = addSlots(new TreeIndex(s), new TreeIndex(s).get('joy')!).map((x) => x.label);
+    expect(labels).toEqual(["Add Joy's father", "Add Joy's wife", 'Add a son or daughter of Joy', 'Add a brother or sister of Joy']);
+  });
+  it('no relatives: the likeliest place only; under 18 their father or mother, else a wife or husband', () => {
+    const idx = new TreeIndex(snap([person('joy', { gender: 'm', birthDate: '1964' }), person('kid', { gender: 'f', birthDate: '2015' }), person('ammu', { gender: 'f' })]));
+    expect(likelySlot(idx, idx.get('joy')!, today).title).toBe("Add Joy's wife");
+    expect(likelySlot(idx, idx.get('kid')!, today).title).toBe("Add Kid's father or mother");
+    expect(likelySlot(idx, idx.get('ammu')!, today).title).toBe("Add Ammu's husband");
   });
 });

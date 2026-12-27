@@ -2,23 +2,26 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { relationsFor } from '@/beta/model/edits';
+import { addSlots, likelySlot, relationsFor, type AddSlot, type SlotGroup } from '@/beta/model/edits';
 import { addRelativeLine, birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, nameInLabel, NO_FAMILY_YET, otherFamilies, personDetails, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
-import type { Person } from '@/beta/model/types';
+import type { Person, Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
 import { addHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
 import { getToday } from '../today';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
-import { Avatar, Breakable, Button, Detail, GroupHeader, Muted, PersonRow, Tag, TextLink, Txt } from '../ui/kit';
+import { Avatar, Breakable, Button, Detail, GroupHeader, PersonRow, Tag, TextLink, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
 
 /**
  * S3 Person page (approved 27 Dec 2026, wireframes in design/wireframes/profile-page): a page you
  * read, so no black button (RULES.md 1.1). Reading order (4.5): who (name, how they are related,
- * family, then their own details), the not-linked panel, the relatives, the add row, the families.
+ * family, then their own details), the not-linked panel, the relatives, the families.
  * Edit is in the top bar; Remove is at the foot of the Edit form (2.4).
+ * Relatives (Concept 1 "slots in place", approved 27 Dec 2026, design/wireframes/relations): each
+ * group ends with its own add row for an open place, so where you tap is the relation (RULES.md
+ * 5.4, 5.6). A page with no relatives shows one likely place and "Add a relative" (5.6).
  */
 export function PersonScreen() {
   return <TreeGate>{(ctx) => <PersonPage {...ctx} />}</TreeGate>;
@@ -35,13 +38,26 @@ const REL_LABEL: Record<string, string> = {
   sister: 'Sister',
 };
 
+/** The relations an add row covers, so "Add a relative" names only the others. */
+const slotRelations = (slot: AddSlot): Relation[] =>
+  Array.isArray(slot.target)
+    ? slot.target
+    : slot.target === 'parent'
+      ? ['father', 'mother']
+      : slot.target === 'child'
+        ? ['son', 'daughter']
+        : slot.target === 'sibling'
+          ? ['brother', 'sister']
+          : [slot.target];
+
 function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const large = t.textScale >= 1.5;
   const id = useParam('id') ?? '';
   const trail = parseTrail(useParam('trail'));
   const nav = useTrail(key, trail, { kind: 'p', id });
-  const [relOpen, setRelOpen] = useState(false);
+  /** The add-relative sheet: every relation ("Add a relative"), or a choice such as husband or wife. */
+  const [relChoice, setRelChoice] = useState<Relation[] | null>(null);
   const [howOpen, setHowOpen] = useState(false);
   const today = getToday();
   const p = index.get(id);
@@ -84,34 +100,42 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   const siblings = index.siblings(p).filter((s) => !s.isPlaceholder);
   const none = parents.length + spouses.length + children.length + siblings.length === 0;
 
-  const row = (r: Person, kind: RelativeKind, i: number) => {
-    const ph = !!r.isPlaceholder;
+  const row = (r: Person, kind: RelativeKind, i: number) => (
+    <PersonRow
+      key={r.id}
+      name={displayName(r)}
+      line={roleLine(index, p, r, kind, today)}
+      tintIndex={tintIndexOf(index, r.familyId)}
+      inMemory={r.inMemory}
+      divider={i > 0}
+      onPress={() => nav.openPerson(r.id)}
+    />
+  );
+  const openSlot = (slot: AddSlot) => {
+    if (Array.isArray(slot.target)) return setRelChoice(slot.target);
+    router.push(addHref(key, { anchor: p.id, relation: slot.target }));
+  };
+  const slotRow = (slot: AddSlot, divider: boolean) => (
+    <PersonRow key={`add-${slot.group}-${slot.title}`} icon="plus" name={slot.title} line={slot.line} tintIndex={-1} divider={divider} accessibilityLabel={slot.line ? `${slot.label}. ${slot.line}` : slot.label} onPress={() => openSlot(slot)} />
+  );
+  const slots = addSlots(index, p);
+  // A "Name not added" parent is drawn as the open place it is ("Add Joy's father"), not as a person.
+  const realParents = parents.filter((r) => !r.isPlaceholder);
+  const spouseTitle = spouses.length === 1 ? cap(spouseWord(spouses[0])) : spouses.length ? 'Husband or wife' : p.gender === 'm' ? 'Wife' : p.gender === 'f' ? 'Husband' : 'Husband or wife';
+  const group = (key: SlotGroup, title: string, list: Person[], kind: RelativeKind): ReactNode => {
+    const adds = slots.filter((x) => x.group === key);
+    if (!list.length && !adds.length) return null;
     return (
-      <PersonRow
-        key={r.id}
-        name={displayName(r)}
-        line={roleLine(index, p, r, kind, today)}
-        tintIndex={tintIndexOf(index, r.familyId)}
-        inMemory={r.inMemory}
-        placeholder={ph}
-        divider={i > 0}
-        onPress={ph ? undefined : () => nav.openPerson(r.id)}
-        action={
-          ph ? (
-            <TextLink label={p.fatherId === r.id ? 'Add his name' : 'Add the name'} accessibilityLabel={`Add the name of ${who}'s ${p.fatherId === r.id ? 'father' : 'parent'}`} onPress={() => router.push(editHref(key, r.id))} />
-          ) : undefined
-        }
-      />
+      <View key={key}>
+        <GroupHeader title={title} />
+        <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
+          {list.map((r, i) => row(r, kind, i))}
+          {adds.map((a, i) => slotRow(a, list.length + i > 0))}
+        </View>
+      </View>
     );
   };
-  const section = (title: string, list: Person[], kind: RelativeKind): ReactNode =>
-    list.length ? (
-      <View key={title}>
-        <GroupHeader title={title} />
-        <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>{list.map((r, i) => row(r, kind, i))}</View>
-      </View>
-    ) : null;
-  const spouseTitle = spouses.length === 1 ? cap(spouseWord(spouses[0])) : 'Husband or wife';
+  const likely = none ? likelySlot(index, p, today) : null;
 
   const overwritten = state.overwritten.includes(p.id) && state.overwrittenAt && Date.now() - state.overwrittenAt < 60000;
 
@@ -185,29 +209,31 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
         </View>
       ) : null}
 
-      {section('Parents', parents, 'parent')}
-      {section(spouseTitle, spouses, 'spouse')}
-      {section('Children', children, 'child')}
-      {section('Brothers and sisters', siblings, 'sibling')}
-      {none ? (
+      {likely ? (
+        // No relatives yet: one likely place and "Add a relative", not four empty groups (RULES.md 5.6).
         <View>
           <GroupHeader title="Relatives" />
-          <Muted style={{ marginTop: 4 }}>No relatives added yet.</Muted>
+          <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
+            {slotRow(likely, false)}
+            <PersonRow
+              icon="plus"
+              name="Add a relative"
+              line={addRelativeLine(relations.filter((r) => !slotRelations(likely).includes(r)))}
+              tintIndex={-1}
+              divider
+              accessibilityLabel={`Add a relative to ${who}`}
+              onPress={() => setRelChoice(relations)}
+            />
+          </View>
         </View>
-      ) : null}
-
-      {/* The add row closes the relatives (RULES.md 5.4): a hairline 16 below the last relative, or 8 under "No relatives added yet." */}
-      {none ? null : <View style={{ height: 1, backgroundColor: t.color.hairline, marginTop: 16 }} />}
-      <View style={{ marginHorizontal: -t.space.gutter, marginTop: none ? 8 : 0 }}>
-        <PersonRow
-          icon="plus"
-          name="Add a relative"
-          line={addRelativeLine(relations)}
-          tintIndex={-1}
-          accessibilityLabel={`Add a relative to ${who}`}
-          onPress={() => setRelOpen(true)}
-        />
-      </View>
+      ) : (
+        <>
+          {group('parent', 'Parents', realParents, 'parent')}
+          {group('spouse', spouseTitle, spouses, 'spouse')}
+          {group('child', 'Children', children, 'child')}
+          {group('sibling', 'Brothers and sisters', siblings, 'sibling')}
+        </>
+      )}
 
       {families.length ? (
         <View>
@@ -221,14 +247,14 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
         </View>
       ) : null}
 
-      <Sheet visible={relOpen} title={`Add to ${who}'s family`} onClose={() => setRelOpen(false)}>
-        {relations.map((rel) => (
+      <Sheet visible={!!relChoice} title={`Add to ${who}'s family`} onClose={() => setRelChoice(null)}>
+        {(relChoice ?? []).map((rel) => (
           <SheetRow
             key={rel}
             title={REL_LABEL[rel]}
             sub={`${cap(who)}'s ${rel}`}
             onPress={() => {
-              setRelOpen(false);
+              setRelChoice(null);
               router.push(addHref(key, { anchor: p.id, relation: rel }));
             }}
           />

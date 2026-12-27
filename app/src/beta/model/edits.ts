@@ -1,5 +1,6 @@
 import { TreeIndex } from './graph';
-import { birthFamilyId, otherFamilies, showsWithoutJoin } from './labels';
+import { ageOn } from './dates';
+import { birthFamilyId, nameInLabel, otherFamilies, showsWithoutJoin } from './labels';
 import { newId, RELATION_GENDER, type Edit, type Family, type Id, type Person, type Relation, type Snapshot } from './types';
 
 /**
@@ -250,6 +251,78 @@ export function relationsFor(index: TreeIndex, anchor: Person): Relation[] {
   }
   out.push('son', 'daughter', 'brother', 'sister');
   return out;
+}
+
+/** Where an add row sits on the person page, and what it opens (Concept 1, "slots in place"). */
+export type SlotGroup = 'parent' | 'spouse' | 'child' | 'sibling';
+/** One relation, a form where Man or Woman decides ('parent', 'child', 'sibling'), or a choice of relations. */
+export type SlotTarget = Relation | 'parent' | 'child' | 'sibling' | Relation[];
+
+export interface AddSlot {
+  group: SlotGroup;
+  /** The row's words: "Add Joy's wife", "Add a son or daughter". */
+  title: string;
+  /** An optional second line: "You don't need their father's name." */
+  line?: string;
+  /** What a screen reader hears; names the person (RULES.md 2.5): "Add a son or daughter of Joy". */
+  label: string;
+  target: SlotTarget;
+}
+
+const listNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? ''));
+
+/**
+ * The add rows of a person page, one per open place, in page order (RULES.md 5.4, 5.6):
+ * - Parents: "Add Joy's father or mother" when neither place is taken; else one row per open place.
+ *   A "Name not added" parent is an open place, not a person row: "Add Joy's father", with "Name not
+ *   added yet. Also the father of Jojy." Filling it makes him the father of both (setParent).
+ * - Wife, husband: "Add Joy's wife" until there is one ("husband or wife" when Man or Woman is not set).
+ * - Children and brothers and sisters: always, as there can be more.
+ */
+export function addSlots(index: TreeIndex, p: Person): AddSlot[] {
+  const who = nameInLabel(p);
+  const out: AddSlot[] = [];
+  const open = openParentSlots(index, p);
+  const father = index.father(p);
+  const mother = index.mother(p);
+  const placeholderLine = (ph: Person | undefined, word: 'father' | 'mother') => {
+    if (!ph?.isPlaceholder) return undefined;
+    const others = index.children(ph).filter((c) => c.id !== p.id && !c.isPlaceholder).map((c) => nameInLabel(c));
+    return others.length ? `Name not added yet. Also the ${word} of ${listNames(others)}.` : 'Name not added yet.';
+  };
+  if (open.father && open.mother && !father && !mother) {
+    out.push({ group: 'parent', title: `Add ${who}'s father or mother`, label: `Add ${who}'s father or mother`, target: 'parent' });
+  } else {
+    if (open.father) out.push({ group: 'parent', title: `Add ${who}'s father`, line: placeholderLine(father, 'father'), label: `Add ${who}'s father`, target: 'father' });
+    if (open.mother) out.push({ group: 'parent', title: `Add ${who}'s mother`, line: placeholderLine(mother, 'mother'), label: `Add ${who}'s mother`, target: 'mother' });
+  }
+  if (!index.spouses(p).some((s) => !s.isPlaceholder)) {
+    const [word, target]: [string, SlotTarget] = p.gender === 'm' ? ['wife', 'wife'] : p.gender === 'f' ? ['husband', 'husband'] : ['husband or wife', ['husband', 'wife']];
+    out.push({ group: 'spouse', title: `Add ${who}'s ${word}`, label: `Add ${who}'s ${word}`, target });
+  }
+  out.push({ group: 'child', title: 'Add a son or daughter', label: `Add a son or daughter of ${who}`, target: 'child' });
+  const noSiblings = !index.siblings(p).some((s) => !s.isPlaceholder);
+  out.push({
+    group: 'sibling',
+    title: 'Add a brother or sister',
+    // Only while it helps: no brother or sister yet and no father to share.
+    line: noSiblings && open.father ? "You don't need their father's name." : undefined,
+    label: `Add a brother or sister of ${who}`,
+    target: 'sibling',
+  });
+  return out;
+}
+
+/**
+ * A page with no relatives shows one place, not four (Tony, 27 Dec 2026): the likeliest next one,
+ * then "Add a relative" for the rest. Under 18: their father or mother. Otherwise (or no age): their
+ * wife or husband, the first relative most people add after someone from a family page.
+ */
+export function likelySlot(index: TreeIndex, p: Person, today: Date): AddSlot {
+  const age = ageOn(p, today);
+  const slots = addSlots(index, p);
+  const want: SlotGroup = age != null && age < 18 && !p.inMemory ? 'parent' : 'spouse';
+  return slots.find((s) => s.group === want) ?? slots.find((s) => s.group === 'child')!;
 }
 
 type ParentSlot = 'fatherId' | 'motherId';
