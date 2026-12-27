@@ -118,6 +118,8 @@ test('Editing the same person on two phones: the later save wins and says "Someo
 
 test('Removed on the other phone while the Edit form is open: the form says "This person is no longer in the tree."', T, h.guard(() => A, 'removed-elsewhere', async () => {
   await h.seed(tree.key, [h.put(h.person({ id: 'kunju', calledName: 'Kunju', gender: 'm', familyId: tree.familyId }))]);
+  // On production a read can be up to a minute stale: wait until it includes Kunju.
+  await h.getTree(tree.key, (s) => !!find(s, 'kunju'));
   await A.goto(`${h.BASE}/t/${tree.key}/edit/kunju`);
   await ua.expectText("Edit Kunju's details");
   await ua.fill('Full name (if you know it)', 'Kunju Kokkad');

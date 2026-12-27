@@ -388,6 +388,8 @@ test('The form refuses a birthday in the future, a day not in the month, and a b
 test('Someone saved without a name: labels say "this person", never "Name not added\'s" or "Remove  from the tree"', T, h.guard(() => page, 'remove-no-name', async () => {
   const id = h.uid();
   await h.seed(tree.key, [h.put(h.person({ id, calledName: '', gender: 'm', familyId: tree.familyId }))]);
+  // On production a read can be up to a minute stale: wait until it includes the new person.
+  await h.getTree(tree.key, (s) => s.people.some((x) => x.id === id), 90_000);
   await page.goto(`${h.BASE}/t/${tree.key}/person/${id}`);
   await u.vis(page.getByRole('heading', { name: 'Name not added', exact: true })).waitFor({ timeout: 15_000 });
   await u.tap("Edit this person's details");

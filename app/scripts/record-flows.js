@@ -396,6 +396,52 @@ const FLOWS = {
     const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Joy'));
     assert.equal(byName(snap, 'Joy').birthDate, '1964-08-14');
   },
+
+  async '09-person-page'(k) {
+    const { u, page } = k;
+    const tree = await kokkad(({ K, che }) => [
+      { id: 'ouseph', calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1930' },
+      { id: 'joy', calledName: 'Joy', legalName: 'Joy Antony', gender: 'm', familyId: K, birthDate: '1964-08-14', fatherId: 'ouseph', spouseIds: ['mini'] },
+      { id: 'mini', calledName: 'Mini', gender: 'f', familyId: che, birthDate: '1967-03-11', spouseIds: ['joy'] },
+      { id: 'tony', calledName: 'Tony', gender: 'm', familyId: K, birthDate: '1992-09-05', fatherId: 'joy', motherId: 'mini' },
+    ]);
+    const box = (loc) => u.vis(loc).boundingBox();
+    await k.open(tree.url, 'The Kokkad family page');
+    await k.screen('Ouseph');
+    await k.step('Open Joy');
+    await u.tapPerson('Joy');
+    await k.person('Joy');
+    await k.step('The name comes first, with his details right under it');
+    const birthday = await box(page.getByText(/^14 August 1964 · age \d+$/));
+    const parents = await box(page.getByRole('heading', { name: 'Parents', exact: true }));
+    assert.ok(birthday.y < parents.y, 'birthday above Parents');
+    await k.look(2500);
+    await k.step('Then his relatives: father, wife, son');
+    await u.vis(page.getByRole('heading', { name: 'Children', exact: true })).scrollIntoViewIfNeeded();
+    await k.look(2500);
+    await k.step("'Add a relative' closes the list, then his families");
+    await u.vis(page.getByRole('button', { name: 'Add a relative to Joy', exact: true })).scrollIntoViewIfNeeded();
+    await k.look();
+    await u.vis(page.getByRole('heading', { name: 'Families', exact: true })).scrollIntoViewIfNeeded();
+    await k.look(2000);
+    await k.step('No black button on this page: Edit is in the top bar');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await k.look(2000);
+    await k.step("Tap 'Edit': Save sits at the foot of the screen");
+    await u.tap("Edit Joy's details");
+    await k.screen("Edit Joy's details");
+    await k.look();
+    await k.step('Remove is a red link below Save, at the very end');
+    await u.vis(page.getByRole('button', { name: 'Remove Joy from the tree', exact: true })).scrollIntoViewIfNeeded();
+    await k.look(2500);
+    await k.step('Back to Joy without changes');
+    await u.tap('Back');
+    await k.person('Joy');
+    await k.step('Tap Tony to walk the family');
+    await u.tapPerson('Tony');
+    await k.person('Tony');
+    await k.look();
+  },
 };
 
 // ---------------------------------------------------------------- runner
