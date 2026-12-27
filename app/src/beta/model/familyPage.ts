@@ -51,6 +51,12 @@ export interface PagePeople {
   childOf: PageMember[];
   /** Added from this page and not linked yet (4). */
   joined: Person[];
+  /**
+   * A couple both born here that is not drawn with the couple thread (item 4, case B, or a pair the
+   * thread could not join because one of them already sits under, or has under them, someone else):
+   * for each of them, the husbands or wives born here their extra line can name, in spouse order.
+   */
+  wordsWith: Map<Id, Person[]>;
   /** Everyone on the page, born-in first. */
   ids: Id[];
 }
@@ -63,6 +69,7 @@ export function pagePeople(index: TreeIndex, familyId: Id | null): PagePeople {
   const joined: Person[] = [];
   const childOf: PageMember[] = [];
   const placed = new Set<Id>();
+  const wordsWith = new Map<Id, Person[]>();
   const addUnder = (key: Id, m: PageMember) => under.set(key, [...(under.get(key) ?? []), m]);
   if (familyId !== null) {
     for (const p of bornIn) {
@@ -77,25 +84,43 @@ export function pagePeople(index: TreeIndex, familyId: Id | null): PagePeople {
     // with the couple thread; neither has one: the wife under the husband, else the younger under the
     // elder. Case B (both have one): each stays in their parents' line (coupleLine says the link).
     // Every real father or mother of someone born here is on the page (rule 3).
+    // A pair the thread cannot join (case B, or one of them already sits under, or has under them,
+    // someone else: code review m2) falls back to the case B words, so no marriage goes unsaid.
     const hasParent = (x: Person) => index.parents(x).some((q) => !q.isPlaceholder);
     const lowered = new Set<Id>();
     const raised = new Set<Id>();
+    const pairKey = (a: Id, b: Id) => (a < b ? `${a} ${b}` : `${b} ${a}`);
+    const joinedPairs = new Set<Id>();
+    const worded = new Set<Id>();
     for (const p of index.sortElder(bornIn)) {
       for (const s of index.spouses(p)) {
         if (s.isPlaceholder || s.id === p.id || !bornSet.has(s.id)) continue;
+        const key = pairKey(p.id, s.id);
+        if (joinedPairs.has(key) || worded.has(key)) continue;
         const pa = hasParent(p);
         const sa = hasParent(s);
-        if (pa && sa) continue;
+        if (pa && sa) {
+          worded.add(key);
+          continue;
+        }
         let [high, low] = pa ? [p, s] : sa ? [s, p] : [p, s];
         if (!pa && !sa) {
           if (s.gender === 'm' && p.gender === 'f') [high, low] = [s, p];
           else if (!(p.gender === 'm' && s.gender === 'f') && compareElder(s, p) < 0) [high, low] = [s, p];
         }
-        if (lowered.has(low.id) || lowered.has(high.id) || raised.has(low.id)) continue;
+        if (lowered.has(low.id) || lowered.has(high.id) || raised.has(low.id)) {
+          worded.add(key);
+          continue;
+        }
         lowered.add(low.id);
         raised.add(high.id);
+        joinedPairs.add(key);
         addUnder(high.id, { kind: 'spouse', person: low, partner: high, under: true });
       }
+    }
+    for (const p of bornIn) {
+      const named = index.spouses(p).filter((s) => !s.isPlaceholder && s.id !== p.id && worded.has(pairKey(p.id, s.id)));
+      if (named.length) wordsWith.set(p.id, named);
     }
     for (const c of index.sortElder(bornIn)) {
       for (const q of index.parents(c)) {
@@ -115,7 +140,7 @@ export function pagePeople(index: TreeIndex, familyId: Id | null): PagePeople {
       }
     }
   }
-  return { bornIn, under, parents, childOf, joined, ids: [...bornIn.map((p) => p.id), ...placed] };
+  return { bornIn, under, parents, childOf, joined, wordsWith, ids: [...bornIn.map((p) => p.id), ...placed] };
 }
 
 /** "14 people": everyone on the page. Names in a "Children" row are not counted. */
@@ -159,16 +184,15 @@ export function memberInfo(index: TreeIndex, m: PageMember, familyId: Id | null,
 /**
  * The one extra line of a couple both born here who both have a father or mother on the page
  * (backlog batch 1, item 4, case B; RULES 5.3, 5.5): "Annie's husband" under "Ouseph's son · age 59".
- * Each stays in their parents' line, so the words carry the link. With more than one husband or
- * wife born here, the first is named (6.9). Null for every other row.
+ * Each stays in their parents' line, so the words carry the link. Also for a pair the couple thread
+ * could not join (pagePeople.wordsWith; code review m2). With more than one such husband or wife,
+ * the first is named (6.9); one sitting under them with the thread is never named here (code review
+ * m1). Null for every other row. Pass the page's `pagePeople` when drawing many rows.
  */
-export function coupleLine(index: TreeIndex, m: PageMember | UnnamedRow, familyId: Id | null): string | null {
+export function coupleLine(index: TreeIndex, m: PageMember | UnnamedRow, familyId: Id | null, page: PagePeople = pagePeople(index, familyId)): string | null {
   if (familyId === null || m.kind !== 'born') return null;
-  const p = m.person;
-  const hasParent = (x: Person) => index.parents(x).some((q) => !q.isPlaceholder);
-  if (!hasParent(p)) return null;
-  const s = index.spouses(p).find((x) => !x.isPlaceholder && x.id !== p.id && birthFamilyId(index, x) === familyId);
-  return s && hasParent(s) ? spouseLine(index, p, s) : null;
+  const s = page.wordsWith.get(m.person.id)?.[0];
+  return s ? spouseLine(index, m.person, s) : null;
 }
 
 /** Children of a person born here who belong to another family and are not on this page. */

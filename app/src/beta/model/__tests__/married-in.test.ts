@@ -663,6 +663,40 @@ describe('batch 1, item 4: a couple both born in the same family', () => {
     onceEach(index, secs);
   });
 
+  it('code review m1: the extra line names the first husband or wife born here who has a parent (case B), not one sitting under them', () => {
+    // Annie (no parent) sits under Thomas (case A); Rosy has a father, so she and Thomas are case B.
+    const index = new TreeIndex(
+      snap([
+        ...base({ thomas: { spouseIds: ['annie', 'rosy'] } }),
+        person('mathew', { gender: 'm' }),
+        person('rosy', { gender: 'f', birthDate: '1972', fatherId: 'mathew', spouseIds: ['thomas'] }),
+      ]),
+    );
+    const secs = threadView(index, 'kok');
+    expect(shapeOf(secs)).toEqual([['ouseph@0', 'thomas@1', 'annie@1', 'mathew@0', 'rosy@1']]);
+    expect(lineOf(index, secs, 'annie')).toBe("Thomas's wife");
+    expect(extraOf(index, secs, 'thomas')).toBe("Rosy's husband");
+    expect(extraOf(index, secs, 'rosy')).toBe("Thomas's wife");
+    onceEach(index, secs);
+  });
+
+  it('code review m2: a second wife born here with parents, when Thomas already sits under the first: the case B words', () => {
+    // Thomas has no parent: he sits under Annie (case A). Rosy, also Mathew's daughter, stays in her line and says the link.
+    const index = new TreeIndex(
+      snap([
+        ...base({ thomas: { fatherId: null, spouseIds: ['annie', 'rosy'] }, annie: { fatherId: 'mathew' } }),
+        person('mathew', { gender: 'm', birthDate: '1940' }),
+        person('rosy', { gender: 'f', birthDate: '1972', fatherId: 'mathew', spouseIds: ['thomas'] }),
+      ]),
+    );
+    const secs = threadView(index, 'kok');
+    expect(shapeOf(secs)).toEqual([['mathew@0', 'annie@1', 'thomas@1', 'rosy@1'], ['ouseph@0']]);
+    expect(lineOf(index, secs, 'thomas')).toBe("Annie's husband");
+    expect(extraOf(index, secs, 'rosy')).toBe("Thomas's wife");
+    expect(extraOf(index, secs, 'annie')).toBeNull();
+    onceEach(index, secs);
+  });
+
   it('from A to B: adding Annie\'s father moves her from under Thomas to Mathew\'s line', () => {
     const s = snap([...base(), person('mathew', { gender: 'm', birthDate: '1940' })]);
     expect(depthOf(threadView(new TreeIndex(s), 'kok'), 'annie')).toBe(1);

@@ -2,7 +2,7 @@ import { router, useRoute } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, memberInfo, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, memberInfo, pagePeople, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
@@ -58,6 +58,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   // One fixed order, eldest generation at the top (Tony, 27 Dec 2026; the sort switch is gone).
   const sections = threadView(index, familyId, { maxDepth: layout.flat ? 0 : undefined });
   const pageTint = tintIndexOf(index, familyId);
+  // Who is on the page, worked out once for every row's couple line.
+  const people = pagePeople(index, familyId);
 
   const indentOf = (tr: ThreadRow) => (layout.flat ? 0 : tr.depth * layout.step);
   // The flat list (large text) has a hairline between rows. With lines, a hairline divides one line
@@ -100,7 +102,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         line={info.text}
         gender={p.gender}
         lineNamesRelation={info.relation}
-        extraLine={coupleLine(index, row, familyId)}
+        extraLine={coupleLine(index, row, familyId, people)}
         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
         inMemory={p.inMemory}
         // The couple thread goes with the steps and lines in the flat list, and never under NOT LINKED YET (RULES.md 5.5; UX audit m6).
