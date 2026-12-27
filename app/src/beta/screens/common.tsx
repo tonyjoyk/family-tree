@@ -35,7 +35,7 @@ export function TreeGate({ children }: { children: (ctx: TreeCtx) => ReactNode }
     if (state.phase === 'error') return <CouldNotOpen onRetry={() => store.refresh(true)} />;
     return <Opening />;
   }
-  const status = <StatusLine state={state} onRetry={() => store.retryNow()} />;
+  const status = <StatusLine state={state} onRetry={() => store.retryNow()} onUndo={() => store.runUndo()} onLeavePage={(page) => store.clearUndo(page)} />;
   return <>{children({ treeKey: key, store, state, index, status })}</>;
 }
 

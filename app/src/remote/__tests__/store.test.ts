@@ -445,3 +445,66 @@ describe('rejectedMessage', () => {
     expect(rejectedMessage(edits, [{ index: 0, reason: 'fatherId: would replace a real father or mother' }], before)).toBe("Someone else added Jojy's father first. Nothing was changed.");
   });
 });
+
+describe('Undo and counts (search first)', () => {
+  it('withdraws a save that has not been sent (offline Undo); nothing reaches the server', async () => {
+    const { make, server, key, timers, setOffline } = await setup();
+    const store = make();
+    await store.start();
+    setOffline(true);
+    const id = store.apply(addPersonEdits(store.getState().view!, fields('Jojy')).edits, 'link')!;
+    expect(store.getState().view!.people).toHaveLength(1);
+    expect(store.withdraw(id)).toBe(true);
+    expect(store.getState().view!.people).toHaveLength(0);
+    expect(store.getState().pendingCount).toBe(0);
+    setOffline(false);
+    await timers.advance(10000);
+    expect(server.db.trees[key].people).toHaveLength(0);
+    // Once sent, it can no longer be withdrawn.
+    const sent = store.apply(addPersonEdits(store.getState().view!, fields('Joy')).edits)!;
+    await timers.advance(1000);
+    expect(store.withdraw(sent)).toBe(false);
+  });
+
+  it('the Undo line clears on the next change, on leaving its page, and runs once', async () => {
+    const { make } = await setup();
+    const store = make();
+    await store.start();
+    let runs = 0;
+    store.showUndo({ text: 'Linked Jojy as Joy\'s brother.', label: 'Undo linking Jojy as Joy\'s brother', page: 'person-joy' }, () => runs++);
+    expect(store.getState().undo?.text).toBe("Linked Jojy as Joy's brother.");
+    store.clearUndo('family-kok');
+    expect(store.getState().undo).not.toBeNull();
+    store.runUndo();
+    store.runUndo();
+    expect(runs).toBe(1);
+    expect(store.getState().undo).toBeNull();
+    store.showUndo({ text: 'x', label: 'x', page: 'p' }, () => runs++);
+    store.apply(addPersonEdits(store.getState().view!, fields('Tina')).edits);
+    expect(store.getState().undo).toBeNull();
+    store.showUndo({ text: 'x', label: 'x', page: 'p' }, () => runs++);
+    store.clearUndo('p');
+    expect(store.getState().undo).toBeNull();
+    expect(runs).toBe(1);
+  });
+
+  it('sends the kinds of change with the save, no names', async () => {
+    const server = new MockServer();
+    const bodies: string[] = [];
+    const inner = server.fetch();
+    const spy: typeof fetch = (input, init) => {
+      if (init?.body) bodies.push(String(init.body));
+      return inner(input, init);
+    };
+    const api = createApi(spy);
+    const { key } = await api.createTree('Kokkad');
+    const timers = manualTimers();
+    const store = new RemoteTreeStore(key, { api, storage: memoryStorage(), ...timers });
+    await store.start();
+    store.apply(addPersonEdits(store.getState().view!, fields('Jojy')).edits, 'newPerson');
+    store.apply(addPersonEdits(store.getState().view!, fields('Joy')).edits, 'link');
+    await timers.advance(1000);
+    const last = JSON.parse(bodies[bodies.length - 1]);
+    expect(last.counts).toEqual({ newPerson: 1, link: 1, undo: 0 });
+  });
+});

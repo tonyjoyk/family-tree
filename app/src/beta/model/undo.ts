@@ -1,0 +1,113 @@
+import { newId, type Edit, type Id, type Person, type Snapshot } from './types';
+
+/**
+ * Undo of one link (audit B-req 3 and 6): every change the link made, taken back in one step.
+ * The link, the mother that came with it, the brothers and sisters, an unnamed father made for
+ * the two, a husband and wife linked by it. Afterwards the tree is as it was.
+ *
+ * `before` and `after` are the views just before and just after the link; `now` is the view when
+ * Undo is tapped. When someone else changed one of the people the link touched since (any field
+ * but the server's stamp), nothing is undone and the result is null ("Couldn't undo").
+ *
+ * The edits, in an order the server takes in one save:
+ * 1. A "Name not added" parent the link merged away is made again, with a new id (a removed id is
+ *    never reused, rule 4).
+ * 2. Every father or mother place the link changed is emptied, then set back (rule 9 lets a place
+ *    be emptied, and a place emptied in the same save can be set again).
+ * 3. Other fields go back; extra parents and husband-and-wife links are unlinked or linked back.
+ * 4. A "Name not added" parent the link made is removed, once nobody points at it.
+ */
+
+type Slot = 'fatherId' | 'motherId';
+const SLOTS: Slot[] = ['fatherId', 'motherId'];
+const EXTRA: Record<Slot, 'extraFatherIds' | 'extraMotherIds'> = { fatherId: 'extraFatherIds', motherId: 'extraMotherIds' };
+const LINKS = new Set(['spouseIds', 'extraFatherIds', 'extraMotherIds', 'updatedAt', 'id']);
+
+/** A person's fields for comparing, without the server's stamp; empty lists and absent fields read the same. */
+function norm(p: Person | undefined): string {
+  if (!p) return '';
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(p)) {
+    if (k === 'updatedAt' || v === undefined || v === null || (Array.isArray(v) && v.length === 0)) continue;
+    o[k] = Array.isArray(v) ? [...v].sort() : v;
+  }
+  return JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+}
+
+/** The people a set of edits touched: their ids, with who was made and who was removed. */
+export function touched(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot, 'people'>): { changed: Id[]; made: Id[]; removed: Id[] } {
+  const b = new Map(before.people.map((p) => [p.id, p]));
+  const a = new Map(after.people.map((p) => [p.id, p]));
+  const changed: Id[] = [];
+  const made: Id[] = [];
+  const removed: Id[] = [];
+  for (const [id, p] of a) {
+    if (!b.has(id)) made.push(id);
+    else if (norm(b.get(id)) !== norm(p)) changed.push(id);
+  }
+  for (const id of b.keys()) if (!a.has(id)) removed.push(id);
+  return { changed, made, removed };
+}
+
+export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot, 'people'>, now: Pick<Snapshot, 'people'>): Edit[] | null {
+  const b = new Map(before.people.map((p) => [p.id, p]));
+  const a = new Map(after.people.map((p) => [p.id, p]));
+  const n = new Map(now.people.map((p) => [p.id, p]));
+  const { changed, made, removed } = touched(before, after);
+  if (!changed.length && !made.length && !removed.length) return [];
+  // Changed meanwhile by someone else (or gone): nothing is undone.
+  for (const id of [...changed, ...made]) if (norm(n.get(id)) !== norm(a.get(id))) return null;
+  for (const id of removed) if (n.has(id)) return null;
+
+  const edits: Edit[] = [];
+  const remap = new Map<Id, Id>();
+  for (const id of removed) {
+    const old = b.get(id)!;
+    const fresh = newId();
+    remap.set(id, fresh);
+    const { updatedAt: _u, spouseIds: _s, extraFatherIds: _f, extraMotherIds: _m, ...rest } = old;
+    edits.push({ op: 'putPerson', person: { ...rest, id: fresh } });
+  }
+  const map = (id: Id | null | undefined) => (id ? (remap.get(id) ?? id) : null);
+
+  const clear: Edit[] = [];
+  const set: Edit[] = [];
+  const links: Edit[] = [];
+  for (const id of changed) {
+    const was = b.get(id)!;
+    const is = a.get(id)!;
+    const clearPatch: Partial<Person> & { id: Id } = { id };
+    const setPatch: Partial<Person> & { id: Id } = { id };
+    for (const slot of SLOTS) {
+      const from = is[slot] ?? null;
+      const to = map(was[slot]);
+      if ((was[slot] ?? null) === from) continue;
+      if (from) clearPatch[slot] = null;
+      if (to) setPatch[slot] = to;
+    }
+    for (const k of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Person>) {
+      if (LINKS.has(k) || k === 'fatherId' || k === 'motherId') continue;
+      if (JSON.stringify(was[k] ?? null) !== JSON.stringify(is[k] ?? null)) (setPatch as Record<string, unknown>)[k] = was[k] ?? null;
+    }
+    if (Object.keys(clearPatch).length > 1) clear.push({ op: 'putPerson', person: clearPatch });
+    if (Object.keys(setPatch).length > 1) set.push({ op: 'putPerson', person: setPatch });
+    for (const slot of SLOTS) {
+      const w = (was[EXTRA[slot]] ?? []).map((x) => map(x)!);
+      const i = is[EXTRA[slot]] ?? [];
+      for (const p of i) if (!w.includes(p)) links.push({ op: 'unlinkParent', id, parentId: p, slot });
+      for (const p of w) if (!i.includes(p)) links.push({ op: 'linkParent', id, parentId: p, slot });
+    }
+    // Each husband-and-wife link once, from the person whose id sorts first.
+    for (const s of is.spouseIds) if (!was.spouseIds.includes(s) && (id < s || !changed.includes(s))) links.push({ op: 'unlinkSpouse', id, spouseId: s });
+    for (const s0 of was.spouseIds) {
+      const s = map(s0)!;
+      if (!is.spouseIds.includes(s0) && (id < s0 || !changed.includes(s0))) links.push({ op: 'linkSpouse', id, spouseId: s });
+    }
+  }
+  edits.push(...clear, ...set, ...links);
+  for (const id of made) {
+    const p = a.get(id)!;
+    edits.push(p.isPlaceholder ? { op: 'deletePlaceholder', id } : { op: 'deletePerson', id });
+  }
+  return edits;
+}

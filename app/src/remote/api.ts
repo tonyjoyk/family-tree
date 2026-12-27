@@ -86,7 +86,7 @@ export interface Api {
   createTree(familyName: string): Promise<{ key: string; snapshot: Snapshot }>;
   /** `version` is the version this phone already has: a hint so the server finds the latest cheaply. */
   getTree(key: string, etag?: string | null, version?: number | null): Promise<{ notModified: true } | { notModified: false; snapshot: Snapshot; etag: string | null }>;
-  postEdits(key: string, baseVersion: number, edits: Edit[]): Promise<{ snapshot: Snapshot; etag: string | null; overwritten: string[]; rejected: Rejected[] }>;
+  postEdits(key: string, baseVersion: number, edits: Edit[], counts?: Record<'newPerson' | 'link' | 'undo', number> | null): Promise<{ snapshot: Snapshot; etag: string | null; overwritten: string[]; rejected: Rejected[] }>;
 }
 
 export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api {
@@ -108,10 +108,11 @@ export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api 
       if (!res.ok) throw await readError(res);
       return { notModified: false, snapshot: snapshotFromWire(await res.json()), etag: res.headers.get('ETag') };
     },
-    async postEdits(key, baseVersion, edits) {
+    async postEdits(key, baseVersion, edits, counts) {
       const res = await call(f, `/api/trees/${encodeURIComponent(key)}/edits`, {
         method: 'POST',
-        body: JSON.stringify({ baseVersion, edits: edits.map(editToWire) }),
+        // Counts of kinds of change, no names (audit B-req 27); the server ignores a bad report.
+        body: JSON.stringify({ baseVersion, edits: edits.map(editToWire), ...(counts ? { counts } : {}) }),
       });
       if (!res.ok) throw await readError(res);
       const j = await res.json();

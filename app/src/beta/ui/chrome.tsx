@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { router, useFocusEffect, useRoute } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,6 +26,7 @@ export function Screen({
   afterDock,
   tabs,
   scroll = true,
+  onScroll,
 }: {
   top?: ReactNode;
   status?: ReactNode;
@@ -40,6 +41,8 @@ export function Screen({
   afterDock?: ReactNode;
   tabs?: ReactNode;
   scroll?: boolean;
+  /** Called as the body scrolls (the find screen closes the keyboard on the first movement). */
+  onScroll?: () => void;
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
@@ -56,7 +59,9 @@ export function Screen({
             // A field brought into view by focus stops above the sticky dock, not under it.
             style={[{ flex: 1 }, sticky ? ({ scrollPaddingBottom: dockHeight + 8 } as object) : null]}
             contentContainerStyle={[{ paddingHorizontal: t.space.gutter, paddingBottom: 40 }, sticky ? { flexGrow: 1 } : null]}
-            keyboardShouldPersistTaps="handled">
+            keyboardShouldPersistTaps="handled"
+            onScroll={onScroll}
+            scrollEventThrottle={onScroll ? 16 : undefined}>
             {children}
             {sticky ? (
               <>
@@ -185,13 +190,44 @@ const FRESH_MS = 10000;
 /** A line made just before navigating (the save, then back) still shows on the screen we land on. */
 const CARRY_MS = 2500;
 
+/** Bring a row into view on landing (audit B-req 1, 21): PersonRow's `row-<id>` on the web. */
+function revealRow(id: string) {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const go = () => document.getElementById(`row-${id}`)?.scrollIntoView({ block: 'center' });
+  // After the page has laid out the new row.
+  requestAnimationFrame(() => requestAnimationFrame(go));
+}
+
 /**
  * S7, one line under the top bar. Changes show at once; this line says
  * whether they reached everyone.
+ *
+ * With Undo (RULES.md 6.3, audit B-req 1 to 5): the result line belongs to the page it was made
+ * for (`state.undo.page`, this screen's navigation key), has no timer, and clears on leaving the
+ * page, on the next change or on Undo. A warning (offline, read only, not saved) sits under it
+ * instead of replacing it. Undo is a 48 px target with 8 px clear above it, so it never crowds
+ * Edit in the top bar.
  */
-export function StatusLine({ state, onRetry }: { state: TreeState; onRetry: () => void }) {
+export function StatusLine({ state, onRetry, onUndo, onLeavePage }: { state: TreeState; onRetry: () => void; onUndo?: () => void; onLeavePage?: (page: string) => void }) {
   const t = useVeedu();
   const since = useFocusedSince();
+  const page = useRoute().key;
+  const leave = useRef(onLeavePage);
+  leave.current = onLeavePage;
+  // Leaving this page clears its Undo line.
+  useFocusEffect(
+    useCallback(() => {
+      return () => leave.current?.(page);
+    }, [page]),
+  );
+  const undo = state.undo && state.undo.page === page ? state.undo : null;
+  const revealed = useRef(0);
+  const reveal = undo?.reveal ? { id: undo.reveal, at: undo.at } : state.flash?.reveal ? { id: state.flash.reveal, at: state.flash.at } : null;
+  useEffect(() => {
+    if (!reveal || revealed.current === reveal.at || reveal.at < since - CARRY_MS) return;
+    revealed.current = reveal.at;
+    revealRow(reveal.id);
+  }, [reveal?.id, reveal?.at, since]);
   const now = Date.now();
   const pending = state.pendingCount > 0;
   const flash = state.flash;
@@ -232,23 +268,48 @@ export function StatusLine({ state, onRetry }: { state: TreeState; onRetry: () =
     text = 'Updated just now.';
   }
 
+  // With Undo, only a warning still shows, under the result line; "Saving…" and the like wait.
+  if (undo && kind !== 'warn') text = null;
+
+  const undoLine = undo ? (
+    <View style={[styles.status, styles.undoLine, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: t.color.bg }]}>
+      <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} />
+      <Txt variant="meta" weight="semibold" color={t.color.accentInk} style={{ flex: 1 }}>
+        {undo.text}
+      </Txt>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={undo.label}
+        onPress={onUndo}
+        {...(onUndo ? enterPresses(onUndo) : {})}
+        style={({ pressed }) => [styles.undoButton, { minHeight: t.size.target, minWidth: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+        <Txt variant="meta" weight="semibold" color={t.color.link} style={{ textDecorationLine: 'underline' }}>
+          Undo
+        </Txt>
+      </Pressable>
+    </View>
+  ) : null;
+
   return (
-    <View accessibilityLiveRegion="polite" aria-live="polite" role="status" style={text ? [styles.status, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: kind === 'warn' ? t.color.warnTint : t.color.bg }] : undefined}>
-      {text ? (
-        <>
-          {kind === 'ok' ? <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} /> : null}
-          <Txt variant="meta" weight={kind === 'ok' ? 'semibold' : kind === 'warn' ? 'medium' : 'regular'} color={kind === 'ok' ? t.color.accentInk : kind === 'warn' ? t.color.ink : t.color.inkMuted} style={{ flex: 1 }}>
-            {text}
-          </Txt>
-          {retry ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onRetry} style={{ minHeight: t.size.target, justifyContent: 'center', paddingHorizontal: 4 }}>
-              <Txt variant="meta" weight="semibold" color={t.color.link} style={{ textDecorationLine: 'underline' }}>
-                Try again
-              </Txt>
-            </Pressable>
-          ) : null}
-        </>
-      ) : null}
+    <View accessibilityLiveRegion="polite" aria-live="polite" role="status">
+      {undoLine}
+      <View style={text ? [styles.status, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: kind === 'warn' ? t.color.warnTint : t.color.bg }] : undefined}>
+        {text ? (
+          <>
+            {kind === 'ok' ? <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} /> : null}
+            <Txt variant="meta" weight={kind === 'ok' ? 'semibold' : kind === 'warn' ? 'medium' : 'regular'} color={kind === 'ok' ? t.color.accentInk : kind === 'warn' ? t.color.ink : t.color.inkMuted} style={{ flex: 1 }}>
+              {text}
+            </Txt>
+            {retry ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onRetry} style={{ minHeight: t.size.target, justifyContent: 'center', paddingHorizontal: 4 }}>
+                <Txt variant="meta" weight="semibold" color={t.color.link} style={{ textDecorationLine: 'underline' }}>
+                  Try again
+                </Txt>
+              </Pressable>
+            ) : null}
+          </>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -344,6 +405,9 @@ const styles = StyleSheet.create({
   topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
   slot: { alignItems: 'center', justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingVertical: 8, borderBottomWidth: 1 },
+  // 48 px Undo with 8 px clear above and below: the line is at least 64 high (audit B-req 5).
+  undoLine: { minHeight: 64 },
+  undoButton: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, borderRadius: 8 },
   trail: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, paddingTop: 4, paddingBottom: 4 },
   crumb: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tabs: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 6 },

@@ -29,10 +29,28 @@ export interface KeyValue {
   removeItem(key: string): Promise<void>;
 }
 
+/** The kind of change a save is, counted on the server with no names (audit B-req 27). */
+export type ChangeKind = 'newPerson' | 'link' | 'undo';
+
 export interface PendingBatch {
   id: string;
   edits: Edit[];
   at: number;
+  kind?: ChangeKind;
+}
+
+/**
+ * A result line with Undo (RULES.md 6.3): no timer. It belongs to one page (`page`, the screen's
+ * navigation key) and clears on leaving it, on the next change, or on Undo.
+ */
+export interface UndoLine {
+  text: string;
+  /** What a screen reader hears for the button: "Undo linking Jojy as Joy's brother". */
+  label: string;
+  at: number;
+  page: string;
+  /** The row to bring into view on landing. */
+  reveal?: Id;
 }
 
 export type Phase = 'loading' | 'ready' | 'notFound' | 'error';
@@ -54,7 +72,8 @@ export interface TreeState {
   overwritten: Id[];
   overwrittenAt: number | null;
   /** People added in this visit (the NEW tag). */
-  flash: { text: string; at: number; kind?: 'ok' | 'warn' } | null;
+  flash: { text: string; at: number; kind?: 'ok' | 'warn'; reveal?: Id } | null;
+  undo: UndoLine | null;
 }
 
 export interface StoreOptions {
@@ -89,6 +108,9 @@ export class RemoteTreeStore {
   private server: Snapshot | null = null;
   private etag: string | null = null;
   private pending: PendingBatch[] = [];
+  /** The saves of the request on its way (never withdrawn). */
+  private sending = new Set<string>();
+  private undoRun: (() => void) | null = null;
   private inflight = false;
   private refreshing: Promise<void> | null = null;
   private lastRefreshAt = 0;
@@ -142,6 +164,7 @@ export class RemoteTreeStore {
       overwritten: [],
       overwrittenAt: null,
       flash: null,
+      undo: null,
     };
   }
 
@@ -325,14 +348,33 @@ export class RemoteTreeStore {
 
   // ---- writing ----
 
-  /** Apply edits now and queue them for the server. */
-  apply(edits: Edit[]) {
-    if (edits.length === 0) return;
+  /**
+   * Apply edits now and queue them for the server. Returns the save's id (for Undo), or null when
+   * there was nothing to save. Any change ends the Undo line of the change before it.
+   */
+  apply(edits: Edit[], kind?: ChangeKind): string | null {
+    this.dropUndo();
+    if (edits.length === 0) return null;
     this.touch();
-    this.pending.push({ id: `${this.opts.now()}-${++batchSeq}`, edits, at: this.opts.now() });
+    const id = `${this.opts.now()}-${++batchSeq}`;
+    this.pending.push(kind ? { id, edits, at: this.opts.now(), kind } : { id, edits, at: this.opts.now() });
+    this.persist();
+    this.recompute({ undo: null });
+    this.scheduleFlush(this.opts.debounceMs);
+    return id;
+  }
+
+  /**
+   * Take back a save that has not left this phone yet (offline Undo): true when it was still
+   * waiting and not being sent; the view goes back at once and nothing reaches the server.
+   */
+  withdraw(id: string): boolean {
+    if (this.sending.has(id) || !this.pending.some((b) => b.id === id)) return false;
+    this.pending = this.pending.filter((b) => b.id !== id);
+    this.done.add(id);
     this.persist();
     this.recompute();
-    this.scheduleFlush(this.opts.debounceMs);
+    return true;
   }
 
   private scheduleFlush(ms: number) {
@@ -357,12 +399,13 @@ export class RemoteTreeStore {
     }
     this.inflight = true;
     const batches = this.isolate ? this.pending.slice(0, 1) : takeBatches(this.pending);
+    for (const b of batches) this.sending.add(b.id);
     // A save made after an earlier save of ours to the same person checks against that save's stamp.
     const edits = batches.flatMap((b) => b.edits).map((e) => (e.op === 'putPerson' && e.baseUpdatedAt ? { ...e, baseUpdatedAt: this.ownStamp(e.person.id, e.baseUpdatedAt) } : e));
     this.set({ sync: 'saving' });
     try {
       const before = this.server;
-      const res = await this.opts.api.postEdits(this.key, this.server.version, edits);
+      const res = await this.opts.api.postEdits(this.key, this.server.version, edits, countsOf(batches));
       const sent = new Set(batches.map((b) => b.id));
       for (const id of sent) this.done.add(id);
       this.pending = this.pending.filter((b) => !sent.has(b.id));
@@ -424,6 +467,7 @@ export class RemoteTreeStore {
       }
     } finally {
       this.inflight = false;
+      this.sending.clear();
     }
     if (this.pending.length && this.state.sync === 'idle') this.scheduleFlush(0);
   }
@@ -460,12 +504,36 @@ export class RemoteTreeStore {
 
   // ---- visit-only UI state ----
 
-  showFlash(text: string, kind: 'ok' | 'warn' = 'ok') {
-    this.set({ flash: { text, at: this.opts.now(), kind } });
+  showFlash(text: string, kind: 'ok' | 'warn' = 'ok', opts: { reveal?: Id } = {}) {
+    this.set({ flash: { text, at: this.opts.now(), kind, ...(opts.reveal ? { reveal: opts.reveal } : {}) } });
   }
 
   clearFlash() {
     if (this.state.flash) this.set({ flash: null });
+  }
+
+  /** Show a result line with Undo on the page `page`; `run` takes the change back. */
+  showUndo(line: Omit<UndoLine, 'at'>, run: () => void) {
+    this.undoRun = run;
+    this.set({ undo: { ...line, at: this.opts.now() }, flash: null });
+  }
+
+  /** The Undo button. */
+  runUndo() {
+    const run = this.undoRun;
+    this.dropUndo();
+    run?.();
+  }
+
+  /** Leaving the page clears its Undo line (only that page's). */
+  clearUndo(page?: string) {
+    if (!this.state.undo || (page && this.state.undo.page !== page)) return;
+    this.dropUndo();
+  }
+
+  private dropUndo() {
+    this.undoRun = null;
+    if (this.state.undo) this.set({ undo: null });
   }
 
   clearOverwritten() {
@@ -561,6 +629,13 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
 
 function browserOnline(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+/** The kinds of change in a request, for the server's counts; null when none are marked. */
+export function countsOf(batches: PendingBatch[]): Record<ChangeKind, number> | null {
+  const c: Record<ChangeKind, number> = { newPerson: 0, link: 0, undo: 0 };
+  for (const b of batches) if (b.kind) c[b.kind]++;
+  return c.newPerson + c.link + c.undo ? c : null;
 }
 
 /** Server limits per request (architecture, rule 7): 200 edits and 10 removals. */
