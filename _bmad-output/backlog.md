@@ -6,10 +6,18 @@ Ideas and fixes agreed for later. Not being built yet. Newest first within each 
 1. Search-first adding.
 2. The still-relevant backlog items, each drawn, given a UX audit, built, reviewed and tested live.
 3. Profile photos (public store with secret links; see `photos-architecture.md`).
-4. Last: load the WhatsApp family data into a separate demo tree from the private data repo, using best guesses and leaving out anything unsure. One command must wipe the tree and reload it, or load other fake data instead. Tony's real tree is never touched.
+4. Avatar colours and icons, version 2 (Tony, 27 Dec 2026; see the item below). Right before the demo tree.
+5. Last: load the WhatsApp family data into a separate demo tree from the private data repo, using best guesses and leaving out anything unsure. One command must wipe the tree and reload it, or load other fake data instead. Tony's real tree is never touched.
 When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
+
+- [ ] **Avatar figures, version 2: Tony's icon, blue for men, pink for women.** (Tony, 27 Dec 2026, after seeing batch 1 live. Pick up right before the demo tree is loaded.)
+  Tony's review of the batch 1 figures: "The colours are confusing. Colour and icon inside are not consistent." Today the circle's tint shows the family a person was born in (mint, blue, slate, yellow), while the figure inside shows man or woman. So a woman can sit on blue and a man on pink-ish or yellow, and the two cues fight.
+  - **Icon:** use the same icon as Tony's screenshot (the health app's patient list): a head-and-shoulders figure, with short hair on the woman. Draw our own version of that shape rather than copying the asset; check whether a Health Icons glyph (CC0) already matches it.
+  - **Colour follows gender, not family:** a blue version for men and a pink version for women, both made from our palette (Plaid-inspired, DESIGN.md tokens). Add the two tints as tokens, check contrast of the figure on each (WCAG AA for non-text 3:1), and check they still read in greyscale, since colour must not be the only cue (RULES 7.1, 7.2). People with no gender keep a neutral tint and their letter.
+  - **Family tint:** it leaves the person avatar. Family squares (the "K", "C" family icons) keep their family tint and letter, so where you were born is still shown there and on the second line.
+  - **Process:** wireframe sheet (rows, heading, placeholder, 200% text, greyscale) → Tony sees it → UX audit → build → review → live tests. Update DESIGN.md (avatar entry, new tokens) and RULES.md, and every screenshot.
 
 - [ ] **Explore: fold a person's line on the family page.** (Tony, 27 Dec 2026. Explore first; build only if it turns out to be a real problem.)
   Question: with grandparents, children and grandchildren all listed, will finding one person on a big family page (30 to 40 people) get tiresome? The person page already shows only parents, wife or husband, children and brothers and sisters. You go one level down by opening a child.
