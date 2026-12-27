@@ -27,6 +27,10 @@ const K = new Function('fs', 'path', 'dir', 'root', 'tmp', 'AV',
   '\nreturn { I, ic, mark, status, topbar, tabs, group, shead, field, Q, rows, addsep, list, main, sheetCss, css, drawLines, pngSize };')(
   fs, path, b1dir, root, tmp, AV);
 const { I, ic, mark, status, topbar, tabs, group, shead, field, Q, rows, addsep, list, main, sheetCss, css, drawLines, pngSize } = K;
+// The empty-family illustration from beta-married-in.
+const illoEmpty = new Function(cut(fs.readFileSync(path.join(dir, '../beta-married-in/build.js'), 'utf8'), 'const illoEmpty = ', '`;\n', 'married-in illustration') + '`;\nreturn illoEmpty;')();
+// The drawn keyboard from search-first (not part of the UI).
+const KB = new Function(cut(fs.readFileSync(path.join(dir, '../search-first/build.js'), 'utf8'), 'const keys = ', '\n\n', 'search-first keyboard') + '\nreturn KB;')();
 // "More": three dots, filled, on the 24 grid (the one new icon; same weight as the others).
 I.more = '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>';
 
@@ -90,7 +94,7 @@ const frames = [
   ['open-r5', foot(), { foot: true }],
 ].map(([id, html, o = {}]) => ({ id, html, ...o }));
 const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${css}${PAGE_CSS}</head>
-<body style="margin:0"><main class="frame${f.foot ? ' tabbed' : ''}" style="height:${H}px">${f.html}</main><script>${drawLines.toString()}</script></body></html>`;
+<body style="margin:0"><main class="frame${f.foot ? ' tabbed' : ''}${f.w === 320 ? ' w320' : ''}" style="height:${f.h || H}px${f.k ? ';--k:' + f.k : ''}">${f.html}</main><script>${drawLines.toString()}</script></body></html>`;
 
 // ---------- sheet copy ----------
 const OPTS = [
@@ -108,25 +112,68 @@ const OPTS = [
     pro: 'Header is just name and count; the row uses the quiet add-row style and full words.', con: 'Out of sight under a long list; you scroll past 12 people to rename the family.', open: 'open-r5', openLbl: 'Foot of the page: after “Add someone”, set apart' },
 ];
 
+// ---------- R2, chosen: "Edit" opens one sheet to rename and remove (Tony: no extra tap) ----------
+// The app's rule (FamilyScreen.tsx, RemoteTreeStore.ts): a family can be removed only when no one is in it, and never the
+// last family; the server refuses otherwise ("it still has people in it"). So the sheet has two states:
+//   (a) empty: "Remove the Kokkad family", the red underlined link, 32 below Save (RULES 2.4), opens the safe-first confirm;
+//   (b) with people: no control; one inkMuted line in its place says when it can be removed. No dead red link, no tap
+//       that only says no. The only family: neither the link nor the line.
+// The sheet does not focus the field on opening (the Rename sheet does today), so the keyboard does not hide what is
+// below Save; tapping the field brings it up.
+const EDIT_CSS = `<style>
+.rmz{margin-top:32px}
+.rmz .meta{text-align:center;padding:0 8px}
+.sheet.kbup{bottom:291px;padding-bottom:16px;max-height:calc(100% - 291px - 44px);overflow:hidden}
+.kb.abs{position:absolute;left:0;right:0;bottom:0}
+.emp{text-align:center}
+</style>`;
+const editSheet = (o = {}) => `${shead('Edit the Kokkad family')}${field('What is this family called?', 'Kokkad', { focus: o.kb, top: 8 })}
+  <div class="btn primary save" style="margin-top:20px">Save</div>
+  <div class="rmz">${o.empty ? '<div class="btn danger tgt">Remove the Kokkad family</div>' : '<p class="meta">You can remove the Kokkad family once no one is in it.</p>'}</div>`;
+const confirmSheet = `${shead('Remove the Kokkad family?')}<div class="sents"><p class="p">No one is in it. Removing it can’t be undone.</p></div>
+  <div class="stack" style="margin-top:24px"><div class="btn primary">Keep the Kokkad family</div><div class="btn danger tgt">Remove the Kokkad family</div></div>`;
+const emptyTop = `${status}${BAR.edit}<div class="body vs">${H1}${COUNT().replace('12 people', 'No one added yet')}
+  <div style="display:flex;justify-content:center;padding:40px 0 16px">${illoEmpty}</div>
+  <p class="p emp">No one has been added to the Kokkad family yet.</p><div class="btn primary" style="margin-top:16px">Add the first person</div></div>`;
+const over = (bg, sheet, cls = '') => `${EDIT_CSS}${bg}<div class="scrim"></div><div class="sheet ${cls}"><div class="handle"></div>${sheet}</div>`;
+const H2 = 600;
+const R2 = [
+  { id: 'e-page', html: EDIT_CSS + top(BAR.edit, HEADS.plain), h: H, lbl: 'Family page', note: '“Edit” in the top bar, as on a person’s page; heard as “Edit the Kokkad family”. Under the name only “12 people”.' },
+  { id: 'e-people', html: over(top(BAR.edit, HEADS.plain), editSheet()) + '<div class="home-ind abs"></div>', h: H2, lbl: 'Edit sheet, 12 people', tag: 'b',
+    note: 'Rename here and Save. Remove isn’t allowed while people are in it, so no red link: one grey line in its place says when it can be.' },
+  { id: 'e-empty', html: over(emptyTop, editSheet({ empty: true })) + '<div class="home-ind abs"></div>', h: H2, lbl: 'Edit sheet, empty family', tag: 'a',
+    note: 'No one in it: “Remove the Kokkad family”, red and underlined, 32 below Save. The red button leaves the empty page.' },
+  { id: 'e-confirm', html: over(emptyTop, confirmSheet) + '<div class="home-ind abs"></div>', h: H2, lbl: 'Confirm', tag: 'a',
+    note: 'The safe-first confirm, as for a person: “Keep the Kokkad family” first and black, Remove last. Then “Removed the Kokkad family.”' },
+  { id: 'e-320', html: over(top(BAR.edit, HEADS.plain), editSheet()), w: 320, h: 568, k: 2, lbl: '320, 200% text', tag: 'b',
+    note: 'The sheet grows to the top and scrolls; the title wraps. Save, then the grey line, still read in order.' },
+  { id: 'e-320-kb', html: over(top(BAR.edit, HEADS.plain), editSheet({ kb: true }), 'kbup') + KB.replace('class="kb"', 'class="kb abs"'), w: 320, h: 568, k: 2, kb: true,
+    lbl: '320, 200%, typing', tag: 'b', note: 'After tapping the field: the sheet sits on the keyboard, scrolled so the field and Save show.' },
+];
+
 // ---------- render ----------
+const ONLY_R2 = process.argv.includes('--r2'); // `node build.js --r2` renders only png/r2-edit-sheet.png
 (async () => {
   const b = await pw.chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
   let warnings = 0;
-  for (const f of frames) {
+  for (const f of ONLY_R2 ? R2 : [...frames, ...R2]) {
+    await p.setViewportSize({ width: f.w || 375, height: Math.max(812, f.h || H) });
     fs.writeFileSync(path.join(tmp, f.id + '.html'), page(f));
     await p.goto('file://' + path.join(tmp, f.id + '.html'));
     await p.evaluate(() => document.fonts.ready);
-    const out = await p.evaluate((isFoot) => {
+    const out = await p.evaluate(([isFoot, kb]) => {
       drawLines();
       if (isFoot) { const vs = document.querySelector('.body.vs'); vs.style.overflow = 'auto'; vs.scrollTop = vs.scrollHeight; vs.style.overflow = 'hidden'; }
+      if (kb) { const sh = document.querySelector('.sheet'), sv = sh.querySelector('.save'); sh.scrollTop = sv.offsetTop + sv.offsetHeight + 16 - sh.clientHeight; }
+      const s0 = document.querySelector('.sheet:not(.kbup)'); if (s0 && s0.getBoundingClientRect().top < 44) { s0.style.top = '44px'; s0.style.overflow = 'hidden'; }
       const fr = document.querySelector('.frame'), r = fr.getBoundingClientRect(), o = [];
       for (const e of fr.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (q.width && (q.right > r.right + 0.5 || q.left < r.left - 0.5) && !e.closest('.scrim')) o.push('wide: ' + (e.className.baseVal ?? e.className)); }
       // Targets: every control is 48 or more each way (RULES 8.1).
       for (const e of fr.querySelectorAll('.tgt,.topbar .slot,.tedit,.qadd,.crow,.shead .x')) { const q = e.getBoundingClientRect(); if (q.height < 47.5 || q.width < 47.5) o.push(`small target ${q.width}x${q.height}: ${e.className}`); }
       return o;
-    }, !!f.foot);
+    }, [!!f.foot, !!f.kb]);
     if (out.length) { warnings++; console.log('WARN', f.id, [...new Set(out)]); }
     await p.locator('.frame').screenshot({ path: path.join(tmp, f.id + '.png') });
   }
@@ -137,7 +184,7 @@ const OPTS = [
     <div class="lbl">${o.lbl}<span>${o.sub}</span></div>
     <div class="cap"><div class="pc"><b>+</b> ${o.pro}</div><div class="pc"><b>−</b> ${o.con}</div></div>
     ${shot(o.id)}<div class="sub2">${o.openLbl}</div>${shot(o.open)}</figure>`;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><style>${sheetCss}
+  const optionsHtml = `<!doctype html><html><head><meta charset="utf-8"><style>${sheetCss}
 figure .cap{min-height:150px} .pc{margin-top:4px} .pc b{display:inline-block;width:16px;font-weight:700}
 .sub2{font-size:17px;font-weight:700;margin:24px 0 10px;color:#2A2D33}
 .shot img{width:375px;height:${H}px}
@@ -148,15 +195,31 @@ figure .cap{min-height:150px} .pc{margin-top:4px} .pc b{display:inline-block;wid
 <div class="row">${OPTS.map(col).join('')}</div>
 <p class="note"><b>Recommendation: R2, with one change.</b> Put “Edit” in the top bar exactly as on a person’s page (pencil and the word, heard as “Edit the Kokkad family”), but let it open the Rename sheet straight away: name field, Save, and, only when the family is empty, “Remove the Kokkad family” as the red underlined link last (RULES 2.4), as Edit does for a person. One tap, words not just an icon, one pattern on both pages, and the header is only the name and “12 people”. Second choice: R1, if Tony wants the control beside the name; test whether elders read the lone pencil.</p>
 </body></html>`;
-  const t = path.join(tmp, 'sheet.html'); fs.writeFileSync(t, html);
-  const sp = await (await b.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 })).newPage();
-  await sp.goto('file://' + t); await sp.evaluate(() => document.fonts.ready);
-  await sp.waitForFunction(() => [...document.images].every((i) => i.complete));
-  const out = path.join(pngDir, 'rename-options.png');
-  await sp.locator('body').screenshot({ path: out });
-  const [w, h] = pngSize(out);
-  if (w > 3000 || h > 7500) { warnings++; console.log('WARN sheet is', w + 'x' + h); }
-  console.log('rename-options.png', w + 'x' + h);
+  const render = async (file, html) => {
+    const t = path.join(tmp, 'sheet.html'); fs.writeFileSync(t, html);
+    const sp = await (await b.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 })).newPage();
+    await sp.goto('file://' + t); await sp.evaluate(() => document.fonts.ready);
+    await sp.waitForFunction(() => [...document.images].every((i) => i.complete));
+    const out = path.join(pngDir, file);
+    await sp.locator('body').screenshot({ path: out });
+    await sp.context().close();
+    const [w, h] = pngSize(out);
+    if (w > 3000 || h > 7500) { warnings++; console.log('WARN', file, 'is', w + 'x' + h); }
+    console.log(file, w + 'x' + h);
+  };
+  if (!ONLY_R2) await render('rename-options.png', optionsHtml);
+
+  // R2 as chosen: one sheet to rename and remove.
+  const TAG = { a: '<div class="rec">(a) No one in the family</div>', b: '<div class="prop">(b) People in the family</div>' };
+  const efig = (f) => `<figure style="width:${f.w || 375}px">${TAG[f.tag] || '<div class="before">Page</div>'}<div class="lbl">${f.lbl}</div><div class="cap">${f.note}</div>
+    <div class="shot"><img style="width:${f.w || 375}px;height:${f.h || H}px" src="file://${path.join(tmp, f.id + '.png')}"></div></figure>`;
+  await render('r2-edit-sheet.png', `<!doctype html><html><head><meta charset="utf-8"><style>${sheetCss}
+figure .cap{min-height:120px} .note{max-width:2400px} .row{gap:48px}</style></head><body>
+<header>${logo}<h1>R2: “Edit” opens one sheet to rename or remove the family</h1></header>
+<p class="idea" style="max-width:2400px">One tap from the page: rename in the field and Save. Remove follows the app’s rule (a family can be removed only when no one is in it, and never the last family): red link when it can be done, a plain grey line when it can’t. True size; the hint line is gone.</p>
+<div class="row">${R2.map(efig).join('')}</div>
+<p class="note"><b>Why a grey line for (b), not a red link that explains.</b> A red “Remove” that only answers “you can’t” is a control that does nothing (a dead end and a wasted tap, and it looks like it might delete 12 people). The line says the same at a glance, isn’t a target, and turns into the red link by itself once the family is empty. <b>Also:</b> the sheet doesn’t focus the field on opening, so the keyboard doesn’t cover Remove; the empty page loses its red “Remove” button (it now lives here); the only family shows neither link nor line.</p>
+</body></html>`);
   await b.close();
   if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log('kept', tmp);
   console.log(warnings ? `${warnings} with warnings` : 'no warnings');
