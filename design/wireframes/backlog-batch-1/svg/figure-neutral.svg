@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#868A93" stroke-width="1.7143" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<!-- Veedu avatar figure: "Name not added", option A (recommended): solid, in border, inside the dashed ring. Drawn on a 24 grid for a 28 x 28 box (in a 48 circle; stroke lands on 2 px).
+     After Health Icons "person" (CC0 1.0 Universal, github.com/resolvetosavelives/healthicons, licence read 27 Dec 2026); our own drawing. -->
+<path d="M4.5 22.5c0-4.2 3.4-6.5 7.5-6.5s7.5 2.3 7.5 6.5"/>
+<circle cx="12" cy="8.5" r="4.5"/>
+</svg>
