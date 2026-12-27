@@ -158,6 +158,24 @@ Don't: "Unknown", "Late", "Deceased", "Skip".
 
 **6.6 Sentence case. Never truncate a name.**
 
+**6.7 One line. Labels, add rows and status lines fit on one line at normal text on a 375px phone.** (Tony, 27 Dec 2026)
+If a label doesn't fit, choose shorter words; never cut the meaning. At 200% text a line may wrap; that is fine.
+Do: "Add a child of Joy". Don't: "Add a son or daughter of Joy".
+
+**6.8 Say only what happened, between the two people.**
+A status line after a link names the two people and how they're now related. Nothing more.
+Do: "Linked Jojy and Joy as brothers." "Linked Ouseph as Thomas's father." "Added Tony as Joy's son."
+Don't: add the links that came with it ("Mariakutty is his mother; Joy and Jojy are his brothers"), or what is still missing ("Their father's name isn't added yet"). Those links are still made (see the search-first plan); the pages show them.
+
+**6.9 Name one person when one is enough.**
+A row that could name both parents names one: the father, or the one who is added.
+Do: "Add a child of Joy". Don't: "Add a child of Joy and Mini".
+
+**6.10 Short, but never at the cost of clear.**
+Test every label: would a 70-year-old know what tapping it does, and who it is about? If shortening makes that unclear, keep the longer words and shorten something else.
+
+**6.11 How copy is checked.** Every new screen's copy is checked against 6.1–6.10 in its UX audit. For longer text (help, notices, docs), also use BMAD's editorial review (`.claude/skills/bmad-review`, `references/editorial-common.md`), with these rules as the style guide.
+
 ## 7. Colour and type
 
 **7.1 Every ground is white. Colour appears only in avatars, tags, the thread and illustrations.**
