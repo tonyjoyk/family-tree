@@ -5,7 +5,9 @@ import { memberInfo, threadView, isMember, type PageMember } from '@/beta/model/
 import { TreeIndex } from '@/beta/model/graph';
 import type { Person, Snapshot } from '@/beta/model/types';
 
-import { avatarMark, figureBox, figureSvg, FIGURE_PATHS, nameWithGender, rowLabel } from '../avatar';
+import { avatarMark, dateRowLabel, figureBox, figureSvg, FIGURE_PATHS, findRowLabel, nameWithGender, rowLabel } from '../avatar';
+import { findRows, linkChecker, suggestRelatives } from '@/beta/model/suggest';
+import { groupDates, upcomingDates } from '@/beta/model/upcoming';
 
 /** Backlog batch 1, item 1: avatar figures and the row label rule. */
 
@@ -95,5 +97,45 @@ describe('row label: from the relation the line was built from, not its words', 
     expect(rowLabel({ name: 'Thomas', gender: 'm', lineNamesRelation: true, line: "Ouseph's son · age 59", extraLine: "Annie's husband" })).toBe("Thomas. Ouseph's son · age 59. Annie's husband");
     expect(nameWithGender('Kiran', undefined, false)).toBe('Kiran');
     expect(nameWithGender('Joy', 'm', false)).toBe('Joy, man');
+  });
+});
+
+describe('code review M2: the find screen and Dates labels follow the gender rule', () => {
+  const P = (id: string, over: Partial<Person> = {}): Person => ({ id, familyId: 'kok', calledName: id[0].toUpperCase() + id.slice(1), inMemory: false, spouseIds: [], updatedAt: '2026-01-01', ...over });
+  const snapshot: Snapshot = {
+    tree: { key: 'k', name: 'Kokkad', createdAt: '' },
+    version: 1,
+    families: [
+      { id: 'kok', name: 'Kokkad' },
+      { id: 'che', name: 'Chempakamattom' },
+    ],
+    people: [
+      P('ouseph', { gender: 'm', birthDate: '1938', spouseIds: ['mariakutty'] }),
+      P('mariakutty', { gender: 'f', familyId: 'che', birthDate: '1940', spouseIds: ['ouseph'] }),
+      P('joy', { gender: 'm', birthDate: '1964-08-14', fatherId: 'ouseph' }),
+      P('kunjamma', { gender: 'f', birthDate: '1966' }),
+    ],
+  };
+  const today = new Date('2026-12-26T12:00:00');
+
+  it('a find row whose line names no relation adds "man" or "woman"; one that names a relation adds nothing', () => {
+    const index = new TreeIndex(snapshot);
+    const joy = index.get('joy')!;
+    const check = linkChecker(snapshot, index, joy, 'mother');
+    const sugg = suggestRelatives(snapshot, index, 'joy', 'mother', today, check);
+    const maria = sugg.find((x) => x.person.id === 'mariakutty')!;
+    expect(maria.line).toBe("Ouseph's wife");
+    expect(maria.relation).toBe(true);
+    expect(findRowLabel({ name: 'Mariakutty', gender: 'f', line: maria.line, relation: maria.relation, does: "Links Mariakutty as Joy's mother." })).toBe("Mariakutty, Ouseph's wife. Links Mariakutty as Joy's mother.");
+    const rows = findRows(snapshot, index, 'joy', 'sister', 'Kunj', today, [], linkChecker(snapshot, index, joy, 'sister'));
+    expect(rows[0].relation).toBe(false);
+    expect(findRowLabel({ name: 'Kunjamma', gender: 'f', line: rows[0].line, relation: rows[0].relation, does: "Links Kunjamma as Joy's sister." })).toMatch(/^Kunjamma, woman, Kokkad family/);
+  });
+
+  it('a Dates row: "Joy, man · Birthday · …"', () => {
+    const index = new TreeIndex(snapshot);
+    const row = groupDates(upcomingDates(index, today)).flatMap((g) => g.rows).find((r) => r.person.id === 'joy')!;
+    expect(dateRowLabel({ name: 'Joy', gender: 'm', text: row.text })).toBe(row.text.replace(/^Joy/, 'Joy, man'));
+    expect(dateRowLabel({ name: 'Kiran', gender: null, text: 'Kiran · Birthday · 2 May' })).toBe('Kiran · Birthday · 2 May');
   });
 });

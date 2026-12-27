@@ -100,17 +100,17 @@ test('A search result opens the person with a fresh trail (Families › Tony)', 
 test('Dates: today first, then by month, soonest first; birthdays for the living, ormmas for people in memory', T, h.guard(() => page, 'dates', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/dates`);
   await u.expectText('Birthdays and ormmas in the next 12 months.');
-  await u.vis(page.getByRole('button', { name: /^Joy · Birthday/ })).waitFor();
+  await u.vis(page.getByRole('button', { name: /^Joy, man · Birthday/ })).waitFor();
   await u.shot('05-dates');
   const o = (await u.outline()).filter((x) => !(x.h === 'Veedu' || x.h === 'Dates') && !(x.p && /^(Families|Search|Dates)$/.test(x.p)));
   const rows = o.filter((x) => x.p).map((x) => x.p);
   const heads = o.filter((x) => x.h).map((x) => x.h);
   const expected = [
-    `Joy · Birthday · ${words(D.joy)} · turns ${D.joy.y - 1964}`,
-    `Mini · Birthday · ${words(D.mini)} · turns ${D.mini.y - 1967}`,
-    `Appachan · Ormma · ${words(D.appOrmma)} · ${D.appOrmma.y - 2015} years`,
-    `Lissy · Birthday · ${words(D.lissy)}`,
-    `Babu · Birthday · ${words(D.babu)} · turns ${D.babuNext.y - 2000}`,
+    `Joy, man · Birthday · ${words(D.joy)} · turns ${D.joy.y - 1964}`,
+    `Mini, woman · Birthday · ${words(D.mini)} · turns ${D.mini.y - 1967}`,
+    `Appachan, man · Ormma · ${words(D.appOrmma)} · ${D.appOrmma.y - 2015} years`,
+    `Lissy, woman · Birthday · ${words(D.lissy)}`,
+    `Babu, man · Birthday · ${words(D.babu)} · turns ${D.babuNext.y - 2000}`,
   ];
   assert.deepEqual(rows, expected);
   const months = [];
@@ -120,12 +120,12 @@ test('Dates: today first, then by month, soonest first; birthdays for the living
   }
   assert.equal(heads[0].replace(/\s+/g, ' ').trim().startsWith('Today'), true, `first heading is Today: ${heads[0]}`);
   assert.deepEqual(heads.slice(1), months);
-  assert.ok(!rows.some((r) => r.startsWith('Appachan · Birthday')), 'no birthday row for a person in memory');
-  assert.ok(!rows.some((r) => /^(Tony|Ammachi) /.test(r)), 'no row without a day and month');
+  assert.ok(!rows.some((r) => r.startsWith('Appachan, man · Birthday')), 'no birthday row for a person in memory');
+  assert.ok(!rows.some((r) => /^(Tony|Ammachi)\b/.test(r)), 'no row without a day and month');
 }));
 
 test('A Dates row opens the person', T, h.guard(() => page, 'dates-open', async () => {
-  await u.vis(page.getByRole('button', { name: /^Appachan · Ormma/ })).click();
+  await u.vis(page.getByRole('button', { name: /^Appachan, man · Ormma/ })).click();
   await u.personPage('Appachan');
   await u.expectText(`Ormma ${words(D.appOrmma)} 2015`);
 }));

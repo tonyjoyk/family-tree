@@ -10,6 +10,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { addHref, personHref } from '../nav';
 import { getToday } from '../today';
+import { dateRowLabel } from '../ui/avatar';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
 import { GroupHeader, Icon, Muted, PersonRow, Phrases, TextLink, Txt } from '../ui/kit';
@@ -112,7 +113,7 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
                 <PersonRow
                   key={`${r.person.id}-${r.kind}`}
                   name={r.person.calledName}
-                  accessibilityLabel={r.text}
+                  accessibilityLabel={dateRowLabel({ name: r.person.calledName, gender: r.person.gender, text: r.text })}
                   inMemory={r.kind === 'ormma'}
                   line={
                     <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 1 }}>

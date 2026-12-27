@@ -10,6 +10,7 @@ import { useLargeText, useVeedu } from '@/theme/veedu';
 import { linkWithUndo } from '../linking';
 import { addHref, goBack, personHref } from '../nav';
 import { getToday } from '../today';
+import { findRowLabel } from '../ui/avatar';
 import { MAX_WIDTH, Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
 import { Button, GroupHeader, Muted, PersonRow, QuietAddRow, Txt } from '../ui/kit';
@@ -120,7 +121,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
   };
   const addNew = () => router.replace(addHref(key, { anchor: anchor.id, relation: target, name: typed || undefined, viaFind: true, origin }));
 
-  const personRow = (row: { person: Person; line: string; cant: CantLink | null }, i: number) => {
+  const personRow = (row: { person: Person; line: string; cant: CantLink | null; relation: boolean }, i: number) => {
     const p = row.person;
     const rel = relationFor(target, p.gender);
     const does = row.cant ? "Can't be linked." : `Links ${p.calledName} as ${a}'s ${rel ? relationWord(target, p.gender) : words}.`;
@@ -134,7 +135,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
         inMemory={p.inMemory}
         divider={i > 0}
         noChevron={!!row.cant}
-        accessibilityLabel={`${p.calledName}, ${row.line.replace(/ · can't be linked$/, '').replace(/ · /g, ', ')}. ${does}`}
+        accessibilityLabel={findRowLabel({ name: p.calledName, gender: p.gender, line: row.line, relation: row.relation, does })}
         onPress={() => choose(row)}
       />
     );
@@ -174,7 +175,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
       {!typed && suggestions.length ? (
         <>
           <GroupHeader title="Is it one of these?" first />
-          <View style={{ marginHorizontal: -t.space.gutter }}>{suggestions.map((s, i) => personRow({ person: s.person, line: s.line, cant: null }, i))}</View>
+          <View style={{ marginHorizontal: -t.space.gutter }}>{suggestions.map((s, i) => personRow({ person: s.person, line: s.line, cant: null, relation: s.relation }, i))}</View>
         </>
       ) : null}
       {!typed && !suggestions.length ? <Muted style={{ marginTop: 16 }}>Type a name to check the tree.</Muted> : null}

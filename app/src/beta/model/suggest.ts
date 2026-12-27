@@ -1,7 +1,7 @@
 import { birthYearOf, ageText, compareElder } from './dates';
 import { linkRefusal } from './edits';
 import type { TreeIndex } from './graph';
-import { birthFamilyId, familyLabel, otherFamilies, plainText, searchLine } from './labels';
+import { birthFamilyId, familyLabel, otherFamilies, plainText, searchInfo } from './labels';
 import { matchName, type NameMatch } from './names';
 import type { Id, Person, Relation, Snapshot } from './types';
 
@@ -187,6 +187,8 @@ export function linkChecker(view: Pick<Snapshot, 'people' | 'families'>, index: 
 export interface Suggestion {
   person: Person;
   line: string;
+  /** The line names a relation of the person ("Mariakutty's daughter"): their label adds no "man" or "woman". */
+  relation: boolean;
 }
 
 const MAX_SUGGESTIONS = 3;
@@ -242,7 +244,7 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
     return !canLink(p);
   };
   /** Adds one tier, sorted: closest age, eldest, name. */
-  const tier = (list: { p: Person; line: string }[]) => {
+  const tier = (list: { p: Person; line: string; relation?: boolean }[]) => {
     const fresh = list.filter((x) => eligible(x.p));
     const gap = (p: Person) => {
       const o = older(p);
@@ -252,7 +254,7 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
     for (const x of fresh) {
       if (out.length >= MAX_SUGGESTIONS || seen.has(x.p.id)) continue;
       seen.add(x.p.id);
-      out.push({ person: x.p, line: x.line });
+      out.push({ person: x.p, line: x.line, relation: !!x.relation });
     }
   };
   const people = index.people.filter((p) => !p.isPlaceholder);
@@ -263,7 +265,7 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
     case 'brother':
     case 'sister': {
       // 1: a child of the father's wife or the mother's husband, whose other place is open.
-      const t1: { p: Person; line: string }[] = [];
+      const t1: { p: Person; line: string; relation?: boolean }[] = [];
       for (const [parent, slot] of [
         [index.father(anchor), 'fatherId'],
         [index.mother(anchor), 'motherId'],
@@ -271,7 +273,7 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
         if (!real(parent)) continue;
         for (const s of index.spouses(parent)) {
           if (!real(s)) continue;
-          for (const c of index.children(s)) if (!real(index.get(c[slot]))) t1.push({ p: c, line: `${s.calledName}'s ${childWordOf(c)}` });
+          for (const c of index.children(s)) if (!real(index.get(c[slot]))) t1.push({ p: c, line: `${s.calledName}'s ${childWordOf(c)}`, relation: true });
         }
       }
       tier(t1);
@@ -294,15 +296,15 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
         return o == null || (o >= 16 && o <= 60);
       };
       const sib = new Set(index.siblings(anchor).map((s) => s.id));
-      const t1: { p: Person; line: string }[] = [];
-      const t2: { p: Person; line: string }[] = [];
-      const t3: { p: Person; line: string }[] = [];
-      const t4: { p: Person; line: string }[] = [];
+      const t1: { p: Person; line: string; relation?: boolean }[] = [];
+      const t2: { p: Person; line: string; relation?: boolean }[] = [];
+      const t3: { p: Person; line: string; relation?: boolean }[] = [];
+      const t4: { p: Person; line: string; relation?: boolean }[] = [];
       const mother = index.mother(anchor);
       const father = index.father(anchor);
       // 1: the mother's husband (when the father's place is open), the father's wife (the mother's).
-      if (wantM && real(mother) && !real(father)) for (const h of index.spouses(mother)) if (real(h)) t1.push({ p: h, line: `${mother.calledName}'s husband` });
-      if (wantF && real(father) && !real(mother)) for (const w of index.spouses(father)) if (real(w)) t1.push({ p: w, line: `${father.calledName}'s wife` });
+      if (wantM && real(mother) && !real(father)) for (const h of index.spouses(mother)) if (real(h)) t1.push({ p: h, line: `${mother.calledName}'s husband`, relation: true });
+      if (wantF && real(father) && !real(mother)) for (const w of index.spouses(father)) if (real(w)) t1.push({ p: w, line: `${father.calledName}'s wife`, relation: true });
       // 2: the father of someone who shares the mother (the mother of someone who shares the father).
       const shareVia = (parent: Person | undefined, slot: 'fatherId' | 'motherId', word: string) => {
         if (!real(parent)) return;
@@ -312,7 +314,7 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
           if (c.id === anchor.id || !real(other)) continue;
           byOther.set(other.id, [...(byOther.get(other.id) ?? []), c]);
         }
-        for (const [id, kids] of byOther) t2.push({ p: index.get(id)!, line: `${names(kids)}'s ${word}` });
+        for (const [id, kids] of byOther) t2.push({ p: index.get(id)!, line: `${names(kids)}'s ${word}`, relation: true });
       };
       if (wantM && !real(father)) shareVia(mother, 'fatherId', 'father');
       if (wantF && !real(mother)) shareVia(father, 'motherId', 'mother');
@@ -322,12 +324,12 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
         if (wantM && p.gender === 'm' && bornHere(p)) {
           const kids = index.children(p).filter(real);
           // A man with no age is no guess for a father's place (UX audit m3): only an age that fits counts.
-          if (kids.length && older(p) != null) t3.push({ p, line: `${names(kids)}'s father` });
+          if (kids.length && older(p) != null) t3.push({ p, line: `${names(kids)}'s father`, relation: true });
           else if (older(p) != null) t4.push({ p, line: join(famName(p), ageWords(p)) });
         }
         if (wantF && p.gender === 'f' && !bornHere(p)) {
           const husband = index.spouses(p).find((h) => real(h) && bornHere(h));
-          if (husband) t3.push({ p, line: `${husband.calledName}'s wife` });
+          if (husband) t3.push({ p, line: `${husband.calledName}'s wife`, relation: true });
         }
       }
       tier(t1);
@@ -338,10 +340,10 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
     }
     case 'husband':
     case 'wife': {
-      const t1: { p: Person; line: string }[] = [];
+      const t1: { p: Person; line: string; relation?: boolean }[] = [];
       for (const c of index.children(anchor)) {
         for (const o of [index.father(c), index.mother(c)]) {
-          if (real(o) && o.id !== anchor.id && !spouseIds.has(o.id)) t1.push({ p: o, line: `${c.calledName}'s ${o.gender === 'm' ? 'father' : o.gender === 'f' ? 'mother' : 'parent'}` });
+          if (real(o) && o.id !== anchor.id && !spouseIds.has(o.id)) t1.push({ p: o, line: `${c.calledName}'s ${o.gender === 'm' ? 'father' : o.gender === 'f' ? 'mother' : 'parent'}`, relation: true });
         }
       }
       tier(t1);
@@ -367,10 +369,10 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
       };
       const sib = new Set(index.siblings(anchor).map((s) => s.id));
       // 1: a child of the anchor's wife (husband) with the anchor's place open.
-      const t1: { p: Person; line: string }[] = [];
+      const t1: { p: Person; line: string; relation?: boolean }[] = [];
       for (const s of index.spouses(anchor)) {
         if (!real(s)) continue;
-        for (const c of index.children(s)) if (!real(index.get(c[slot]))) t1.push({ p: c, line: `${s.calledName}'s ${childWordOf(c)}` });
+        for (const c of index.children(s)) if (!real(index.get(c[slot]))) t1.push({ p: c, line: `${s.calledName}'s ${childWordOf(c)}`, relation: true });
       }
       tier(t1);
       // From a woman's page with no family of her own linked: her husband's family.
@@ -394,6 +396,8 @@ export interface FindRow {
   /** Null when a tap links; else why it can't (the row has no chevron, the tap explains). */
   cant: CantLink | null;
   suggested: boolean;
+  /** The line names a relation of the person, or their gender: the label adds no "man" or "woman". */
+  relation: boolean;
 }
 
 /**
@@ -417,7 +421,7 @@ export function findRows(
   const q = plainText(query).trim();
   if (!anchor || !q) return [];
   const canLink = check ?? linkChecker(view, index, anchor, find);
-  const suggested = new Map(suggestions.map((s) => [s.person.id, s.line]));
+  const suggested = new Map(suggestions.map((s) => [s.person.id, s]));
   const rank: Record<NameMatch | 'family', number> = { start: 0, contains: 1, close: 2, family: 3 };
   const qWords = q.toLowerCase().split(/\s+/);
   const rows: { row: FindRow; score: number }[] = [];
@@ -436,8 +440,10 @@ export function findRows(
     const isSuggested = !cant && suggested.has(p.id);
     // An ancestor or descendant who can still be linked says the tie first: "Tony's grandmother" (UX audit M1).
     const kinWord = cant ? null : lineageWord(index, anchor, p, canLink.kin);
-    const line = cant ? cant.line : kinWord ? `${anchor.calledName}'s ${kinWord}` : (suggested.get(p.id) ?? searchLine(index, p));
-    rows.push({ row: { person: p, line, cant, suggested: isSuggested }, score: (cant ? 100 : 0) + (isSuggested ? -10 : 0) + score });
+    const plain = suggested.get(p.id) ?? searchInfo(index, p);
+    const line = cant ? cant.line : kinWord ? `${anchor.calledName}'s ${kinWord}` : 'line' in plain ? plain.line : plain.text;
+    const relation = cant ? cant.line !== "Can't be linked" : kinWord ? true : plain.relation;
+    rows.push({ row: { person: p, line, cant, suggested: isSuggested, relation }, score: (cant ? 100 : 0) + (isSuggested ? -10 : 0) + score });
   }
   return rows
     .sort((a, b) => a.score - b.score || a.row.person.calledName.localeCompare(b.row.person.calledName, undefined, { sensitivity: 'base' }))

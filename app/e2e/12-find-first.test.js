@@ -62,7 +62,7 @@ test('From a person page: guesses with a reason, a close spelling, an unlinkable
   await u.expectText("Add to Joy's family");
   await u.expectText("Joy's brother or sister");
   await u.expectText('Is it one of these?');
-  const jojy = "Jojy, Kokkad family, not linked yet. Links Jojy as Joy's brother.";
+  const jojy = "Jojy, man, Kokkad family, not linked yet. Links Jojy as Joy's brother.";
   assert.ok(await u.shown(page.getByRole('button', { name: jojy, exact: true })), 'Jojy is guessed, with his reason');
   // The field has focus at normal text size, so typing needs no tap.
   const field = u.vis(page.getByLabel("Joy's brother or sister. Type a name", { exact: true }));
