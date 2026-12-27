@@ -16,6 +16,12 @@ import { newId, type Edit, type Id, type Person, type Snapshot } from './types';
  *    be emptied, and a place emptied in the same save can be set again).
  * 3. Other fields go back; extra parents and husband-and-wife links are unlinked or linked back.
  * 4. A "Name not added" parent the link made is removed, once nobody points at it.
+ *
+ * Every taking-back is conditional on the server (code review M1, server rule 13): a place is
+ * emptied with `unsetParent` only while it still holds the person the link put there, and extra
+ * parents, husband-and-wife links and a made "Name not added" parent are taken back with `strict`.
+ * `undoOp` wraps them in one `undo` edit, which the server applies whole or not at all, so another
+ * phone's change that this phone has not seen yet is never cleared.
  */
 
 type Slot = 'fatherId' | 'motherId';
@@ -76,29 +82,27 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
   for (const id of changed) {
     const was = b.get(id)!;
     const is = a.get(id)!;
-    const clearPatch: Partial<Person> & { id: Id } = { id };
     const setPatch: Partial<Person> & { id: Id } = { id };
     for (const slot of SLOTS) {
       const from = is[slot] ?? null;
       const to = map(was[slot]);
       if ((was[slot] ?? null) === from) continue;
-      if (from) clearPatch[slot] = null;
+      if (from) clear.push({ op: 'unsetParent', id, slot, ifParentId: from });
       if (to) setPatch[slot] = to;
     }
     for (const k of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Person>) {
       if (LINKS.has(k) || k === 'fatherId' || k === 'motherId') continue;
       if (JSON.stringify(was[k] ?? null) !== JSON.stringify(is[k] ?? null)) (setPatch as Record<string, unknown>)[k] = was[k] ?? null;
     }
-    if (Object.keys(clearPatch).length > 1) clear.push({ op: 'putPerson', person: clearPatch });
     if (Object.keys(setPatch).length > 1) set.push({ op: 'putPerson', person: setPatch });
     for (const slot of SLOTS) {
       const w = (was[EXTRA[slot]] ?? []).map((x) => map(x)!);
       const i = is[EXTRA[slot]] ?? [];
-      for (const p of i) if (!w.includes(p)) links.push({ op: 'unlinkParent', id, parentId: p, slot });
+      for (const p of i) if (!w.includes(p)) links.push({ op: 'unlinkParent', id, parentId: p, slot, strict: true });
       for (const p of w) if (!i.includes(p)) links.push({ op: 'linkParent', id, parentId: p, slot });
     }
     // Each husband-and-wife link once, from the person whose id sorts first.
-    for (const s of is.spouseIds) if (!was.spouseIds.includes(s) && (id < s || !changed.includes(s))) links.push({ op: 'unlinkSpouse', id, spouseId: s });
+    for (const s of is.spouseIds) if (!was.spouseIds.includes(s) && (id < s || !changed.includes(s))) links.push({ op: 'unlinkSpouse', id, spouseId: s, strict: true });
     for (const s0 of was.spouseIds) {
       const s = map(s0)!;
       if (!is.spouseIds.includes(s0) && (id < s0 || !changed.includes(s0))) links.push({ op: 'linkSpouse', id, spouseId: s });
@@ -107,7 +111,12 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
   edits.push(...clear, ...set, ...links);
   for (const id of made) {
     const p = a.get(id)!;
-    edits.push(p.isPlaceholder ? { op: 'deletePlaceholder', id } : { op: 'deletePerson', id });
+    edits.push(p.isPlaceholder ? { op: 'deletePlaceholder', id, strict: true } : { op: 'deletePerson', id });
   }
   return edits;
+}
+
+/** The reverse edits as one Undo the server applies whole or not at all (rule 13); `who` names whose family, for "Couldn't undo". */
+export function undoOp(edits: Edit[], who?: Id): Edit[] {
+  return edits.length ? [{ op: 'undo', ...(who ? { who } : {}), edits }] : [];
 }

@@ -51,7 +51,20 @@ export interface UndoLine {
   page: string;
   /** The row to bring into view on landing. */
   reveal?: Id;
+  /** The save the line takes back: the line goes if the server refuses that save (code review minor 7). */
+  batch?: string;
 }
+
+/**
+ * Where one save is (code review M1, minor 6):
+ * - 'waiting': on this phone and never sent; can be withdrawn.
+ * - 'sending': on its way now.
+ * - 'unsure': sent at least once with no answer (the reply may have been lost): it may be on the
+ *   server, so it is never withdrawn; it is sent again until an answer comes.
+ * - 'saved': the server took all of it.
+ * - 'refused': the server refused some or all of it.
+ */
+export type SaveState = 'waiting' | 'sending' | 'unsure' | 'saved' | 'refused';
 
 export type Phase = 'loading' | 'ready' | 'notFound' | 'error';
 export type SyncState = 'idle' | 'saving' | 'failed' | 'offline' | 'readonly';
@@ -110,6 +123,12 @@ export class RemoteTreeStore {
   private pending: PendingBatch[] = [];
   /** The saves of the request on its way (never withdrawn). */
   private sending = new Set<string>();
+  /** Saves sent at least once: they may be on the server, so Undo never withdraws them (minor 6). */
+  private attempted = new Set<string>();
+  /** Saves the server refused, wholly or in part (minor 7). */
+  private refused = new Set<string>();
+  /** Called when the request on its way has its answer (or fails). */
+  private settledWaiters: (() => void)[] = [];
   private undoRun: (() => void) | null = null;
   private inflight = false;
   private refreshing: Promise<void> | null = null;
@@ -369,12 +388,26 @@ export class RemoteTreeStore {
    * waiting and not being sent; the view goes back at once and nothing reaches the server.
    */
   withdraw(id: string): boolean {
-    if (this.sending.has(id) || !this.pending.some((b) => b.id === id)) return false;
+    if (this.saveState(id) !== 'waiting') return false;
     this.pending = this.pending.filter((b) => b.id !== id);
     this.done.add(id);
     this.persist();
     this.recompute();
     return true;
+  }
+
+  /** Where one save is (see SaveState). */
+  saveState(id: string): SaveState {
+    if (this.sending.has(id)) return 'sending';
+    if (this.refused.has(id)) return 'refused';
+    if (this.pending.some((b) => b.id === id)) return this.attempted.has(id) ? 'unsure' : 'waiting';
+    return 'saved';
+  }
+
+  /** Resolves once this save is no longer on its way (answered, or failed and kept to send again). */
+  async whenSent(id: string): Promise<SaveState> {
+    while (this.sending.has(id)) await new Promise<void>((r) => this.settledWaiters.push(r));
+    return this.saveState(id);
   }
 
   private scheduleFlush(ms: number) {
@@ -399,7 +432,10 @@ export class RemoteTreeStore {
     }
     this.inflight = true;
     const batches = this.isolate ? this.pending.slice(0, 1) : takeBatches(this.pending);
-    for (const b of batches) this.sending.add(b.id);
+    for (const b of batches) {
+      this.sending.add(b.id);
+      this.attempted.add(b.id);
+    }
     // A save made after an earlier save of ours to the same person checks against that save's stamp.
     const edits = batches.flatMap((b) => b.edits).map((e) => (e.op === 'putPerson' && e.baseUpdatedAt ? { ...e, baseUpdatedAt: this.ownStamp(e.person.id, e.baseUpdatedAt) } : e));
     this.set({ sync: 'saving' });
@@ -428,7 +464,11 @@ export class RemoteTreeStore {
       const overwritten = res.overwritten.length ? { overwritten: res.overwritten, overwrittenAt: this.opts.now() } : {};
       const note = res.rejected.length ? rejectedMessage(edits, res.rejected, before, res.snapshot) : null;
       const flash = note ? { flash: { text: note, at: this.opts.now(), kind: 'warn' as const } } : {};
-      this.recompute({ sync: 'idle', lastSavedAt: note ? this.state.lastSavedAt : this.opts.now(), online: true, ...overwritten, ...flash });
+      // Which saves had an edit refused: a refused link loses its Undo line (minor 7).
+      for (const id of refusedBatches(batches, res.rejected)) this.refused.add(id);
+      const undoGone = this.state.undo?.batch && this.refused.has(this.state.undo.batch) ? { undo: null } : {};
+      if ('undo' in undoGone) this.undoRun = null;
+      this.recompute({ sync: 'idle', lastSavedAt: note ? this.state.lastSavedAt : this.opts.now(), online: true, ...overwritten, ...flash, ...undoGone });
       if (note) {
         this.inflight = false;
         this.lastRefreshAt = 0;
@@ -447,11 +487,16 @@ export class RemoteTreeStore {
       } else if (api && isBadEdit(api)) {
         // Our server says this one save can never be taken: drop it alone, and say so.
         const sent = new Set(batches.map((b) => b.id));
-        for (const id of sent) this.done.add(id);
+        for (const id of sent) {
+          this.done.add(id);
+          this.refused.add(id);
+        }
         this.pending = this.pending.filter((b) => !sent.has(b.id));
         this.isolate = false;
         this.persist();
-        this.recompute({ sync: 'idle', flash: { text: "Couldn't save one change. It was not accepted, so it was left out.", at: this.opts.now(), kind: 'warn' } });
+        const undoGone = this.state.undo?.batch && sent.has(this.state.undo.batch);
+        if (undoGone) this.undoRun = null;
+        this.recompute({ sync: 'idle', flash: { text: "Couldn't save one change. It was not accepted, so it was left out.", at: this.opts.now(), kind: 'warn' }, ...(undoGone ? { undo: null } : {}) });
         this.inflight = false;
         this.lastRefreshAt = 0;
         await this.refresh();
@@ -468,6 +513,7 @@ export class RemoteTreeStore {
     } finally {
       this.inflight = false;
       this.sending.clear();
+      for (const w of this.settledWaiters.splice(0)) w();
     }
     if (this.pending.length && this.state.sync === 'idle') this.scheduleFlush(0);
   }
@@ -624,6 +670,8 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
     return `Couldn't link ${nameOf(e.id) ?? 'them'} and ${nameOf(e.spouseId) ?? 'that person'} as husband and wife.${more}`;
   }
   if (e?.op === 'deleteFamily') return `Couldn't remove the family: it still has people in it.${more}`;
+  // An Undo the server refused because the family changed meanwhile (rule 13, code review M1).
+  if (e?.op === 'undo') return `Couldn't undo. ${nameOf(e.who) ? `${nameOf(e.who)}'s` : 'The'} family was changed.${more}`;
   return `Couldn't save a change.${more}`;
 }
 
@@ -638,6 +686,18 @@ export function countsOf(batches: PendingBatch[]): Record<ChangeKind, number> | 
   return c.newPerson + c.link + c.undo ? c : null;
 }
 
+/** The saves a request held that had an edit refused (`rejected` indexes the request's edits, in order). */
+export function refusedBatches(batches: PendingBatch[], rejected: { index: number }[]): string[] {
+  const out: string[] = [];
+  let start = 0;
+  for (const b of batches) {
+    const end = start + b.edits.length;
+    if (rejected.some((r) => r.index >= start && r.index < end)) out.push(b.id);
+    start = end;
+  }
+  return out;
+}
+
 /** Server limits per request (architecture, rule 7): 200 edits and 10 removals. */
 export const MAX_EDITS_PER_REQUEST = 200;
 export const MAX_DELETES_PER_REQUEST = 10;
@@ -649,10 +709,12 @@ export function takeBatches<B extends { edits: Edit[] }>(pending: B[]): B[] {
   let deletes = 0;
   for (const b of pending) {
     // What the server counts as a removal (rule 7): a merge removes the "Name not added" parent.
-    const d = b.edits.filter((e) => e.op === 'deletePerson' || e.op === 'deleteFamily' || e.op === 'mergePlaceholder' || e.op === 'deletePlaceholder').length;
-    if (out.length && (edits + b.edits.length > MAX_EDITS_PER_REQUEST || deletes + d > MAX_DELETES_PER_REQUEST)) break;
+    // An Undo's inner edits count too (rule 13).
+    const flat = b.edits.flatMap((e) => (e.op === 'undo' ? e.edits : [e]));
+    const d = flat.filter((e) => e.op === 'deletePerson' || e.op === 'deleteFamily' || e.op === 'mergePlaceholder' || e.op === 'deletePlaceholder').length;
+    if (out.length && (edits + flat.length > MAX_EDITS_PER_REQUEST || deletes + d > MAX_DELETES_PER_REQUEST)) break;
     out.push(b);
-    edits += b.edits.length;
+    edits += flat.length;
     deletes += d;
   }
   return out;

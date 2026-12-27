@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyEdits, applyEditsResult, linkExistingEdits } from '../edits';
-import { undoEdits } from '../undo';
+import { undoEdits, undoOp } from '../undo';
 import type { Person, Relation, Snapshot } from '../types';
 
 /** Undo takes back every change a link made (audit B-req 3), for every row of the plan's level 1 table. */
@@ -141,5 +141,54 @@ describe('when Undo can\'t be done cleanly', () => {
     const now = applyEdits(after, [{ op: 'putPerson', person: { id: 'tina', legalName: 'Tina K' } }]);
     const restamped = { ...now, people: now.people.map((p) => ({ ...p, updatedAt: '2027-01-01' })) };
     expect(undoEdits(s, after, restamped)).not.toBeNull();
+  });
+});
+
+describe('the Undo is conditional on the server (code review M1)', () => {
+  /** Build the Undo on the phone's view, then apply it to a server copy someone else changed meanwhile. */
+  function onMovedServer(s: Snapshot, existing: string, anchor: string, rel: Relation, elsewhere: Parameters<typeof applyEdits>[1]) {
+    const after = applyEdits(s, linkExistingEdits(s, existing, anchor, rel));
+    const undo = undoOp(undoEdits(s, after, after)!, anchor);
+    const server = applyEdits(after, elsewhere);
+    const r = applyEditsResult(server, undo);
+    return { server, r };
+  }
+
+  it('a father another phone replaced: the whole Undo is refused and the new father stays', () => {
+    const s = snap([person('mariakutty', { gender: 'f', familyId: 'che' }), person('jojy', { gender: 'm', motherId: 'mariakutty' }), person('ouseph', { gender: 'm' }), person('thomas', { gender: 'm' })]);
+    const { server, r } = onMovedServer(s, 'ouseph', 'jojy', 'father', [
+      { op: 'deletePerson', id: 'ouseph' },
+      { op: 'putPerson', person: { id: 'jojy', fatherId: 'thomas' } },
+    ]);
+    expect(r.rejected).toHaveLength(1);
+    expect(shape(r.snapshot)).toEqual(shape(server));
+  });
+
+  it('a wife link another phone took back: refused whole', () => {
+    const s = snap([person('joy', { gender: 'm' }), person('mini', { gender: 'f', familyId: 'che' })]);
+    const { server, r } = onMovedServer(s, 'mini', 'joy', 'wife', [{ op: 'unlinkSpouse', id: 'joy', spouseId: 'mini' }]);
+    expect(r.rejected).toHaveLength(1);
+    expect(shape(r.snapshot)).toEqual(shape(server));
+  });
+
+  it('a second mother another phone unlinked: refused whole', () => {
+    const s = snap([person('ma', { gender: 'f' }), person('lissy', { gender: 'f' }), person('joy', { gender: 'm', motherId: 'ma' })]);
+    const { server, r } = onMovedServer(s, 'lissy', 'joy', 'mother', [{ op: 'unlinkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }]);
+    expect(r.rejected).toHaveLength(1);
+    expect(shape(r.snapshot)).toEqual(shape(server));
+  });
+
+  it('an unnamed father made by the link and named meanwhile: refused whole', () => {
+    const s = snap([person('joy', { gender: 'm' }), person('jojy', { gender: 'm' })]);
+    const after = applyEdits(s, linkExistingEdits(s, 'jojy', 'joy', 'brother'));
+    const ph = after.people.find((p) => p.isPlaceholder)!;
+    const { server, r } = onMovedServer(s, 'jojy', 'joy', 'brother', []);
+    void server;
+    const named = applyEdits(after, [{ op: 'putPerson', person: { id: ph.id, calledName: 'Kuttan', isPlaceholder: false } }]);
+    const undo = undoOp(undoEdits(s, after, after)!, 'joy');
+    const r2 = applyEditsResult(named, undo);
+    expect(r.rejected).toEqual([]);
+    expect(r2.rejected).toHaveLength(1);
+    expect(r2.snapshot.people.filter((p) => p.fatherId === ph.id).map((p) => p.id).sort()).toEqual(['jojy', 'joy']);
   });
 });

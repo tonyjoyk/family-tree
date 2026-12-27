@@ -34,6 +34,11 @@ import { checkEdit } from './validate';
  *    place of anyone; a loop or a missing person is refused), unlinkParent removes one. Older trees
  *    have neither field and read as before. Loops, removals and merges count the extra parents too:
  *    mergePlaceholder re-points a "Name not added" extra parent, and a removed person leaves every list.
+ * 13. Undo (code review M1): `undo { edits }` applies its edits whole, or none of them when any is
+ *    refused; the refusal is reported once, at the undo's index. Its edits are conditional, so an Undo
+ *    never clears what someone else set meanwhile: `unsetParent { id, slot, ifParentId }` empties a
+ *    place only while it still holds `ifParentId`; `unlinkParent`, `unlinkSpouse` and
+ *    `deletePlaceholder` with `strict` are refused (not skipped) when there is nothing to take back.
  * A person is a placeholder when `isPlaceholder` is true, or, when `isPlaceholder` is not set, the
  * older `placeholder` field is true (isPlaceholderPerson; the client reads it the same way).
  * Links to records created later in the same batch are allowed: they are checked at the end.
@@ -86,7 +91,7 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
   /** Real parents a putPerson in this batch tried to replace (rule 9): never deleted by the same batch. */
   const keptParents = new Set<Id>();
 
-  const reject = (index: number, reason: string) => rejected.push({ index, reason });
+  const reject = (index: number, reason: string): void => void rejected.push({ index, reason });
   const touch = (p: Person) => {
     p.updatedAt = now;
   };
@@ -146,7 +151,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
     }
   };
 
-  rawEdits.forEach((raw, index) => {
+  /** One edit; an Undo runs its inner edits through here too, all reported at the Undo's index. */
+  const applyOne = (raw: unknown, index: number): void => {
     const checked = checkEdit(raw);
     if (!checked.ok) return reject(index, checked.reason);
     const edit: Edit = checked.value;
@@ -266,8 +272,10 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       case 'deletePlaceholder': {
         const p = people.get(edit.id);
         // Gone, named meanwhile, or someone's father or mother again: kept, and nothing to report.
-        if (!p || !isPlaceholderPerson(p)) return;
-        for (const c of people.values()) if (allParentIds(c).includes(p.id)) return;
+        // An Undo's strict one is refused when it was named or is still used (rule 13); gone is fine.
+        if (!p) return;
+        if (!isPlaceholderPerson(p)) return edit.strict ? reject(index, 'the "Name not added" parent was named meanwhile') : undefined;
+        for (const c of people.values()) if (allParentIds(c).includes(p.id)) return edit.strict ? reject(index, 'the "Name not added" parent has a child now') : undefined;
         if (++deletes > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
         removePerson(p.id);
         return;
@@ -330,9 +338,9 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
 
       case 'unlinkParent': {
         const child = people.get(edit.id);
-        if (!child) return; // Removed meanwhile: nothing to do.
-        const list = extraParents(child, edit.slot);
-        if (!list.includes(edit.parentId)) return; // Already unlinked.
+        const list = child ? extraParents(child, edit.slot) : [];
+        // Removed meanwhile, or already unlinked: nothing to do; an Undo's strict one is refused (rule 13).
+        if (!child || !list.includes(edit.parentId)) return edit.strict ? reject(index, `${edit.slot}: changed meanwhile`) : undefined;
         child[EXTRA_OF[edit.slot]] = list.filter((x) => x !== edit.parentId);
         touch(child);
         changed = true;
@@ -350,7 +358,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         const b = people.get(edit.spouseId);
         if (edit.op === 'unlinkSpouse') {
           const linked = !!(a?.spouseIds.includes(edit.spouseId) || b?.spouseIds.includes(edit.id));
-          if (!linked) return; // Already unlinked (or removed): nothing to do.
+          // Already unlinked (or removed): nothing to do; an Undo's strict one is refused (rule 13).
+          if (!linked) return edit.strict ? reject(index, 'spouseIds: changed meanwhile') : undefined;
           unlinkSpouse(edit.id, edit.spouseId);
           unlinkSpouse(edit.spouseId, edit.id);
           changed = true;
@@ -367,8 +376,44 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         changed = true;
         return;
       }
+
+      case 'unsetParent': {
+        const p = people.get(edit.id);
+        if (!p) return reject(index, deleted[edit.id] ? 'this person was removed from the tree' : 'no such person');
+        if ((p[edit.slot] ?? null) !== edit.ifParentId) return reject(index, `${edit.slot}: changed meanwhile`);
+        p[edit.slot] = null;
+        touch(p);
+        changed = true;
+        return;
+      }
+
+      case 'undo': {
+        // All or nothing (rule 13): keep a copy, run the inner edits, and put the copy back if any was refused.
+        const saved = {
+          people: clone([...people.values()]),
+          deletedIds: new Set(Object.keys(deleted)),
+          deletes,
+          changed,
+          pending: pending.length,
+          rejected: rejected.length,
+          kept: new Set(keptParents),
+        };
+        for (const sub of edit.edits) applyOne(sub, index);
+        if (rejected.length === saved.rejected) return;
+        const why = rejected.splice(saved.rejected)[0].reason;
+        people.clear();
+        for (const p of saved.people) people.set(p.id, p);
+        for (const id of Object.keys(deleted)) if (!saved.deletedIds.has(id)) delete deleted[id];
+        deletes = saved.deletes;
+        changed = saved.changed;
+        pending.length = saved.pending;
+        keptParents.clear();
+        for (const id of saved.kept) keptParents.add(id);
+        return reject(index, `undo: the family was changed meanwhile (${why})`);
+      }
     }
-  });
+  };
+  rawEdits.forEach((raw, index) => applyOne(raw, index));
 
   // End of batch: links that pointed at records created later in the batch are now resolvable.
   for (const link of pending) {

@@ -134,6 +134,18 @@ function checkPersonPatch(raw: unknown): Checked<Partial<Person> & { id: string 
   return { ok: true, value: out as Partial<Person> & { id: string } };
 }
 
+/** Ops an Undo may hold (rule 13): person and link edits only; never another undo, a family or the tree name. */
+const UNDO_OPS = new Set(['putPerson', 'deletePerson', 'linkSpouse', 'unlinkSpouse', 'linkParent', 'unlinkParent', 'unsetParent', 'deletePlaceholder', 'mergePlaceholder']);
+
+/** Edits a request holds, an Undo's inner edits included (the request limit counts them all). */
+export function editCount(edits: unknown[]): number {
+  let n = 0;
+  for (const e of edits) n += isPlainObject(e) && e.op === 'undo' && Array.isArray(e.edits) ? Math.max(1, e.edits.length) : 1;
+  return n;
+}
+
+const strictFlag = (v: unknown): Checked<true | undefined> => (v === undefined ? { ok: true, value: undefined } : v === true ? { ok: true, value: true } : { ok: false, reason: 'strict must be true' });
+
 export function checkEdit(raw: unknown): Checked<Edit> {
   if (!isPlainObject(raw)) return { ok: false, reason: 'edit must be an object' };
   switch (raw.op) {
@@ -159,10 +171,14 @@ export function checkEdit(raw: unknown): Checked<Edit> {
       return { ok: true, value: { op: 'putFamily', family: { id: f.id, name: name.value } } };
     }
     case 'linkSpouse':
-    case 'unlinkSpouse':
+    case 'unlinkSpouse': {
       if (!isId(raw.id) || !isId(raw.spouseId)) return { ok: false, reason: 'id or spouseId is missing or invalid' };
       if (raw.id === raw.spouseId) return { ok: false, reason: 'a person cannot be their own husband or wife' };
-      return { ok: true, value: { op: raw.op, id: raw.id, spouseId: raw.spouseId } };
+      if (raw.op === 'linkSpouse') return { ok: true, value: { op: 'linkSpouse', id: raw.id, spouseId: raw.spouseId } };
+      const strict = strictFlag(raw.strict);
+      if (!strict.ok) return strict;
+      return { ok: true, value: { op: 'unlinkSpouse', id: raw.id, spouseId: raw.spouseId, ...(strict.value ? { strict: true as const } : {}) } };
+    }
     case 'mergePlaceholder': {
       if (!isId(raw.from) || !isId(raw.into)) return { ok: false, reason: 'from or into is missing or invalid' };
       if (raw.from === raw.into) return { ok: false, reason: 'from and into are the same person' };
@@ -172,15 +188,40 @@ export function checkEdit(raw: unknown): Checked<Edit> {
       if (raw.child !== undefined) edit.child = raw.child as string;
       return { ok: true, value: edit };
     }
-    case 'deletePlaceholder':
+    case 'deletePlaceholder': {
       if (!isId(raw.id)) return { ok: false, reason: 'id is missing or invalid' };
-      return { ok: true, value: { op: 'deletePlaceholder', id: raw.id } };
+      const strict = strictFlag(raw.strict);
+      if (!strict.ok) return strict;
+      return { ok: true, value: { op: 'deletePlaceholder', id: raw.id, ...(strict.value ? { strict: true as const } : {}) } };
+    }
     case 'linkParent':
-    case 'unlinkParent':
+    case 'unlinkParent': {
       if (!isId(raw.id) || !isId(raw.parentId)) return { ok: false, reason: 'id or parentId is missing or invalid' };
       if (raw.id === raw.parentId) return { ok: false, reason: 'a person cannot be their own parent' };
       if (raw.slot !== 'fatherId' && raw.slot !== 'motherId') return { ok: false, reason: "slot must be 'fatherId' or 'motherId'" };
-      return { ok: true, value: { op: raw.op, id: raw.id, parentId: raw.parentId, slot: raw.slot } };
+      if (raw.op === 'linkParent') return { ok: true, value: { op: 'linkParent', id: raw.id, parentId: raw.parentId, slot: raw.slot } };
+      const strict = strictFlag(raw.strict);
+      if (!strict.ok) return strict;
+      return { ok: true, value: { op: 'unlinkParent', id: raw.id, parentId: raw.parentId, slot: raw.slot, ...(strict.value ? { strict: true as const } : {}) } };
+    }
+    case 'unsetParent':
+      if (!isId(raw.id) || !isId(raw.ifParentId)) return { ok: false, reason: 'id or ifParentId is missing or invalid' };
+      if (raw.id === raw.ifParentId) return { ok: false, reason: 'a person cannot be their own parent' };
+      if (raw.slot !== 'fatherId' && raw.slot !== 'motherId') return { ok: false, reason: "slot must be 'fatherId' or 'motherId'" };
+      return { ok: true, value: { op: 'unsetParent', id: raw.id, slot: raw.slot, ifParentId: raw.ifParentId } };
+    case 'undo': {
+      if (raw.who !== undefined && !isId(raw.who)) return { ok: false, reason: 'who is not a valid id' };
+      if (!Array.isArray(raw.edits) || raw.edits.length === 0) return { ok: false, reason: 'undo.edits must be a list of edits' };
+      if (raw.edits.length > LIMITS.maxEditsPerRequest) return { ok: false, reason: `at most ${LIMITS.maxEditsPerRequest} edits per request` };
+      const edits: Edit[] = [];
+      for (const sub of raw.edits) {
+        if (!isPlainObject(sub) || !UNDO_OPS.has(String(sub.op))) return { ok: false, reason: `undo cannot hold ${JSON.stringify(String(isPlainObject(sub) ? sub.op : sub).slice(0, 40))}` };
+        const c = checkEdit(sub);
+        if (!c.ok) return { ok: false, reason: `undo: ${c.reason}` };
+        edits.push(c.value);
+      }
+      return { ok: true, value: { op: 'undo', ...(raw.who !== undefined ? { who: raw.who as string } : {}), edits } };
+    }
     case 'renameTree': {
       const name = checkName(raw.name, 'name');
       if (!name.ok) return name;
@@ -223,7 +264,7 @@ export function checkEditsRequest(body: unknown): Checked<EditsRequest> {
   if (!isPlainObject(body)) return { ok: false, reason: 'body must be a JSON object' };
   if (!Array.isArray(body.edits)) return { ok: false, reason: 'edits must be a list' };
   if (body.edits.length === 0) return { ok: false, reason: 'edits is empty' };
-  if (body.edits.length > LIMITS.maxEditsPerRequest) return { ok: false, reason: `at most ${LIMITS.maxEditsPerRequest} edits per request` };
+  if (editCount(body.edits) > LIMITS.maxEditsPerRequest) return { ok: false, reason: `at most ${LIMITS.maxEditsPerRequest} edits per request` };
   const bv = body.baseVersion;
   if (bv !== undefined && bv !== null && !(typeof bv === 'number' && Number.isInteger(bv) && bv >= 0)) {
     return { ok: false, reason: 'baseVersion must be a whole number' };

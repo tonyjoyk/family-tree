@@ -29,7 +29,8 @@ export interface Person {
   /**
    * More fathers or mothers beside the one in `fatherId` / `motherId` (a stepmother, a second
    * marriage). Missing means none, so older trees read as before. Changed only by linkParent and
-   * unlinkParent, or as a whole list by putPerson.
+   * unlinkParent (and by the clean-up at the end of every save); putPerson ignores them (code review
+   * minor 2).
    */
   extraFatherIds?: Id[];
   extraMotherIds?: Id[];
@@ -99,23 +100,39 @@ export type Edit =
   | { op: 'renameTree'; name: string }
   /** Add one husband-or-wife link, on both people. Concurrent additions from two phones both survive. */
   | { op: 'linkSpouse'; id: Id; spouseId: Id }
-  /** Remove one husband-or-wife link, on both people. */
-  | { op: 'unlinkSpouse'; id: Id; spouseId: Id }
+  /**
+   * Remove one husband-or-wife link, on both people. `strict` (Undo, rule 13): refused instead of
+   * quietly doing nothing when the two are not linked any more.
+   */
+  | { op: 'unlinkSpouse'; id: Id; spouseId: Id; strict?: true }
   /**
    * A real father or mother takes the place of a "Name not added" one (code review C1): every person
    * whose `slot` is still `from` gets `into`, then `from` is removed. Refused, with nothing changed,
    * when `from` has been named meanwhile. `child` names whose page it was done from (the message).
    */
   | { op: 'mergePlaceholder'; from: Id; into: Id; slot: 'fatherId' | 'motherId'; child?: Id }
-  /** Remove a "Name not added" parent nobody needs any more: only while it is still unnamed and no one has it as father or mother. */
-  | { op: 'deletePlaceholder'; id: Id }
+  /**
+   * Remove a "Name not added" parent nobody needs any more: only while it is still unnamed and no one
+   * has it as father or mother. `strict` (Undo, rule 13): refused when it was named or is still used.
+   */
+  | { op: 'deletePlaceholder'; id: Id; strict?: true }
   /**
    * Add one more father (`slot` 'fatherId') or mother beside the one already there: never replaces
    * anyone (rule 12). Two phones adding at once both keep theirs.
    */
   | { op: 'linkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' }
-  /** Remove one of the extra fathers or mothers (never the one in fatherId / motherId). */
-  | { op: 'unlinkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' };
+  /** Remove one of the extra fathers or mothers (never the one in fatherId / motherId). `strict`: as unlinkSpouse. */
+  | { op: 'unlinkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId'; strict?: true }
+  /**
+   * Empty a father or mother place only while it still holds `ifParentId` (Undo, rule 13); refused,
+   * changing nothing, when someone else is there now (code review M1).
+   */
+  | { op: 'unsetParent'; id: Id; slot: 'fatherId' | 'motherId'; ifParentId: Id }
+  /**
+   * Take back one link (rule 13): `edits` apply whole, or none of them when any is refused (someone
+   * changed the family meanwhile). `who` names whose family it was, for the message.
+   */
+  | { op: 'undo'; who?: Id; edits: Edit[] };
 
 export interface Rejection {
   index: number;

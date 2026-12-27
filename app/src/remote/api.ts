@@ -46,11 +46,12 @@ export function snapshotFromWire(raw: unknown): Snapshot {
   };
 }
 
-/** A placeholder goes on the wire with a null name. */
+/** A placeholder goes on the wire with a null name (inside an Undo too). */
 function editToWire(e: Edit): Edit {
   if (e.op === 'putPerson' && e.person.isPlaceholder && e.person.calledName === '') {
     return { ...e, person: { ...e.person, calledName: null as unknown as string } };
   }
+  if (e.op === 'undo') return { ...e, edits: e.edits.map(editToWire) };
   return e;
 }
 

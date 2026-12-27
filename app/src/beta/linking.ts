@@ -1,13 +1,13 @@
 import type { RemoteTreeStore } from '@/remote/RemoteTreeStore';
 
 import { applyEdits, clearJoinIfShownEdits, linkExisting } from './model/edits';
-import { undoEdits } from './model/undo';
+import { undoEdits, undoOp } from './model/undo';
 import type { Edit, Person, Relation, Snapshot } from './model/types';
 
 /**
  * Linking someone already in the tree, from the find screen (search first): one tap links, the
  * page shows the new row, and the status line names only the two people, with Undo (RULES.md 6.3,
- * 6.8). Undo takes back everything the link did in one step; offline, a save not yet sent is
+ * 6.8). Undo takes back everything the link did in one step; offline, a save never sent is
  * simply withdrawn.
  */
 
@@ -45,15 +45,30 @@ export function linkWithUndo({ store, view, anchor, target, relation, word, page
     store.showFlash(text, 'ok', { reveal: target.id });
     return 'linked';
   }
-  store.showUndo({ text, label: `Undo linking ${target.calledName} as ${anchor.calledName}'s ${word}`, page, reveal: target.id }, () => {
-    const done = `Undone. ${target.calledName} is not ${anchor.calledName}'s ${word} now.`;
-    // Not sent yet (offline): withdraw it, and nothing ever reaches the server.
-    if (batch && store.withdraw(batch)) return store.showFlash(done);
-    const now = store.getState().view;
-    const inverse = now ? undoEdits(before, after, now) : null;
-    if (!inverse) return store.showFlash(`Couldn't undo. ${target.calledName}'s family was changed.`, 'warn');
-    if (inverse.length) store.apply(inverse, 'undo');
-    store.showFlash(done);
+  const label = `Undo linking ${target.calledName} as ${anchor.calledName}'s ${word}`;
+  const done = `Undone. ${target.calledName} is not ${anchor.calledName}'s ${word} now.`;
+  store.showUndo({ text, label, page, reveal: target.id, ...(batch ? { batch } : {}) }, () => {
+    void undoLink(store, batch, before, after, anchor, done);
   });
   return 'linked';
+}
+
+/**
+ * Undo of one link (code review M1, minors 6 and 7):
+ * - a save on its way is waited for first;
+ * - refused by the server: there is nothing to take back (the refusal was already said, and the
+ *   line went with it);
+ * - never sent (offline): withdrawn, and nothing reaches the server;
+ * - sent, or maybe sent (a lost reply): reverse edits, conditional on the server (rule 13), so a
+ *   change another phone made meanwhile is never cleared: "Couldn't undo. Jojy's family was changed."
+ */
+async function undoLink(store: RemoteTreeStore, batch: string | null, before: Snapshot, after: Snapshot, anchor: Person, done: string): Promise<void> {
+  const state = batch ? await store.whenSent(batch) : 'saved';
+  if (state === 'refused') return;
+  if (batch && state === 'waiting' && store.withdraw(batch)) return store.showFlash(done);
+  const now = store.getState().view;
+  const inverse = now ? undoEdits(before, after, now) : null;
+  if (!inverse) return store.showFlash(`Couldn't undo. ${anchor.calledName}'s family was changed.`, 'warn');
+  store.apply(undoOp(inverse, anchor.id), 'undo');
+  store.showFlash(done);
 }

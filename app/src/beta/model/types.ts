@@ -82,7 +82,8 @@ export type Edit =
   | { op: 'renameTree'; name: string }
   /** Add or remove one husband-or-wife link, on both people (never a whole list, code review M3). */
   | { op: 'linkSpouse'; id: Id; spouseId: Id }
-  | { op: 'unlinkSpouse'; id: Id; spouseId: Id }
+  /** `strict` (Undo): refused, not skipped, when the two are not linked any more. */
+  | { op: 'unlinkSpouse'; id: Id; spouseId: Id; strict?: true }
   /**
    * A real father or mother takes the place of a "Name not added" one, on the server, for everyone
    * whose `slot` is still `from`; then `from` goes. Nothing changes when `from` was named meanwhile
@@ -90,11 +91,15 @@ export type Edit =
    */
   | { op: 'mergePlaceholder'; from: Id; into: Id; slot: 'fatherId' | 'motherId'; child?: Id }
   /** Remove a "Name not added" parent only while it is unnamed and nobody has it as father or mother. */
-  | { op: 'deletePlaceholder'; id: Id }
+  | { op: 'deletePlaceholder'; id: Id; strict?: true }
   /** One more father or mother beside the one already there (server rule 12): never replaces anyone. */
   | { op: 'linkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' }
   /** Remove one extra father or mother. */
-  | { op: 'unlinkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' };
+  | { op: 'unlinkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId'; strict?: true }
+  /** Empty a father or mother place only while it still holds `ifParentId` (Undo; code review M1). */
+  | { op: 'unsetParent'; id: Id; slot: 'fatherId' | 'motherId'; ifParentId: Id }
+  /** Take back one link: the edits apply whole, or not at all when the family changed meanwhile (server rule 13). */
+  | { op: 'undo'; who?: Id; edits: Edit[] };
 
 /** The relations a person can be added as, from S3 "Add a relative". */
 export type Relation = 'father' | 'mother' | 'husband' | 'wife' | 'son' | 'daughter' | 'brother' | 'sister';
