@@ -175,12 +175,37 @@ add('true-size', `<div class="spec">
   ${OPTS.map(([opt, a]) => `<div class="oneline"><span class="lbl2">${a.toUpperCase()}</span><div class="avs">${figc(av(opt, 'm', 'x2'), 'man')}${figc(av(opt, 'f', 'x2'), 'woman')}${figc(nn('f', 'x2'), 'not added')}</div></div>`).join('')}
 </div>`, { plain: true });
 
+// ---------- minimal options (Tony: B takes too much attention from the names) ----------
+// Six versions of B, drawn on the same short family list at 375 so the pull of the avatars against the names can be
+// compared. The lighter pair from the decision (avatar-v2-spec.md): man #1F5AE0 on #DCE7FF, woman #C2185B on #FFDDE8.
+// B0 uses the audit's 32 box at 48 (avatar-v2-wireframe-audit.md, finding 1). Each option is a class on .av, like oa and ob.
+// `node build.js --minimal` renders only this sheet (png/minimal-options.png) and leaves every other file alone.
+const ONLY_MIN = process.argv.includes('--minimal');
+const LP = { man: '#1F5AE0', woman: '#C2185B', manTint: '#DCE7FF', womanTint: '#FFDDE8', manPale: '#EEF3FF', womanPale: '#FFF0F5',
+  manSoft: '#5985E8', womanSoft: '#D6628F', inkMuted: '#4A4D55', white: '#FFFFFF' }; // soft = ink 26% / 32% to white
+// [class, label, one line, circle, box, stroke px, man [fg, bg], woman [fg, bg], extra css, legibility note]
+const MIN = [
+  ['m0', 'B0 · as decided', 'Today’s B: 48 tint circle, 32 figure in full blue or pink, 2 px.', 48, 32, 2, [LP.man, LP.manTint], [LP.woman, LP.womanTint], '', 'Audit size: hair reads at 32.'],
+  ['m1', 'B1 · smaller', '40 circle, 24 figure, 1.75 px stroke. Row height and name position unchanged.', 40, 24, 1.75, [LP.man, LP.manTint], [LP.woman, LP.womanTint], 'margin:0 4px;', 'Under the audit’s 32: the bob’s face opening and the man’s parting close up first when blurred.'],
+  ['m2', 'B2 · paler', 'Tint at half strength, the figure in a softened blue or pink.', 48, 32, 2, [LP.manSoft, LP.manPale], [LP.womanSoft, LP.womanPale], '', 'Keeps the 32 box; less colour, so the hair shape does more of the work.'],
+  ['m3', 'B3 · quiet figure', 'Figure in grey (inkMuted); only the circle says blue or pink, with the hair shape.', 48, 32, 2, [LP.inkMuted, LP.manTint], [LP.inkMuted, LP.womanTint], '', 'Keeps the 32 box; the grey figure is crisp, the colour is only in the tint.'],
+  ['m4', 'B4 · outline', 'No fill: a 1.5 px coloured ring with the coloured figure inside, 1.5 px strokes.', 48, 32, 1.5, [LP.man, LP.white], [LP.woman, LP.white], 'background:none;box-shadow:inset 0 0 0 1.5px currentColor;', 'Keeps the 32 box; thinner lines blur sooner than B0.'],
+  ['m5', 'B5 · small figure, no circle', 'The figure alone at 28, in the softened blue or pink, in a 48 slot.', 48, 28, 1.75, [LP.manSoft, LP.white], [LP.womanSoft, LP.white], 'background:none;', 'Under the audit’s 32, but with no circle the figure has no edge to crowd it.'],
+].map(([cls, lbl, line, circ, box, px, m, f, extra, leg]) => ({ cls, lbl, line, circ, box, px, m, f, extra, leg, rm: ratio(...m), rf: ratio(...f) }));
+const MIN_CSS = '<style>' + MIN.map((o) => `.av.${o.cls}{width:${o.circ}px;height:${o.circ}px;${o.extra}}
+.av.${o.cls} .f2{width:${o.box}px;height:${o.box}px;stroke-width:${(o.px * 24 / o.box).toFixed(4)}}
+.av.${o.cls}.gm{color:${o.m[0]};${o.extra.includes('background') ? '' : `background:${o.m[1]}`}}
+.av.${o.cls}.gf{color:${o.f[0]};${o.extra.includes('background') ? '' : `background:${o.f[1]}`}}`).join('\n') + '</style>';
+const minList = () => '<div style="padding:0 var(--gutter)">' + rows(P('Ouseph', 'Kokkad family · about 88', 'mint'), P('Mariakutty', "Ouseph's wife", 'mint', { mem: true }),
+  P('Joy', "Ouseph's son · age 62", 'mint'), P('Mini', "Joy's wife", 'blue'), P('Tony', "Joy's son", 'mint'), P('Tina', "Joy's daughter", 'mint')) + '</div>'; // .rows bleeds into the gutter
+for (const o of MIN) add(`min-${o.cls}`, MIN_CSS + withOpt(o.cls, [], minList), { plain: true, min: true, circ: o.circ });
+
 // ---------- render ----------
 const writeFrame = (f) => { writePage(f); if (f.grey) { const p = path.join(tmp, f.id + '.html'); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('<main class="frame', '<main style="filter:grayscale(1)" class="frame')); } };
 (async () => {
   const b = await pw.chromium.launch();
   let warnings = 0; const sizes = [];
-  {
+  if (!ONLY_MIN) {
     const c1 = await b.newContext({ viewport: { width: 375, height: 200 }, deviceScaleFactor: 1 });
     const p1 = await c1.newPage();
     for (const [opt, a] of OPTS) {
@@ -193,25 +218,26 @@ const writeFrame = (f) => { writePage(f); if (f.grey) { const p = path.join(tmp,
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
   for (const f of frames) {
+    if (ONLY_MIN && !f.min) continue;
     writeFrame(f);
     await p.goto('file://' + path.join(tmp, f.id + '.html'));
     await p.evaluate(() => document.fonts.ready);
-    const res = await p.evaluate((scroll) => {
+    const res = await p.evaluate(([scroll, circ]) => {
       drawLines();
       const vs = document.querySelector('.frame:not(.long) .body.vs');
       if (vs && scroll) vs.scrollTop += document.getElementById(scroll).getBoundingClientRect().top - vs.getBoundingClientRect().top - 8;
       const fr = document.querySelector('.frame'), r = fr.getBoundingClientRect(), out = [];
       for (const e of fr.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (q.width && (q.right > r.right + 0.5 || q.left < r.left - 0.5) && !e.closest('.scrim')) out.push('wide: ' + (e.className.baseVal ?? e.className)); }
       // Avatars keep their size at every text size and width.
-      for (const a of fr.querySelectorAll('.av:not(.x2)')) { const q = a.getBoundingClientRect(), w = a.classList.contains('lg') ? 72 : 48; if (Math.abs(q.width - w) > 0.5 || Math.abs(q.height - w) > 0.5) out.push('avatar ' + q.width + 'x' + q.height); }
+      for (const a of fr.querySelectorAll('.av:not(.x2)')) { const q = a.getBoundingClientRect(), w = a.classList.contains('lg') ? 72 : circ || 48; if (Math.abs(q.width - w) > 0.5 || Math.abs(q.height - w) > 0.5) out.push('avatar ' + q.width + 'x' + q.height); }
       // A figure never spills out of its slot.
       for (const s of fr.querySelectorAll('.av .f2')) { const q = s.getBoundingClientRect(), c = s.parentElement.getBoundingClientRect(); if (q.left < c.left - 0.5 || q.right > c.right + 0.5 || q.top < c.top - 0.5 || q.bottom > c.bottom + 0.5) out.push('figure outside its slot'); }
       return { out, h: r.height };
-    }, f.scroll);
+    }, [f.scroll, f.circ]);
     if (res.out.length) { warnings++; console.log('WARN', f.id, [...new Set(res.out)]); }
-    const out = path.join(pngDir, f.id + '.png');
+    const out = f.min ? path.join(tmp, f.id + '.png') : path.join(pngDir, f.id + '.png'); // option lists live only on the sheet
     await p.locator('.frame').screenshot({ path: out });
-    const [w, h] = pngSize(out); sizes.push([f.id + '.png', w, h]);
+    if (!f.min) { const [w, h] = pngSize(out); sizes.push([f.id + '.png', w, h]); }
   }
 
   // ---------- overview sheets ----------
@@ -235,6 +261,7 @@ figure .cap{min-height:96px} .ctab{border-collapse:collapse;margin-top:8px;font-
   };
   const ctab = `<table class="ctab"><tr><th>Option</th><th>Figure on ground</th><th>Contrast</th><th>Needs</th></tr>${CONTRAST.slice(0, 4).map((c) => `<tr><td>${c.opt}</td><td><i style="background:${c.fg}"></i>${c.fg} on <i style="background:${c.bg}"></i>${c.bg}</td><td><b>${c.r.toFixed(2)}:1</b></td><td>3:1 (non-text), pass</td></tr>`).join('')}</table>`;
 
+  if (!ONLY_MIN) {
   await sheet('avatar-v2-options.png', `
 <header>${logo}<h1>Avatar figures v2: blue for a man, pink for a woman. Option A or option B?</h1></header>
 <p class="idea">One meaning per avatar: man or woman. The figure follows Tony’s sample: a head outline with <b>short hair as a solid fill</b> for a man, a <b>solid bob</b> (fringe, sides to the jaw) for a woman, the same shoulder arc. Strokes and fills in one colour: <b>manInk #1746B0</b>, <b>womanInk #A8174F</b>. The birth family’s tint leaves person avatars; family squares keep it.</p>
@@ -271,10 +298,23 @@ ${shot('b', 'B<span>Family page, 200%</span>', 'The flat list. Text doubles; cir
 ${shot('a', 'A<span>Person heading, 200%</span>', 'Avatar above the name, as built.', png('a-person-200'))}
 ${shot('b', 'B<span>Person heading, 200%</span>', 'Avatar above the name, as built.', png('b-person-200'))}
 </div>`);
+  }
+
+  // Minimal options: the same list six times, true size, with each figure's contrast and its legibility trade-off.
+  const pass = (r) => r >= 3 ? `<b class="ok">pass</b>` : `<b class="low">under 3:1, decorative only</b>`;
+  const cLine = (o) => [['Man', o.m, o.rm], ['Woman', o.f, o.rf]].map(([w, [fg, bg], r]) => `<div class="cl">${w} <i style="background:${fg}"></i>${fg} on <i style="background:${bg}"></i>${bg} <b>${r.toFixed(2)}:1</b> ${pass(r)}</div>`).join('');
+  const minFig = (o) => `<figure>${o.cls === 'm0' ? TAGS.today.replace('Today (batch 1, live)', 'Reference') : TAGS.b.replace('Option B: figure on tint', 'Quieter')}<div class="lbl">${o.lbl}</div><div class="cap">${o.line}</div>${cLine(o)}<div class="leg">${o.leg}</div><div class="shot"><img style="width:375px" src="file://${path.join(tmp, 'min-' + o.cls + '.png')}"></div></figure>`;
+  await sheet('minimal-options.png', `<style>figure .cap{min-height:0;margin-bottom:8px} .cl{font-size:16px;line-height:24px;font-weight:500} .cl i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;border:1px solid #C9CDD4;margin-right:4px} .cl .ok{color:#085C55} .cl .low{color:#931C17} .leg{font-size:16px;line-height:1.4;color:#2A2D33;margin:6px 0 14px;min-height:46px} body{max-width:1349px}</style>
+<header>${logo}<h1>Quieter avatars: which one lets the names lead?</h1></header>
+<p class="idea" style="max-width:1240px">The same six people at 375, true size, once per option. Look at each list for a second: do you see names first, or circles? Contrast is the figure against what sits behind it; non-text needs 3:1. The name and the second line carry who it is, and screen readers say man or woman, so the figure is support, not the only cue.</p>
+<div class="row">${MIN.slice(0, 3).map(minFig).join('')}</div>
+<div class="row" style="margin-top:40px">${MIN.slice(3).map(minFig).join('')}</div>
+<p class="note" style="max-width:1237px">All six stay at or above 3:1. The audit asked for a 32 figure at 48 so the hair shape survives a slight blur: B0, B2, B3 and B4 keep it; B1 (24) and B5 (28) trade some of it for less weight.</p>`);
 
   const keep = new Set(sizes.map(([f]) => f));
-  for (const f of fs.readdirSync(pngDir)) if (f.endsWith('.png') && !keep.has(f)) { fs.unlinkSync(path.join(pngDir, f)); console.log('removed stale', f); }
+  if (!ONLY_MIN) for (const f of fs.readdirSync(pngDir)) if (f.endsWith('.png') && !keep.has(f)) { fs.unlinkSync(path.join(pngDir, f)); console.log('removed stale', f); }
   for (const [f, w, h] of sizes) console.log(f, w + 'x' + h);
+  console.log('\nMinimal options'); for (const o of MIN) console.log(`${o.lbl}: man ${o.rm.toFixed(2)}:1, woman ${o.rf.toFixed(2)}:1`);
   console.log('\nContrast'); for (const c of CONTRAST) console.log(`${c.opt}  ${c.what}: ${c.r.toFixed(2)}:1`);
   console.log(`Greyscale: manInk ${grey(COL.manInk)}, womanInk ${grey(COL.womanInk)}, manTint ${grey(COL.manTint)}, womanTint ${grey(COL.womanTint)}`);
   await b.close();
