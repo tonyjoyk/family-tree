@@ -4,6 +4,8 @@
 /* Phone frame 375 x 812 (wire.css sets 390; this set is drawn at 375). */
 .frame{width:375px;height:812px}
 .frame.long{height:auto;min-height:812px}
+.frame.w320{width:320px}
+.frame.w320 .thread{--step:24px}
 
 /* Fixed frames scroll their body; what is below the fold is cut by the frame, as on a phone. */
 .frame:not(.long) .body.vs{overflow:hidden}
@@ -12,6 +14,22 @@
 
 /* Thread lines in `border`, as the live app (RULES 5.5). relations.css drew them lighter. */
 .tl{background:var(--border)}
+
+/* ---------- the quiet add row: one style on every page ----------
+   48 high, the whole row one target. A 20 plus (2px stroke, inkMuted) with no circle, centred in the 48 avatar
+   column at the row's step. One line of 16/22 weight 500 in inkMuted (8.45:1 on bg), lined up with the names.
+   No chevron, no divider above. Pressed: surfacePressed (inkMuted on it 7.28:1). */
+.qadd{display:flex;align-items:flex-start;gap:14px;min-height:48px;padding:13px var(--gutter) 13px calc(var(--gutter) + var(--lv,0)*var(--step,32px));position:relative;color:var(--muted)}
+.qadd .pc{flex:none;width:48px;height:calc(22px*var(--k));display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.qadd .pc .ic{width:20px;height:20px;stroke-width:2}
+.qadd .t{flex:1;min-width:0;font-size:calc(16px*var(--k));line-height:1.375;font-weight:500;overflow-wrap:anywhere}
+.qadd.pressed{background:var(--surface-pressed)}
+/* hairline that ends one line of the family page (RULES 5.5) */
+.hl{height:1px;background:var(--hairline);margin:8px var(--gutter)}
+/* Flat list at 150% and up: a hairline between all rows, quiet rows included */
+.rows.flat .qadd:before,.rows.flat .qadd+.prow:before{content:"";position:absolute;left:82px;right:var(--gutter);top:0;height:1px;background:var(--hairline)}
+/* a row that can't be linked: no chevron (W9) */
+.prow.nochev{padding-right:calc(var(--gutter) + 34px)}
 
 /* ---------- the find screen ---------- */
 .ovl{padding-top:12px;font-weight:500}
@@ -25,40 +43,37 @@
 .msg{margin-top:20px}
 /* "Add a new person", held above the keyboard (placement A): the last row, pinned to the visible bottom */
 .pin{flex:none;background:var(--bg);border-top:1px solid var(--hairline);position:relative;z-index:3}
-.pin .prow:before{display:none}
 
 /* ---------- a drawn keyboard (not part of the UI) ---------- */
 .kb{flex:none;height:291px;background:#D3D6DC;padding:8px 3px 0;position:relative;z-index:6;font-family:system-ui,-apple-system,sans-serif}
 .kr{display:flex;gap:6px;justify-content:center}
 .kr+.kr{margin-top:12px}
 .k{width:31.5px;height:42px;background:#fff;border-radius:5px;box-shadow:0 1px 0 #8E9096;font-size:22px;line-height:42px;text-align:center;color:#111}
+.w320 .k{width:26px}
 .k.g{background:#ADB2BB;font-size:15px}
 .k.w42{width:42px}.k.w88{width:88px}.k.sp{flex:1;max-width:186px;font-size:15px}
+.w320 .k.w42{width:36px}.w320 .k.w88{width:72px}
 .kb .kh{position:absolute;left:0;right:0;bottom:0;height:34px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px}
 .kb .kh:after{content:"";width:134px;height:5px;border-radius:3px;background:#111}
 
-/* ---------- status line with Undo (our proposal) ---------- */
+/* ---------- status line with Undo ----------
+   With Undo the line is at least 58 high, so Undo's 48 target sits 8 or more clear of Edit's (Edit is 48 inside the 56 top bar). */
 .statusline.ok{align-items:flex-start}
 .statusline.ok>.ic{margin-top:1px}
+.statusline.u{min-height:58px;align-items:center}
+.statusline.u>.ic{margin-top:0}
 .statusline .st{flex:1;min-width:0}
-.statusline .undo{flex:none;align-self:center;position:relative;color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px;margin-left:8px}
-.statusline .undo:after{content:"";position:absolute;left:-12px;right:-12px;top:-14px;bottom:-14px}
+.statusline .undo{flex:none;align-self:center;position:relative;color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px;margin-left:4px;padding:0 2px}
+.statusline .undo:after{content:"";position:absolute;left:-12px;right:-16px;top:calc((1.35em - 48px)/2);bottom:calc((1.35em - 48px)/2)}
+/* Today's offline line, under the result line (Blocker 2) */
+.statusline.warnl{background:var(--yellow-tint);color:var(--ink);font-weight:500}
 
 /* ---------- sheets ---------- */
 .sents{margin-top:4px}
 .sents .p+.p{margin-top:8px}
-
-/* ---------- family page ---------- */
-/* Quiet line add rows: the relations-kit .ladd with its text in inkMuted, so names lead. Optional second line. */
-.ladd.q .t{color:var(--muted)}
-.ladd .t small{display:block;font-size:calc(16px*var(--k));line-height:1.375;font-weight:400;color:var(--muted)}
-/* Flat list at 200%: a hairline between all rows, add rows included */
-.rows.flat .ladd:before,.rows.flat .ladd+.prow:before{content:"";position:absolute;left:82px;right:var(--gutter);top:0;height:1px;background:var(--hairline)}
-/* Option 3: the mode bar, one plain line and "Done"; the link that turns it on */
-.modebar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;background:var(--surface);border-radius:12px;padding:4px 4px 4px 16px;font-size:calc(16px*var(--k));line-height:1.4;font-weight:500}
-.modebar .done{display:flex;align-items:center;min-height:48px;padding:0 12px}
-.morelink{display:inline-flex;align-items:center;min-height:48px;font-size:calc(16px*var(--k))}
+/* the form's sentence: not saved yet, so no tick (W10) */
+.formline{margin-top:8px;color:var(--muted)}
 
 /* Markers (not part of the UI) */
-.pin .prow.tapme{outline:3px solid var(--focus);outline-offset:-6px;border-radius:14px;box-shadow:none}
+.qadd.tapme{outline:3px solid var(--focus);outline-offset:-6px;border-radius:12px}
 .statusline .undo.tapme{box-shadow:none;outline:3px solid var(--focus);outline-offset:4px;border-radius:4px}

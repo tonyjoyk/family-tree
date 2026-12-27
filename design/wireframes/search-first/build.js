@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Search first when adding a relative: review wireframes for
-// _bmad-output/planning-artifacts/search-first-add-relative.md (section 10, with Tony's answers in section 8).
+// Search first when adding a relative: review wireframes, round 2.
+// For _bmad-output/planning-artifacts/search-first-add-relative.md (section 10, the owner's answers in section 8),
+// with search-first-wireframe-audit.md and family-page-add-expert-opinion.md applied.
 // Renders every frame at 375 px, 2x, one PNG per frame with its caption, plus the sheets
-// overview.png, find-flow.png, family-options.png and family-flows.png into png/.
+// overview-N.png, find-flow-N.png, family-options-N.png, family-flows-N.png and person-page.png into png/.
+// Every PNG is kept at or under 7,500 px on its longer side.
 // Usage: node design/wireframes/search-first/build.js
 // Styles: ../../veedu/comps/veedu.css + ../beta-married-in/wire.css + ../profile-page/profile.css
 //         + ../relations/relations.css + search-first.css. Page HTML goes to a temporary folder.
@@ -11,6 +13,7 @@ let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/li
 const dir = __dirname, pngDir = path.join(dir, 'png'), root = path.join(dir, '../../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'veedu-search-first-'));
 fs.mkdirSync(pngDir, { recursive: true });
+const MAX = 7500;
 
 // ---------- kit: helpers from the married-in kit and the person-page kit (as relations/build.js) ----------
 const kitSrc = fs.readFileSync(path.join(dir, '../beta-married-in/build.js'), 'utf8');
@@ -26,36 +29,35 @@ const { I, ic, mark, status, topbar, tabs, av, group, trail, field, birthday, ge
 
 // ---------- parts ----------
 const CHEV = ic('chev', 'chev');
-const CH = 'Chem&shy;pa&shy;ka&shy;mattom'; // breaks between syllables in stepped rows (RULES 5.5)
 const lvA = (o) => `${o.id ? ` id="${o.id}"` : ''}${o.lv != null ? ` style="--lv:${o.lv}"` : ''}`;
-// Person row: avatar, name (+ In memory), one second line, chevron. o: lv, id, spouse, tap, mem.
-const P = (name, rel, tint, o = {}) => `<div${lvA(o)} class="prow${o.spouse ? ' spouse' : ''}${o.tap ? ' tapme' : ''}">${av(name, tint)}<div class="txt"><div class="nm">${name}${o.mem ? mem : ''}</div>${rel ? `<div class="rel">${rel}</div>` : ''}</div>${CHEV}</div>`;
-// Add row (RULES 5.4): the person row with a plus on `surface`.
-const A = (title, line = '', o = {}) => `<div${lvA(o)} class="prow${o.tap ? ' tapme' : ''}"><div class="av plus">${ic('plus')}</div><div class="txt"><div class="nm">${title}</div>${line ? `<div class="rel">${line}</div>` : ''}</div>${CHEV}</div>`;
-// Quiet line add row (relations-kit .ladd, text in inkMuted), with an optional second line.
-const L = (text, lv, o = {}) => `<div${lvA({ ...o, lv })} class="ladd q${o.tap ? ' tapme' : ''}"><div class="pc">${ic('plus')}</div><div class="t">${text}${o.sub ? `<small>${o.sub}</small>` : ''}</div></div>`;
+// Person row: avatar, name (+ In memory), one second line, chevron. o: lv, id, spouse, tap, mem, nochev.
+const P = (name, rel, tint, o = {}) => `<div${lvA(o)} class="prow${o.spouse ? ' spouse' : ''}${o.tap ? ' tapme' : ''}${o.nochev ? ' nochev' : ''}">${av(name, tint)}<div class="txt"><div class="nm">${name}${o.mem ? mem : ''}</div>${rel ? `<div class="rel">${rel}</div>` : ''}</div>${o.nochev ? '' : CHEV}</div>`;
+// The quiet add row, the one add-row style on every page: plus with no circle, grey label, no chevron, 48 high.
+const Q = (text, o = {}) => `<div${lvA(o)} class="qadd${o.tap ? ' tapme' : ''}" role="button"><div class="pc">${ic('plus')}</div><div class="t">${text}</div></div>`;
 const TL = (from, to) => `<div class="tl" data-from="${from}" data-to="${to}"></div>`;
+const HL = '<div class="hl"></div>';
 const rows = (...r) => `<div class="rows">${r.join('')}</div>`;
-const thread = (inner) => `<div class="rows thread">${inner}</div>`;
-const flat = (inner) => `<div class="rows flat">${inner}</div>`;
-const okU = (t, undo, tap) => `<div class="statusline ok" role="status">${ic('check')}<span class="st">${t}</span>${undo ? `<a class="undo${tap ? ' tapme' : ''}">Undo</a>` : ''}</div>`;
+const okU = (t, undo, tap) => `<div class="statusline ok${undo ? ' u' : ''}" role="status">${ic('check')}<span class="st">${t}</span>${undo ? `<a class="undo${tap ? ' tapme' : ''}">Undo</a>` : ''}</div>`;
+const OFFLINE = '<div class="statusline warnl" role="status"><span class="st">You’re offline. Your changes will be sent when you’re back online.</span></div>';
 const q = (s) => `“${s}”`;
+const NEWP = (name) => `New person: ${q(name)}`;
+const addsep = '<div class="addsep"></div>';
 
-// A drawn keyboard (not part of the UI): iPhone size, 291 high with the home area.
+// A drawn keyboard (not part of the UI): iPhone size, 291 high with the home area. The action key reads "done" (B-req 12).
 const keys = (s, cls = '') => [...s].map((c) => `<div class="k ${cls}">${c}</div>`).join('');
 const KB = `<div class="kb" aria-hidden="true">
   <div class="kr">${keys('QWERTYUIOP')}</div>
   <div class="kr">${keys('ASDFGHJKL')}</div>
   <div class="kr"><div class="k g w42">⇧</div>${keys('ZXCVBNM')}<div class="k g w42">⌫</div></div>
-  <div class="kr"><div class="k g w88">123</div><div class="k sp">space</div><div class="k g w88">search</div></div>
+  <div class="kr"><div class="k g w88">123</div><div class="k sp">space</div><div class="k g w88">done</div></div>
   <div class="kh"></div></div>`;
 
 // ---------- the find screen ----------
-// o: over (overline), title, typed, unfocused, header, hint, msg, list[], add (label), addTap,
-//    place: 'pin' (held above the keyboard, the pick) | 'first' (under the field) | 'list' (last row, not pinned), kb.
+// o: over, title, typed, unfocused, header, hint, msg, list[], add (label), addTap,
+//    place: 'pin' (held above the keyboard, the pick) | 'list' (last row, not pinned), kb.
 const find = (o) => {
   const place = o.place || 'pin';
-  const addR = A(o.add || 'Add a new person', '', { tap: o.addTap, id: 'addrow' });
+  const addR = Q(o.add || 'Add a new person', { tap: o.addTap, id: 'addrow' });
   const fld = o.unfocused
     ? `<div class="search fx" id="fld">${ic('search')}<span class="tx">${o.typed || '<span class="phd">Type a name</span>'}</span></div>`
     : `<div class="search fx on" id="fld">${ic('search')}<span class="tx">${o.typed ? `${o.typed}<i class="caret"></i>` : '<i class="caret"></i><span class="phd">Type a name</span>'}</span></div>`;
@@ -64,7 +66,6 @@ const find = (o) => {
   ${o.over ? `<p class="meta ovl">${o.over}</p>` : '<div style="height:12px"></div>'}
   <h1 class="title">${o.title}</h1>
   ${fld}
-  ${place === 'first' ? `<div style="margin-top:8px">${rows(addR)}</div>` : ''}
   ${o.header ? group(o.header) : ''}
   ${o.hint ? `<p class="p hintline">${o.hint}</p>` : ''}
   ${o.msg ? `<p class="p msg">${o.msg}</p>` : ''}
@@ -85,43 +86,64 @@ const sheetH = (o) => `<div class="scrim"></div>
   ${o.choices ? `<div class="crows" style="margin-top:8px">${o.choices.join('')}</div>` : ''}
 </div><div class="home-ind abs"></div>`;
 const btn2 = (t) => `<div class="btn secondary">${t}</div>`;
+const ch = (t, tap) => `<div class="crow${tap ? ' tap' : ''}"><div class="txt"><div class="t">${t}</div></div></div>`;
 
 // ---------- person pages ----------
+// Relatives, each group with its people and then its quiet add row (RULES 5.6, in place).
+// G (expert): BROTHERS AND SISTERS moves to the top of the relatives, so its add row is in view on arrival.
+// g: { sibs, sibAdd, parents, parAdd[], wifeT, wife, wifeAdd, kids, kidAdd, tap: id of the row to ring }
+const relatives = (g, order = 'g') => {
+  const grp = (title, people = [], adds = []) => (people.length || adds.length
+    ? `${group(title)}${rows(...people, ...adds.map(([t, id]) => Q(t, { id, tap: g.tap === id })))}` : '');
+  const parts = {
+    sibs: grp('Brothers and sisters', g.sibs, g.sibAdd === false ? [] : [['Add a brother or sister', 'addsib']]),
+    parents: grp('Parents', g.parents, (g.parAdd || []).map((t, i) => [t, 'addpar' + i])),
+    wife: grp(g.wifeT || 'Wife', g.wife, g.wifeAdd ? [[g.wifeAdd, 'addwife']] : []),
+    kids: grp('Children', g.kids, [['Add a son or daughter', 'addkid']]),
+  };
+  const seq = order === 'g' ? ['sibs', 'parents', 'wife', 'kids'] : ['parents', 'wife', 'kids', 'sibs'];
+  return seq.map((k) => parts[k]).join('') + `${addsep}${rows(Q('Add a relative', { id: 'addrel', tap: g.tap === 'addrel' }))}`;
+};
 const personPage = (o) => {
   const fams = o.fams || frow('Kokkad family', 'Born in this family', 'mint') + frow('Chempakamattom family', 'Also in this family', 'blue');
-  const h = `${status}${topbarEdit(o.who)}${o.ok ? okU(o.ok, o.undo, o.undoTap) : ''}
+  const h = `${status}${topbarEdit(o.who)}${o.ok ? okU(o.ok, o.undo, o.undoTap) : ''}${o.offline ? OFFLINE : ''}
 <div class="body vs end24">
-  ${o.big ? trailBig(o.who) : trail('Kokkad family', o.who)}
-  <div class="ident">${av(o.who, 'mint', 'lg')}
-    <div class="who"><h1 class="display">${o.who}</h1>${o.rl ? `<p class="rl">${o.rl}</p>` : ''}<p class="meta fm">Kokkad family</p></div></div>
+  ${o.big ? trailBig(o.who) : trail(o.fam || 'Kokkad family', o.who)}
+  <div class="ident">${av(o.who, o.tint || 'mint', 'lg')}
+    <div class="who"><h1 class="display">${o.who}</h1>${o.rl ? `<p class="rl">${o.rl}</p>` : ''}<p class="meta fm">${o.fam || 'Kokkad family'}</p></div></div>
   ${details(detail('cake', 'Birthday', o.bday))}
   ${o.rel}
   ${group('Families')}${rows(fams)}
 </div>${tabs()}`;
   return o.big ? h.replace(/Chempakamattom/g, 'Chempaka&shy;mattom') : h;
 };
-const ADD_REL = A('Add a relative', 'Father, mother, wife, child, brother or sister', { id: 'addrel' });
-const addsep = '<div class="addsep"></div>';
-// Joy's page. s: 'before' (frame 01) | 'after' (Jojy linked, father not named) | 'q' (frame 16 background)
-const joyRel = (s, tap) => {
-  const parents = s === 'before' ? rows(A('Add Joy’s father or mother'))
-    : s === 'after' ? rows(A('Add Joy’s father', 'Name not added yet. Also the father of Jojy.'), A('Add Joy’s mother'))
-      : rows(P('Ouseph', 'Father · about 88', 'mint'), P('Mariakutty', 'Mother', 'slate', { mem: true }));
-  const sibs = s === 'before' ? rows(A('Add a brother or sister', 'You don’t need their father’s name.', { tap, id: 'addsib' }))
-    : s === 'after' ? rows(P('Jojy', 'Brother', 'mint', { id: 'jojyrow' }), A('Add a brother or sister'))
-      : rows(P('Lissy', 'Elder sister · age 66', 'mint'), P('Jojy', 'Brother', 'mint'), A('Add a brother or sister'));
-  return `${group('Parents')}${parents}${group('Wife')}${rows(P('Mini', 'Wife · from the Chempakamattom family', 'blue'))}
-${group('Children')}${rows(P('Tony', 'Son · age 36', 'mint'), P('Tina', 'Daughter · age 33', 'mint'), A('Add a son or daughter'))}
-${group('Brothers and sisters')}${sibs}${addsep}${rows(ADD_REL)}`;
+const MINI_W = P('Mini', 'Wife · age 59', 'blue');
+const TONY_S = P('Tony', 'Son · age 36', 'mint'), TINA_D = P('Tina', 'Daughter · age 33', 'mint');
+// Joy's page. s: 'before' (frame 01) | 'after' (Jojy linked, father not named) | 'undone' | 'q' (frame 16) | 'full' | 'empty'
+const joyG = (s, tap) => {
+  const base = { wife: [MINI_W], kids: [TONY_S, TINA_D], tap };
+  if (s === 'before' || s === 'undone') return { ...base, sibs: [], parAdd: ['Add Joy’s father or mother'] };
+  if (s === 'after') return { ...base, sibs: [P('Jojy', 'Brother', 'mint', { id: 'jojyrow' })], parAdd: ['Add Joy’s father', 'Add Joy’s mother'] };
+  if (s === 'q') return { ...base, sibs: [P('Lissy', 'Elder sister · age 66', 'mint'), P('Jojy', 'Brother', 'mint')], parents: [P('Ouseph', 'Father · about 88', 'mint'), P('Mariakutty', 'Mother', 'slate', { mem: true })] };
+  if (s === 'full') return { ...base, sibs: [P('Lissy', 'Elder sister · age 66', 'mint'), P('Jojy', 'Elder brother · age 64', 'mint')], parents: [P('Ouseph', 'Father · about 88', 'mint'), P('Mariakutty', 'Mother', 'slate', { mem: true })] };
+  if (s === 'empty') return { wife: [MINI_W], sibs: [], kids: [], parAdd: ['Add Joy’s father or mother'], tap };
+  throw new Error(s);
 };
-const joyPage = (s, o = {}) => personPage({ who: 'Joy', bday: '14 August 1964 · age 62', rel: joyRel(s, o.tap), ...o });
-const OK_JOJY = 'Linked Jojy as Joy’s brother. Their father’s name isn’t added yet.';
-const OK_THOMAS = 'Linked Ouseph as Thomas’s father. Mariakutty is his mother; Joy and Jojy are his brothers.';
+const joyPage = (s, o = {}) => personPage({ who: 'Joy', bday: '14 August 1964 · age 62', rl: ['q', 'full'].includes(s) ? 'Ouseph’s son' : '', rel: relatives(joyG(s, o.tap), o.order), ...o });
+const OK_JOJY = 'Linked Jojy as Joy’s brother.';
+const OK_THOMAS = 'Linked Ouseph as Thomas’s father.';
 const thomasPage = (o = {}) => personPage({
   who: 'Thomas', rl: 'Ouseph’s son', bday: '1967 · age 59', fams: frow('Kokkad family', 'Born in this family', 'mint'),
-  rel: `${group('Parents')}${rows(P('Ouseph', 'Father · about 88', 'mint', { id: 'tpar' }), P('Mariakutty', 'Mother', 'slate', { mem: true }))}
-${group('Wife')}${rows(A('Add Thomas’s wife'))}${group('Children')}${rows(A('Add a son or daughter'))}
-${group('Brothers and sisters')}${rows(P('Joy', 'Elder brother · age 62', 'mint', { id: 'tsib' }), P('Jojy', 'Brother', 'mint'), A('Add a brother or sister'))}${addsep}${rows(ADD_REL)}`, ...o,
+  rel: relatives({ sibs: [P('Joy', 'Elder brother · age 62', 'mint'), P('Jojy', 'Elder brother · age 64', 'mint')],
+    parents: [P('Ouseph', 'Father · about 88', 'mint', { id: 'tpar' }), P('Mariakutty', 'Mother', 'slate', { mem: true })],
+    wife: [], wifeAdd: 'Add Thomas’s wife', kids: [] }), ...o,
+});
+// Tony's page: the live screenshot's content (beta-39), then the second mother.
+const tonyPage = (o = {}) => personPage({
+  who: 'Tony', rl: 'Joy’s son', bday: '26 December 1990 · age 36', fams: frow('Kokkad family', 'Born in this family', 'mint'),
+  rel: relatives({ sibs: [P('Tina', 'Younger sister · age 33', 'mint')],
+    parents: [P('Joy', 'Father · age 62', 'mint', { id: 'tjoy' }), P('Mini', 'Mother · age 59', 'blue'), ...(o.second ? [P('Kunjamma', 'Mother', 'slate', { id: 'kun' })] : [])],
+    wife: [], wifeAdd: 'Add Tony’s wife', kids: [], tap: o.tap }, o.order), ...o,
 });
 
 // ---------- the form ----------
@@ -129,7 +151,7 @@ const form = (o) => `${status}${topbar('back')}
 <div class="body">
   <p class="meta ovl">${o.over}</p>
   <h1 class="title">${o.title}</h1>
-  <div class="note">${ic('check')}<span>${o.sentence}</span></div>
+  <p class="meta formline">${o.sentence}</p>
   ${o.empty ? field('Name the family uses', '<span style="display:flex;align-items:center"><i class="caret" style="display:inline-block;width:2px;height:24px;background:var(--focus)"></i></span>', { top: 20, hint: 'The name everyone calls them, like Joy or Annu.', focus: true })
     : field('Name the family uses', o.name, { top: 20, hint: 'The name everyone calls them, like Joy or Annu.' })}
   ${gender(o.g)}
@@ -139,217 +161,317 @@ const form = (o) => `${status}${topbar('back')}
 <div class="dock line"><div class="btn primary${o.saveTap ? ' tapme' : ''}">Save</div></div><div class="home-ind"></div>`;
 
 // ---------- the family page ----------
-// The sample Kokkad family (frame 4a's eight children): 15 people, one line headed by Ouseph.
-// o.add: true for option 1's in-place rows; o.tina: 'line' (on Joy's line) | 'unlinked' (under Not linked yet).
-const kokkad = (o = {}) => {
-  const a = o.add, m = o.marks || {}, f = o.flat, lv = (n) => (f ? 0 : n);
-  const r = [];
-  if (a || o.ghost) r.push(L('Add Ouseph’s father or mother', 0, { id: 'ghost', tap: m.ghost }));
-  r.push(P('Ouseph', 'Kokkad family · about 88', 'mint', { lv: 0, id: 'ou' }));
-  r.push(P('Mariakutty', 'Ouseph’s wife', 'slate', { mem: true, spouse: true, lv: 0, id: 'mk' }));
-  r.push(P('Baby', 'Ouseph’s son · age 68', 'mint', { lv: lv(1) }));
-  r.push(P('Lissy', 'Ouseph’s daughter · age 66', 'mint', { lv: lv(1) }));
-  r.push(P('Jojy', 'Ouseph’s son · age 64', 'mint', { lv: lv(1) }));
-  r.push(P('Jaya', 'Jojy’s wife', 'slate', { spouse: true, lv: lv(1), id: 'jaya' }));
-  r.push(P('Kiran', 'Jojy’s son · age 34', 'mint', { lv: lv(2), id: 'kiran' }));
-  if (a) r.push(L('Add a son or daughter of Jojy', lv(2), { id: 'aj' }));
-  r.push(P('Joy', 'Ouseph’s son · age 62', 'mint', { lv: lv(1), id: 'joy' }));
-  r.push(P('Mini', `Joy’s wife · from the ${CH} family`, 'blue', { spouse: true, lv: lv(1), id: 'mini' }));
-  r.push(P('Tony', 'Joy’s son · age 36', 'mint', { lv: lv(2), id: 'tony' }));
-  if (o.tina !== 'unlinked') r.push(P('Tina', 'Joy’s daughter · age 33', 'mint', { lv: lv(2), id: 'tina' }));
-  if (a) r.push(L('Add a son or daughter of Joy', lv(2), { id: 'ajoy', tap: m.joy }));
-  r.push(P('Thomas', 'Ouseph’s son · age 59', 'mint', { lv: lv(1) }));
-  r.push(P('Annie', 'Ouseph’s daughter · age 57', 'mint', { lv: lv(1) }));
-  r.push(P('Babu', 'Ouseph’s son · age 55', 'mint', { lv: lv(1) }));
-  r.push(P('Molly', 'Ouseph’s daughter · age 52', 'mint', { lv: lv(1), id: 'molly' }));
-  if (a || o.ghost) r.push(L('Add a son or daughter of Ouseph', lv(1), { id: 'ao', sub: 'A brother or sister of Joy, Jojy and the others' }));
-  if (a) r.push(L('Add a brother or sister of Ouseph', 0, { id: 'aos' }));
-  if (f) return flat(r.join(''));
-  const lines = [TL('mk', (a || o.ghost) ? 'ao' : 'molly'), TL('jaya', a ? 'aj' : 'kiran'), TL('mini', a ? 'ajoy' : (o.tina === 'unlinked' ? 'tony' : 'tina'))];
-  return thread(r.join('') + lines.join(''));
+// A family: people in page order (name, second line, tint, step, options) and the lines (parents with children).
+// line: key (the name in "Add a child of …"), from (the avatar the line starts under), end (last child on it),
+//       after (the last row of the line, where its quiet row goes), lv (the children's step), top (a head's line).
+const per = (n, rel, tint, lv, o = {}) => ({ n, rel, tint, lv, ...o });
+const K15 = {
+  head: 'Ouseph', count: '15 people',
+  people: [
+    per('Ouseph', 'Kokkad family · about 88', 'mint', 0, { id: 'ou' }),
+    per('Mariakutty', 'Ouseph’s wife', 'slate', 0, { mem: true, spouse: true, id: 'mk' }),
+    per('Baby', 'Ouseph’s son · age 68', 'mint', 1),
+    per('Lissy', 'Ouseph’s daughter · age 66', 'mint', 1),
+    per('Jojy', 'Ouseph’s son · age 64', 'mint', 1),
+    per('Jaya', 'Jojy’s wife', 'slate', 1, { spouse: true, id: 'jaya' }),
+    per('Kiran', 'Jojy’s son · age 34', 'mint', 2, { id: 'kiran' }),
+    per('Joy', 'Ouseph’s son · age 62', 'mint', 1, { id: 'joy' }),
+    per('Mini', 'Joy’s wife', 'blue', 1, { spouse: true, id: 'mini' }),
+    per('Tony', 'Joy’s son · age 36', 'mint', 2, { id: 'tony' }),
+    per('Tina', 'Joy’s daughter · age 33', 'mint', 2, { id: 'tina' }),
+    per('Thomas', 'Ouseph’s son · age 59', 'mint', 1),
+    per('Annie', 'Ouseph’s daughter · age 57', 'mint', 1),
+    per('Babu', 'Ouseph’s son · age 55', 'mint', 1),
+    per('Molly', 'Ouseph’s daughter · age 52', 'mint', 1, { id: 'molly' }),
+  ],
+  lines: [
+    { key: 'Jojy', from: 'jaya', end: 'kiran', after: 'kiran', lv: 2 },
+    { key: 'Joy', from: 'mini', end: 'tina', after: 'tina', lv: 2 },
+    { key: 'Ouseph', from: 'mk', end: 'molly', after: 'molly', lv: 1, top: true },
+  ],
 };
-// Option 3, mode on: every usual open place as a quiet row (no wife or husband places: Tony, 27 Dec 2026).
-const kokkadMode = () => thread(`
-  ${L('Add Ouseph’s father or mother', 0)}
-  ${P('Ouseph', 'Kokkad family · about 88', 'mint', { lv: 0 })}
-  ${P('Mariakutty', 'Ouseph’s wife', 'slate', { mem: true, spouse: true, lv: 0, id: 'mk' })}
-  ${P('Baby', 'Ouseph’s son · age 68', 'mint', { lv: 1 })}${L('Add a son or daughter of Baby', 2)}
-  ${P('Lissy', 'Ouseph’s daughter · age 66', 'mint', { lv: 1 })}${L('Add a son or daughter of Lissy', 2)}
-  ${P('Jojy', 'Ouseph’s son · age 64', 'mint', { lv: 1 })}
-  ${P('Jaya', 'Jojy’s wife', 'slate', { spouse: true, lv: 1, id: 'jaya' })}
-  ${P('Kiran', 'Jojy’s son · age 34', 'mint', { lv: 2 })}${L('Add a son or daughter of Kiran', 3)}
-  ${L('Add a son or daughter of Jojy', 2, { id: 'aj' })}
-  ${P('Joy', 'Ouseph’s son · age 62', 'mint', { lv: 1 })}
-  ${P('Mini', `Joy’s wife · from the ${CH} family`, 'blue', { spouse: true, lv: 1, id: 'mini' })}
-  ${P('Tony', 'Joy’s son · age 36', 'mint', { lv: 2 })}${L('Add a son or daughter of Tony', 3)}
-  ${P('Tina', 'Joy’s daughter · age 33', 'mint', { lv: 2 })}${L('Add a son or daughter of Tina', 3)}
-  ${L('Add a son or daughter of Joy', 2, { id: 'ajoy' })}
-  ${P('Thomas', 'Ouseph’s son · age 59', 'mint', { lv: 1 })}${L('Add a son or daughter of Thomas', 2)}
-  ${P('Annie', 'Ouseph’s daughter · age 57', 'mint', { lv: 1 })}${L('Add a son or daughter of Annie', 2)}
-  ${P('Babu', 'Ouseph’s son · age 55', 'mint', { lv: 1 })}${L('Add a son or daughter of Babu', 2)}
-  ${P('Molly', 'Ouseph’s daughter · age 52', 'mint', { lv: 1 })}${L('Add a son or daughter of Molly', 2)}
-  ${L('Add a son or daughter of Ouseph', 1, { id: 'ao' })}
-  ${L('Add a brother or sister of Ouseph', 0)}
-  ${TL('mk', 'ao')}${TL('jaya', 'aj')}${TL('mini', 'ajoy')}`);
+// 30 people over four generations, one line headed by Ouseph. Names are the repo's sample names.
+const K30 = {
+  head: 'Ouseph', count: '30 people',
+  people: [
+    per('Ouseph', 'Kokkad family · about 88', 'mint', 0, { id: 'ou' }),
+    per('Mariakutty', 'Ouseph’s wife', 'slate', 0, { mem: true, spouse: true, id: 'mk' }),
+    per('Baby', 'Ouseph’s son · age 68', 'mint', 1),
+    per('Rosamma', 'Baby’s wife', 'lilac', 1, { spouse: true, id: 'ros' }),
+    per('Saji', 'Baby’s son · age 44', 'mint', 2),
+    per('Sunny', 'Baby’s son · age 41', 'mint', 2, { id: 'sunny' }),
+    per('Lissy', 'Ouseph’s daughter · age 66', 'mint', 1),
+    per('Mathew', 'Lissy’s husband', 'coral', 1, { spouse: true }),
+    per('Jojy', 'Ouseph’s son · age 64', 'mint', 1),
+    per('Jaya', 'Jojy’s wife', 'slate', 1, { spouse: true, id: 'jaya' }),
+    per('Kiran', 'Jojy’s son · age 34', 'mint', 2, { id: 'kiran' }),
+    per('Joy', 'Ouseph’s son · age 62', 'mint', 1, { id: 'joy' }),
+    per('Mini', 'Joy’s wife', 'blue', 1, { spouse: true, id: 'mini' }),
+    per('Tony', 'Joy’s son · age 36', 'mint', 2, { id: 'tony' }),
+    per('Merin', 'Tony’s wife', 'yellow', 2, { spouse: true, id: 'merin' }),
+    per('Appu', 'Tony’s son · age 6', 'mint', 3, { id: 'appu' }),
+    per('Tina', 'Joy’s daughter · age 33', 'mint', 2, { id: 'tina' }),
+    per('Thomas', 'Ouseph’s son · age 59', 'mint', 1),
+    per('Leela', 'Thomas’s wife', 'slate', 1, { spouse: true, id: 'leela' }),
+    per('Binu', 'Thomas’s son · age 30', 'mint', 2),
+    per('Joseph', 'Thomas’s son · age 27', 'mint', 2, { id: 'joseph' }),
+    per('Annie', 'Ouseph’s daughter · age 57', 'mint', 1),
+    per('Kuttan', 'Annie’s husband', 'coral', 1, { spouse: true, id: 'kuttan' }),
+    per('Anna', 'Annie’s daughter · age 31', 'mint', 2),
+    per('Unni', 'Annie’s son · age 28', 'mint', 2, { id: 'unni' }),
+    per('Babu', 'Ouseph’s son · age 55', 'mint', 1),
+    per('Sheeba', 'Babu’s wife', 'lilac', 1, { spouse: true, id: 'sheeba' }),
+    per('Annu', 'Babu’s daughter · age 26', 'mint', 2),
+    per('Bibin', 'Babu’s son · age 24', 'mint', 2, { id: 'bibin' }),
+    per('Molly', 'Ouseph’s daughter · age 52', 'mint', 1, { id: 'molly' }),
+  ],
+  lines: [
+    { key: 'Baby', from: 'ros', end: 'sunny', after: 'sunny', lv: 2 },
+    { key: 'Jojy', from: 'jaya', end: 'kiran', after: 'kiran', lv: 2 },
+    { key: 'Tony', from: 'merin', end: 'appu', after: 'appu', lv: 3 },
+    { key: 'Joy', from: 'mini', end: 'tina', after: 'tina', lv: 2 },
+    { key: 'Thomas', from: 'leela', end: 'joseph', after: 'joseph', lv: 2 },
+    { key: 'Annie', from: 'kuttan', end: 'unni', after: 'unni', lv: 2 },
+    { key: 'Babu', from: 'sheeba', end: 'bibin', after: 'bibin', lv: 2 },
+    { key: 'Ouseph', from: 'mk', end: 'molly', after: 'molly', lv: 1, top: true },
+  ],
+};
+const KSMALL = {
+  head: 'Joy', count: '2 people',
+  people: [per('Joy', 'Kokkad family · age 62', 'mint', 0, { id: 'joy' }), per('Mini', 'Joy’s wife', 'blue', 0, { spouse: true, id: 'mini' })],
+  lines: [{ key: 'Joy', from: 'mini', end: null, after: 'mini', lv: 1, top: true }],
+};
+// After Appachan is added above Ouseph (F5d): 16 people, four lines.
+const K16 = {
+  head: 'Appachan', count: '16 people',
+  people: [per('Appachan', 'Kokkad family', 'mint', 0, { id: 'ap' }), ...K15.people.map((p) => ({ ...p,
+    lv: p.lv + 1, id: p.id ? p.id + '2' : undefined, rel: p.n === 'Ouseph' ? 'Appachan’s son · about 88' : p.rel }))],
+  lines: [
+    { key: 'Jojy', from: 'jaya2', end: 'kiran2', after: 'kiran2', lv: 3 },
+    { key: 'Joy', from: 'mini2', end: 'tina2', after: 'tina2', lv: 3 },
+    { key: 'Ouseph', from: 'mk2', end: 'molly2', after: 'molly2', lv: 2 },
+    { key: 'Appachan', from: 'ap', end: 'ou2', after: 'molly2', lv: 1, top: true },
+  ],
+};
 
-const FOOT_ROW = (tap) => `${addsep}${rows(A('Add someone to this family', '', { id: 'foot', tap }))}`;
+// Which quiet rows a family page shows.
+//  'today': none.
+//  'main' (A + B): the head's parent row; every line's row while there are 3 lines or fewer, else only the top line's.
+//  'opt1' (option 1 capped at five): parent row, top lines, the head's brother or sister row, then other lines
+//         in page order until there are five quiet rows.
+const famRows = (F, o = {}) => {
+  const mode = o.mode || 'today', flat = !!o.flat, m = o.marks || {}, lv = (n) => (flat ? 0 : n);
+  const shown = new Set();
+  if (mode === 'main') F.lines.forEach((l) => { if (F.lines.length <= 3 || l.top) shown.add(l.key); });
+  if (mode === 'opt1') {
+    let n = 2; F.lines.filter((l) => l.top).forEach((l) => { shown.add(l.key); n++; });
+    for (const l of F.lines.filter((x) => !x.top)) if (n < 5) { shown.add(l.key); n++; }
+  }
+  // a quiet row whose line ends on a hidden person goes after the row before it
+  const hidden = new Set(o.hide || []), afterOf = {};
+  F.people.forEach((p, i) => { let j = i; while (j > 0 && hidden.has(F.people[j].id)) j--; afterOf[p.id] = F.people[j].id; });
+  const r = [];
+  if (mode !== 'today') r.push(Q(`Add ${F.head}’s father or mother`, { lv: 0, id: 'ghost', tap: m.ghost }));
+  for (const p of F.people) {
+    if (hidden.has(p.id)) continue;
+    r.push(P(p.n, p.rel, p.tint, { lv: lv(p.lv), id: p.id, spouse: p.spouse, mem: p.mem }));
+    F.lines.filter((l) => (afterOf[l.after] || l.after) === p.id && shown.has(l.key)).sort((a, b) => b.lv - a.lv)
+      .forEach((l) => r.push(Q(`Add a child of ${l.key}`, { lv: lv(l.lv), id: 'q-' + l.key, tap: m[l.key] })));
+  }
+  if (mode === 'opt1') r.push(HL, Q(`Add ${F.head}’s brother or sister`, { lv: 0, id: 'aos' }));
+  const nQuiet = (mode === 'today' ? 0 : 1) + shown.size + (mode === 'opt1' ? 1 : 0);
+  if (flat) return { html: `<div class="rows flat">${r.join('')}</div>`, nQuiet };
+  const lines = F.lines.filter((l) => l.end).map((l) => {
+    let end = l.end; if (hidden.has(end)) end = F.people[F.people.findIndex((p) => p.id === end) - 1].id;
+    return TL(l.from, shown.has(l.key) ? 'q-' + l.key : end);
+  });
+  return { html: `<div class="rows thread">${r.join('')}${lines.join('')}</div>`, nQuiet };
+};
+const FOOT = (tap) => `${addsep}${rows(Q('Add someone to this family', { id: 'foot', tap }))}`;
 const FOOT_BTN = `<div class="btn primary" style="margin-top:20px">${ic('plus')}Add someone to this family</div>`;
-// o: ok, undo, count, under (after the count line), rows, notLinked, foot, title
+const HINT = 'Tap a person to add their relatives.';
+// o: ok, undo, count, rows, hint, notLinked, foot, title
 const famPage = (o) => `${status}${topbar('back')}${o.ok ? okU(o.ok, o.undo) : ''}
 <div class="body vs end24">
   <h1 class="title" style="padding-top:12px">${o.title || 'Kokkad family'}</h1>
   <p class="meta" style="margin-top:4px">${o.count || '15 people'} · <a>Rename</a></p>
-  ${o.under || ''}
   ${group('Eldest first')}
-  ${o.hint ? `<p class="meta" style="margin-top:8px">${o.hint}</p>` : ''}
+  ${o.hint ? `<p class="meta" style="margin-top:8px;color:var(--muted)">${o.hint}</p>` : ''}
   ${o.rows}
   ${o.notLinked || ''}
   ${o.foot}
 </div>${tabs()}`;
+const fam = (F, mode, o = {}) => famPage({ count: F.count, rows: famRows(F, { mode, ...o }).html, hint: mode === 'main' ? HINT : '', foot: mode === 'today' ? FOOT_BTN : FOOT(o.footTap), ...o.page });
 
 // ---------- frames ----------
 const frames = [];
-// id, part ('find' | 'fam' | 'over'), label, caption, html; o.long, o.big, o.scroll (element id or 'end'), o.at, o.coveredOk.
+// id, part ('find' | 'fam' | 'flow' | 'person' | 'over'), label, caption, html;
+// o: long, big, w320, tabbed, scroll (element id, 'g:<group>' or 'end'), at, screen (n: scroll n visible heights), coveredOk.
 const add = (id, part, label, caption, html, o = {}) => frames.push({ id, part, label, caption, html, ...o });
 
-// The find flow
+// ---- The find flow
 const SUG_JOJY = P('Jojy', 'Kokkad family · not linked yet', 'mint', { id: 'sjojy' });
 const SUG_THOMAS = P('Thomas', 'Kokkad family · age 59', 'mint');
+const SUG_LISSY = P('Lissy', 'Kokkad family · age 66', 'mint');
 const findJoy = (o = {}) => find({ over: 'Add to Joy’s family', title: 'Joy’s brother or sister', ...o });
 
-add('01-joy-page', 'find', 'Joy’s page', 'The approved person page. Tap “Add a brother or sister”.', joyPage('before', { tap: true }), { long: true });
+add('01-joy-page', 'find', 'Joy’s page',
+  'Brothers and sisters now come first among the relatives, so “Add a brother or sister” is in view on arrival (expert G). Every add row is the quiet row.',
+  joyPage('before', { tap: 'addsib' }), { tabbed: true });
 add('02-find-before-typing', 'find', 'Find screen, before typing',
-  'Opens with the cursor in the field and the keyboard up. IS IT ONE OF THESE? lists the best guesses, each with its reason. “Add a new person” sits just above the keyboard. Tapping Jojy links him at once.',
-  findJoy({ header: 'Is it one of these?', list: [P('Jojy', 'Kokkad family · not linked yet', 'mint', { tap: true }), SUG_THOMAS] }));
+  'Cursor in the field, keyboard up. Best guesses first, each with a reason; a third peeks to show there are more. “Add a new person” sits above the keyboard. Tapping Jojy links him at once.',
+  findJoy({ header: 'Is it one of these?', list: [P('Jojy', 'Kokkad family · not linked yet', 'mint', { tap: true }), SUG_THOMAS, SUG_LISSY] }));
 add('03-find-scrolled', 'find', 'Find screen, scrolled',
-  'As soon as you scroll, the keyboard closes (Tony). Up to five guesses show, and “Add a new person” is the last row of the list.',
+  'The first scroll closes the keyboard. The rows stay where they were, so a finger never lands on a different person. “Add a new person” becomes the last row.',
   findJoy({ unfocused: true, header: 'Is it one of these?', place: 'list', kb: false,
-    list: [SUG_JOJY, SUG_THOMAS, P('Lissy', 'Kokkad family · age 66', 'mint'), P('Annie', 'Kokkad family · age 57', 'mint'), P('Baby', 'Kokkad family · age 68', 'mint')] }));
+    list: [SUG_JOJY, SUG_THOMAS, SUG_LISSY, P('Annie', 'Kokkad family · age 57', 'mint'), P('Baby', 'Kokkad family · age 68', 'mint')] }));
 add('04-find-typing', 'find', 'Find screen, typing “tho”',
-  'Typing searches the whole tree (IN THE TREE). People who fit come first. Someone who can’t be linked is still listed, lower, with the reason on their second line.',
-  findJoy({ typed: 'tho', header: 'In the tree', add: `Add ${q('Tho')} as a new person`,
-    list: [SUG_THOMAS, P('Thomas', 'Joy’s grandson, so not his brother', 'mint')] }));
+  'Typing searches the whole tree. People who fit come first. Someone who can’t be linked is still listed, lower, with no chevron and the reason on the second line.',
+  findJoy({ typed: 'tho', header: 'In the tree', add: NEWP('Tho'),
+    list: [SUG_THOMAS, P('Thomas', 'Joy’s grandson · can’t be linked', 'mint', { nochev: true })] }));
+add('04b-find-close-spelling', 'find', 'A close spelling is listed',
+  'New (audit W5). “Joji” finds Jojy, so nobody is told “No one called Joji” while Jojy is in the tree. No “Did you mean” header: a close name is simply listed.',
+  findJoy({ typed: 'Joji', header: 'In the tree', add: NEWP('Joji'), list: [SUG_JOJY] }));
 add('05-linked-status', 'find', 'Back on Joy’s page, linked',
-  'No confirmation sheet (Tony): tapping Jojy linked him and brought you back. The status line says the link and what came with it. “Undo” is our proposal, because there is no sheet to catch a wrong tap.',
-  joyPage('after', { ok: OK_JOJY, undo: true }), { long: true });
-add('06-linked-knock-on', 'find', 'Knock-on links, said in words',
-  'Scenario B from Thomas’s page: Ouseph tapped as father. Mariakutty, his only wife, becomes the mother without asking (Tony), and Joy and Jojy become brothers. All of it is in the status line. Undo: our proposal.',
-  thomasPage({ ok: OK_THOMAS, undo: true }), { long: true });
+  'No confirmation sheet. The status line names the two people, with Undo. It stays fixed under the top bar, Jojy’s row is in view, and Undo stays until Joy’s page is left or another change is made.',
+  joyPage('after', { ok: OK_JOJY, undo: true }), { tabbed: true });
+add('05b-offline', 'find', 'Linked while offline',
+  'New (audit blocker 2). The result line and Undo come first; today’s offline line sits under it. Undo removes the change that is waiting to be sent.',
+  joyPage('after', { ok: OK_JOJY, undo: true, offline: true }), { tabbed: true });
+add('05c-after-undo', 'find', 'After Undo',
+  'New. Joy’s page is as it was. The line says what Undo did and has no Undo of its own; it goes after the usual 10 seconds.',
+  joyPage('undone', { ok: 'Undone. Jojy is not Joy’s brother now.' }), { tabbed: true });
+add('06-linked-knock-on', 'find', 'Linked from Thomas’s page',
+  'Ouseph tapped as Thomas’s father. Mariakutty becomes his mother and Joy and Jojy his brothers, but the line names only the two people (RULES 6.8). The page shows the rest. Undo takes all of it back.',
+  thomasPage({ ok: OK_THOMAS, undo: true }), { tabbed: true, scroll: 'g:parents', at: 8 });
 add('07-cannot-link', 'find', 'Someone who can’t be linked',
-  'The one sheet left, for a tap that would make a loop. Nothing changes; no black button. Nothing else is ever refused: a second mother or wife can always be added. Title and sentence are our wording; the plan gives none.',
-  findJoy({ typed: 'tho', unfocused: true, header: 'In the tree', add: `Add ${q('Tho')} as a new person`, kb: false,
-    list: [SUG_THOMAS, P('Thomas', 'Joy’s grandson, so not his brother', 'mint')] }) +
-  sheetH({ title: 'Thomas can’t be linked as Joy’s brother', sents: ['Thomas is Joy’s grandson, so he can’t also be his brother.'], btns: [btn2('Open Thomas’s page'), btn2('Choose someone else')] }));
+  'The one refusal: a link that would make a loop. Nothing changes and there is no black button. A second mother, father, wife or husband is never refused.',
+  findJoy({ typed: 'tho', unfocused: true, header: 'In the tree', add: NEWP('Tho'), kb: false,
+    list: [SUG_THOMAS, P('Thomas', 'Joy’s grandson · can’t be linked', 'mint', { nochev: true })] }) +
+  sheetH({ title: 'Thomas can’t be Joy’s brother', sents: ['Thomas is Joy’s grandson.'], btns: [btn2('Choose someone else'), btn2('Open Thomas’s page')] }));
+add('07b-father-or-mother', 'find', '“Father or mother?”',
+  'New (audit W7). Baby has no Man or Woman set, so the app can’t tell which. This asks; it is not a confirmation.',
+  find({ over: 'Add to Thomas’s family', title: 'Thomas’s father or mother', unfocused: true, kb: false, header: 'Is it one of these?', place: 'list',
+    list: [P('Baby', 'Kokkad family · not linked yet', 'mint')] }) +
+  sheetH({ title: 'Father or mother?', choices: [ch('Baby is Thomas’s father'), ch('Baby is Thomas’s mother')] }));
 add('08-find-no-guess', 'find', 'No good guess',
   'People are in the tree but none is a likely husband for Tina. No header and no weak guesses: one hint, then the add row.',
-  find({ over: 'Add to Tina’s family', title: 'Tina’s husband', hint: 'Type a name to see if they are already in the tree.' }));
+  find({ over: 'Add to Tina’s family', title: 'Tina’s husband', hint: 'Type a name to check the tree.' }));
 add('09-find-not-found', 'find', 'Name not found',
-  'The typed name finds no one. The add row carries the name.',
-  findJoy({ typed: 'Jojy', msg: `No one called ${q('Jojy')} yet.`, add: `Add ${q('Jojy')} as a new person`, addTap: true }));
+  'In a tree where Jojy is not added yet. Nothing close is found, so the line says so, and the add row carries the name.',
+  findJoy({ typed: 'Jojy', msg: `No one called ${q('Jojy')} yet.`, add: NEWP('Jojy'), addTap: true }));
 add('10-form-name-carried', 'find', 'The form, name carried over',
-  'Today’s form, with the name already filled in and the sentence under the title. No yellow “Already in the tree?” panel: you just looked.',
-  form({ over: 'Add to Joy’s family', title: 'Joy’s brother or sister', sentence: 'Jojy will be Joy’s brother. You can add their father’s name later.', name: 'Jojy', g: 'm' }), { long: true });
+  'Today’s form with the name filled in. The sentence under the title has no tick, because nothing is saved yet (W10). No yellow “Already in the tree?” panel: you just looked.',
+  form({ over: 'Add to Joy’s family', title: 'Joy’s brother or sister', sentence: 'Jojy will be Joy’s brother.', name: 'Jojy', g: 'm' }), { long: true });
 add('11-empty-tree-form', 'find', 'Empty tree: straight to the form',
-  'Joy is the only person in the tree, so nobody could be his brother. The find screen is skipped and the form opens, as today.',
+  'Joy is the only person in the tree, so nobody could be his brother. The find screen is skipped.',
   form({ over: 'Add to Joy’s family', title: 'Joy’s brother or sister', sentence: 'This person will be Joy’s brother or sister.', empty: true, g: '' }), { long: true });
 add('12-find-mother', 'find', 'Mother from another family',
-  'Scenario C from Tony’s page. Mini comes first because of how she is linked to Joy, not because of a family name.',
-  find({ over: 'Add to Tony’s family', title: 'Tony’s mother', header: 'Is it one of these?', list: [P('Mini', 'Joy’s wife · from the Chempakamattom family', 'blue', { tap: true })] }));
-add('13-find-200', 'find', 'Find screen at 200% text',
-  'Rows wrap and one guess shows above the keyboard. The add row is not pinned: it is the last row of the list, under the keyboard until you scroll, which closes the keyboard.',
+  'From Tony’s page. Mini comes first because she is Joy’s wife, not because of a family name.',
+  find({ over: 'Add to Tony’s family', title: 'Tony’s mother', header: 'Is it one of these?', list: [P('Mini', 'Joy’s wife', 'blue', { tap: true })] }));
+add('13-find-150-no-keyboard', 'find', '150% and up: no keyboard',
+  'Our default for the open question, drawn at 200%: at 150% text and above, when there are guesses, the screen opens without the keyboard. Title, field and two guesses show; the third is cut at the foot, so the list goes on.',
+  findJoy({ unfocused: true, header: 'Is it one of these?', place: 'list', kb: false, list: [SUG_JOJY, SUG_THOMAS, SUG_LISSY] }), { big: true, coveredOk: true });
+add('13b-find-200-keyboard', 'find', '200% with the keyboard',
+  'If the owner wants the keyboard open at every size. One guess shows, the next is cut mid-row, and the add row is under the keyboard until the first scroll closes it.',
   findJoy({ header: 'Is it one of these?', place: 'list', list: [SUG_JOJY, SUG_THOMAS] }), { big: true, coveredOk: true, scroll: 'fld', at: 8 });
 add('14-linked-200', 'find', 'Status line at 200% text',
-  'The status line wraps; “Undo” (our proposal) stays a 48 px target beside it.',
-  joyPage('after', { ok: OK_JOJY, undo: true, big: true }), { long: true, big: true });
-add('15a-place-pinned', 'find', 'A. Held above the keyboard (the pick)',
-  'Always in view, always in the same place, still the last row.',
-  findJoy({ header: 'Is it one of these?', list: [SUG_JOJY, SUG_THOMAS] }));
-add('15b-place-first', 'find', 'B. First, under the field',
-  'Simple, but “make a new one” comes before “look first”. Breaks RULES 5.4. Not recommended.',
-  findJoy({ header: 'Is it one of these?', place: 'first', list: [SUG_JOJY, SUG_THOMAS] }));
-add('15c-place-last', 'find', 'C. Last row, not pinned',
-  'With three guesses the add row is under the keyboard and cannot be seen. Used only as the fall-back (200% text, short screens).',
-  findJoy({ header: 'Is it one of these?', place: 'list', list: [SUG_JOJY, SUG_THOMAS, P('Lissy', 'Kokkad family · age 66', 'mint')] }), { coveredOk: true });
+  'The sentence wraps; Undo stays beside it, a 48 px target 8 px clear of Edit.',
+  joyPage('after', { ok: OK_JOJY, undo: true, big: true }), { big: true, tabbed: true });
+add('02w-find-320', 'find', 'Find screen on a 320 px phone',
+  'New (audit W12). Two guesses and the start of a third above the held add row. Nothing wraps but the guesses’ second lines.',
+  findJoy({ header: 'Is it one of these?', list: [SUG_JOJY, SUG_THOMAS, SUG_LISSY] }), { w320: true });
 add('16-one-more-question', 'find', 'Phase 2: one more question',
-  'After a link, one question for what is only likely. Nothing changes unless “Yes”. Close or “Not sure” leaves it for later.',
-  joyPage('q', { ok: 'Linked Jojy as Joy’s brother. Ouseph, Jojy’s father, is Joy’s father too.', undo: true }) +
-  sheetH({ title: 'Is Ouseph also Lissy’s father?', choices: [crow('Yes, Ouseph is Lissy’s father', ''), crow('No', ''), crow('Not sure', '')] }), { tabbed: true });
+  'After a link, one question for what is only likely. Nothing changes unless “Yes”. Close or “Not sure” leaves it for later; “No” is gone (W11).',
+  joyPage('q', { ok: OK_JOJY, undo: true }) +
+  sheetH({ title: 'Is Ouseph also Lissy’s father?', choices: [ch('Yes, Ouseph is Lissy’s father'), ch('Not sure')] }), { tabbed: true });
+add('17a-add-relative-sheet', 'find', 'A second mother: “Add a relative”',
+  'New (audit W4). Tony already has Mini as his mother. “Add a relative” at the foot of his relatives lists every relation, with no note beside Mother.',
+  tonyPage({ tap: 'addrel' }) + sheetH({ title: 'Add to Tony’s family', choices: ['Father', 'Mother', 'Wife', 'Son', 'Daughter', 'Brother', 'Sister'].map((t) => ch(t, t === 'Mother')) }),
+  { tabbed: true });
+add('17b-find-second-mother', 'find', 'The usual find screen',
+  'No warning that Tony has a mother. Kunjamma is in the tree in another family; one tap links her.',
+  find({ over: 'Add to Tony’s family', title: 'Tony’s mother', typed: 'Kun', header: 'In the tree', add: NEWP('Kun'),
+    list: [P('Kunjamma', 'Pallathu family · not linked yet', 'lilac', { tap: true })] }));
+add('17c-two-mothers', 'find', 'Two mothers, each a normal row',
+  'PARENTS lists Joy, Mini and Kunjamma. No warning anywhere. A second mother is not passed on to Tina.',
+  tonyPage({ second: true, ok: 'Linked Kunjamma as Tony’s mother.', undo: true }), { tabbed: true, scroll: 'g:parents', at: 8, wrapOk: ['Kunjamma'] });
 
-// The family page
-const F1_ROWS = () => kokkad({ add: true });
-add('F0-today', 'fam', 'Family page today',
-  'The before. Thread lines and the black “Add someone to this family”, which opens an empty form with no relation. Nothing shows where a relative can go.',
-  famPage({ rows: kokkad(), foot: FOOT_BTN }), { long: true });
-add('F1a-option1', 'fam', 'Option 1: quiet rows in place (recommended)',
-  'Five quiet rows, each where the new person would appear: a parent above Ouseph, a child at the end of each parent’s line, a brother or sister under the head. The black button becomes the last row. 15 rows today; 20 here plus the foot row.',
-  famPage({ rows: F1_ROWS(), foot: FOOT_ROW() }), { long: true });
-add('F1b-option1-200', 'fam', 'Option 1 at 200% text',
-  'No steps and no lines: one flat list. Each add row comes after the people it belongs to and names the person, so it still reads.',
-  famPage({ rows: kokkad({ add: true, flat: true }), foot: FOOT_ROW() }).replace(/Chem&shy;pa&shy;ka&shy;mattom/g, 'Chempaka&shy;mattom'), { long: true, big: true });
-add('F1c-option1-small', 'fam', 'Option 1, a small family',
-  'Joy and Mini only: no lines, so no line rows. Only the parent row above Joy and the foot row.',
-  famPage({ count: '2 people', rows: thread(`${L('Add Joy’s father or mother', 0)}${P('Joy', 'Kokkad family · age 62', 'mint', { lv: 0 })}${P('Mini', `Joy’s wife · from the ${CH} family`, 'blue', { spouse: true, lv: 0 })}`), foot: FOOT_ROW() }), { long: true });
-add('F2a-option2', 'fam', 'Option 2: edges only (calmer)',
-  'Two rows: a parent above Ouseph and one row closing the top line. One hint sends you to a person for the rest. Joy’s child is not on this page.',
-  famPage({ rows: kokkad({ ghost: true }), hint: 'Tap a person to add their relatives.', foot: FOOT_ROW() }), { long: true });
-add('F3a-option3-off', 'fam', 'Option 3: a mode, off',
-  'Today’s page with one link, “Add relatives”, under the title.',
-  famPage({ rows: kokkad(), under: '<a class="morelink">Add relatives</a>', foot: FOOT_BTN }), { long: true });
-add('F3b-option3-on', 'fam', 'Option 3: the mode, on',
-  'Every usual open place as a row: 15 rows become 29. Only parent, child and brother or sister places; never a wife or husband. Shown so the cost is visible.',
-  famPage({ rows: kokkadMode(), under: '<div class="modebar"><span>Tap a place to add someone.</span><a class="done">Done</a></div>', foot: FOOT_BTN }), { long: true });
+// ---- The family page
+const M15 = (o = {}) => fam(K15, 'main', o);
+const O15 = (o = {}) => fam(K15, 'opt1', o);
+add('F0-today', 'fam', 'Today',
+  'The before: thread lines and the black “Add someone to this family”, which opens an empty form. Nothing shows where a relative can go.',
+  fam(K15, 'today'), { long: true });
+add('M1-15-people', 'fam', 'Recommended (A + B): 15 people',
+  'The hint under the label, a parent row above Ouseph, and a child row closing each line: three lines, so B shows all three. Plain foot row. 4 quiet rows. No row for Ouseph’s brother or sister (see M-note).',
+  M15(), { long: true });
+add('M2-small-family', 'fam', 'Recommended: a small family',
+  'Joy and Mini: a parent row above Joy and “Add a child of Joy” after Mini. Joy’s brother or sister is added from Joy’s page, where it is the first add row.',
+  fam(KSMALL, 'main'), { tabbed: true });
+add('M3a-30-screen-1', 'fam', 'Recommended: 30 people, screen 1',
+  'Eight lines, past B’s cap of three, so only Ouseph’s line keeps its row. On the first screen: the hint and the parent row. Every other row is a person.',
+  fam(K30, 'main'), { tabbed: true });
+add('M3b-30-screen-2', 'fam', 'Recommended: 30 people, screen 2',
+  'The second screenful: people only, no add rows. To add Tony’s son, tap Tony.',
+  fam(K30, 'main'), { tabbed: true, screen: 1 });
+add('M3-30-people-full', 'fam', 'Recommended: 30 people, full page',
+  'Two quiet rows and the foot row for 30 people: the parent row and “Add a child of Ouseph” at the end of his line.',
+  fam(K30, 'main'), { long: true });
+add('M4a-200-screen-1', 'fam', 'Recommended, 200% text',
+  'No steps and no lines: one flat list with a hairline between rows. Each quiet row comes after the people it belongs to and names the person.',
+  famPage({ rows: famRows(K15, { mode: 'main', flat: true }).html, hint: HINT, foot: FOOT() }), { big: true, tabbed: true });
+add('M4b-200-screen-2', 'fam', 'Recommended, 200%, further down',
+  '“Add a child of Jojy” after Kiran; the quiet rows wrap only if a name is long.',
+  famPage({ rows: famRows(K15, { mode: 'main', flat: true }).html, hint: HINT, foot: FOOT() }), { big: true, tabbed: true, scroll: 'jaya' });
+add('M5-320', 'fam', 'Recommended, 320 px phone',
+  'New (audit W12). Steps of 24. The child rows stay on one line; “Add Ouseph’s father or mother”, above this screen, wraps at 320, as the audit allows.',
+  M15(), { tabbed: true, w320: true, scroll: 'jaya', wrapOk: ['father or mother'] });
+add('O1-15-people', 'fam', 'Fallback (option 1): 15 people',
+  'Five quiet rows: parent row, a child row closing each of the three lines, and “Add Ouseph’s brother or sister” below the hairline that ends his line (audit W2). No hint.',
+  O15(), { long: true });
+add('O2-small-family', 'fam', 'Fallback: a small family',
+  'The head’s three places (audit W3): a parent row, “Add a child of Joy”, and “Add Joy’s brother or sister” below the hairline.',
+  fam(KSMALL, 'opt1'), { tabbed: true });
+add('O3a-30-screen-1', 'fam', 'Fallback: 30 people, screen 1',
+  'Eight lines, capped at five rows: the parent row, Ouseph’s, Baby’s and Jojy’s child rows, the head’s brother row. Joy, Tony, Thomas, Annie and Babu get none.',
+  fam(K30, 'opt1'), { tabbed: true });
+add('O3b-30-screen-2', 'fam', 'Fallback: 30 people, screen 2',
+  'Two grey rows here, on Baby’s and Jojy’s lines. Joy’s and Tony’s lines, just below, get none: the cap goes by page order, not need.',
+  fam(K30, 'opt1'), { tabbed: true, screen: 1 });
+add('O3-30-people-full', 'fam', 'Fallback: 30 people, full page',
+  'Five quiet rows and the foot row. Uncapped, option 1 would show ten.',
+  fam(K30, 'opt1'), { long: true });
 
-// From the family page into the flow (option 1)
+// ---- From the family page into the flow (the recommended page)
 const F4_NOTLINKED = `${group('Not linked yet', '1 person')}<p class="meta" style="margin-top:8px">Tap a person to link them to this family.</p>${rows(P('Tina', 'Kokkad family · age 33', 'mint'))}`;
-add('F4a-family-tap', 'flow', 'Family page: tap the row on Joy’s line',
-  'Tina is in the family but not linked yet. Tap “Add a son or daughter of Joy” at the end of Joy’s line.',
-  famPage({ rows: kokkad({ add: true, tina: 'unlinked', marks: { joy: true } }), notLinked: F4_NOTLINKED, foot: FOOT_ROW() }), { scroll: 'joy', tabbed: true });
+add('F4a-family-tap', 'flow', 'Family page: the row on Joy’s line',
+  'Tina is in the family but not linked yet. Tap “Add a child of Joy” at the end of Joy’s line.',
+  M15({ hide: ['tina'], marks: { Joy: true }, page: { notLinked: F4_NOTLINKED } }), { scroll: 'joy', tabbed: true });
 add('F4b-find', 'flow', 'The same find screen',
   'Same screen and ranking as from Joy’s page. Tina is the first guess. One tap links her.',
-  find({ over: 'Add to Joy’s family', title: 'Joy’s son or daughter', header: 'Is it one of these?', list: [P('Tina', 'Kokkad family · not linked yet · age 33', 'mint', { tap: true })] }));
+  find({ over: 'Add to Joy’s family', title: 'Joy’s son or daughter', header: 'Is it one of these?', list: [P('Tina', 'Kokkad family · not linked yet', 'mint', { tap: true })] }));
 add('F4c-family-after', 'flow', 'Back on the family page',
-  'Tina is on Joy’s line and the status line says so, with Mini as her mother. Undo: our proposal.',
-  famPage({ ok: 'Linked Tina as Joy’s daughter. Mini is her mother.', undo: true, rows: kokkad({ add: true }), foot: FOOT_ROW() }), { scroll: 'joy', tabbed: true });
-add('F5a-family-tap-parent', 'flow', 'Growing upward: tap above the head',
+  'Tina is on Joy’s line, in view; the status line names the two people, with Undo.',
+  M15({ page: { ok: 'Linked Tina as Joy’s daughter.', undo: true } }), { scroll: 'joy', tabbed: true });
+add('F5a-family-tap-parent', 'flow', 'Growing upward: above the head',
   'Tap “Add Ouseph’s father or mother”, the quiet row above the eldest person.',
-  famPage({ rows: kokkad({ add: true, marks: { ghost: true } }), foot: FOOT_ROW() }), { tabbed: true });
-add('F5b-find', 'flow', 'Nobody to suggest, a name typed',
-  'No one in the tree fits as Ouseph’s father, so there are no guesses. The typed name goes to the form.',
-  find({ over: 'Add to Ouseph’s family', title: 'Ouseph’s father or mother', typed: 'Appachan', msg: `No one called ${q('Appachan')} yet.`, add: `Add ${q('Appachan')} as a new person`, addTap: true }));
+  M15({ marks: { ghost: true } }), { tabbed: true });
+add('F5b-find', 'flow', 'A name typed, nobody found',
+  'No one in the tree fits as Ouseph’s father, so frame 08’s hint showed first. The typed name goes to the form.',
+  find({ over: 'Add to Ouseph’s family', title: 'Ouseph’s father or mother', typed: 'Appachan', msg: `No one called ${q('Appachan')} yet.`, add: NEWP('Appachan'), addTap: true }));
 add('F5c-form', 'flow', 'The form',
   'Name carried over, Man chosen, the sentence under the title.',
   form({ over: 'Add to Ouseph’s family', title: 'Ouseph’s father or mother', sentence: 'Appachan will be Ouseph’s father.', name: 'Appachan', g: 'm', saveTap: true }), { long: true });
-add('F5d-family-after', 'flow', 'The new father heads the line',
-  'Appachan heads the page and Ouseph steps in under him. The quiet parent row moves up above Appachan.',
-  famPage({ ok: 'Added Appachan as Ouseph’s father.', count: '16 people', rows: thread(`
-    ${L('Add Appachan’s father or mother', 0)}
-    ${P('Appachan', 'Kokkad family', 'mint', { lv: 0, id: 'ap' })}
-    ${P('Ouseph', 'Appachan’s son · about 88', 'mint', { lv: 1, id: 'ou2' })}
-    ${P('Mariakutty', 'Ouseph’s wife', 'slate', { mem: true, spouse: true, lv: 1, id: 'mk2' })}
-    ${P('Baby', 'Ouseph’s son · age 68', 'mint', { lv: 2 })}
-    ${P('Lissy', 'Ouseph’s daughter · age 66', 'mint', { lv: 2 })}
-    ${P('Jojy', 'Ouseph’s son · age 64', 'mint', { lv: 2 })}
-    ${P('Jaya', 'Jojy’s wife', 'slate', { spouse: true, lv: 2, id: 'jaya2' })}
-    ${P('Kiran', 'Jojy’s son · age 34', 'mint', { lv: 3 })}
-    ${L('Add a son or daughter of Jojy', 3, { id: 'aj2' })}
-    ${P('Joy', 'Ouseph’s son · age 62', 'mint', { lv: 2 })}
-    ${P('Mini', `Joy’s wife · from the ${CH} family`, 'blue', { spouse: true, lv: 2, id: 'mini2' })}
-    ${P('Tony', 'Joy’s son · age 36', 'mint', { lv: 3 })}
-    ${P('Tina', 'Joy’s daughter · age 33', 'mint', { lv: 3 })}
-    ${L('Add a son or daughter of Joy', 3, { id: 'ajoy2' })}
-    ${P('Thomas', 'Ouseph’s son · age 59', 'mint', { lv: 2 })}
-    ${P('Annie', 'Ouseph’s daughter · age 57', 'mint', { lv: 2 })}
-    ${P('Babu', 'Ouseph’s son · age 55', 'mint', { lv: 2 })}
-    ${P('Molly', 'Ouseph’s daughter · age 52', 'mint', { lv: 2 })}
-    ${L('Add a son or daughter of Ouseph', 2, { id: 'ao2', sub: 'A brother or sister of Joy, Jojy and the others' })}
-    ${L('Add a son or daughter of Appachan', 1, { id: 'aap', sub: 'A brother or sister of Ouseph' })}
-    ${TL('ap', 'aap')}${TL('mk2', 'ao2')}${TL('jaya2', 'aj2')}${TL('mini2', 'ajoy2')}`), foot: FOOT_ROW() }), { tabbed: true });
+add('F5d-family-after', 'flow', 'The new father heads the page',
+  'Appachan heads the page; the parent row moves above him (a parent row only for a head with no parent, W14). Four lines now, past B’s cap, so only Appachan’s line keeps a child row: Jojy’s, Joy’s and Ouseph’s rows go. This is B’s cost.',
+  fam(K16, 'main', { page: { ok: 'Added Appachan as Ouseph’s father.' } }), { tabbed: true });
 add('F6a-foot-row', 'flow', 'Phase 2: the foot row, person first',
-  '“Add someone to this family” is a plain add row, the last on the page. It is for everything the lines don’t show, like a wife.',
-  famPage({ rows: F1_ROWS(), foot: FOOT_ROW(true) }), { scroll: 'end', tabbed: true });
+  '“Add someone to this family” is a quiet row, the last on the page. It is for everything the lines don’t show, like a wife.',
+  M15({ footTap: true }), { scroll: 'end', tabbed: true });
 add('F6b-find', 'flow', 'Find first, no relation yet',
   'Same find screen with only the family. Mini is already in the tree, in her own family.',
-  find({ title: 'Add to the Kokkad family', typed: 'Mini', header: 'In the tree', add: `Add ${q('Mini')} as a new person`, list: [P('Mini', 'Chempakamattom family', 'blue', { tap: true })] }));
+  find({ title: 'Add to the Kokkad family', typed: 'Mini', header: 'In the tree', add: NEWP('Mini'), list: [P('Mini', 'Chempakamattom family', 'blue', { tap: true })] }));
 add('F6c-how', 'flow', '“How is Mini part of the Kokkad family?”',
   'The married-in screen, with one more answer: “She is someone’s sister”.',
   `${status}${topbar('back')}
@@ -370,32 +492,51 @@ add('F6c-how', 'flow', '“How is Mini part of the Kokkad family?”',
   </div>
 </div><div class="home-ind abs"></div>`);
 add('F6d-husband', 'flow', '“Who is Mini’s husband?”, likely first',
-  'The picker now ranks: Joy first, with his reason, not just the eldest first. Tapping links at once.',
+  'Joy first, with his reason. A find field, so a married man can still be found by typing (W15). Tapping links at once.',
   `${status}${topbar('back')}
 <div class="body">
   <h1 class="title" style="padding-top:8px">Who is Mini’s husband?</h1>
-  ${group('Kokkad family', 'men with no wife added')}
-  ${rows(P('Joy', 'Father of Tony and Tina · age 62', 'mint', { tap: true }), P('Baby', 'Ouseph’s son · age 68', 'mint'), P('Thomas', 'Ouseph’s son · age 59', 'mint'), P('Babu', 'Ouseph’s son · age 55', 'mint'), A('Add her husband', 'He is not in the tree yet.'))}
+  <div class="search fx" id="fld">${ic('search')}<span class="tx"><span class="phd">Type a name</span></span></div>
+  ${group('Kokkad family')}
+  ${rows(P('Joy', 'Tony and Tina’s father', 'mint', { tap: true }), P('Baby', 'Ouseph’s son · age 68', 'mint'), P('Thomas', 'Ouseph’s son · age 59', 'mint'), P('Babu', 'Ouseph’s son · age 55', 'mint'), Q('Add her husband'))}
 </div><div class="home-ind abs"></div>`);
 
-// Overview-only crops (fixed height, scrolled to the part that matters)
-add('o-01', 'over', '', '', joyPage('before', { tap: true }), { scroll: 'g:children', tabbed: true });
-add('o-05', 'over', '', '', joyPage('after', { ok: OK_JOJY, undo: true }), { scroll: 'g:children', tabbed: true });
-add('o-06', 'over', '', '', thomasPage({ ok: OK_THOMAS, undo: true }), { scroll: 'g:parents', tabbed: true });
-add('o-F0', 'over', '', '', famPage({ rows: kokkad(), foot: FOOT_BTN }), { tabbed: true });
-add('o-F1a', 'over', '', '', famPage({ rows: F1_ROWS(), foot: FOOT_ROW() }), { scroll: 'kiran', tabbed: true });
-add('o-F2a', 'over', '', '', famPage({ rows: kokkad({ ghost: true }), hint: 'Tap a person to add their relatives.', foot: FOOT_ROW() }), { tabbed: true });
-add('o-F3b', 'over', '', '', famPage({ rows: kokkadMode(), under: '<div class="modebar"><span>Tap a place to add someone.</span><a class="done">Done</a></div>', foot: FOOT_BTN }), { tabbed: true });
+// ---- The person page in the quiet style
+add('P1-tony-after', 'person', 'After: Tony’s page, quiet add rows',
+  'The same page as the live screenshot. Add rows are quiet rows: a plus with no circle, grey words, no chevron, 48 high. Brothers and sisters come first (G). “Add a relative” still closes the relatives.',
+  tonyPage(), { long: true });
+add('P2-joy-full', 'person', 'Joy’s page, every group with people',
+  'At 375 × 812 the first add row in view is “Add a brother or sister”, in words (G). What moved: BROTHERS AND SISTERS, from after CHILDREN to the top of the relatives. Heading, details, relatives, families stay in RULES order.',
+  joyPage('full'), { tabbed: true });
+add('P3-joy-full-end', 'person', 'Joy’s page, further down',
+  'Each group ends with its own quiet row; groups that are full (Parents, Wife) have none. “Add a relative” closes the relatives, before FAMILIES.',
+  joyPage('full'), { tabbed: true, scroll: 'end' });
+add('P4-joy-nearly-empty', 'person', 'A nearly empty page',
+  'Joy with only Mini. Each open place is a quiet row under its heading, so the page reads as a list of places, not a form of black buttons.',
+  joyPage('empty'), { tabbed: true });
+add('P5-quiet-row-spec', 'person', 'The quiet add row',
+  'One style on every page: person page, family page, find screen, pickers. Specs in README.md.',
+  `<div class="body" style="padding-top:20px">
+  ${group('A person row')}
+  ${rows(P('Jojy', 'Elder brother · age 64', 'mint'))}
+  ${group('The quiet add row')}
+  ${rows(Q('Add a brother or sister'))}
+  ${group('Pressed')}
+  <div class="rows"><div class="qadd pressed"><div class="pc">${ic('plus')}</div><div class="t">Add a brother or sister</div></div></div>
+  ${group('On a family-page line')}
+  <div class="rows thread">${P('Joy', 'Ouseph’s son · age 62', 'mint', { lv: 0 })}${P('Mini', 'Joy’s wife', 'blue', { lv: 0, spouse: true, id: 'smini' })}${P('Tony', 'Joy’s son · age 36', 'mint', { lv: 1 })}${Q('Add a child of Joy', { lv: 1, id: 'sq' })}${TL('smini', 'sq')}</div>
+  <div style="height:24px"></div>
+</div>`, { long: true, plain: true });
 
-// Crops used on the sheets in place of two very long frames (the full frames stay as their own PNGs).
-add('c-14-linked-200', 'over', '', '', joyPage('after', { ok: OK_JOJY, undo: true, big: true }), { big: true, tabbed: true });
-add('c-F1b-option1-200', 'over', '', '', famPage({ rows: kokkad({ add: true, flat: true }), foot: FOOT_ROW() }).replace(/Chem&shy;pa&shy;ka&shy;mattom/g, 'Chempaka&shy;mattom'), { big: true, tabbed: true, scroll: 'kiran' });
+// Overview-only crops
+add('o-M1', 'over', '', '', M15(), { scroll: 'kiran', tabbed: true });
+add('o-O1', 'over', '', '', O15(), { scroll: 'tina', tabbed: true });
 
 // ---------- page files ----------
 const css = ['design/veedu/comps/veedu.css', 'design/wireframes/beta-married-in/wire.css', 'design/wireframes/profile-page/profile.css',
   'design/wireframes/relations/relations.css', 'design/wireframes/search-first/search-first.css']
   .map((f) => `<link rel="stylesheet" href="file://${path.join(root, f)}">`).join('');
-// Draws each parent line from 8 below its head's (or wife's) avatar to level with the middle of the last row on it.
+// Draws each parent line from 8 below its head's (or spouse's) avatar to level with the middle of the last row on it.
 function drawLines() {
   document.querySelectorAll('.tl').forEach((l) => {
     const th = l.closest('.thread').getBoundingClientRect();
@@ -408,10 +549,11 @@ function drawLines() {
 const writePage = (f) => fs.writeFileSync(path.join(tmp, f.id + '.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Veedu · ${f.id}</title>${css}</head>
-<body><main class="frame${f.long ? ' long' : ''}${f.tabbed ? ' tabbed' : ''}"${f.big ? ' style="--k:2"' : ''}>
+<body><main class="frame${f.long ? ' long' : ''}${f.tabbed ? ' tabbed' : ''}${f.w320 ? ' w320' : ''}"${f.big ? ' style="--k:2"' : f.plain ? ' style="min-height:0"' : ''}>
 ${f.html}
 </main><script>${drawLines.toString()}</script></body></html>
 `);
+const pngSize = (file) => { const d = fs.readFileSync(file); return [d.readUInt32BE(16), d.readUInt32BE(20)]; };
 
 // ---------- render ----------
 (async () => {
@@ -419,6 +561,7 @@ ${f.html}
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
   let warnings = 0;
+  const notes = {};
   for (const f of frames) {
     writePage(f);
     await p.goto('file://' + path.join(tmp, f.id + '.html'));
@@ -426,17 +569,17 @@ ${f.html}
     const res = await p.evaluate((f) => {
       drawLines();
       const vs = document.querySelector('.frame:not(.long) .body.vs');
-      if (vs && f.scroll) {
+      if (vs && f.screen) vs.scrollTop = f.screen * (vs.clientHeight - 56);
+      else if (vs && f.scroll) {
         if (f.scroll === 'end') vs.scrollTop = vs.scrollHeight;
         else {
-          // 'g:children' = the group header that starts with that word; else an element id. Snapped to the top of the body.
           const el = f.scroll.startsWith('g:') ? [...document.querySelectorAll('.group')].find((g) => g.textContent.trim().toLowerCase().startsWith(f.scroll.slice(2)))
             : document.getElementById(f.scroll);
           vs.scrollTop += el.getBoundingClientRect().top - vs.getBoundingClientRect().top - (f.at ?? (f.scroll.startsWith('g:') ? 16 : 0));
         }
       }
-      const fr = document.querySelector('.frame'), r = fr.getBoundingClientRect(), out = [];
-      const vis = (q, el) => { // inside the frame and inside its scrolling body, if any
+      const fr = document.querySelector('.frame'), r = fr.getBoundingClientRect(), out = [], info = {};
+      const vis = (q, el) => {
         const s = el.closest('.body.vs'); const c = s && !fr.classList.contains('long') ? s.getBoundingClientRect() : r;
         return q.bottom > Math.max(r.top, c.top) + 1 && q.top < Math.min(r.bottom, c.bottom) - 1;
       };
@@ -446,12 +589,24 @@ ${f.html}
         if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'hidden' && !e.classList.contains('frame')) out.push('clipped: ' + e.className);
       }
       // Targets: rows 48+, buttons 56, links 48 with their invisible tap area.
-      for (const e of fr.querySelectorAll('.prow,.ladd,.crow,.topbar .slot,.tab,.shead .x,.tedit,.modebar .done,.morelink')) {
+      for (const e of fr.querySelectorAll('.prow,.qadd,.crow,.topbar .slot,.tab,.shead .x,.tedit')) {
         const q = e.getBoundingClientRect();
         if (q.height < 47.5) out.push('small target: ' + e.className + ' ' + Math.round(q.height));
       }
       for (const e of fr.querySelectorAll('.btn')) if (e.getBoundingClientRect().height < 55.5) out.push('small button');
-      for (const e of fr.querySelectorAll('.undo')) if (e.getBoundingClientRect().height + 28 < 47.5) out.push('small undo');
+      // Undo: 48 high with its tap area, and 8 clear of Edit above it.
+      for (const e of fr.querySelectorAll('.undo')) {
+        const a = getComputedStyle(e, '::after'), q = e.getBoundingClientRect();
+        const top = q.top + parseFloat(a.top), bottom = q.bottom - parseFloat(a.bottom);
+        if (bottom - top < 47.5) out.push('small undo ' + Math.round(bottom - top));
+        const ed = fr.querySelector('.tedit');
+        if (ed) { const gap = top - ed.getBoundingClientRect().bottom; info.undoGap = Math.round(gap * 10) / 10; if (gap < 7.9) out.push('undo too close to Edit: ' + gap.toFixed(1)); }
+      }
+      // Quiet rows and status lines on one line (RULES 6.7) at normal text.
+      if (!f.big) for (const e of fr.querySelectorAll('.qadd .t,.statusline.ok .st')) {
+        const lines = Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+        if (lines > 1) (f.wrapOk && f.wrapOk.some((w) => e.textContent.includes(w)) ? (info.wrapsAllowed = (info.wrapsAllowed || []).concat(e.textContent.trim())) : out.push('two lines: ' + e.textContent.trim()));
+      }
       // Text overlaps, per layer, counting only text that can be seen.
       const runs = [];
       const walker = document.createTreeWalker(fr, NodeFilter.SHOW_TEXT);
@@ -468,21 +623,30 @@ ${f.html}
       // The keyboard must not cover "Add a new person" (except the frames that show exactly that).
       const kb = fr.querySelector('.kb'), ar = fr.querySelector('#addrow');
       if (kb && ar && !f.coveredOk && ar.getBoundingClientRect().bottom > kb.getBoundingClientRect().top + 0.5) out.push('keyboard covers the add row');
-      // Lines: does a line run under an avatar or plus circle that is not one of its ends?
+      // Lines under an avatar or plus that is not one of their ends?
       let under = 0;
       for (const l of fr.querySelectorAll('.tl')) {
         const lq = l.getBoundingClientRect();
-        for (const a of fr.querySelectorAll('.thread .av,.thread .pc')) {
+        for (const a of fr.querySelectorAll('.thread .av,.thread .pc .ic')) {
           const q = a.getBoundingClientRect();
           if (lq.left + 1 > q.left && lq.left + 1 < q.right && lq.bottom > q.top + 2 && lq.top < q.bottom - 2) under++;
         }
       }
       if (under) out.push(`lines under ${under} avatars`);
-      return { out, h: r.height };
-    }, { scroll: f.scroll, at: f.at, coveredOk: f.coveredOk });
+      // Where is the first add row on a fixed page, and is the brother row in view? (G)
+      if (vs) {
+        const vb = vs.getBoundingClientRect();
+        const sib = fr.querySelector('#addsib');
+        if (sib) info.sibInView = sib.getBoundingClientRect().bottom <= vb.bottom + 0.5 && sib.getBoundingClientRect().top >= vb.top;
+        const peek = [...fr.querySelectorAll('.fbody .prow')].map((e) => Math.round(Math.min(e.getBoundingClientRect().bottom, vb.bottom) - e.getBoundingClientRect().top)).filter((h) => h > 0 && h < 76);
+        if (peek.length) info.peek = peek;
+      }
+      return { out, info, h: r.height, w: r.width };
+    }, { scroll: f.scroll, at: f.at, coveredOk: f.coveredOk, screen: f.screen, big: f.big, wrapOk: f.wrapOk });
     if (res.out.length) { warnings++; console.log('WARN', f.id, res.out); }
+    notes[f.id] = res.info;
     await p.locator('.frame').screenshot({ path: path.join(tmp, f.id + '.png') });
-    console.log(f.id, '375x' + Math.round(res.h));
+    console.log(f.id, Math.round(res.w) + 'x' + Math.round(res.h), Object.keys(res.info).length ? JSON.stringify(res.info) : '');
   }
 
   // ---------- sheets ----------
@@ -499,114 +663,183 @@ h2 span{font-weight:500;color:#4A4D55;font-size:20px;margin-left:10px;letter-spa
 figure{flex:none;width:375px}
 figure .lbl{font-size:20px;font-weight:700;line-height:1.3}
 figure .lbl span{font-weight:500;color:#4A4D55;margin-left:6px}
-figure .cap{font-size:17px;font-weight:500;color:#2A2D33;line-height:1.4;margin:6px 0 16px;min-height:96px}
+figure .cap{font-size:17px;font-weight:500;color:#2A2D33;line-height:1.4;margin:6px 0 16px;min-height:144px}
 .shot img{display:block;width:375px;border-radius:24px;box-shadow:0 0 0 2px #D5D8DE,0 12px 30px rgba(17,17,17,.10);background:#fff}
+.shot.w320 img{width:320px}
 .rec{display:inline-block;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:#E2F6F3;color:#085C55;border-radius:4px;padding:3px 8px;margin-bottom:6px}
 .prop{display:inline-block;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:#E8EFFF;color:#1746B0;border-radius:4px;padding:3px 8px;margin-bottom:6px}
+.ask{display:inline-block;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:#FFF6D6;color:#111;border-radius:4px;padding:3px 8px;margin-bottom:6px}
 .norec{height:27px}
-table{border-collapse:collapse;margin-top:40px;font-size:18px;background:#fff;border-radius:16px;overflow:hidden;max-width:2200px}
+table{border-collapse:collapse;margin-top:40px;font-size:18px;background:#fff;border-radius:16px;overflow:hidden;max-width:2400px}
 th,td{text-align:left;padding:12px 20px;border-bottom:1px solid #E4E6EA;vertical-align:top;line-height:1.4}
 th{font-weight:700;background:#F5F6F8}
 td:first-child{font-weight:700}
 tr:last-child td{border-bottom:0}
 .note{margin-top:28px;font-size:19px;line-height:1.5;font-weight:500;max-width:2000px;background:#fff;border-radius:16px;padding:20px 24px}
 .note b{font-weight:700}
-/* overview: two columns, big captions, for reading on a phone */
 .ov{padding:40px 36px 48px}
 .ov header h1{font-size:44px}
 .ov .idea{font-size:27px;max-width:830px}
 .ov h2{font-size:36px;margin-top:56px}
 .ov .grid{display:grid;grid-template-columns:375px 375px;gap:40px 48px;margin-top:20px}
 .ov figure .cap{font-size:25px;line-height:1.35;min-height:0;margin:14px 0 0}
-.ov .box{font-size:25px;line-height:1.4;font-weight:500;background:#fff;border-radius:24px;padding:28px}
+.ov .box{font-size:25px;line-height:1.4;font-weight:500;background:#fff;border-radius:24px;padding:28px;margin-top:24px;max-width:798px}
 .ov .box b{font-weight:700}`;
   const logo = mark.replace('<svg', '<svg width="44" height="44"');
   const byId = Object.fromEntries(frames.map((f) => [f.id, f]));
-  const img = (id) => `<div class="shot"><img src="${byId['c-' + id] ? 'c-' + id : id}.png"></div>`;
-  const tag = (f) => (f.rec ? `<div class="rec">${f.rec}</div>` : f.prop ? `<div class="prop">${f.prop}</div>` : '');
-  const fig = (id, o = {}) => { const f = byId[id]; return `<figure>${o.badges ? (tag(f) || '<div class="norec"></div>') : ''}<div class="lbl">${id.split('-')[0]}<span>${f.label}</span></div><div class="cap">${f.caption}</div>${img(id)}</figure>`; };
-  const row = (ids, o) => `<div class="row">${ids.map((i) => fig(i, o)).join('')}</div>`;
+  const img = (id) => `<div class="shot${byId[id]?.w320 ? ' w320' : ''}"><img src="${id}.png"></div>`;
+  const tag = (f) => (f.rec ? `<div class="rec">${f.rec}</div>` : f.ask ? `<div class="ask">${f.ask}</div>` : f.prop ? `<div class="prop">${f.prop}</div>` : '');
+  const fig = (id, o = {}) => { const f = byId[id]; return `<figure>${o.badges !== false ? (tag(f) || '<div class="norec"></div>') : ''}<div class="lbl">${id.split('-')[0]}<span>${f.label}</span></div><div class="cap">${f.caption}</div>${img(id)}</figure>`; };
+  const row = (ids, o) => `<div class="row">${ids.map((i) => (i.startsWith('<') ? i : fig(i, o))).join('')}</div>`;
+  const sizes = [];
   const sheet = async (file, html, cls = '') => {
     const t = path.join(tmp, '.sheet.html');
     fs.writeFileSync(t, `<!doctype html><html><head><meta charset="utf-8"><style>${sheetCss}</style></head><body class="${cls}">${html}</body></html>`);
     const sp = await (await b.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 2 })).newPage();
     await sp.goto('file://' + t); await sp.evaluate(() => document.fonts.ready);
     await sp.waitForFunction(() => [...document.images].every((i) => i.complete));
-    await sp.locator('body').screenshot({ path: path.join(pngDir, file) });
-    console.log(file, 'written');
+    const out = path.join(pngDir, file);
+    await sp.locator('body').screenshot({ path: out });
+    await sp.context().close();
+    const [w, h] = pngSize(out);
+    if (Math.max(w, h) > MAX) { warnings++; console.log('WARN', file, 'is', w + 'x' + h, 'over', MAX); }
+    sizes.push([file, w, h]);
   };
-  byId['F1a-option1'].rec = 'Recommended';
-  byId['15a-place-pinned'].rec = 'Recommended';
-  byId['05-linked-status'].prop = 'Undo: our proposal';
-  byId['06-linked-knock-on'].prop = 'Undo: our proposal';
+  byId['M1-15-people'].rec = 'Recommended (A + B)';
+  byId['M2-small-family'].rec = 'Recommended (A + B)';
+  byId['M3a-30-screen-1'].rec = 'Recommended (A + B)';
+  byId['M3b-30-screen-2'].rec = 'Recommended (A + B)';
+  byId['M3-30-people-full'].rec = 'Recommended (A + B)';
+  byId['P2-joy-full'].rec = 'Expert G';
+  byId['01-joy-page'].rec = 'Expert G';
+  byId['13-find-150-no-keyboard'].ask = 'Our default, owner to confirm';
+  byId['13b-find-200-keyboard'].ask = 'The other choice';
+  ['O1-15-people', 'O2-small-family', 'O3a-30-screen-1', 'O3b-30-screen-2', 'O3-30-people-full'].forEach((i) => { byId[i].prop = 'Fallback: option 1, max 5'; });
+  ['05-linked-status', '06-linked-knock-on', '17c-two-mothers', 'F4c-family-after'].forEach((i) => { byId[i].prop = 'Undo on the status line'; });
 
-  // One PNG per frame: label, caption, the frame.
-  const full = (id) => `<div class="shot"><img src="${id}.png"></div>`;
-  for (const f of frames.filter((x) => x.part !== 'over')) await sheet(f.id + '.png', `<div class="row" style="margin-top:0">${fig(f.id, { badges: true }).replace(/<div class="shot">.*<\/div><\/figure>$/, full(f.id) + '</figure>')}</div>`);
+  // One PNG per frame: label, caption, the frame (copied from the frame shot into the sheet).
+  for (const f of frames.filter((x) => x.part !== 'over')) await sheet(f.id + '.png', `<div class="row" style="margin-top:0">${fig(f.id)}</div>`);
 
-  await sheet('find-flow.png', `
-<header>${logo}<h1>Search first when adding a relative: the find flow</h1></header>
-<p class="idea">Tapping an add row opens a find screen, not a form. Likely people come first; one tap links them, with no confirmation sheet (Tony). “Add a new person” is always in reach and carries the typed name into the form. Fictional sample family.</p>
-<h2>Connect someone already in the tree<span>scenario A from Joy’s page, B from Thomas’s</span></h2>
-${row(['01-joy-page', '02-find-before-typing', '03-find-scrolled', '04-find-typing', '05-linked-status', '06-linked-knock-on'], { badges: true })}
-<h2>When there is nothing to suggest, and new people</h2>
-${row(['07-cannot-link', '08-find-no-guess', '09-find-not-found', '10-form-name-carried', '11-empty-tree-form', '12-find-mother'], { badges: true })}
-<h2>200% text, where “Add a new person” goes, and phase 2</h2>
-${row(['13-find-200', '14-linked-200', '15a-place-pinned', '15b-place-first', '15c-place-last', '16-one-more-question'], { badges: true })}
-<p class="note"><b>Calls made while drawing.</b> Drawn on a 375 × 812 phone, so two guesses fit above the keyboard (the plan counted three on a 390 × 844 phone). The keyboard is a drawing, not part of the app; a web page cannot put a button on it, so “Add a new person” is held just above it. The sheets “Is Jojy Joy’s brother?” from the plan are gone: Tony chose to link at once, so the result and its knock-on links are in the status line, with “Undo” as our proposal. The one sheet left is for a tap that would make a loop (frame 07). Nothing else is refused: a second mother or wife can always be added.</p>`);
+  // The find flow, in three parts
+  const FF_IDEA = 'Tapping an add row opens a find screen, not a form. Likely people come first; one tap links them, with no confirmation sheet. Undo sits on the status line and stays until the page is left or another change is made. “Add a new person” is always in reach. Fictional sample family.';
+  await sheet('find-flow-1.png', `
+<header>${logo}<h1>Search first, part 1 of 3: connect someone already in the tree</h1></header>
+<p class="idea">${FF_IDEA}</p>
+<h2>From Joy’s page<span>2 taps, no typing; Thomas’s page for the knock-on links</span></h2>
+${row(['01-joy-page', '02-find-before-typing', '03-find-scrolled', '04-find-typing', '04b-find-close-spelling', '05-linked-status', '06-linked-knock-on'])}
+<h2>Undo, offline, and the only two sheets left</h2>
+${row(['05b-offline', '05c-after-undo', '07-cannot-link', '07b-father-or-mother'])}`);
+  await sheet('find-flow-2.png', `
+<header>${logo}<h1>Search first, part 2 of 3: nothing to suggest, new people, large text</h1></header>
+<p class="idea">When nobody fits, one hint and the add row. A new person’s name carries into the form. At 150% text and above the find screen opens without the keyboard when there are guesses: our default for the owner’s open question.</p>
+<h2>Nothing to suggest, and new people</h2>
+${row(['08-find-no-guess', '09-find-not-found', '10-form-name-carried', '11-empty-tree-form', '12-find-mother'])}
+<h2>Large text and a small phone</h2>
+${row(['13-find-150-no-keyboard', '13b-find-200-keyboard', '14-linked-200', '02w-find-320'])}`);
+  await sheet('find-flow-3.png', `
+<header>${logo}<h1>Search first, part 3 of 3: no limits, and phase 2</h1></header>
+<p class="idea">Nothing is refused but a loop. A second mother is added from “Add a relative” on the person page, the usual way, with no warning or message.</p>
+<h2>A second mother for Tony, and phase 2<span>3 taps if she is in the tree</span></h2>
+${row(['17a-add-relative-sheet', '17b-find-second-mother', '17c-two-mothers', '16-one-more-question'])}
+<p class="note"><b>Copy.</b> Every string follows the audit’s section 5 and RULES 6.7 to 6.10: status lines name only the two people (“Linked Jojy as Joy’s brother.”), reason lines have at most two parts (“Joy’s grandson · can’t be linked”), the new-person row reads <b>New person: “Jojy”</b>, and every add row is one line. <b>Quiet add row:</b> the find screen’s “Add a new person” uses the same quiet style as the pages, which also lets a third guess peek above the keyboard (B-req 9).</p>`);
 
-  await sheet('family-options.png', `
-<header>${logo}<h1>The family page: three options for Tony</h1></header>
-<p class="idea">The same Kokkad family in every frame (15 people), so they compare row for row. Only the usual places are offered on this page: a father or mother while one is missing, a son or daughter, a brother or sister. Never a second wife, husband, father or mother; those come from “Add a relative” on the person’s page. Every row opens the same find screen.</p>
-${row(['F0-today', 'F1a-option1', 'F2a-option2', 'F3a-option3-off', 'F3b-option3-on'], { badges: true })}
+  // The family page, in three parts
+  await sheet('family-options-1.png', `
+<header>${logo}<h1>The family page, part 1 of 3: the recommended page beside option 1</h1></header>
+<p class="idea">Recommended, from the expert’s opinion: <b>A</b> a hint, a parent row above the head, one child row closing each top line, and a plain foot row; <b>B</b> while the family is small (three lines or fewer), every line keeps its row; <b>G</b> the person page shows “Add a brother or sister” on arrival. The fallback is option 1, capped at five quiet rows. Same 15 people in each, so they compare row for row.</p>
+<h2>15 people<span>today, recommended, fallback</span></h2>
+${row(['F0-today', 'M1-15-people', 'O1-15-people'])}
+<h2>A small family<span>Joy and Mini</span></h2>
+${row(['M2-small-family', 'O2-small-family'])}
+<p class="note"><b>M-note, owner to confirm:</b> the recommended page drops “Add Ouseph’s brother or sister”. It is the expert’s suggestion: it is the row most likely to be tapped by mistake (it makes Jojy Joy’s uncle). It stays on Ouseph’s own page, first among his add rows. The fallback keeps it, below the hairline that ends Ouseph’s line.</p>`);
+  await sheet('family-options-2.png', `
+<header>${logo}<h1>The family page, part 2 of 3: 30 people, and the person page</h1></header>
+<p class="idea">The same family grown to 30 people over four generations: eight parents with children. The first two screenfuls of each option, at 375 × 812.</p>
+<h2>Recommended (A + B + G)<span>2 quiet rows on the page; tap Joy, and his page shows “Add a brother or sister” in view</span></h2>
+${row(['M3a-30-screen-1', 'M3b-30-screen-2', 'P2-joy-full'])}
+<h2>Fallback: option 1, capped at five<span>5 quiet rows on the page</span></h2>
+${row(['O3a-30-screen-1', 'O3b-30-screen-2'])}
 <table>
-  <tr><th></th><th>Today</th><th>1 Quiet rows in place</th><th>2 Edges only</th><th>3 A mode</th></tr>
-  <tr><td>Rows added to 15</td><td>0</td><td>5 quiet rows; the black button becomes a row</td><td>2 quiet rows and a hint</td><td>1 link; 14 rows when on (29 in all)</td></tr>
-  <tr><td>Taps to reach “Joy’s son or daughter”</td><td>2, and it opens an empty form</td><td>1</td><td>2 (Joy, then his row)</td><td>2 (Add relatives, then the row)</td></tr>
-  <tr><td>Add Joy’s brother here</td><td>no</td><td>yes: the row ending Ouseph’s line says “A brother or sister of Joy, Jojy and the others”</td><td>yes, the same row</td><td>yes, when on</td></tr>
-  <tr><td>How you find it</td><td>you have to know to open Joy</td><td>you see it while reading: each row sits where the new person will appear and says whose</td><td>the hint line, then the person’s page</td><td>you have to notice “Add relatives”, then remember “Done”</td></tr>
-  <tr><td>What is hidden</td><td>everything</td><td>a wife or husband, and a first child (foot row or the person’s page)</td><td>every child but Ouseph’s, a wife or husband</td><td>nothing when on; it is a mode to learn and leave</td></tr>
-</table>
-<h2>Option 1 at 200% text, and in a small family</h2>
-${row(['F1b-option1-200', 'F1c-option1-small'], { badges: true })}
-<p class="note"><b>Quiet on purpose.</b> In option 1 the rows are 48 high (a person row is 76), with a 32 plus and the words in grey, so the names lead. They appear only where a line already exists, plus one above the eldest. <b>Brief conflict:</b> the plan’s brief draws the small family (F1c) with a parent row above Joy, while section 6 says a family of one or two shows only the foot row; F1c follows the brief.</p>`);
+  <tr><th></th><th>Recommended (A + B + G)</th><th>Fallback: option 1, max 5</th></tr>
+  <tr><td>Quiet rows, 15 people</td><td>4 and the foot row, and one hint line</td><td>5 and the foot row</td></tr>
+  <tr><td>Quiet rows, 30 people</td><td>2 and the foot row</td><td>5 and the foot row (10 if uncapped)</td></tr>
+  <tr><td>Joy’s child, 15 people</td><td>1 tap: the row on Joy’s line</td><td>1 tap</td></tr>
+  <tr><td>Joy’s child, 30 people</td><td>2 taps and a scroll: Joy, then “Add a son or daughter” below his brothers, parents and wife</td><td>2 taps: the cap leaves Joy’s line without a row</td></tr>
+  <tr><td>Joy’s brother</td><td>2 taps: Joy, then “Add a brother or sister”, in view (G)</td><td>1 tap on “Add a child of Ouseph”, if the user works that out</td></tr>
+  <tr><td>Risk</td><td>People who don’t read the hint; rows that go once the family passes three lines</td><td>Rows chosen by page order; a busier page; the head’s brother row tapped by mistake</td></tr>
+</table>`);
+  await sheet('family-options-3.png', `
+<header>${logo}<h1>The family page, part 3 of 3: large text and a small phone</h1></header>
+<p class="idea">The recommended page at 200% text (one flat list, quiet rows after the people they belong to) and on a 320 px phone (steps of 24).</p>
+${row(['M4a-200-screen-1', 'M4b-200-screen-2', 'M5-320'])}`);
 
-  await sheet('family-flows.png', `
-<header>${logo}<h1>From the family page into the same flow</h1></header>
-<p class="idea">Option 1’s rows lead to the same find screen and the same rules as the person page. The flow returns to the family page, with the result in the status line.</p>
-<h2>Add a child already in the tree<span>3 taps, no typing</span></h2>
+  await sheet('family-flows-1.png', `
+<header>${logo}<h1>From the family page into the same flow, part 1 of 2</h1></header>
+<p class="idea">The recommended page’s rows lead to the same find screen as the person page, and back to the family page with the result in the status line.</p>
+<h2>Add a child already in the tree<span>2 taps, no typing</span></h2>
 ${row(['F4a-family-tap', 'F4b-find', 'F4c-family-after'])}
 <h2>Grow the tree upward<span>a new person</span></h2>
-${row(['F5a-family-tap-parent', 'F5b-find', 'F5c-form', 'F5d-family-after'])}
+${row(['F5a-family-tap-parent', 'F5b-find', 'F5c-form', 'F5d-family-after'])}`);
+  await sheet('family-flows-2.png', `
+<header>${logo}<h1>From the family page into the same flow, part 2 of 2</h1></header>
 <h2>Phase 2: the foot row, person first</h2>
 ${row(['F6a-foot-row', 'F6b-find', 'F6c-how', 'F6d-husband'])}`);
 
-  const ofig = (id, cap, rec) => `<figure>${rec ? `<div class="rec" style="font-size:20px">${rec}</div>` : ''}${img(id)}<div class="cap">${cap}</div></figure>`;
-  await sheet('overview.png', `
-<header>${logo}<h1>Search first: overview</h1></header>
-<p class="idea">Connecting two people already in the tree should be the easy path, from a person’s page and from the family page. For Tony to choose: option 1, 2 or 3 for the family page. Full sheets: find-flow.png, family-options.png, family-flows.png. Fictional sample family.</p>
+  // The person page: before and after
+  const live = path.join(root, 'app/screenshots/beta-39-s3-person-slots.png');
+  const liveFig = `<figure><div class="prop">Before: the live app</div><div class="lbl">Live<span>Tony’s page today</span></div><div class="cap">Add rows look like person rows: a plus in a grey circle, a 19 px label in ink, a chevron, 76 high. With every group full, “Add a brother or sister” is as loud as Tina.</div><div class="shot"><img src="file://${live}"></div></figure>`;
+  await sheet('person-page.png', `
+<header>${logo}<h1>The person page: quiet add rows, and the brother row in view</h1></header>
+<p class="idea">People already added matter more than the add rows. One quiet add row style on every page: a plus with no circle, grey words, no chevron, one line, still a 48 px target. Brothers and sisters move to the top of the relatives so “Add a brother or sister” is in view on arrival (expert G).</p>
+<h2>Before and after<span>the same page, Tony’s</span></h2>
+${row([liveFig, 'P1-tony-after', 'P5-quiet-row-spec'])}
+<h2>Joy’s page<span>375 × 812, as the phone shows it</span></h2>
+${row(['P2-joy-full', 'P3-joy-full-end', 'P4-joy-nearly-empty'])}`);
+
+  // Overview, in three parts, two columns to read on a phone
+  const ofig = (id, cap, rec, kind = 'rec') => `<figure>${rec ? `<div class="${kind}" style="font-size:20px">${rec}</div>` : ''}${img(id)}<div class="cap">${cap}</div></figure>`;
+  await sheet('overview-1.png', `
+<header>${logo}<h1>Search first: overview, 1 of 3</h1></header>
+<p class="idea">Connecting two people already in the tree should be the easy path, from a person’s page and from the family page. Full sheets: find-flow, family-options, family-flows, person-page. Fictional sample family.</p>
 <h2>1. From a person’s page</h2>
 <div class="grid">
-${ofig('o-01', '1. Tap “Add a brother or sister”.')}
+${ofig('01-joy-page', '1. “Add a brother or sister” is in view on arrival, in the new quiet style.')}
 ${ofig('02-find-before-typing', '2. Likely people first, keyboard up, “Add a new person” just above it.')}
-${ofig('03-find-scrolled', '3. Scroll and the keyboard goes; more guesses show.')}
-${ofig('o-05', '4. One tap links Jojy. The status line says so, with Undo (our proposal).')}
-${ofig('o-06', 'Knock-on links in words: Mariakutty becomes the mother without asking.')}
+${ofig('05-linked-status', '3. One tap links Jojy. “Linked Jojy as Joy’s brother.” with Undo.')}
+${ofig('04b-find-close-spelling', 'A close spelling is listed, so no second Jojy is made.')}
+${ofig('17c-two-mothers', 'No limits: a second mother, with no warning.')}
 ${ofig('10-form-name-carried', 'Someone new: the form opens with the name filled in.')}
-</div>
-<h2>2. The family page: three options</h2>
+</div>`, 'ov');
+  await sheet('overview-2.png', `
+<header>${logo}<h1>Search first: overview, 2 of 3</h1></header>
+<h2>2. The family page: recommended and fallback</h2>
 <div class="grid">
-${ofig('o-F1a', 'Option 1: quiet rows where the next person goes (here, the ends of Jojy’s and Joy’s lines).', 'Recommended')}
-${ofig('o-F2a', 'Option 2: only above the eldest and at the end of the top line.')}
-${ofig('o-F3b', 'Option 3: a mode that shows every place. Busy.')}
-${ofig('o-F0', 'Today, for comparison: one black button, no places shown.')}
+${ofig('o-M1', 'Recommended (A + B), 15 people: a hint and a child row on each of three lines.', 'Recommended')}
+${ofig('o-O1', 'Fallback: option 1 capped at five, with Ouseph’s brother or sister row.', 'Fallback', 'prop')}
+${ofig('M3b-30-screen-2', 'Recommended, 30 people, second screen: people only.', 'Recommended')}
+${ofig('O3b-30-screen-2', 'Fallback, 30 people, second screen: rows by page order.', 'Fallback', 'prop')}
 </div>
-<h2>3. From the family page, the same flow</h2>
-<p class="idea">The row opens the same find screen; one tap on Tina links her.</p>
+<h2>3. The person page</h2>
+<div class="grid">
+${ofig('P2-joy-full', 'Quiet add rows under each group; brothers and sisters first.', 'Expert G')}
+${ofig('P4-joy-nearly-empty', 'A nearly empty page reads as places, not black buttons.', 'Quiet add rows', 'prop')}
+</div>`, 'ov');
+  await sheet('overview-3.png', `
+<header>${logo}<h1>Search first: overview, 3 of 3</h1></header>
+<h2>4. From the family page, the same flow</h2>
 <div class="grid">
 ${ofig('F4a-family-tap', '1. Tap the row at the end of Joy’s line.')}
-${ofig('F4c-family-after', '2. Back on the family page, Tina on Joy’s line.')}
-</div>`, 'ov');
+${ofig('F4c-family-after', '2. Tina is on Joy’s line; Undo on the status line.')}
+</div>
+<div class="box"><b>For the owner to decide</b><br>1. Drop “Add Ouseph’s brother or sister” from the family page? (the expert’s suggestion; it stays on Ouseph’s page)<br>2. At 150% text and above, open the find screen without the keyboard when there are guesses? (our default, frame 13)<br>3. Brothers and sisters first on the person page, so the add row is in view? (frame 01, P2)<br>4. The quiet add row on the find screen too, for “Add a new person”?</div>`, 'ov');
+
+  // Clean up PNGs that are not in this set.
+  const keep = new Set(sizes.map(([f]) => f));
+  for (const f of fs.readdirSync(pngDir)) if (f.endsWith('.png') && !keep.has(f)) { fs.unlinkSync(path.join(pngDir, f)); console.log('removed stale', f); }
+  console.log('\nSHEETS');
+  for (const [f, w, h] of sizes) if (!/^[0-9A-Z]/.test(f)) console.log(f, w + 'x' + h);
+  console.log('\nFRAMES');
+  for (const [f, w, h] of sizes) if (/^[0-9A-Z]/.test(f)) console.log(f, w + 'x' + h);
 
   await b.close();
   if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log('kept', tmp);
