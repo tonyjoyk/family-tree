@@ -4,6 +4,8 @@ Sally, UX. 27 Dec 2026. For Tony. Screens: S3 (every person page) and, for Remov
 
 Tony's brief: the name and the relatives should get the attention, not "Edit details" and "Add a relative".
 
+> Update 27 Dec 2026: the single "Add a relative" row that closed the relatives was replaced by an add row at the end of each group ("Add Joy's mother", "Add a son or daughter"), Concept 1 "Slots in place". A page with no relatives keeps "Add a relative" after one likely place. See design/veedu/RULES.md 5.6.
+
 ## Decision, 27 Dec 2026
 
 Tony approved all three improvements with one change, in his words: "currently the details, like birthday, are below the family members. Those should be at the top alongside the person's profile information. Details that are directly relevant to that individual should be at the top." He also asked for the design system to be updated so the change reflects everywhere.

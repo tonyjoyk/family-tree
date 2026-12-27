@@ -35,7 +35,7 @@ Kept: vertical scroll, full person cards, search before add, the trail and Back,
 |---|---|---|---|
 | S0 | Start | `/` with no tree | Make a tree, get the link |
 | S1 | Tree home | Families tab, the link | All families |
-| S2 | Family page | A family card | Everyone in one family, sorted |
+| S2 | Family page | A family card | Everyone in one family, eldest first |
 | S3 | Person page | Any person card | One person and their relatives |
 | S4 | Add a person | S2, S3, Search | Short form |
 | S5 | Edit a person | S3 | The same form |
@@ -90,24 +90,22 @@ Count = people born in the family plus husbands and wives married into it.
 
 ### S2 Family page
 
-Title "Kokkad family", then "14 people" and **Rename**. Then two buttons of equal width: **By seniority** (default) and **By age**. The phone remembers the choice.
+Title "Kokkad family", then "14 people" and **Rename**. There is one order and no sort switch (the **By seniority** / **By age** buttons were removed 27 Dec 2026, Concept 4 "Thread lines"; RULES.md 5.5).
 
 **On the page:** people whose birth family is this one, plus their husbands and wives.
 
-**By seniority.** Headings "Generation 1 · the eldest", "Generation 2", "Generation 3"… Inside a generation, born-in people elder first. Each married-in husband or wife sits directly under their partner.
+**One order, with thread lines.** One heading, "Eldest first". The eldest generation is at the top; within a generation, and under each parent, elder first. A child hangs under their father (else mother) when that parent is on the page, one step in, with a thin grey line from the parent down to the last child. At most three steps; anyone deeper goes into their parent's "Children" row. Each married-in husband or wife sits directly under their partner. Two or more children of an unnamed father hang under one "Name not added" row ("Father of Joy and Jojy"). The lines are decoration, hidden from screen readers; the card's second line says the relationship. At 150% text and larger there are no steps and no lines: one list in the same order.
 
-Generation rule:
+Generation rule (which person heads the page):
 1. Treat the whole tree as a graph. Child = parent + 1. Husband and wife are equal. Two parents of one child are equal.
 2. Pick the connected group that holds the most people on this page (tie: the group with the oldest person).
 3. Walk it breadth first from any person, giving each a level. If two routes disagree, the first level given wins. Never fail.
-4. Among the people on this page, the lowest level is Generation 1.
+4. Among the people on this page, the lowest level is the eldest generation, at the top.
 5. People on this page outside that group go last under "Not linked yet", with the line "Add a parent, husband, wife or child to place them."
 
 "Elder first" = full birth date, then birth year, then rough age. Unknown goes last, in the order added.
 
-**By age.** One flat list of everyone on the page, oldest first. No birth year: last, under "Age not added", A to Z.
-
-**Person card (both sorts)**
+**Person card**
 
 | Line | Example | Rule |
 |---|---|---|
@@ -125,12 +123,17 @@ Tap a card to open S3. Last on the page: **Add someone to this family**. Empty: 
 | Top bar | **Back**, title = called name. Trail under it |
 | Header | Called name (Fraunces, largest). "Full name: Joseph Mathew Kokkad". "Mathew's son". "Kokkad family" (link to S2) |
 | Dates | "Birthday: 14 August 1964 · age 62". No year: "Birthday: 14 August". Rough: "About 70 years old". In memory: "In memory", "Ormma: 2 March 2015" |
-| Button | **Edit Joy's details** |
-| Relatives | In this order: **Parents**, **Husband** or **Wife**, **Children**, **Brothers and sisters**. Each relative is a full tappable card |
-| Button | **Add a relative** |
-| Link, last | **Remove Joy from the tree** |
+| Top bar | **Edit** (screen-reader name "Edit Joy's details") |
+| Relatives | In this order: **Parents**, **Husband** or **Wife**, **Children**, **Brothers and sisters**. Each relative is a full tappable card. Each group ends with its own add row, in place (Concept 1 "Slots in place", RULES.md 5.6) |
+| Families | The families they belong to |
 
-Role lines are relative to the person on screen: "Father", "Mother", "Wife · from the Chiramel family", "Son · age 30", "Elder brother", "Younger sister" ("Brother" or "Sister" when an age is unknown). Children and siblings: elder first. Empty sections are hidden. No relatives: "No relatives added yet."
+**Remove Joy from the tree** is a red link at the foot of Edit, not on this page.
+
+**Add rows (slots in place).** Parents: "Add Joy's father or mother" when both are missing, else "Add Joy's father" or "Add Joy's mother". An unnamed ("Name not added") parent is shown as that open place, with "Name not added yet. Also the father of Jojy." under it. Husband or Wife: "Add Joy's wife" / "Add Mini's husband" while they have none. Children: "Add a son or daughter". Brothers and sisters: "Add a brother or sister" (with "You don't need their father's name." while they have no father). Groups with no one and no open place are hidden.
+
+**No relatives yet.** One "Relatives" group with two rows: the most likely place ("Add Joy's father or mother" for someone under 18 and with us, otherwise the husband or wife place) and **Add a relative**, which opens the sheet with every relation. Four empty groups would read as a form.
+
+Role lines are relative to the person on screen: "Father", "Mother", "Wife · from the Chiramel family", "Son · age 30", "Elder brother", "Younger sister" ("Brother" or "Sister" when an age is unknown). Children and siblings: elder first. Empty sections are hidden unless they have an add row.
 
 **Remove.** Title "Remove Joy from the tree?" Body "This removes Joy for everyone. It cannot be undone." Buttons **Remove Joy** and **Keep Joy**. No Close. Back means Keep.
 
@@ -138,7 +141,8 @@ Role lines are relative to the person on screen: "Father", "Mother", "Wife · fr
 
 | Entry | Next |
 |---|---|
-| S3 **Add a relative** | Sheet "Add to Joy's family". Rows: Father, Mother, Wife (or Husband), Son, Daughter, Brother, Sister. Rows that cannot apply are left out |
+| S3 add row ("Add Joy's mother", "Add a son or daughter") | The form, titled "Joy's mother" or "Joy's son or daughter" (Man or Woman asked) |
+| S3 **Add a relative** (no relatives yet) | Sheet "Add to Joy's family". Rows: Father, Mother, Wife (or Husband), Son, Daughter, Brother, Sister. Rows that cannot apply are left out |
 | S2 **Add the first person** or **Add someone to this family** | The form |
 | Search footer **Add a person** | The form |
 
@@ -154,7 +158,9 @@ Role lines are relative to the person on screen: "Father", "Mother", "Wife · fr
 | Family | "Family they were born in": the families, "+ Add a family", "Not sure yet" | Son, Daughter, Brother, Sister, Father: the person's family. Mother, Husband, Wife: "Not sure yet". From S2: that family |
 | Button | **Save** | Returns to where you started, with "Added Appu as Joy's son." New card has the NEW tag |
 
-Links made on save: a son or daughter gets the person as parent, and the person's husband or wife as second parent. A brother or sister gets the same parents. If the person has no parents, the app makes one placeholder father, shown under Parents as "Father · Name not added" with **Add his name**. Placeholders are left out of counts, sorts, Search and Dates.
+Links made on save: a son or daughter gets the person as parent, and the person's husband or wife as second parent. A brother or sister gets the same parents. If the person has no parents, the app makes one placeholder father, shown under Parents as the open place "Add Joy's father" with "Name not added yet. Also the father of Jojy."; tapping it adds his name. Placeholders are left out of counts, Search and Dates.
+
+Linking an existing brother or sister ("Yes, it's the same Jojy") never replaces a real father or mother. A placeholder gives way to a real parent; two placeholders merge. If the two have different real fathers (or mothers), or one is the other's parent or grandparent, nothing changes and the status line says why: "Jojy was not linked: Jojy's father is already in the tree, and is not Joy's father." The server refuses the same change (rule 9 in `app/api/_lib/applyEdits.ts`).
 
 **Duplicate warning.** Runs on leaving the name field and on Save. Match = same called name or full name in the tree, ignoring case and spaces, or one letter different. Panel: "Already in the tree? We found Appu, Kuttan's son, Kokkad family." Buttons **Yes, it's the same Appu** (links the existing person, adds no one) and **No, add a new Appu**.
 
@@ -195,7 +201,7 @@ One status line under the top bar. Changes show at once.
 |---|---|
 | In two families (married in) | One birth family. They also appear on their partner's family page, under the partner, and count in both |
 | No family yet | S3 shows "Family not added" with **Add family**. Found by Search, relatives and the "No family yet" card |
-| Unknown birth year | Last in both sorts, no age. Still in Dates when day and month are known |
+| Unknown birth year | Last in their group on the family page, no age. Still in Dates when day and month are known |
 | Two people editing one person | Last save wins, for the whole person. If the person changed while your form was open: "Someone else changed Joy while you were editing. Your changes were saved over theirs." |
 | Removing someone with children | Only that person goes. Body becomes "Joy's wife and 3 children stay in the tree, but will no longer be linked to Joy. It cannot be undone." |
 | Removing a family | Only when it is empty |
@@ -217,9 +223,9 @@ Body 16px or larger. Targets 48px or taller. Works at 200% text on a 360px scree
 3. S1 shows family cards with correct counts, **+ Add a family**, Share and the beta banner.
 4. On an empty family, **Add the first person** saves with only a called name and Man or Woman.
 5. From a person, each of Father, Mother, Husband or Wife, Son, Daughter, Brother, Sister can be added and shows in the right Relatives section on both pages.
-6. By seniority: a grandfather, his son, the son's wife and a grandchild show as Generation 1, 2, 2, 3, the wife directly under her husband with "from the X family".
+6. A grandfather, his son, the son's wife and a grandchild show in that order, eldest at the top, the son and grandchild each one step in with a thin line from their parent, the wife directly under her husband with "from the X family".
 7. An unlinked person appears under "Not linked yet". Contradictory links break nothing.
-8. By age is one flat list, oldest first, unknown years last under "Age not added".
+8. There is no sort switch. At 200% text on a 320px screen the family page is one list in the same order, with no lines and nothing scrolling sideways.
 9. No copy says "you", "your cousin", "You call", "My family" or "Using as".
 10. A name that exists shows the duplicate panel. "Yes, it's the same…" links the existing person and adds no one.
 11. Edit changes every field in one form and shows "Saved Joy's details."

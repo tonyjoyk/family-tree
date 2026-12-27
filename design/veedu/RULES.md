@@ -12,7 +12,7 @@ Why: an elder learns once where "the main thing" is.
 | Start | Start a family tree |
 | Home | None. "Add a family" is outlined |
 | Family page | Add someone to this family ("Add the first person" when empty) |
-| Person page | None. "Add a relative" is the add row that closes the relatives. "Edit" is in the top bar |
+| Person page | None. Each group of relatives ends with its own add row ("Add Joy's mother", "Add a son or daughter"), 5.6. "Edit" is in the top bar |
 | Add or Edit form | Save |
 | Search | None. "Add a person" is a link |
 | Dates | None |
@@ -86,16 +86,16 @@ Why: distance is how the eye knows what belongs together. A group header's 28 ab
 Don't: four full-width buttons 8 to 20 apart (wireframe 09, audit 1).
 
 **4.3 Every group of rows or actions starts with a group header.**
-Why: "No relatives added yet." needs something to belong to.
-Do: `RELATIVES`, `PARENTS`, `NOT LINKED YET`.
-The add row belongs to the relatives and needs no header of its own. The person's own details under the heading (birthday, full name, ormma) are part of the heading and need no header either.
+Why: an add row or a hint needs something to belong to.
+Do: `PARENTS`, `CHILDREN`, `RELATIVES` (a person page with no relatives yet, 5.6), `ELDEST FIRST`, `NOT LINKED YET`.
+An add row belongs to the group above it and needs no header of its own. The person's own details under the heading (birthday, full name, ormma) are part of the heading and need no header either.
 
 **4.4 Stacked links keep normal line height, 4 apart. The tap area grows invisibly to 48.**
 Why: tall lines split things that belong together.
 Do: "Chempakamattom family" / "Also in the Kokkad family".
 
 **4.5 Reading order: who, status, main action, other actions, remove.**
-On a person page: who (name, how they are related, family, then their own details), status, relatives, add row, families. On a form: fields, Save, remove.
+On a person page: who (name, how they are related, family, then their own details), status, relatives (each group: its people, then its add row), families. On a form: fields, Save, remove.
 Why: the details that are about this one person belong with their name (Tony, 27 Dec 2026).
 
 ## 5. Lists
@@ -112,8 +112,27 @@ Do: "Tap a person to link them to this family." once, under the header.
 Do: one "Children: Bibin, Binu" row with "Puthenpurakkal family" under it and a chevron, opening a sheet of the children (wireframe 05b).
 Don't: a separate link for each name; the links overlap once the line wraps (8.2).
 
-**5.4 An add row is a person row whose avatar is a plus on `surface`. One per list, always last.**
-Do: "Add a relative" closing Joy's relatives; "Add her husband" closing "Who is Mini's husband?".
+**5.4 An add row is a person row whose avatar is a plus on `surface`. Always last in its list or group.**
+A list has one. On a person page each group of relatives may have one (5.6). An open place may have two ("Add Joy's father", "Add Joy's mother").
+Do: "Add a son or daughter" closing Joy's children; "Add her husband" closing "Who is Mini's husband?".
+
+**5.5 A family page has one order and thin lines from each parent to their children.**
+Eldest generation at the top. Within a generation, and under each parent, eldest first. Someone with no birthday or age goes last in their group. There is no sort switch ("By seniority / By age" was removed, Tony, 27 Dec 2026, Concept 4 "Thread lines").
+Why: the line shows who belongs to whom at a glance; one order means nothing to learn or choose.
+- A child hangs under their father, else their mother, when that parent is on the page; one step in (32; 24 on screens under 360 wide). At most 3 steps: anyone deeper goes into their parent's "Children" row (5.3).
+- The line is 2px `primaryDisabled`, 8 left of the child's avatar, from the first row under the parent to the last child, where it stops at the middle of the row. It never crosses an avatar or text.
+- Lines are decoration: hidden from screen readers. Each row still says the relationship in words ("Joy's son · age 36", "Children: Bibin, Binu"), and screen-reader order is the order on screen (4.5).
+- A wife or husband who married in sits straight under their spouse with the teal couple thread, as before. Children with an unnamed father (two or more) hang under one "Name not added" row, "Father of Joy and Jojy", which opens the form to add his name.
+- At 150% text and larger (8.3) the steps and lines go: one list, the same order, a divider between rows. `NOT LINKED YET` never has lines.
+Don't: indent so far that names wrap to one word; draw a line under an avatar.
+
+**5.6 On a person page each group of relatives ends with its own add row, in place.**
+Concept 1 "Slots in place" (Tony, 27 Dec 2026). The row says what is missing, in that place:
+- `PARENTS`: "Add Joy's father or mother" when both are missing; else "Add Joy's father" or "Add Joy's mother" for the one missing. An unnamed parent is an open place, not a person row: "Add Joy's father" with "Name not added yet. Also the father of Jojy." under it.
+- Wife or husband: "Add Joy's wife" (a man), "Add Mini's husband" (a woman), "Add … husband or wife" (no gender, opens a two-row choice). Shown only while they have none.
+- `CHILDREN`: "Add a son or daughter". `BROTHERS AND SISTERS`: "Add a brother or sister", with "You don't need their father's name." while they have none and no father. Both ask Man or Woman in the form. Screen readers hear the person: "Add a son or daughter of Joy".
+- A page with no relatives at all shows one `RELATIVES` group with only two rows: the one most likely place, then "Add a relative", which opens the full choice. The likely place is "Add Joy's father or mother" for someone under 18 and alive, else the wife or husband place. Why: four headers each with only an add row is a form, not a page; a new person is usually added with a parent (a child) or a spouse (a grown-up).
+Don't: a black button; an add row above the people it adds to.
 
 ## 6. Copy
 

@@ -8,7 +8,7 @@ The family needs something they can open and fill in now. The earlier design cen
 ## Decision
 - Drop the "me" or viewer concept for the family beta.
 - Everyone with one private link sees and edits the same tree. You open it, see the families (Kokkad first), and tap through to anyone, including yourself.
-- A family can be sorted by seniority (generation) or by age.
+- A family can be sorted by seniority (generation) or by age. (Superseded 27 Dec 2026: one fixed order, eldest generation at the top, with thin lines from parent to children; the switch is gone. design/veedu/RULES.md 5.5.)
 - Labels are relative to the person shown, such as "Joy's son". There are no Malayalam kinship words in the beta, because they need a viewer.
 - Name: Veedu. It is Malayalam for home and is easy for English speakers to say.
 - Design: Plaid-inspired white, ink and teal (`design/veedu/DESIGN.md`).

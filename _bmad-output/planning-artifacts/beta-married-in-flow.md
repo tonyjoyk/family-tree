@@ -76,17 +76,15 @@ On Save, if the birth family changed away from family F:
 
 **Home, family card (S1).** Counts everyone under rules 1 to 4. A married-in person counts in both families.
 
-**Family page (S2), By seniority.**
+**Family page (S2).** (One order since 27 Dec 2026: eldest generation at the top, thin lines from each parent to their children, no sort switch; RULES.md 5.5.)
 - Husband or wife: directly under the partner, same generation. Line 2: "Joy's wife · from the Chempakamattom family". (Today's behaviour.)
 - Mother or father with no partner link: one generation above the child. Under the child's other parent if that parent is on the page. Line 2: "Tony's mother · from the Chempakamattom family".
 - Added here, not linked: under "Not linked yet", as a plain person row with no button. The header shows the count ("3 people") when there is more than one. One note under the header: "Tap a person to link them to this family." Tapping a row opens the person's page (S3), where the link button is. Line 2: "from the Chempakamattom family". Born here with no links: "Kokkad family", as today. Birth family "Not sure yet": "No family yet", slate avatar.
 - Children of a daughter who married out. Joy's sister Annu was born in Kokkad and married into the Puthenpurakkal family. Her sons Bibin and Binu are Puthenpurakkal by birth. They appear on the Kokkad page as one "Children" row under their mother (under her husband's row, if he is shown): "Children: Bibin, Binu", with "Puthenpurakkal family" on its second line and a chevron. The whole row is one 48px+ target (RULES.md 8.1, 8.2); it opens a small sheet, "Annu's children", with each child as a normal person row that opens that person. They are not counted in the Kokkad total, and their full cards stay on the Puthenpurakkal page. (Decided by Tony.)
 
-**Family page, By age.** In the flat list at their own age. Line 2 shows the age, as today: "Joy's wife · age 58". Not linked: "from the Chempakamattom family · age 58". The "Children" row is not shown in this view.
-
 **Person page (S3).** Under the birth family link, a second link: "Also in the Kokkad family". Each link sits on its own 48px line.
 
-When not linked, top to bottom: the name and the two links; a grey panel (`surface`, no border) with "Mini is not linked to anyone in the Kokkad family yet." and the outlined button **Link Mini to the Kokkad family** (white fill, opens S4b); outlined **Edit Mini's details**; a RELATIVES group; the black **Add a relative**; the remove link. Per RULES.md 1.2, **Add a relative** is always the black button on a person page, linked or not; the panel gets attention from its fill and position, not from a black button (3.3). Once she is linked, the panel goes away and nothing else moves. Drawn in wireframe 09 (v4).
+When not linked, top to bottom: the name and the two links; a grey panel (`surface`, no border) with "Mini is not linked to anyone in the Kokkad family yet." and the outlined button **Link Mini to the Kokkad family** (white fill, opens S4b); outlined **Edit Mini's details**; a RELATIVES group; the black **Add a relative**; the remove link. (Since the person page redesign of 27 Dec 2026 the page has no black button: Edit is in the top bar, each group of relatives ends with its own add row, RULES.md 5.6, and Remove is in Edit. The outlined Link is then the only button.) Per RULES.md 1.2 as first written, **Add a relative** stayed the black button on a person page, linked or not; the panel gets attention from its fill and position, not from a black button (3.3). Once she is linked, the panel goes away and nothing else moves. Drawn in wireframe 09 (v4).
 
 **Search.** Typing a family name finds married-in people too. Result line: "Joy's wife · from the Chempakamattom family". Not linked: "Chempakamattom family · also in the Kokkad family".
 
@@ -111,7 +109,7 @@ When not linked, top to bottom: the name and the two links; a grey panel (`surfa
 | S1 | Family card count uses rules 1 to 4 | Display |
 | S2 | Rule 3 placement; not-linked people as plain rows with "from the X family", a count in the header and one section note, no button on the row; empty state only when the count is 0 | Display |
 | S2 | "Children" row under a daughter who married out ("Children: Bibin, Binu" / "Puthenpurakkal family"), one 48px target that opens a sheet of person rows; not counted | Display |
-| S3 | "Also in the Kokkad family" link; when not linked, a grey panel with the status and an outlined **Link Mini to the Kokkad family**. **Add a relative** stays the black button (RULES.md 1.2); longer remove warning | Display. Remove needs data |
+| S3 | "Also in the Kokkad family" link; when not linked, a grey panel with the status and an outlined **Link Mini to the Kokkad family**. no black button on the page (RULES.md 1.1, 1.2); longer remove warning | Display. Remove needs data |
 | S4 | After Save from a family page with another birth family, go to S4b. New confirmations. Duplicate "Yes" from a family page joins and opens S4b | Data |
 | S4b (new) | "How is Mini part of the Kokkad family?": three answer rows, then an "Or" group with two ways out; live sheet rows, no black button | Data |
 | S4c (new) | "Who is Mini's husband?" picker of standard person rows, last row **Add her husband** with a plus avatar; plus the empty-family variant that skips it | Display. Uses today's link edits |
@@ -130,4 +128,4 @@ His mom has birth family Chempakamattom and no record of Kokkad, so the app cann
 
 Two taps and her name put her on the Kokkad page.
 
-**Simpler, and it works today with no new code:** open Mini's page (Chempakamattom card, or Search), tap **Add a relative**, then **Husband**. Type "Joy" and change **His family** from "Not sure yet" to **Kokkad family**. **Save**. This makes the husband link, so rule 2 puts Mini on the Kokkad page under Joy and the card says "2 people". The only catch is that "His family" starts at "Not sure yet", so Tony must pick Kokkad. Use this path for Tony's record now; the duplicate-panel path above stays as the general fix after the change ships. Drawn in `design/wireframes/beta-married-in/` (screens 11 and 12).
+**Simpler, and it works today with no new code:** open Mini's page (Chempakamattom card, or Search), tap **Add Mini's husband** (before 27 Dec 2026: **Add a relative**, then **Husband**). Type "Joy" and change **His family** from "Not sure yet" to **Kokkad family**. **Save**. This makes the husband link, so rule 2 puts Mini on the Kokkad page under Joy and the card says "2 people". The only catch is that "His family" starts at "Not sure yet", so Tony must pick Kokkad. Use this path for Tony's record now; the duplicate-panel path above stays as the general fix after the change ships. Drawn in `design/wireframes/beta-married-in/` (screens 11 and 12).
