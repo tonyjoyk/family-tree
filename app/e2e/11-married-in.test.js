@@ -152,7 +152,17 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
 
   await u.expectText("Who is Rosa's husband?");
   await u.expectText('men with no wife added');
-  assert.ok(await u.shown(page.getByRole('button', { name: 'Add her husband. He is not in the tree yet.', exact: true })), 'the add row is last');
+  // The quiet add row, as on every page (code review minor 10): last, one line, no second line.
+  assert.ok(await u.shown(page.getByRole('button', { name: 'Add her husband', exact: true })), 'the add row is there');
+  assert.ok(
+    await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => e.getBoundingClientRect().height > 0);
+      const add = rows.find((e) => e.getAttribute('aria-label') === 'Add her husband');
+      const ouseph = rows.find((e) => /^Ouseph\./.test(e.getAttribute('aria-label')));
+      return !!add && !!ouseph && ouseph.getBoundingClientRect().top < add.getBoundingClientRect().top;
+    }),
+    'the add row is last, under the people',
+  );
   await u.shot('11-s4c-picker');
   await u.tapPerson('Ouseph');
 

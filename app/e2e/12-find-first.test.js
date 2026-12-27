@@ -262,6 +262,26 @@ test('At 200% text on 360 and at 320 wide: no sideways scroll, every target 48px
   }
 }));
 
+test('The find screen shows warnings only (no "Saved" from the page before); a grandmother is never guessed as a mother, and found by typing she says the tie first', T, h.guard(() => page, 'find-quiet', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/edit/thomas`);
+  await u.fill('Full name (if you know it)', 'Thomas J Kokkad');
+  await u.tap('Save');
+  await u.personPage('Thomas');
+  await u.waitStatus(/^Saved/, 10_000);
+  await u.tap('Add a relative of Thomas');
+  await u.tap("Mother. Thomas's mother");
+  await u.expectText("Thomas's mother");
+  await page.waitForTimeout(500);
+  const s = await statusText();
+  assert.ok(!/Saved|Saving|Updated/.test(s), `no "Saved" on the find screen: "${s}"`);
+  assert.equal(await page.getByRole('button', { name: /^Mariakutty, / }).filter({ visible: true }).count(), 0, 'his grandmother is not guessed');
+  await u.fill("Thomas's mother. Type a name", 'Mari');
+  assert.ok(await u.shown(page.getByRole('button', { name: /^Mariakutty, Thomas's grandmother\. / })), 'her line says "Thomas\'s grandmother" first');
+  await u.shot('12-find-grandmother');
+  await page.goBack();
+  await u.personPage('Thomas');
+}));
+
 test('no page or console errors', () => {
   assert.deepEqual(errors, []);
 });

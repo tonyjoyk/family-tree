@@ -142,11 +142,18 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   ]);
   await untilBrowserHas('kuttan', 'Kuttan');
   await untilBrowserHas('tony', 'Tony');
-  await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=kuttan&relation=brother`);
+  // Through the page and the find screen, so the form knows the page to go back to (its Undo line shows there).
+  await page.goto(`${h.BASE}/t/${tree.key}/person/kuttan`);
+  await u.personPage('Kuttan');
+  await u.tap('Add a relative of Kuttan');
+  await u.tap("Brother. Kuttan's brother");
+  await u.vis(page.getByRole('button', { name: /^Add a new person as / })).click();
   await u.fill('Name the family uses', 'Tony');
   await page.keyboard.press('Tab');
   await u.tap("Yes, it's the same Tony");
   await u.expectText("Linked Tony as Kuttan's brother.");
+  // The same link with Undo as from the find screen (UX audit m2).
+  assert.ok(await u.shown(u.vis(page.getByRole('button', { name: "Undo linking Tony as Kuttan's brother", exact: true }))), 'the line has Undo');
   await u.expectNoText("Their father's name isn't added yet.");
   snap = await h.getTree(tree.key, (s) => !!s.people.find((p) => p.id === 'tony')?.fatherId);
   const ph = snap.people.find((p) => p.id === 'tony').fatherId;
