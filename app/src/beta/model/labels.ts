@@ -184,12 +184,12 @@ export type RelativeKind = 'parent' | 'spouse' | 'child' | 'sibling';
  */
 export function roleLine(index: TreeIndex, anchor: Person, rel: Person, kind: RelativeKind, today: Date): string {
   if (rel.isPlaceholder) {
-    const word = kind === 'parent' ? (anchor.fatherId === rel.id ? 'Father' : 'Mother') : cap(kind);
+    const word = kind === 'parent' ? (index.isFatherOf(rel, anchor) ? 'Father' : 'Mother') : cap(kind);
     return `${word} · ${NAME_NOT_ADDED}`;
   }
   switch (kind) {
     case 'parent':
-      return join(anchor.fatherId === rel.id ? 'Father' : 'Mother', ageText(rel, today));
+      return join(index.isFatherOf(rel, anchor) ? 'Father' : 'Mother', ageText(rel, today));
     case 'spouse': {
       const own = birthFamilyId(index, rel);
       const anchorFam = birthFamilyId(index, anchor);

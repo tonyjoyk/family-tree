@@ -26,6 +26,13 @@ export interface Person {
   birthOrder?: number;
   fatherId?: Id | null;
   motherId?: Id | null;
+  /**
+   * More fathers or mothers beside the one in `fatherId` / `motherId` (a stepmother, a second
+   * marriage). Missing means none, so older trees read as before. Changed only by linkParent and
+   * unlinkParent, or as a whole list by putPerson.
+   */
+  extraFatherIds?: Id[];
+  extraMotherIds?: Id[];
   spouseIds: Id[];
   updatedAt: string;
   [extra: string]: unknown;
@@ -50,6 +57,16 @@ export interface TreeStats {
   writes: number;
 }
 
+/** Kinds of change the app reports with a save, counted per month. Never names (search-first plan, answer 7). */
+export interface ChangeCounts {
+  /** A new person added (through the form). */
+  newPerson: number;
+  /** A person already in the tree linked as someone's relative. */
+  link: number;
+  /** A link taken back with Undo. */
+  undo: number;
+}
+
 /** What is stored at trees/<key>/tree.json. */
 export interface TreeDoc {
   schemaVersion: 1;
@@ -60,6 +77,8 @@ export interface TreeDoc {
   /** Tombstones: person id -> time of delete. */
   deleted: Record<Id, string>;
   stats: TreeStats;
+  /** 'YYYY-MM' -> kinds of change that month (the last 24 months). Missing in older trees. */
+  counts?: Record<string, ChangeCounts>;
 }
 
 /** What the API sends to the browser. */
@@ -89,7 +108,14 @@ export type Edit =
    */
   | { op: 'mergePlaceholder'; from: Id; into: Id; slot: 'fatherId' | 'motherId'; child?: Id }
   /** Remove a "Name not added" parent nobody needs any more: only while it is still unnamed and no one has it as father or mother. */
-  | { op: 'deletePlaceholder'; id: Id };
+  | { op: 'deletePlaceholder'; id: Id }
+  /**
+   * Add one more father (`slot` 'fatherId') or mother beside the one already there: never replaces
+   * anyone (rule 12). Two phones adding at once both keep theirs.
+   */
+  | { op: 'linkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' }
+  /** Remove one of the extra fathers or mothers (never the one in fatherId / motherId). */
+  | { op: 'unlinkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' };
 
 export interface Rejection {
   index: number;

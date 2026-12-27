@@ -12,7 +12,6 @@ import {
   clearJoinIfShownEdits,
   defaultFamilyFor,
   linkExisting,
-  linkWouldReplaceParent,
   openParentSlots,
   removalImpact,
   removePersonEdits,
@@ -348,21 +347,12 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         const both = [p.gender, anchor.gender];
         const as = both.every((g) => g === 'm') ? 'brothers' : both.every((g) => g === 'f') ? 'sisters' : both.includes('m') && both.includes('f') ? 'brother and sister' : 'brothers and sisters';
         const why =
-          sibling === 'father' || sibling === 'mother'
-            ? `${p.calledName} and ${anchorName} have different ${sibling}s in the tree, so they weren't linked as ${as}.`
-            : sibling === 'ancestor'
-              ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s parent or grandparent.`
-              : sibling === 'descendant'
-                ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s child or grandchild.`
-                : `${p.calledName} was not linked: it would make someone their own ancestor.`;
+          sibling === 'ancestor'
+            ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s parent or grandparent.`
+            : sibling === 'descendant'
+              ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s child or grandchild.`
+              : `${p.calledName} was not linked: it would make someone their own ancestor.`;
         store.showFlash(why, 'warn');
-        if (linking) return linkBack();
-        return goBack(fallback);
-      }
-      if (linkWouldReplaceParent(state.view!, anchor.id, rel, p.id)) {
-        // A real father or mother is never replaced (M1): nothing changes, and the status line says why.
-        const whose = rel === 'father' || rel === 'mother' ? `${anchorName}'s ${rel}` : `${p.calledName}'s ${anchor.gender === 'f' ? 'mother' : 'father'}`;
-        store.showFlash(`${p.calledName} was not linked: ${whose} is already in the tree.`, 'warn');
         if (linking) return linkBack();
         return goBack(fallback);
       }

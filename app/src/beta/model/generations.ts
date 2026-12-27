@@ -31,7 +31,8 @@ function buildEdges(index: TreeIndex): Map<Id, Edge[]> {
   for (const p of index.people) {
     const parents = index.parents(p);
     for (const parent of parents) add(parent.id, p.id, 1);
-    if (parents.length === 2) add(parents[0].id, parents[1].id, 0);
+    // Every father and mother of one child is one generation (a second mother included, rule 12).
+    for (const other of parents.slice(1)) add(parents[0].id, other.id, 0);
     for (const s of index.spouses(p)) add(p.id, s.id, 0);
   }
   return edges;

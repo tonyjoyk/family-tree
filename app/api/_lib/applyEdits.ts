@@ -29,6 +29,11 @@ import { checkEdit } from './validate';
  *    loop. A `from` already removed is a no-op (a retried batch). Counts as one delete (rule 7).
  * 11. deletePlaceholder removes a "Name not added" parent only while it is still unnamed and nobody
  *    has it as father or mother; otherwise it quietly does nothing (it was only tidying up).
+ * 12. More than one father or mother (search-first plan, answer 8): `extraFatherIds` and
+ *    `extraMotherIds` hold the others beside fatherId / motherId. linkParent adds one (never in
+ *    place of anyone; a loop or a missing person is refused), unlinkParent removes one. Older trees
+ *    have neither field and read as before. Loops, removals and merges count the extra parents too:
+ *    mergePlaceholder re-points a "Name not added" extra parent, and a removed person leaves every list.
  * A person is a placeholder when `isPlaceholder` is true, or, when `isPlaceholder` is not set, the
  * older `placeholder` field is true (isPlaceholderPerson; the client reads it the same way).
  * Links to records created later in the same batch are allowed: they are checked at the end.
@@ -44,11 +49,26 @@ const clone = <T,>(x: T): T => (typeof structuredClone === 'function' ? structur
 
 const CORE_NULLABLE = new Set(['familyId', 'calledName', 'gender', 'fatherId', 'motherId']);
 type ParentField = 'fatherId' | 'motherId';
+type ExtraField = 'extraFatherIds' | 'extraMotherIds';
+const EXTRA_OF: Record<ParentField, ExtraField> = { fatherId: 'extraFatherIds', motherId: 'extraMotherIds' };
+
+/** The extra fathers (or mothers) of a stored person: always a list. */
+export function extraParents(p: { extraFatherIds?: unknown; extraMotherIds?: unknown }, slot: ParentField): Id[] {
+  const v = p[EXTRA_OF[slot]];
+  return Array.isArray(v) ? (v as Id[]) : [];
+}
+
+/** Every father and mother of a stored person: the ones in fatherId / motherId, then the extra ones. */
+export function allParentIds(p: { fatherId?: Id | null; motherId?: Id | null; extraFatherIds?: unknown; extraMotherIds?: unknown }): Id[] {
+  const out: Id[] = [];
+  for (const id of [p.fatherId, p.motherId, ...extraParents(p, 'fatherId'), ...extraParents(p, 'motherId')]) if (id && !out.includes(id)) out.push(id);
+  return out;
+}
 
 interface PendingLink {
   index: number;
   personId: Id;
-  kind: ParentField | 'spouse' | 'familyId' | 'joinedFamilyId';
+  kind: ParentField | ExtraField | 'spouse' | 'familyId' | 'joinedFamilyId';
   target: Id;
 }
 
@@ -82,8 +102,7 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       if (seen.has(id)) continue;
       seen.add(id);
       const p = people.get(id);
-      if (p?.fatherId) stack.push(p.fatherId);
-      if (p?.motherId) stack.push(p.motherId);
+      if (p) stack.push(...allParentIds(p));
     }
     return false;
   };
@@ -102,6 +121,10 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       let hit = false;
       if (p.fatherId === id) (p.fatherId = null), (hit = true);
       if (p.motherId === id) (p.motherId = null), (hit = true);
+      for (const slot of ['fatherId', 'motherId'] as const) {
+        const list = extraParents(p, slot);
+        if (list.includes(id)) (p[EXTRA_OF[slot]] = list.filter((x) => x !== id)), (hit = true);
+      }
       if (p.spouseIds.includes(id)) (p.spouseIds = p.spouseIds.filter((s) => s !== id)), (hit = true);
       if (hit) touch(p);
     }
@@ -171,6 +194,16 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
             pending.push({ index, personId: id, kind: key, target });
             continue;
           }
+          if (key === 'extraFatherIds' || key === 'extraMotherIds') {
+            // A whole list (rule 12): themselves left out; links to records made later in the batch are checked at the end.
+            const list = (value as Id[]).filter((x) => {
+              if (x === id) reject(index, `${key}: a person cannot be their own parent`);
+              return x !== id;
+            });
+            for (const x of list) if (!extraParents(person, key === 'extraFatherIds' ? 'fatherId' : 'motherId').includes(x)) pending.push({ index, personId: id, kind: key, target: x });
+            person[key] = list;
+            continue;
+          }
           if (key === 'familyId' || key === 'joinedFamilyId') pending.push({ index, personId: id, kind: key, target: value as Id });
           person[key] = value;
         }
@@ -213,10 +246,17 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         if (!isPlaceholderPerson(ph)) return reject(index, `${slot}: the "Name not added" parent was named meanwhile`);
         if (!people.has(into)) return reject(index, deleted[into] ? 'this person was removed from the tree' : 'no such person');
         const kids = [...people.values()].filter((p) => p[slot] === from);
-        if (kids.some((k) => makesLoop(k.id, into))) return reject(index, `${slot}: this link would make a loop`);
+        // A "Name not added" extra father or mother is re-pointed too (rule 12).
+        const extraKids = [...people.values()].filter((p) => extraParents(p, slot).includes(from));
+        if ([...kids, ...extraKids].some((k) => makesLoop(k.id, into))) return reject(index, `${slot}: this link would make a loop`);
         if (++deletes > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
         for (const k of kids) {
           k[slot] = into;
+          touch(k);
+        }
+        for (const k of extraKids) {
+          const list = extraParents(k, slot).map((x) => (x === from ? into : x));
+          k[EXTRA_OF[slot]] = list.filter((x, i) => x !== k[slot] && list.indexOf(x) === i);
           touch(k);
         }
         removePerson(from);
@@ -227,7 +267,7 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         const p = people.get(edit.id);
         // Gone, named meanwhile, or someone's father or mother again: kept, and nothing to report.
         if (!p || !isPlaceholderPerson(p)) return;
-        for (const c of people.values()) if (c.fatherId === p.id || c.motherId === p.id) return;
+        for (const c of people.values()) if (allParentIds(c).includes(p.id)) return;
         if (++deletes > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
         removePerson(p.id);
         return;
@@ -266,6 +306,35 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
             touch(p);
           }
         }
+        changed = true;
+        return;
+      }
+
+      case 'linkParent': {
+        const child = people.get(edit.id);
+        const parent = people.get(edit.parentId);
+        if (!child || !parent) {
+          const gone = deleted[edit.id] || deleted[edit.parentId];
+          return reject(index, gone ? 'this person was removed from the tree' : 'no such person');
+        }
+        const field = EXTRA_OF[edit.slot];
+        const list = extraParents(child, edit.slot);
+        if (child[edit.slot] === parent.id || list.includes(parent.id)) return; // Already theirs.
+        if (makesLoop(child.id, parent.id)) return reject(index, `${edit.slot}: this link would make a loop`);
+        if (list.length >= LIMITS.maxExtraParents) return reject(index, 'too many fathers or mothers');
+        child[field] = [...list, parent.id];
+        touch(child);
+        changed = true;
+        return;
+      }
+
+      case 'unlinkParent': {
+        const child = people.get(edit.id);
+        if (!child) return; // Removed meanwhile: nothing to do.
+        const list = extraParents(child, edit.slot);
+        if (!list.includes(edit.parentId)) return; // Already unlinked.
+        child[EXTRA_OF[edit.slot]] = list.filter((x) => x !== edit.parentId);
+        touch(child);
         changed = true;
         return;
       }
@@ -315,6 +384,18 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         delete p.joinedFamilyId;
         reject(link.index, 'joinedFamilyId: no such family');
       }
+    } else if (link.kind === 'extraFatherIds' || link.kind === 'extraMotherIds') {
+      const list = Array.isArray(p[link.kind]) ? (p[link.kind] as Id[]) : [];
+      if (!list.includes(link.target)) continue;
+      const rest = list.filter((x) => x !== link.target);
+      if (!people.has(link.target)) {
+        p[link.kind] = rest;
+        reject(link.index, `${link.kind}: no such person`);
+      } else {
+        p[link.kind] = rest;
+        if (makesLoop(p.id, link.target)) reject(link.index, `${link.kind}: this link would make a loop`);
+        else p[link.kind] = list;
+      }
     } else if (link.kind === 'spouse') {
       if (!p.spouseIds.includes(link.target)) continue;
       const other = people.get(link.target);
@@ -343,6 +424,14 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
     if (clean.length !== p.spouseIds.length) p.spouseIds = clean;
     if (p.fatherId && !people.has(p.fatherId)) p.fatherId = null;
     if (p.motherId && !people.has(p.motherId)) p.motherId = null;
+    // Extra parents (rule 12): only people who exist, never themselves or the one already in the main place.
+    for (const slot of ['fatherId', 'motherId'] as const) {
+      const field = EXTRA_OF[slot];
+      if (p[field] === undefined) continue;
+      const list = extraParents(p, slot);
+      const ok = list.filter((x, i) => x !== p.id && x !== p[slot] && people.has(x) && list.indexOf(x) === i);
+      if (ok.length !== list.length || !Array.isArray(p[field])) p[field] = ok;
+    }
   }
   for (const p of people.values()) for (const s of p.spouseIds) linkSpouse(p.id, s);
 

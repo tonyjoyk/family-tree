@@ -117,7 +117,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
     router.push(addHref(key, { anchor: p.id, relation: slot.target }));
   };
   const slotRow = (slot: AddSlot, divider: boolean) => (
-    <PersonRow key={`add-${slot.group}-${slot.title}`} icon="plus" name={slot.title} line={slot.line} tintIndex={-1} divider={divider} accessibilityLabel={slot.line ? `${slot.label}. ${slot.line}` : slot.label} onPress={() => openSlot(slot)} />
+    <PersonRow key={`add-${slot.group}-${slot.title}`} icon="plus" name={slot.title} tintIndex={-1} divider={divider} accessibilityLabel={slot.label} onPress={() => openSlot(slot)} />
   );
   const slots = addSlots(index, p);
   // A "Name not added" parent is drawn as the open place it is ("Add Joy's father"), not as a person.

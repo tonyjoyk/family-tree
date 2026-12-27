@@ -6,7 +6,6 @@ import {
   clearJoinIfShownEdits,
   joinLinkEdits,
   linkExistingEdits,
-  linkWouldReplaceParent,
   openParentSlots,
   removePersonEdits,
   setJoinedFamilyEdits,
@@ -341,21 +340,19 @@ describe('code review M1: a real father or mother is never replaced', () => {
     expect(joinCandidates(new TreeIndex(snap([...s.people, person('tom', { gender: 'm' }), person('tina', { gender: 'f' })])), 'mini', 'kok', 'child').map((p) => p.id)).toEqual(['tina']);
   });
 
-  it('adding a father to someone with a real father: the person is added, not linked; her father stays', () => {
+  it('adding a father to someone with a real father: the new one is a second father; hers stays (rule 12)', () => {
     const s = tree();
     const r = addPersonEdits(s, f(), 'mini', 'father');
-    expect(r.linked).toBe(false);
+    expect(r.linked).toBe(true);
     const after = applyEdits(s, r.edits);
     expect(mini(after).fatherId).toBe('appan');
+    expect(mini(after).extraFatherIds).toEqual([r.personId]);
     expect(mini(after).motherId).toBe('amma');
     expect(after.people.some((p) => p.id === r.personId)).toBe(true);
-    expect(linkWouldReplaceParent(s, 'mini', 'father')).toBe(true);
-    expect(linkWouldReplaceParent(s, 'mini', 'mother')).toBe(true);
   });
 
   it('a "Name not added" father is still replaced, as before', () => {
     const s = snap([person('ph', { gender: 'm', familyId: 'che', isPlaceholder: true, calledName: '' }), person('mini', { gender: 'f', familyId: 'che', fatherId: 'ph' })]);
-    expect(linkWouldReplaceParent(s, 'mini', 'father')).toBe(false);
     const r = addPersonEdits(s, f(), 'mini', 'father');
     expect(r.linked).toBe(true);
     const after = applyEdits(s, r.edits);
@@ -370,17 +367,18 @@ describe('code review M1: a real father or mother is never replaced', () => {
     expect(joinLinkEdits(s, 'mini', 'kid', 'parent')).toEqual([]);
   });
 
-  it('the duplicate path ("Yes, it\'s the same…") never replaces a real father or mother either', () => {
+  it('linking an existing person never replaces a real father or mother: they are added beside them (rule 12)', () => {
     const s = tree();
-    // "Add her father or mother", then "Yes, it's the same Tom".
-    expect(linkWouldReplaceParent(s, 'mini', 'father', 'tom')).toBe(true);
-    expect(linkExistingEdits(s, 'tom', 'mini', 'father')).toEqual([]);
-    // Already her father: no change, not refused.
-    expect(linkWouldReplaceParent(s, 'mini', 'father', 'appan')).toBe(false);
-    // "Add her son or daughter", then "Yes, it's the same Kid": Kid's real mother stays.
+    // "Add her father or mother", then Tom: Appan stays her father, Tom is a second one.
+    const a = applyEdits(s, linkExistingEdits(s, 'tom', 'mini', 'father'));
+    expect(mini(a).fatherId).toBe('appan');
+    expect(mini(a).extraFatherIds).toEqual(['tom']);
+    // Already her father: no change.
+    expect(linkExistingEdits(s, 'appan', 'mini', 'father')).toEqual([]);
+    // "Add a child", then Kid: Kid's real mother stays, Mini is a second mother.
     const s2 = snap([...s.people, person('lissy', { gender: 'f', familyId: 'che' }), person('kid', { gender: 'm', motherId: 'lissy' })]);
-    expect(linkWouldReplaceParent(s2, 'mini', 'son', 'kid')).toBe(true);
-    expect(linkExistingEdits(s2, 'kid', 'mini', 'son')).toEqual([]);
+    const k = applyEdits(s2, linkExistingEdits(s2, 'kid', 'mini', 'son')).people.find((p) => p.id === 'kid')!;
+    expect([k.motherId, k.extraMotherIds]).toEqual(['lissy', ['mini']]);
   });
 
   it('an existing son linked to a father keeps his real mother; an empty mother place takes the wife', () => {

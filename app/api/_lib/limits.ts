@@ -16,6 +16,10 @@ export const LIMITS = {
   maxPeople: 5000,
   maxFamilies: 500,
   maxSpouses: 20,
+  /** Extra fathers or mothers per person, each (beside fatherId / motherId). */
+  maxExtraParents: 10,
+  /** Months of change counts kept per tree. */
+  countMonths: 24,
   maxIdLength: 64,
   maxExtraFields: 20,
   maxExtraStringLength: 1000,

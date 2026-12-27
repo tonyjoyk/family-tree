@@ -100,6 +100,9 @@ function formFields(fields: PersonFields): Partial<Person> {
 }
 
 type ParentSlot = 'fatherId' | 'motherId';
+const EXTRA_FIELD = { fatherId: 'extraFatherIds', motherId: 'extraMotherIds' } as const;
+/** The extra fathers (or mothers) of a person (server rule 12): always a list. */
+const extrasOf = (p: Person, slot: ParentSlot): Id[] => p[EXTRA_FIELD[slot]] ?? [];
 
 /** Collects changed records so links land on both sides in one batch. */
 class Batch {
@@ -160,6 +163,17 @@ class Batch {
     this.merges.push({ from, into, slot, ...(child ? { child } : {}) });
   }
 
+  /**
+   * One more father or mother beside the one in `slot` (server rule 12): never in place of anyone.
+   * The local copy follows; the server gets one linkParent op, so two phones adding at once both keep theirs.
+   */
+  linkParent(childId: Id, parentId: Id, slot: ParentSlot) {
+    const c = this.get(childId);
+    if (!c || c.id === parentId || c[slot] === parentId || extrasOf(c, slot).includes(parentId)) return;
+    this.update(childId, { [EXTRA_FIELD[slot]]: [...extrasOf(c, slot), parentId] });
+    this.links.push({ op: 'linkParent', id: childId, parentId, slot });
+  }
+
   link(a: Id, b: Id) {
     const pa = this.get(a);
     const pb = this.get(b);
@@ -199,14 +213,14 @@ class Batch {
       let person: (Partial<Person> & { id: Id }) | null;
       if (old) person = diffPerson(this.follow(old), this.follow(next));
       else {
-        const { spouseIds: _s, updatedAt: _u, ...rest } = next;
+        const { spouseIds: _s, updatedAt: _u, extraFatherIds: _f, extraMotherIds: _m, ...rest } = next;
         person = rest;
       }
       if (!person) continue;
       puts.push(base?.[id] ? { op: 'putPerson', person, baseUpdatedAt: base[id] } : { op: 'putPerson', person });
     }
     const merges: Edit[] = this.merges.map((m) => ({ op: 'mergePlaceholder', ...m }));
-    const links = this.links.filter((l) => l.op !== 'linkSpouse' || (!this.gone(l.id) && !this.gone(l.spouseId)));
+    const links = this.links.filter((l) => (l.op !== 'linkSpouse' || (!this.gone(l.id) && !this.gone(l.spouseId))) && (l.op !== 'linkParent' || (!this.gone(l.id) && !this.gone(l.parentId))));
     const deletes: Edit[] = this.deleted.filter((id) => this.index.byId.has(id)).map((id) => ({ op: 'deletePerson', id }));
     const tidy: Edit[] = this.tidy.filter((id) => this.index.byId.has(id)).map((id) => ({ op: 'deletePlaceholder', id }));
     return [...puts, ...merges, ...links, ...deletes, ...tidy];
@@ -217,14 +231,14 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 
 /**
  * The changed fields of a person plus its id, or null when nothing changed.
- * Never `updatedAt` (the server's) and never `spouseIds` (links go as ops).
+ * Never `updatedAt` (the server's) and never `spouseIds` or the extra parents (links go as ops).
  */
 export function diffPerson(old: Person, next: Person): (Partial<Person> & { id: Id }) | null {
   const out: Partial<Person> & { id: Id } = { id: next.id };
   let changed = false;
   const keys = new Set([...Object.keys(old), ...Object.keys(next)] as (keyof Person)[]);
   for (const k of keys) {
-    if (k === 'id' || k === 'updatedAt' || k === 'spouseIds') continue;
+    if (k === 'id' || k === 'updatedAt' || k === 'spouseIds' || k === 'extraFatherIds' || k === 'extraMotherIds') continue;
     if (!same(old[k], next[k])) {
       (out as Record<string, unknown>)[k] = next[k] === undefined ? null : next[k];
       changed = true;
@@ -265,15 +279,12 @@ export function defaultFamilyFor(index: TreeIndex, anchor: Person | undefined, r
 }
 
 /**
- * Which "Add a relative" rows apply to a person (S4 sheet). A husband or wife can always be added,
- * also when there is one already (a second marriage, code review M3).
+ * The "Add a relative" rows (S4 sheet): every relation, always (Tony, 27 Dec 2026, answer 8). A
+ * second father, mother, husband or wife is added beside the first, never in place of them, and
+ * with no warning. Only the husband or wife row follows Man or Woman.
  */
-export function relationsFor(index: TreeIndex, anchor: Person): Relation[] {
-  const out: Relation[] = [];
-  const father = index.father(anchor);
-  const mother = index.mother(anchor);
-  if (!father || father.isPlaceholder) out.push('father');
-  if (!mother || mother.isPlaceholder) out.push('mother');
+export function relationsFor(_index: TreeIndex, anchor: Person): Relation[] {
+  const out: Relation[] = ['father', 'mother'];
   if (anchor.gender !== 'f') out.push('wife');
   if (anchor.gender !== 'm') out.push('husband');
   out.push('son', 'daughter', 'brother', 'sister');
@@ -287,24 +298,22 @@ export type SlotTarget = Relation | 'parent' | 'child' | 'sibling' | Relation[];
 
 export interface AddSlot {
   group: SlotGroup;
-  /** The row's words: "Add Joy's wife", "Add a son or daughter". */
+  /** The row's words, one line (RULES.md 6.7): "Add Joy's wife", "Add a child". */
   title: string;
-  /** An optional second line: "You don't need their father's name." */
-  line?: string;
-  /** What a screen reader hears; names the person (RULES.md 2.5): "Add a son or daughter of Joy". */
+  /** What a screen reader hears; names the person (RULES.md 2.5): "Add a child of Joy". */
   label: string;
   target: SlotTarget;
 }
 
-const listNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? ''));
-
 /**
- * The add rows of a person page, one per open place, in page order (RULES.md 5.4, 5.6):
+ * The add rows of a person page, one per open place, in page order (RULES.md 5.4, 5.6). Each is a
+ * quiet row of one line, with no second line (6.7):
  * - Parents: "Add Joy's father or mother" when neither place is taken; else one row per open place.
- *   A "Name not added" parent is an open place, not a person row: "Add Joy's father", with "Name not
- *   added yet. Also the father of Jojy." Filling it makes him the father of both (setParent).
+ *   A "Name not added" parent is an open place: "Add Joy's father". Filling it makes him the father
+ *   of everyone who shared the unnamed one (setParent).
  * - Wife, husband: "Add Joy's wife" until there is one ("husband or wife" when Man or Woman is not set).
- * - Children and brothers and sisters: always, as there can be more.
+ * - Children ("Add a child", the family page's word) and brothers and sisters: always.
+ * A second father, mother, husband or wife comes from "Add a relative" (relationsFor).
  */
 export function addSlots(index: TreeIndex, p: Person): AddSlot[] {
   const who = nameInLabel(p);
@@ -312,31 +321,18 @@ export function addSlots(index: TreeIndex, p: Person): AddSlot[] {
   const open = openParentSlots(index, p);
   const father = index.father(p);
   const mother = index.mother(p);
-  const placeholderLine = (ph: Person | undefined, word: 'father' | 'mother') => {
-    if (!ph?.isPlaceholder) return undefined;
-    const others = index.children(ph).filter((c) => c.id !== p.id && !c.isPlaceholder).map((c) => nameInLabel(c));
-    return others.length ? `Name not added yet. Also the ${word} of ${listNames(others)}.` : 'Name not added yet.';
-  };
   if (open.father && open.mother && !father && !mother) {
     out.push({ group: 'parent', title: `Add ${who}'s father or mother`, label: `Add ${who}'s father or mother`, target: 'parent' });
   } else {
-    if (open.father) out.push({ group: 'parent', title: `Add ${who}'s father`, line: placeholderLine(father, 'father'), label: `Add ${who}'s father`, target: 'father' });
-    if (open.mother) out.push({ group: 'parent', title: `Add ${who}'s mother`, line: placeholderLine(mother, 'mother'), label: `Add ${who}'s mother`, target: 'mother' });
+    if (open.father) out.push({ group: 'parent', title: `Add ${who}'s father`, label: `Add ${who}'s father`, target: 'father' });
+    if (open.mother) out.push({ group: 'parent', title: `Add ${who}'s mother`, label: `Add ${who}'s mother`, target: 'mother' });
   }
   if (!index.spouses(p).some((s) => !s.isPlaceholder)) {
     const [word, target]: [string, SlotTarget] = p.gender === 'm' ? ['wife', 'wife'] : p.gender === 'f' ? ['husband', 'husband'] : ['husband or wife', ['husband', 'wife']];
     out.push({ group: 'spouse', title: `Add ${who}'s ${word}`, label: `Add ${who}'s ${word}`, target });
   }
-  out.push({ group: 'child', title: 'Add a son or daughter', label: `Add a son or daughter of ${who}`, target: 'child' });
-  const noSiblings = !index.siblings(p).some((s) => !s.isPlaceholder);
-  out.push({
-    group: 'sibling',
-    title: 'Add a brother or sister',
-    // Only while it helps: no brother or sister yet and no father to share.
-    line: noSiblings && open.father ? "You don't need their father's name." : undefined,
-    label: `Add a brother or sister of ${who}`,
-    target: 'sibling',
-  });
+  out.push({ group: 'child', title: 'Add a child', label: `Add a child of ${who}`, target: 'child' });
+  out.push({ group: 'sibling', title: 'Add a brother or sister', label: `Add a brother or sister of ${who}`, target: 'sibling' });
   return out;
 }
 
@@ -368,41 +364,21 @@ export function openParentSlots(index: TreeIndex, p: Person): { father: boolean;
   return { father: slotOpen(get, p, 'fatherId'), mother: slotOpen(get, p, 'motherId') };
 }
 
-/**
- * True when linking `targetId` to `anchorId` as `relation` would replace a real father or mother,
- * so the link is refused: a father or mother of the anchor, or the anchor as the father or mother
- * of an existing son or daughter. `targetId` is left out for a new person.
- */
-export function linkWouldReplaceParent(snapshot: Pick<Snapshot, 'people' | 'families'>, anchorId: Id, relation: Relation, targetId?: Id): boolean {
-  const index = new TreeIndex(snapshot);
-  const anchor = index.get(anchorId);
-  if (!anchor) return false;
-  const get = (id: Id | null | undefined) => index.get(id);
-  if (relation === 'father' || relation === 'mother') return !slotOpen(get, anchor, relation === 'father' ? 'fatherId' : 'motherId', targetId);
-  if ((relation === 'son' || relation === 'daughter') && targetId) {
-    const target = index.get(targetId);
-    return !!target && !slotOpen(get, target, anchor.gender === 'f' ? 'motherId' : 'fatherId', anchorId);
-  }
-  if ((relation === 'brother' || relation === 'sister') && targetId) {
-    const target = index.get(targetId);
-    const problem = target && target.id !== anchor.id ? siblingProblemOf(new Batch(index), anchor, target) : null;
-    return problem === 'father' || problem === 'mother';
-  }
-  return false;
-}
-
 type Get = (id: Id | null | undefined) => Person | undefined;
 
-/** True when `ancestorId` is a father, mother, grandparent… of `p`. */
+/** Every father and mother id of a person, the extra ones included (server rule 12). */
+const parentIds = (p: Person): Id[] => [p.fatherId, p.motherId, ...extrasOf(p, 'fatherId'), ...extrasOf(p, 'motherId')].filter((x): x is Id => !!x);
+
+/** True when `ancestorId` is a father, mother, grandparent… of `p` (extra fathers and mothers too). */
 function isAncestorOf(get: Get, ancestorId: Id, p: Person): boolean {
   const seen = new Set<Id>();
-  const stack: (Id | null | undefined)[] = [p.fatherId, p.motherId];
+  const stack: (Id | null | undefined)[] = parentIds(p);
   while (stack.length) {
     const cur = get(stack.pop());
     if (!cur || seen.has(cur.id)) continue;
     if (cur.id === ancestorId) return true;
     seen.add(cur.id);
-    stack.push(cur.fatherId, cur.motherId);
+    stack.push(...parentIds(cur));
   }
   return false;
 }
@@ -430,28 +406,45 @@ function slotTakers(b: Batch, anchor: Person, slot: ParentSlot, targetId: Id): P
 /**
  * Set `target` as `slot` parent of `anchor`. A "Name not added" parent there is merged into them
  * on the server (mergePlaceholder: all of its children, and nothing at all if it was named
- * meanwhile, C1). A real father or mother is never replaced, and no loop is made (rule 6): then
- * nothing changes and the refusal comes back.
- * `family` (adding a father or mother, not linking a brother or sister, M4): brothers and sisters
- * through the other parent with this place empty share the new parent too, and the father and
- * mother become husband and wife when neither has one.
+ * meanwhile, C1). A real father or mother is never replaced: with `extra` the target is added
+ * beside them (server rule 12, a second mother; Tony, 27 Dec 2026), else the link is refused.
+ * A loop is always refused (rule 6). A refusal changes nothing.
+ * `family` (adding a father or mother, not linking a brother or sister, M4), only when the main
+ * place is filled, never for an extra parent:
+ * - brothers and sisters through the other parent with this place empty share the new parent too
+ *   (Tony: "adding a father passes to the mother's other children without asking");
+ * - a father with one wife: she becomes the mother when that place is empty (Tony, answer 6),
+ *   and the same for a mother with one husband;
+ * - the father and mother become husband and wife when neither has one.
  */
-function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id, family = true): Refusal | null {
+function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id, family = true, extra = false): Refusal | null {
   const get: Get = (id) => b.get(id);
   const anchor = b.get(anchorId)!;
-  if (!slotOpen(get, anchor, slot, targetId)) return 'parent';
+  if (!slotOpen(get, anchor, slot, targetId)) {
+    if (!extra) return 'parent';
+    if (makesLoop(get, anchorId, targetId)) return 'loop';
+    b.linkParent(anchorId, targetId, slot);
+    return null;
+  }
   if (slotTakers(b, anchor, slot, targetId).some((c) => makesLoop(get, c.id, targetId))) return 'loop';
   const old = b.get(anchor[slot]);
+  const otherSlot: ParentSlot = slot === 'fatherId' ? 'motherId' : 'fatherId';
   if (old && old.id !== targetId && old.isPlaceholder) {
     b.merge(old.id, targetId, slot, anchorId);
   } else if (!old) {
     b.update(anchorId, { [slot]: targetId });
-    const otherSlot = slot === 'fatherId' ? 'motherId' : 'fatherId';
     const other = anchor[otherSlot];
     if (family && other) {
       for (const c of b.childrenOf(other)) {
         if (c.id !== anchorId && !c[slot] && !makesLoop(get, c.id, targetId)) b.update(c.id, { [slot]: targetId });
       }
+    }
+    if (family && !other) {
+      // A father with one wife (a mother with one husband): she is the mother too (Tony, answer 6).
+      const parent = b.get(targetId);
+      const partners = (parent?.spouseIds ?? []).map((id) => b.get(id)).filter((x): x is Person => !!x && !x.isPlaceholder);
+      const only = partners.length === 1 ? partners[0] : undefined;
+      if (only && only.id !== anchorId && !makesLoop(get, anchorId, only.id)) b.update(anchorId, { [otherSlot]: only.id });
     }
   }
   if (family) {
@@ -465,24 +458,37 @@ function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id, famil
 }
 
 /**
- * Why `target` cannot be linked as `anchor`'s brother or sister, or null when it can:
- * - 'father' or 'mother': both have a real one and they are different people. A real father or
- *   mother is never replaced, so the link is refused (the person form says so on the status line).
+ * Why `target` cannot be linked as `anchor`'s brother or sister, or null when it can. Only loops
+ * are refused (Tony, 27 Dec 2026: "nothing is refused but a loop"):
  * - 'ancestor' or 'descendant': the target is already the anchor's parent, grandparent… or child,
  *   grandchild…; sharing parents would make a loop.
  * - 'loop': sharing the parents would make someone their own ancestor another way (rule 6).
- * A "Name not added" parent never stands in the way: the real one replaces it.
+ * Different real fathers (or mothers) are not a refusal any more: linkSibling makes them share
+ * the other parent, or adds the anchor's parent beside the target's own.
  */
-export type SiblingProblem = 'father' | 'mother' | 'ancestor' | 'descendant' | 'loop';
+export type SiblingProblem = 'ancestor' | 'descendant' | 'loop';
 
 const SLOTS = ['fatherId', 'motherId'] as const;
 
-/** The parent the two share in each place: the real one of the two, else either "Name not added" one. */
+/**
+ * The parent the two share in each place: the real one of the two, else either "Name not added"
+ * one; null when nobody is there or when both have a real one and they differ (a conflict).
+ */
 function sharedParents(get: Get, anchor: Person, target: Person): (Id | null)[] {
   return SLOTS.map((slot) => {
     const a = get(anchor[slot]);
     const t = get(target[slot]);
+    if (a && t && a.id !== t.id && !a.isPlaceholder && !t.isPlaceholder) return null;
     return (a && !a.isPlaceholder ? a : t && !t.isPlaceholder ? t : (a ?? t))?.id ?? null;
+  });
+}
+
+/** The places where both have a real father (or mother) and they are different people. */
+function conflictSlots(get: Get, anchor: Person, target: Person): ParentSlot[] {
+  return SLOTS.filter((slot) => {
+    const a = get(anchor[slot]);
+    const t = get(target[slot]);
+    return !!a && !!t && a.id !== t.id && !a.isPlaceholder && !t.isPlaceholder;
   });
 }
 
@@ -490,11 +496,6 @@ function siblingProblemOf(b: Batch, anchor: Person, target: Person): SiblingProb
   const get: Get = (id) => b.get(id);
   if (isAncestorOf(get, target.id, anchor)) return 'ancestor';
   if (isAncestorOf(get, anchor.id, target)) return 'descendant';
-  for (const slot of SLOTS) {
-    const a = get(anchor[slot]);
-    const t = get(target[slot]);
-    if (a && t && a.id !== t.id && !a.isPlaceholder && !t.isPlaceholder) return slot === 'fatherId' ? 'father' : 'mother';
-  }
   const shared = sharedParents(get, anchor, target);
   for (let i = 0; i < SLOTS.length; i++) {
     const parentId = shared[i];
@@ -507,7 +508,7 @@ function siblingProblemOf(b: Batch, anchor: Person, target: Person): SiblingProb
   return null;
 }
 
-/** The person form's check before "Yes, it's the same Jojy" links a brother or sister. */
+/** Why `targetId` can't be linked as `anchorId`'s brother or sister (a loop), or null. */
 export function siblingLinkProblem(snapshot: Pick<Snapshot, 'people' | 'families'>, anchorId: Id, targetId: Id): SiblingProblem | null {
   const index = new TreeIndex(snapshot);
   const anchor = index.get(anchorId);
@@ -517,22 +518,27 @@ export function siblingLinkProblem(snapshot: Pick<Snapshot, 'people' | 'families
 }
 
 /**
- * Brother or sister: the two end up with the same father and mother. For each place the shared
- * parent is the real one of the two, else either "Name not added" parent. It is set on these two
- * people only (code review M4): nobody else's parents change, and no one is married by it. A
- * "Name not added" parent in that place is merged into the shared one (so his other children, the
- * same unknown man's, follow; C1). When neither has a father or mother, one "Name not added"
- * father is made, so the link exists without a name (CONCEPTS.md: "A brother or sister never needs
- * the parent's name"). Refused, with nothing changed, when it would replace a real father or
- * mother or make a loop (siblingProblemOf).
+ * Brother or sister: the two end up sharing a father or mother. For each place the shared parent
+ * is the real one of the two, else either "Name not added" parent; it is set on these two people
+ * only (code review M4): nobody else's parents change, and no one is married by it. A "Name not
+ * added" parent in that place is merged into the shared one (so his other children, the same
+ * unknown man's, follow; C1). When neither has a father or mother, one "Name not added" father is
+ * made (CONCEPTS.md: "A brother or sister never needs the parent's name"). When both have a real
+ * father (or mother) and they differ, and nothing else can be shared, the anchor's parent is added
+ * beside the target's own (server rule 12): a real one is never replaced. Only a loop is refused.
  */
 function linkSibling(b: Batch, anchorId: Id, targetId: Id): Refusal | null {
   const get: Get = (id) => b.get(id);
   const anchor = b.get(anchorId)!;
   const target = b.get(targetId)!;
-  const problem = siblingProblemOf(b, anchor, target);
-  if (problem) return problem === 'father' || problem === 'mother' ? 'parent' : 'loop';
+  if (siblingProblemOf(b, anchor, target)) return 'loop';
   const shared = sharedParents(get, anchor, target);
+  const conflicts = conflictSlots(get, anchor, target);
+  if (!shared[0] && !shared[1] && conflicts.length) {
+    // Nothing to share in the main places: the target gets the anchor's father (else mother) as an extra one.
+    const slot = conflicts[0];
+    return setParent(b, targetId, slot, anchor[slot]!, false, true);
+  }
   if (!shared[0] && !shared[1]) {
     const placeholder: Person = {
       id: newId(),
@@ -564,14 +570,18 @@ function linkSibling(b: Batch, anchorId: Id, targetId: Id): Refusal | null {
 }
 
 /** Make the link. A refusal ('parent': it would replace a real father or mother; 'loop') changes nothing. */
-function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id): Refusal | null {
+/**
+ * `extra`: a real father or mother in the place is kept and the new one is added beside them (rule 12).
+ * Off only for S4b (joinLinkEdits), which offers open places only.
+ */
+function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id, extra = true): Refusal | null {
   const anchor = b.get(anchorId)!;
   const get: Get = (id) => b.get(id);
   switch (relation) {
     case 'father':
-      return setParent(b, anchorId, 'fatherId', targetId);
+      return setParent(b, anchorId, 'fatherId', targetId, true, extra);
     case 'mother':
-      return setParent(b, anchorId, 'motherId', targetId);
+      return setParent(b, anchorId, 'motherId', targetId, true, extra);
     case 'husband':
     case 'wife':
       b.link(anchorId, targetId);
@@ -581,10 +591,17 @@ function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id):
       const anchorSlot = anchor.gender === 'f' ? 'motherId' : 'fatherId';
       const otherSlot = anchorSlot === 'fatherId' ? 'motherId' : 'fatherId';
       const target = b.get(targetId)!;
-      // An existing son or daughter ("Yes, it's the same Appu") keeps a real father or mother.
-      if (!slotOpen(get, target, anchorSlot, anchorId)) return 'parent';
+      // An existing son or daughter keeps a real father or mother: the anchor is added beside them (rule 12).
+      if (!slotOpen(get, target, anchorSlot, anchorId)) {
+        if (!extra) return 'parent';
+        if (makesLoop(get, targetId, anchorId)) return 'loop';
+        b.linkParent(targetId, anchorId, anchorSlot);
+        return null;
+      }
       if (slotTakers(b, target, anchorSlot, anchorId).some((c) => makesLoop(get, c.id, anchorId))) return 'loop';
-      const partner = anchor.spouseIds.map((id) => b.get(id)).find((s) => s && !s.isPlaceholder);
+      // A father with one wife: she is the mother too (Tony, answer 6). With two, nobody is guessed.
+      const partners = anchor.spouseIds.map((id) => b.get(id)).filter((s): s is Person => !!s && !s.isPlaceholder);
+      const partner = partners.length === 1 ? partners[0] : undefined;
       const withPartner =
         !!partner && slotOpen(get, target, otherSlot, partner.id) && !slotTakers(b, target, otherSlot, partner.id).some((c) => makesLoop(get, c.id, partner.id));
       const old = b.get(target[anchorSlot]);
@@ -689,9 +706,9 @@ export function joinLinkEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, p
   if (!p || !o || p.id === o.id) return [];
   const b = new Batch(index);
   let refused: Refusal | null;
-  if (role === 'spouse') refused = linkRelative(b, o.id, p.gender === 'm' ? 'husband' : 'wife', p.id);
-  else if (role === 'parent') refused = linkRelative(b, o.id, p.gender === 'm' ? 'father' : 'mother', p.id);
-  else refused = linkRelative(b, p.id, o.gender === 'f' ? 'mother' : 'father', o.id);
+  if (role === 'spouse') refused = linkRelative(b, o.id, p.gender === 'm' ? 'husband' : 'wife', p.id, false);
+  else if (role === 'parent') refused = linkRelative(b, o.id, p.gender === 'm' ? 'father' : 'mother', p.id, false);
+  else refused = linkRelative(b, p.id, o.gender === 'f' ? 'mother' : 'father', o.id, false);
   if (refused) return [];
   if (clearJoinIfShownEdits(snapshot, b.edits(), p.id).length) b.update(p.id, { joinedFamilyId: null });
   return b.edits();

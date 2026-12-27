@@ -520,3 +520,80 @@ describe('mergePlaceholder and deletePlaceholder (code review C1)', () => {
     expect(bad({ op: 'deletePlaceholder' })).toMatch(/missing or invalid/);
   });
 });
+
+describe('extra fathers and mothers (rule 12, a second mother)', () => {
+  const kids = () =>
+    doc([
+      person('ouseph', { gender: 'm' }),
+      person('mariakutty', { gender: 'f' }),
+      person('lissy', { gender: 'f' }),
+      person('joy', { gender: 'm', fatherId: 'ouseph', motherId: 'mariakutty' }),
+      person('tony', { gender: 'm', fatherId: 'joy' }),
+    ]);
+
+  it('an old snapshot with no extra lists loads and merges unchanged', () => {
+    const start = kids();
+    const r = applyEdits(start, [{ op: 'putPerson', person: { id: 'joy', legalName: 'Joseph' } }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'joy')).toEqual({ ...get(start, 'joy'), legalName: 'Joseph', updatedAt: NOW });
+    expect('extraMotherIds' in get(r.doc, 'joy')!).toBe(false);
+    expect(r.doc.people.map((p) => p.id)).toEqual(start.people.map((p) => p.id));
+  });
+
+  it('linkParent adds beside the real mother, never in place of her', () => {
+    const r = applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'joy')).toMatchObject({ motherId: 'mariakutty', extraMotherIds: ['lissy'], updatedAt: NOW });
+  });
+
+  it('linking the same parent twice, or the one already in the place, changes nothing', () => {
+    const once = applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }], NOW).doc;
+    const twice = applyEdits(once, [{ op: 'linkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }], NOW);
+    expect(get(twice.doc, 'joy')!.extraMotherIds).toEqual(['lissy']);
+    const primary = applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'mariakutty', slot: 'motherId' }], NOW);
+    expect(get(primary.doc, 'joy')!.extraMotherIds).toBeUndefined();
+  });
+
+  it('a loop, a missing person or oneself is refused', () => {
+    const loop = applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'tony', slot: 'fatherId' }], NOW);
+    expect(loop.rejected).toHaveLength(1);
+    expect(get(loop.doc, 'joy')!.extraFatherIds).toBeUndefined();
+    expect(applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'ghost', slot: 'fatherId' }], NOW).rejected).toHaveLength(1);
+    expect(applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'joy', slot: 'fatherId' }], NOW).rejected).toHaveLength(1);
+  });
+
+  it('an extra parent counts for loops: his extra child cannot become his father', () => {
+    const d = applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }], NOW).doc;
+    const r = applyEdits(d, [{ op: 'putPerson', person: { id: 'lissy', fatherId: 'joy' } }], NOW);
+    expect(r.rejected).toHaveLength(1);
+    expect(get(r.doc, 'lissy')!.fatherId).toBeUndefined();
+  });
+
+  it('unlinkParent takes the extra one away; the main place is untouched', () => {
+    const d = applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }], NOW).doc;
+    const r = applyEdits(d, [{ op: 'unlinkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }], NOW);
+    expect(get(r.doc, 'joy')).toMatchObject({ motherId: 'mariakutty' });
+    expect(get(r.doc, 'joy')!.extraMotherIds ?? []).toEqual([]);
+    expect(applyEdits(kids(), [{ op: 'unlinkParent', id: 'joy', parentId: 'mariakutty', slot: 'motherId' }], NOW).doc.people.find((p) => p.id === 'joy')!.motherId).toBe('mariakutty');
+  });
+
+  it('deleting an extra parent clears the link', () => {
+    const d = applyEdits(kids(), [{ op: 'linkParent', id: 'joy', parentId: 'lissy', slot: 'motherId' }], NOW).doc;
+    const r = applyEdits(d, [{ op: 'deletePerson', id: 'lissy' }], NOW);
+    expect(get(r.doc, 'joy')!.extraMotherIds ?? []).toEqual([]);
+  });
+
+  it('merging a "Name not added" extra parent points the link at the real one', () => {
+    const d = doc([person('ph', { gender: 'f', isPlaceholder: true, calledName: '' }), person('lissy', { gender: 'f' }), person('ma', { gender: 'f' }), person('joy', { motherId: 'ma', extraMotherIds: ['ph'] })]);
+    const r = applyEdits(d, [{ op: 'mergePlaceholder', from: 'ph', into: 'lissy', slot: 'motherId' }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'joy')!.extraMotherIds).toEqual(['lissy']);
+  });
+
+  it('a second father added on two phones at once keeps both', () => {
+    const d = doc([person('a', { gender: 'm' }), person('b', { gender: 'm' }), person('c', { gender: 'm' }), person('kid', { fatherId: 'a' })]);
+    const one = applyEdits(d, [{ op: 'linkParent', id: 'kid', parentId: 'b', slot: 'fatherId' }], NOW).doc;
+    const two = applyEdits(one, [{ op: 'linkParent', id: 'kid', parentId: 'c', slot: 'fatherId' }], NOW).doc;
+    expect(get(two, 'kid')!.extraFatherIds).toEqual(['b', 'c']);
+  });
+});

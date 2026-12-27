@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
 import { findDuplicates, withinOneLetter } from '../duplicates';
-import { addPersonEdits, addSlots, applyEdits, likelySlot, linkExisting, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
+import { addPersonEdits, addSlots, applyEdits, likelySlot, linkExisting, linkExistingEdits, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
 import { familyCards, familyCount, pagePeople, threadLayout, threadView, unnamedLine, type PageMember, type ThreadSection, type UnnamedRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
@@ -394,14 +394,22 @@ describe('adding relatives (acceptance 5)', () => {
       expect(get(s, 'jojy').fatherId).toBe('ouseph');
       expect(s.people.some((p) => p.isPlaceholder)).toBe(false);
     });
-    it('different real fathers: refused, nothing changes, and the reason is the father', () => {
+    it('different real fathers: not refused; they share the mother, and no father is replaced', () => {
       const base = snap([...kokkad().people, person('ouseph', { gender: 'm' }), person('jojy', { gender: 'm', fatherId: 'ouseph' })]);
-      expect(linkExistingEdits(base, 'jojy', 'joy', 'brother')).toEqual([]);
-      expect(siblingLinkProblem(base, 'joy', 'jojy')).toBe('father');
-      expect(linkWouldReplaceParent(base, 'joy', 'brother', 'jojy')).toBe(true);
+      expect(siblingLinkProblem(base, 'joy', 'jojy')).toBeNull();
+      const s = link(base, 'jojy', 'joy');
+      expect([get(s, 'jojy').fatherId, get(s, 'jojy').motherId, get(s, 'jojy').extraFatherIds ?? []]).toEqual(['ouseph', 'annamma', []]);
+      expect(get(s, 'joy').fatherId).toBe('mathew');
+    });
+    it('different real fathers and mothers, nothing to share: the target gets the anchor\'s father beside his own', () => {
       const mothers = snap([person('ma1', { gender: 'f' }), person('ma2', { gender: 'f' }), person('a', { motherId: 'ma1' }), person('b', { motherId: 'ma2' })]);
-      expect(siblingLinkProblem(mothers, 'a', 'b')).toBe('mother');
-      expect(linkExistingEdits(mothers, 'b', 'a', 'sister')).toEqual([]);
+      expect(siblingLinkProblem(mothers, 'a', 'b')).toBeNull();
+      const s = link(mothers, 'b', 'a', 'sister');
+      expect([get(s, 'b').motherId, get(s, 'b').extraMotherIds]).toEqual(['ma2', ['ma1']]);
+      expect(get(s, 'a').extraMotherIds ?? []).toEqual([]);
+      // They are now brother and sister through Ma1.
+      const idx = new TreeIndex(s);
+      expect(idx.siblings(idx.get('a')!).map((x) => x.id)).toEqual(['b']);
     });
     it('a real father replaces a "Name not added" one, for every child of it', () => {
       const base = snap([
@@ -470,7 +478,7 @@ describe('adding relatives (acceptance 5)', () => {
       expect(siblingLinkProblem(base, 'joy', 'jojy')).toBe('loop');
       expect(linkExistingEdits(base, 'jojy', 'joy', 'brother')).toEqual([]);
       // A son as his own father's father: refused before anything is sent.
-      expect(linkExisting(kokkad(), 'tony', 'joy', 'father').refused).toBe('parent');
+      expect(linkExisting(kokkad(), 'tony', 'joy', 'father').refused).toBe('loop');
       const noFather = snap(kokkad().people.map((p) => (p.id === 'joy' ? { ...p, fatherId: null } : p)));
       expect(linkExisting(noFather, 'tony', 'joy', 'father')).toEqual({ edits: [], refused: 'loop' });
       expect(linkExisting(kokkad(), 'mathew', 'joy', 'son')).toEqual({ edits: [], refused: 'loop' });
@@ -490,12 +498,13 @@ describe('adding relatives (acceptance 5)', () => {
     const pa = m.s.people.find((p) => p.id === f.id)!;
     expect(pa.spouseIds).toEqual([m.id]);
   });
-  it('only rows that can apply are offered', () => {
+  it('every relation is always offered; only husband or wife follows Man or Woman (Tony, answer 8)', () => {
     const index = new TreeIndex(kokkad());
-    // A husband or wife is always offered: a second marriage (code review M3).
-    expect(relationsFor(index, index.get('joy')!)).toEqual(['wife', 'son', 'daughter', 'brother', 'sister']);
+    // A second father, mother, husband or wife is added beside the first, with no warning.
+    expect(relationsFor(index, index.get('joy')!)).toEqual(['father', 'mother', 'wife', 'son', 'daughter', 'brother', 'sister']);
+    expect(relationsFor(index, index.get('mini')!)).toEqual(['father', 'mother', 'husband', 'son', 'daughter', 'brother', 'sister']);
     expect(relationsFor(index, index.get('mathew')!)).toEqual(['father', 'mother', 'wife', 'son', 'daughter', 'brother', 'sister']);
-    expect(relationsFor(index, index.get('tony')!)).toEqual(['wife', 'son', 'daughter', 'brother', 'sister']);
+    expect(relationsFor(index, index.get('tony')!)).toEqual(['father', 'mother', 'wife', 'son', 'daughter', 'brother', 'sister']);
   });
 });
 
@@ -677,7 +686,7 @@ describe('person page (S3, approved 27 Dec 2026)', () => {
   it('the add row says what can be added', () => {
     const idx = new TreeIndex(kokkad());
     // A second wife can always be added (code review M3).
-    expect(addRelativeLine(relationsFor(idx, idx.get('joy')!))).toBe('Wife, child, brother or sister');
+    expect(addRelativeLine(relationsFor(idx, idx.get('joy')!))).toBe('Parent, wife, child, brother or sister');
     expect(addRelativeLine(relationsFor(idx, person('x')))).toBe('Parent, husband or wife, child, brother or sister');
     expect(addRelativeLine(relationsFor(idx, person('x', { gender: 'f' })))).toBe('Parent, husband, child, brother or sister');
   });
@@ -690,18 +699,18 @@ describe('person page (S3, approved 27 Dec 2026)', () => {
 });
 
 describe('person page add rows, one per open place (Concept 1, 27 Dec 2026)', () => {
-  const titles = (s: Snapshot, id: string) => addSlots(new TreeIndex(s), new TreeIndex(s).get(id)!).map((x) => `${x.group}: ${x.title}${x.line ? ` / ${x.line}` : ''}`);
+  const titles = (s: Snapshot, id: string) => addSlots(new TreeIndex(s), new TreeIndex(s).get(id)!).map((x) => `${x.group}: ${x.title}`);
   it('an open place has its row; a full one has none', () => {
-    expect(titles(kokkad(), 'joy')).toEqual(['child: Add a son or daughter', 'sibling: Add a brother or sister']);
-    expect(titles(kokkad(), 'tony')).toEqual(["spouse: Add Tony's wife", 'child: Add a son or daughter', 'sibling: Add a brother or sister']);
-    expect(titles(kokkad(), 'mathew')).toEqual(["parent: Add Mathew's father or mother", 'child: Add a son or daughter', "sibling: Add a brother or sister / You don't need their father's name."]);
+    expect(titles(kokkad(), 'joy')).toEqual(['child: Add a child', 'sibling: Add a brother or sister']);
+    expect(titles(kokkad(), 'tony')).toEqual(["spouse: Add Tony's wife", 'child: Add a child', 'sibling: Add a brother or sister']);
+    expect(titles(kokkad(), 'mathew')).toEqual(["parent: Add Mathew's father or mother", 'child: Add a child', 'sibling: Add a brother or sister']);
     expect(titles(snap([person('x', { gender: 'f' })]), 'x')).toContain("spouse: Add X's husband");
     const unknown = addSlots(new TreeIndex(snap([person('x')])), person('x')).find((a) => a.group === 'spouse')!;
     expect([unknown.title, unknown.target]).toEqual(["Add X's husband or wife", ['husband', 'wife']]);
   });
   it('a "Name not added" father is an open place that says whose father he is too', () => {
     const s = snap([person('ph', { isPlaceholder: true, calledName: '', gender: 'm' }), person('joy', { gender: 'm', fatherId: 'ph' }), person('jojy', { gender: 'm', fatherId: 'ph' })]);
-    expect(titles(s, 'joy').filter((x) => x.startsWith('parent'))).toEqual(["parent: Add Joy's father / Name not added yet. Also the father of Jojy.", "parent: Add Joy's mother"]);
+    expect(titles(s, 'joy').filter((x) => x.startsWith('parent'))).toEqual(["parent: Add Joy's father", "parent: Add Joy's mother"]);
     const slot = addSlots(new TreeIndex(s), new TreeIndex(s).get('joy')!)[0];
     expect([slot.target, slot.label]).toEqual(['father', "Add Joy's father"]);
     // Filling the place from Joy's page makes Ouseph the father of both.
@@ -713,7 +722,7 @@ describe('person page add rows, one per open place (Concept 1, 27 Dec 2026)', ()
     const s = snap([person('ma', { gender: 'f' }), person('joy', { gender: 'm', motherId: 'ma' })]);
     expect(titles(s, 'joy')[0]).toBe("parent: Add Joy's father");
     const labels = addSlots(new TreeIndex(s), new TreeIndex(s).get('joy')!).map((x) => x.label);
-    expect(labels).toEqual(["Add Joy's father", "Add Joy's wife", 'Add a son or daughter of Joy', 'Add a brother or sister of Joy']);
+    expect(labels).toEqual(["Add Joy's father", "Add Joy's wife", 'Add a child of Joy', 'Add a brother or sister of Joy']);
   });
   it('no relatives: the likeliest place only; known to be 18 or older a wife or husband, else (no age too) their father or mother', () => {
     const idx = new TreeIndex(

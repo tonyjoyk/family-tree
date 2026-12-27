@@ -42,7 +42,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-type FieldKind = 'id|null' | 'name|null' | 'gender' | 'date' | 'bool' | 'int' | 'spouses';
+type FieldKind = 'id|null' | 'name|null' | 'gender' | 'date' | 'bool' | 'int' | 'spouses' | 'parents';
 
 /** Known person fields. `null` clears every one of them. */
 const PERSON_FIELDS: Record<string, FieldKind> = {
@@ -63,6 +63,9 @@ const PERSON_FIELDS: Record<string, FieldKind> = {
   birthOrder: 'int',
   fatherId: 'id|null',
   motherId: 'id|null',
+  /** More fathers or mothers beside fatherId / motherId (rule 12). */
+  extraFatherIds: 'parents',
+  extraMotherIds: 'parents',
   spouseIds: 'spouses',
 };
 
@@ -91,6 +94,10 @@ function checkField(key: string, kind: FieldKind, v: unknown): string | null {
       if (!Array.isArray(v)) return `${key} must be a list`;
       if (v.length > LIMITS.maxSpouses) return `${key} has more than ${LIMITS.maxSpouses} entries`;
       return v.every(isId) ? null : `${key} holds an invalid id`;
+    case 'parents':
+      if (!Array.isArray(v)) return `${key} must be a list`;
+      if (v.length > LIMITS.maxExtraParents) return `${key} has more than ${LIMITS.maxExtraParents} entries`;
+      return v.every(isId) ? null : `${key} holds an invalid id`;
   }
 }
 
@@ -110,7 +117,7 @@ function checkPersonPatch(raw: unknown): Checked<Partial<Person> & { id: string 
       }
       const err = checkField(key, kind, v);
       if (err) return { ok: false, reason: err };
-      out[key] = kind === 'spouses' && Array.isArray(v) ? [...new Set(v as string[])] : v;
+      out[key] = (kind === 'spouses' || kind === 'parents') && Array.isArray(v) ? [...new Set(v as string[])] : v;
       continue;
     }
     // Unknown fields: keep small primitives so a newer client loses nothing; refuse anything else.
@@ -168,6 +175,12 @@ export function checkEdit(raw: unknown): Checked<Edit> {
     case 'deletePlaceholder':
       if (!isId(raw.id)) return { ok: false, reason: 'id is missing or invalid' };
       return { ok: true, value: { op: 'deletePlaceholder', id: raw.id } };
+    case 'linkParent':
+    case 'unlinkParent':
+      if (!isId(raw.id) || !isId(raw.parentId)) return { ok: false, reason: 'id or parentId is missing or invalid' };
+      if (raw.id === raw.parentId) return { ok: false, reason: 'a person cannot be their own parent' };
+      if (raw.slot !== 'fatherId' && raw.slot !== 'motherId') return { ok: false, reason: "slot must be 'fatherId' or 'motherId'" };
+      return { ok: true, value: { op: raw.op, id: raw.id, parentId: raw.parentId, slot: raw.slot } };
     case 'renameTree': {
       const name = checkName(raw.name, 'name');
       if (!name.ok) return name;
@@ -178,9 +191,31 @@ export function checkEdit(raw: unknown): Checked<Edit> {
   }
 }
 
+/** Kinds of change in a save, reported by the app for the monthly counts (no names). */
+export interface CountsReport {
+  newPerson: number;
+  link: number;
+  undo: number;
+}
+
 export interface EditsRequest {
   baseVersion: number | null;
   edits: unknown[];
+  /** Optional; missing from older apps. */
+  counts: CountsReport | null;
+}
+
+const COUNT_KEYS = ['newPerson', 'link', 'undo'] as const;
+
+/** `counts` is optional and only ever numbers: anything else is ignored, never a reason to refuse the save. */
+function checkCounts(v: unknown): CountsReport | null {
+  if (!isPlainObject(v)) return null;
+  const out: CountsReport = { newPerson: 0, link: 0, undo: 0 };
+  for (const k of COUNT_KEYS) {
+    const n = v[k];
+    if (typeof n === 'number' && Number.isInteger(n) && n > 0) out[k] = Math.min(n, LIMITS.maxEditsPerRequest);
+  }
+  return out.newPerson + out.link + out.undo > 0 ? out : null;
 }
 
 /** Envelope check for POST /api/trees/:key/edits. Failures here are 400s. */
@@ -193,7 +228,7 @@ export function checkEditsRequest(body: unknown): Checked<EditsRequest> {
   if (bv !== undefined && bv !== null && !(typeof bv === 'number' && Number.isInteger(bv) && bv >= 0)) {
     return { ok: false, reason: 'baseVersion must be a whole number' };
   }
-  return { ok: true, value: { baseVersion: typeof bv === 'number' ? bv : null, edits: body.edits } };
+  return { ok: true, value: { baseVersion: typeof bv === 'number' ? bv : null, edits: body.edits, counts: checkCounts(body.counts) } };
 }
 
 export interface CreateRequest {

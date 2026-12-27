@@ -39,6 +39,13 @@ export interface Person {
   birthOrder?: number | null;
   fatherId?: Id | null;
   motherId?: Id | null;
+  /**
+   * More fathers or mothers beside `fatherId` / `motherId` (a stepmother, a second marriage; Tony,
+   * 27 Dec 2026). Missing in older trees, which read as before. Sent only as linkParent /
+   * unlinkParent ops, so two phones adding at once both keep theirs (server rule 12).
+   */
+  extraFatherIds?: Id[] | null;
+  extraMotherIds?: Id[] | null;
   spouseIds: Id[];
   /** "Name not added": made so a brother or sister can share a parent. */
   isPlaceholder?: boolean | null;
@@ -83,7 +90,11 @@ export type Edit =
    */
   | { op: 'mergePlaceholder'; from: Id; into: Id; slot: 'fatherId' | 'motherId'; child?: Id }
   /** Remove a "Name not added" parent only while it is unnamed and nobody has it as father or mother. */
-  | { op: 'deletePlaceholder'; id: Id };
+  | { op: 'deletePlaceholder'; id: Id }
+  /** One more father or mother beside the one already there (server rule 12): never replaces anyone. */
+  | { op: 'linkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' }
+  /** Remove one extra father or mother. */
+  | { op: 'unlinkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' };
 
 /** The relations a person can be added as, from S3 "Add a relative". */
 export type Relation = 'father' | 'mother' | 'husband' | 'wife' | 'son' | 'daughter' | 'brother' | 'sister';
