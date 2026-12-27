@@ -165,12 +165,15 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
     const secs = threadView(new TreeIndex(s), 'kok');
     const last = secs[secs.length - 1];
     expect(last.title).toBe('Not linked yet · 4 people');
-    expect(last.hint).toBe('Tap a person to link them to this family.');
+    expect(last.hint).toBe('Tap a person to link them.');
     // RULES 5.5: no steps and no lines under "Not linked yet".
     expect(shape([last])).toEqual([['stray@0', 'jojy@0', 'jaya@0', 'kiran@0']]);
     expect(lineMarks(last).every((x) => x === '')).toBe(true);
     // Each household is its own line: a divider before each one but the first.
     expect(last.rows.map((r) => !!r.start)).toEqual([true, true, false, false]);
+    // Batch 1, item 2: the household of three is labelled on its first row; the lone person is not.
+    expect(last.rows.map((r) => r.household?.label ?? null)).toEqual([null, 'Jojy, Jaya and Kiran', null, null]);
+    expect(last.rows[1].household?.sentence).toBe('Jojy, Jaya and Kiran. Not linked to the rest of the family yet.');
   });
   it('code review M1: past three steps rows stay at the third step; every person shows once, wives and children included', () => {
     const s = snap([

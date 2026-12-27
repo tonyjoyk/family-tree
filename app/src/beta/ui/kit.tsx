@@ -258,9 +258,28 @@ export function Banner({ children }: { children: ReactNode }) {
   );
 }
 
-/** "GENERATION 1  the eldest ———". `highlight` draws the title as a yellow tag ("Today" on Dates). */
-export function GroupHeader({ title, sub, first, highlight }: { title: string; sub?: string; first?: boolean; highlight?: boolean }) {
+/**
+ * "GENERATION 1  the eldest ———". `highlight` draws the title as a yellow tag ("Today" on Dates).
+ * `stackSub`: at 150% text and over the note drops to its own line under the header (the count
+ * under `NOT LINKED YET`, backlog batch 1), instead of wrapping beside it in two ragged columns.
+ */
+export function GroupHeader({ title, sub, first, highlight, stackSub }: { title: string; sub?: string; first?: boolean; highlight?: boolean; stackSub?: boolean }) {
   const t = useVeedu();
+  if (stackSub && sub && !highlight && t.textScale >= 1.5) {
+    return (
+      <View style={{ marginTop: first ? 20 : 28, paddingBottom: 4, gap: 4 }} accessibilityRole="header">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Txt variant="overline" style={{ textTransform: 'uppercase', flexShrink: 1 }}>
+            {title}
+          </Txt>
+          <View style={[styles.groupRule, { backgroundColor: t.color.hairline }]} />
+        </View>
+        <Txt variant="meta" weight="semibold" color={t.color.inkMuted} style={{ fontSize: Math.round(15 * t.textScale) }}>
+          {sub}
+        </Txt>
+      </View>
+    );
+  }
   return (
     <View style={[styles.group, { marginTop: first ? 20 : 28 }]} accessibilityRole="header">
       {highlight ? (

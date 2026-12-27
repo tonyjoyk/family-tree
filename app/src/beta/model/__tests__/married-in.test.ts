@@ -107,7 +107,7 @@ describe('the four placement rules', () => {
     const sections = threadView(index, 'kok');
     const loose = sections[sections.length - 1];
     expect(loose.title).toBe('Not linked yet · 3 people');
-    expect(loose.hint).toBe('Tap a person to link them to this family.');
+    expect(loose.hint).toBe('Tap a person to link them.');
     // Each on a line of their own, eldest first, no age last.
     expect(ids(plain(loose))).toEqual(['mini', 'thomas', 'rosamma']);
     const line = (id: string) => memberLine(index, plain(loose).find((r) => isMember(r) && r.person.id === id) as PageMember, 'kok', today);
@@ -502,5 +502,60 @@ describe('code review 5 and 2: joinedFamilyId when a family goes, and never over
     const edits = joinLinkEdits(s, 'mini', 'joy', 'spouse');
     expect(JSON.stringify(edits)).not.toContain('joinedFamilyId');
     expect(pagePeople(new TreeIndex(applyEdits(s, edits)), 'put').joined.map((p) => p.id)).toEqual(['mini']);
+  });
+});
+
+describe('batch 1, item 2: a label for each household under "Not linked yet"', () => {
+  /** Ouseph's line (the bigger group, so it stays on top), then households joined to no one else on the page. */
+  const page = (extra: Person[]) =>
+    snap([person('ouseph', { gender: 'm', birthDate: '1938' }), ...['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].map((c, i) => person(c, { gender: 'm', birthDate: String(1960 + i), fatherId: 'ouseph' })), ...extra]);
+  const loose = (s: Snapshot) => threadView(new TreeIndex(s), 'kok').find((sec) => sec.key === 'loose')!;
+  /** [first person of each household, its label] in page order. */
+  const households = (sec: ThreadSection) => sec.rows.filter((r) => r.start).map((r) => [isMember(r.row) ? r.row.person.id : '?', r.household?.label ?? null]);
+  const jojy = (kids: string[] = []) => [
+    person('jojy', { gender: 'm', birthDate: '1962', spouseIds: ['jaya'] }),
+    person('jaya', { gender: 'f', familyId: null, birthDate: '1965', spouseIds: ['jojy'] }),
+    ...kids.map((k, i) => person(k, { gender: 'm', birthDate: String(1992 + i), fatherId: 'jojy', motherId: 'jaya' })),
+  ];
+
+  it('one person alone: no label', () => {
+    expect(households(loose(page([person('kunjamma', { gender: 'f', birthDate: '1950' })])))).toEqual([['kunjamma', null]]);
+  });
+
+  it('two: "Jojy and Jaya"', () => {
+    expect(households(loose(page(jojy())))).toEqual([['jojy', 'Jojy and Jaya']]);
+  });
+
+  it('three: "Jojy, Jaya and Kiran", and the group sentence', () => {
+    const sec = loose(page(jojy(['kiran'])));
+    expect(households(sec)).toEqual([['jojy', 'Jojy, Jaya and Kiran']]);
+    expect(sec.rows[0].household?.sentence).toBe('Jojy, Jaya and Kiran. Not linked to the rest of the family yet.');
+    // Only the first row carries it.
+    expect(sec.rows.slice(1).every((r) => !r.household)).toBe(true);
+  });
+
+  it('five: "Jojy, Jaya and 3 more"; every person is still a row', () => {
+    const sec = loose(page(jojy(['kiran', 'anil', 'arun'])));
+    expect(households(sec)).toEqual([['jojy', 'Jojy, Jaya and 3 more']]);
+    expect(ids(plain(sec))).toEqual(['jojy', 'jaya', 'kiran', 'anil', 'arun']);
+    expect(sec.title).toBe('Not linked yet · 5 people');
+  });
+
+  it('a household then a lone person: the label on the household only, each a household of its own, names in row order', () => {
+    const sec = loose(page([...jojy(['kiran']), person('rosamma', { gender: 'f', familyId: null, joinedFamilyId: 'kok' })]));
+    expect(households(sec)).toEqual([
+      ['jojy', 'Jojy, Jaya and Kiran'],
+      ['rosamma', null],
+    ]);
+    expect(sec.rows.map((r) => !!r.start)).toEqual([true, false, false, true]);
+  });
+
+  it('a lone person then a household: the label sits on the household\'s first row', () => {
+    const sec = loose(page([person('kunjamma', { gender: 'f', birthDate: '1950' }), ...jojy(['kiran'])]));
+    expect(households(sec)).toEqual([
+      ['kunjamma', null],
+      ['jojy', 'Jojy, Jaya and Kiran'],
+    ]);
+    expect(sec.rows[1].household?.label).toBe('Jojy, Jaya and Kiran');
   });
 });

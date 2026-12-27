@@ -140,7 +140,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
     "Lissy. Mathew's daughter",
   ], 'eldest first under Mathew; rough age after exact years; no age last; Appu on his father\'s line');
   assert.deepEqual(loose, ['Kunjamma. Kokkad family']);
-  await u.expectText('Tap a person to link them to this family.');
+  await u.expectText('Tap a person to link them.');
   const x = await lefts();
   assert.equal(x.Joy - x.Mathew, 32, 'children one step (32) in');
   assert.equal(x.Mini, x.Joy, 'the wife at her husband\'s step');
@@ -215,6 +215,65 @@ test('The "No family yet" page lists people with no family', T, h.guard(() => pa
   await u.expectText('No family yet');
   const rows = (await sections()).flatMap((x) => x.rows);
   assert.deepEqual(rows, ['Stranger. No family yet']);
+}));
+
+test('Batch 1, item 2: each household under "Not linked yet" has its label in ink, a full-width hairline, and is one group for screen readers', T, h.guard(() => page, 'households', async () => {
+  const t2 = await h.createTree('Kokkad', '03-family-order');
+  const K = t2.familyId;
+  const P = (id, f) => h.put(h.person({ id, ...f }));
+  await h.seed(t2.key, [
+    P('mathew', { calledName: 'Mathew', gender: 'm', familyId: K, birthDate: '1935-03-10' }),
+    P('joy', { calledName: 'Joy', gender: 'm', familyId: K, birthDate: '1964-08-14', fatherId: 'mathew' }),
+    P('baby', { calledName: 'Baby', gender: 'm', familyId: K, birthDate: '1966', fatherId: 'mathew' }),
+    P('lissy', { calledName: 'Lissy', gender: 'f', familyId: K, birthDate: '1968', fatherId: 'mathew' }),
+    P('kunjamma', { calledName: 'Kunjamma', gender: 'f', familyId: K, birthDate: '1950' }),
+    P('jojy', { calledName: 'Jojy', gender: 'm', familyId: K, birthDate: '1962-02-01', spouseIds: ['jaya'] }),
+    P('jaya', { calledName: 'Jaya', gender: 'f', familyId: null, spouseIds: ['jojy'] }),
+    P('kiran', { calledName: 'Kiran', gender: 'm', familyId: K, birthDate: '1992-05-01', fatherId: 'jojy', motherId: 'jaya' }),
+  ]);
+  await page.goto(`${h.BASE}/t/${t2.key}/family/${K}`);
+  await u.expectText('Tap a person to link them.');
+  await u.expectNoText('Tap a person to link them to this family.');
+  await u.expectText('Jojy, Jaya and Kiran');
+  await u.shot('03-households');
+  assert.equal(await page.getByRole('button', { name: /^Jojy, Jaya and Kiran/ }).count(), 0, 'the label is not a button');
+  const group = page.getByRole('group', { name: 'Jojy, Jaya and Kiran. Not linked to the rest of the family yet.', exact: true });
+  assert.equal(await group.count(), 1, 'the household is a group named by the full sentence');
+  assert.equal(await group.getByRole('button').count(), 3, 'Jojy, Jaya and Kiran are its rows');
+  const got = await page.evaluate(() => {
+    const label = [...document.querySelectorAll('div[dir]')].find((e) => e.textContent === 'Jojy, Jaya and Kiran');
+    const kun = [...document.querySelectorAll('[role=button][aria-label]')].find((e) => /^Kunjamma\b/.test(e.getAttribute('aria-label')));
+    const lr = label.getBoundingClientRect();
+    const kr = kun.getBoundingClientRect();
+    // The hairline between Kunjamma (alone) and the household: from the gutter to the right gutter.
+    const rules = [...document.querySelectorAll('div')].filter((d) => {
+      const r = d.getBoundingClientRect();
+      return r.height === 1 && r.top >= kr.bottom - 1 && r.bottom <= lr.top + 1;
+    }).map((d) => [Math.round(d.getBoundingClientRect().left), Math.round(d.getBoundingClientRect().width)]);
+    const st = getComputedStyle(label);
+    return { hidden: !!label.closest('[aria-hidden=true]'), color: st.color, weight: st.fontWeight, size: st.fontSize, gap: Math.round(lr.top - Math.max(...[...document.querySelectorAll('div')].filter((d) => d.getBoundingClientRect().height === 1 && d.getBoundingClientRect().bottom <= lr.top + 1).map((d) => d.getBoundingClientRect().bottom))), rules, kunGrouped: !!kun.closest('[role=group]') };
+  });
+  assert.equal(got.hidden, true, 'the label is not read twice');
+  assert.equal(got.color, 'rgb(17, 17, 17)', 'the label is ink');
+  assert.equal(got.weight, '500');
+  assert.equal(got.size, '16px');
+  assert.deepEqual(got.rules, [[20, 335]], 'a full-width hairline between households');
+  assert.equal(got.gap, 24, '24 between the hairline and the label');
+  assert.equal(got.kunGrouped, false, 'a lone person is not grouped and has no label');
+  // 200% text: the count drops to its own line under the header.
+  await page.goto(`${h.BASE}/t/${t2.key}/family/${K}?textScale=2`);
+  await u.expectText('Jojy, Jaya and Kiran');
+  const head = await page.evaluate(() => {
+    const hd = [...document.querySelectorAll('[role=heading]')].find((e) => /Not linked yet/i.test(e.textContent));
+    const [title, count] = [...hd.querySelectorAll('div[dir]')].filter((e) => !e.querySelector('div[dir]'));
+    return { title: title.textContent, count: count.textContent, below: count.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1 };
+  });
+  assert.equal(head.count, '4 people');
+  assert.equal(head.below, true, 'the count is on its own line at 200%');
+  assert.deepEqual(await h.sideways(page), []);
+  await u.shot('03-households-200');
+  await page.goto(`${h.BASE}/t/${t2.key}/family/${K}?textScale=1`);
+  await u.expectText('Eldest first');
 }));
 
 test('no page or console errors', T, () => {

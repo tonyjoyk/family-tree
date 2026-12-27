@@ -118,7 +118,7 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
 
   await u.waitStatus(/Rosa is in the Kokkad family\. Not linked yet\./);
   await u.expectText('2 people');
-  await u.expectText('Tap a person to link them to this family.');
+  await u.expectText('Tap a person to link them.');
   const r = await rows();
   const at = r.findIndex((x) => x.h === 'Not linked yet');
   assert.ok(at >= 0, JSON.stringify(r));

@@ -180,6 +180,12 @@ export interface ThreadRow {
   lines: LineMark[];
   /** The first row of a line of its own (a head at the left): a divider goes above it, but not above the first. */
   start?: boolean;
+  /**
+   * Under "Not linked yet", on the first row of a household of two or more people (backlog batch 1,
+   * item 2): the label shown above it ("Jojy, Jaya and Kiran") and the sentence screen readers hear
+   * for the household's group ("Jojy, Jaya and Kiran. Not linked to the rest of the family yet.").
+   */
+  household?: { label: string; sentence: string };
 }
 
 export interface ThreadSection {
@@ -369,14 +375,36 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
   const rest = flatten(forest(true), 0);
   if (rest.length) {
     const n = rest.filter((r) => isMember(r.row)).length;
+    // Each household (a line of its own) of two or more gets its label on its first row.
+    rest.forEach((r, i) => {
+      if (!r.start) return;
+      const names: string[] = [];
+      for (let j = i; j < rest.length && (j === i || !rest[j].start); j++) {
+        const row = rest[j].row;
+        if (isMember(row)) names.push(displayName(row.person));
+      }
+      const label = householdLabel(names);
+      if (label) r.household = { label, sentence: `${label}. Not linked to the rest of the family yet.` };
+    });
     sections.push({
       key: 'loose',
       title: n > 1 ? `Not linked yet · ${n} people` : 'Not linked yet',
-      hint: 'Tap a person to link them to this family.',
+      hint: 'Tap a person to link them.',
       rows: rest,
     });
   }
   return sections;
+}
+
+/**
+ * The household label under "Not linked yet" (backlog batch 1, item 2): names in page order.
+ * "Jojy and Jaya", "Jojy, Jaya and Kiran", "Jojy, Jaya and 2 more"; null for one person alone.
+ */
+export function householdLabel(names: string[]): string | null {
+  if (names.length < 2) return null;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 }
 
 /** A quiet add row on the family page (round-2 audit, "A only"). */

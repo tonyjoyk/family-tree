@@ -10,7 +10,7 @@ import { addHref, addRelativeHref, editHref, goBack, NO_FAMILY, parseTrail, tree
 import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
-import { Button, ChildrenRow, GroupHeader, Muted, PersonRow, QuietAddRow, SvgPicture, TextLink, Txt } from '../ui/kit';
+import { Breakable, Button, ChildrenRow, GroupHeader, Muted, PersonRow, QuietAddRow, SvgPicture, TextLink, Txt } from '../ui/kit';
 import { Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
@@ -65,7 +65,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const dividerOf = (tr: ThreadRow, i: number) => i > 0 && (layout.flat || !!tr.start);
   // Stepped rows have less room: long names break between syllables at every text size (5.5).
   const hyphenate = !layout.flat;
-  const renderRow = (tr: ThreadRow, i: number): ReactNode => {
+  const renderRow = (tr: ThreadRow, i: number, loose = false): ReactNode => {
     const row = tr.row;
     const indent = indentOf(tr);
     if (row.kind === 'children') {
@@ -98,8 +98,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         line={memberLine(index, row, familyId, today)}
         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
         inMemory={p.inMemory}
-        // The couple thread goes with the steps and lines in the flat list (RULES.md 5.5; UX audit m6).
-        thread={!!row.under && !layout.flat}
+        // The couple thread goes with the steps and lines in the flat list, and never under NOT LINKED YET (RULES.md 5.5; UX audit m6).
+        thread={!!row.under && !layout.flat && !loose}
         indent={indent}
         divider={dividerOf(tr, i)}
         hyphenate={hyphenate}
@@ -164,6 +164,24 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
             const adds = familyAddRows(index, sec);
             // The page's hint: weight 400, no plus, 16 above the first row (round-2 audit, m1).
             const hint = sec.key === 'main' ? 'Tap a person to add their relatives.' : sec.hint;
+            if (sec.key === 'loose') {
+              return (
+                <View key={sec.key}>
+                  <GroupHeader title={head} sub={rest.join(' · ') || undefined} first={si === 0} stackSub />
+                  {hint ? <Muted style={{ marginTop: 4 }}>{hint}</Muted> : null}
+                  <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
+                    {households(sec.rows).map((hh, hi) => (
+                      <Household key={`${si}-${rowKey(hh[0].tr)}`} label={hh[0].tr.household?.label} sentence={hh[0].tr.household?.sentence} first={hi === 0}>
+                        {/* Inside a household (the flat list at 150% and over) the hairline stays inset; between households it is full width (Household). */}
+                        {hh.map(({ tr }, j) => (
+                          <View key={rowKey(tr)}>{renderRow({ ...tr, start: false }, layout.flat && j > 0 ? 1 : 0, true)}</View>
+                        ))}
+                      </Household>
+                    ))}
+                  </View>
+                </View>
+              );
+            }
             return (
               <View key={sec.key}>
                 <GroupHeader title={head} sub={rest.join(' · ') || undefined} first={si === 0} />
@@ -231,6 +249,50 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         />
       ) : null}
     </Screen>
+  );
+}
+
+/** The rows of `NOT LINKED YET`, one list per household (each starts a line of its own). */
+function households(rows: ThreadRow[]): { tr: ThreadRow; i: number }[][] {
+  const out: { tr: ThreadRow; i: number }[][] = [];
+  rows.forEach((tr, i) => {
+    if (tr.start || !out.length) out.push([]);
+    out[out.length - 1].push({ tr, i });
+  });
+  return out;
+}
+
+/**
+ * One household under `NOT LINKED YET` (backlog batch 1, item 2; DESIGN.md "Household label"):
+ * a full-width hairline above it unless it comes first (full width means "a new household"), then
+ * for two people or more the label in `ink` (`meta` 16/22, 500; 24 below the hairline, 16 below
+ * the hint, 4 above the rows). Plain text, not a target. Screen readers hear the household as a
+ * group named by the full sentence, and not the label as well.
+ */
+function Household({ label, sentence, first, children }: { label?: string; sentence?: string; first: boolean; children: ReactNode }) {
+  const t = useVeedu();
+  const rule = first ? null : <View style={{ height: 1, marginHorizontal: t.space.gutter, backgroundColor: t.color.hairline }} />;
+  if (!label)
+    return (
+      <View>
+        {rule}
+        {children}
+      </View>
+    );
+  return (
+    <View role="group" aria-label={sentence}>
+      {rule}
+      <Txt
+        variant="meta"
+        weight="medium"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ marginTop: first ? 12 : 24, marginBottom: 4, marginHorizontal: t.space.gutter, overflowWrap: 'anywhere' } as object}>
+        <Breakable>{label}</Breakable>
+      </Txt>
+      {children}
+    </View>
   );
 }
 
