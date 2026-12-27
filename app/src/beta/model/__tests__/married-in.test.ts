@@ -422,7 +422,7 @@ describe('code review M2: someone with no birth family linked as a daughter stay
     expect(sections.map((sec) => sec.title)).toEqual(['Eldest first']);
     expect(ids(plain(sections[0]))).toEqual(['ouseph', 'tina', 'anu']);
     expect(sections[0].rows.map((r) => r.depth)).toEqual([0, 1, 2]);
-    expect(memberLine(index, plain(sections[0])[2] as PageMember, 'kok', today)).toBe("Tina's daughter · age 36");
+    expect(memberLine(index, plain(sections[0])[2] as PageMember, 'kok', today)).toBe("Tina's daughter · age\u00A036");
     // Her page: "Also in the Kokkad family", no "not linked" panel; Search finds her by Kokkad.
     expect(otherFamilies(index, index.get('anu')!)).toEqual({ linked: ['kok'], notLinked: null });
     expect(searchPeople(index, 'kokkad').map((p) => p.id)).toContain('anu');

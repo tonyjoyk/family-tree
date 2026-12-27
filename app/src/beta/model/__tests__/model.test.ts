@@ -6,7 +6,7 @@ import { addPersonEdits, addSlots, applyEdits, likelySlot, linkExisting, linkExi
 import { familyCards, familyCount, pagePeople, threadLayout, threadView, unnamedLine, type PageMember, type ThreadSection, type UnnamedRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
-import { addRelativeLine, cleanFamilyName, familyCardLine, familyLabel, familyRows, nameInLabel, personDetails, plainText, roleLine, searchLine, softHyphens } from '../labels';
+import { cleanFamilyName, familyCardLine, familyLabel, familyRows, nameInLabel, personDetails, plainText, roleLine, searchLine, softHyphens } from '../labels';
 import { searchPeople } from '../search';
 import type { Person, Snapshot } from '../types';
 import { groupDates, upcomingDates } from '../upcoming';
@@ -55,10 +55,10 @@ describe('dates', () => {
   it('ages: exact, rough, in memory', () => {
     expect(ageOn({ birthDate: '1964-08-14' }, today)).toBe(62);
     expect(ageOn({ birthDate: '1964-12-27' }, today)).toBe(61);
-    expect(ageText({ ageRecorded: 70, ageRecordedOn: '2026-12-26', inMemory: false }, today)).toBe('about 70');
+    expect(ageText({ ageRecorded: 70, ageRecordedOn: '2026-12-26', inMemory: false }, today)).toBe('about\u00A070');
     expect(ageText({ birthDate: '1956', inMemory: true }, today)).toBeNull();
     // A rough age typed a year ago has grown by one.
-    expect(ageText({ ageRecorded: 70, ageRecordedOn: '2025-12-01', inMemory: false }, today)).toBe('about 71');
+    expect(ageText({ ageRecorded: 70, ageRecordedOn: '2025-12-01', inMemory: false }, today)).toBe('about\u00A071');
   });
   it('elder first: full date, then year, then rough age; unknown last', () => {
     const list = [
@@ -111,7 +111,7 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
     const mini = secs[0].rows[3].row as PageMember;
     expect(mini.partner?.id).toBe('joy');
     expect(mini.under).toBe(true);
-    expect(familyCardLine(index, mini.person, 'kok', today, mini.partner)).toBe("Joy's wife · from the Chempakamattom family");
+    expect(familyCardLine(index, mini.person, 'kok', today, mini.partner)).toBe("Joy's wife");
   });
   it('lines: a parent\'s line starts just under the wife\'s avatar (or his own) and ends at the last child; nested lines run inside it', () => {
     const secs = threadView(new TreeIndex(kokkad()), 'kok');
@@ -287,17 +287,17 @@ describe('labels relative to a person', () => {
   const index = new TreeIndex(kokkad());
   const g = (id: string) => index.get(id)!;
   it('card lines', () => {
-    expect(familyCardLine(index, g('joy'), 'kok', today)).toBe("Mathew's son · age 62");
+    expect(familyCardLine(index, g('joy'), 'kok', today)).toBe("Mathew's son · age\u00A062");
     expect(familyCardLine(index, g('mathew'), 'kok', today)).toBe('Kokkad family');
-    expect(familyCardLine(index, g('annamma'), 'kok', today, g('mathew'))).toBe("Mathew's wife · about 86");
+    expect(familyCardLine(index, g('annamma'), 'kok', today, g('mathew'))).toBe("Mathew's wife · about\u00A086");
     expect(searchLine(index, g('tony'))).toBe("Joy's son · Kokkad family");
   });
   it('role lines on a person page', () => {
     expect(roleLine(index, g('joy'), g('mathew'), 'parent', today)).toBe('Father');
     expect(roleLine(index, g('joy'), g('mini'), 'spouse', today)).toBe('Wife · from the Chempakamattom family');
-    expect(roleLine(index, g('joy'), g('tony'), 'child', today)).toBe('Son · age 36');
-    expect(roleLine(index, g('tony'), g('tina'), 'sibling', today)).toBe('Younger sister · age 33');
-    expect(roleLine(index, g('tina'), g('tony'), 'sibling', today)).toBe('Elder brother · age 36');
+    expect(roleLine(index, g('joy'), g('tony'), 'child', today)).toBe('Son · age\u00A036');
+    expect(roleLine(index, g('tony'), g('tina'), 'sibling', today)).toBe('Younger sister · age\u00A033');
+    expect(roleLine(index, g('tina'), g('tony'), 'sibling', today)).toBe('Elder brother · age\u00A036');
   });
   it('siblings are derived from shared parents', () => {
     expect(index.siblings(g('tony')).map((p) => p.id)).toEqual(['tina']);
@@ -631,7 +631,7 @@ describe('edits after the code review (M3, M8, minor 3)', () => {
 describe('person page (S3, approved 27 Dec 2026)', () => {
   it('details for the top of the page: full name, birthday with age, ormma; nothing not added yet', () => {
     const idx = new TreeIndex(kokkad());
-    expect(personDetails(idx.get('joy')!, today)).toEqual([{ key: 'birth', icon: 'cake', label: 'Birthday', value: '14 August 1964 · age 62' }]);
+    expect(personDetails(idx.get('joy')!, today)).toEqual([{ key: 'birth', icon: 'cake', label: 'Birthday', value: '14 August 1964 · age\u00A062' }]);
     // Year only: "Born"; in memory: no age, the ormma date.
     expect(personDetails(idx.get('mathew')!, today)).toEqual([
       { key: 'birth', icon: 'cake', label: 'Born', value: '1935' },
@@ -682,13 +682,6 @@ describe('person page (S3, approved 27 Dec 2026)', () => {
     ]);
     const none = new TreeIndex(snap([person('solo', { familyId: null })]));
     expect(familyRows(none, none.get('solo')!)).toEqual([]);
-  });
-  it('the add row says what can be added', () => {
-    const idx = new TreeIndex(kokkad());
-    // A second wife can always be added (code review M3).
-    expect(addRelativeLine(relationsFor(idx, idx.get('joy')!))).toBe('Parent, wife, child, brother or sister');
-    expect(addRelativeLine(relationsFor(idx, person('x')))).toBe('Parent, husband or wife, child, brother or sister');
-    expect(addRelativeLine(relationsFor(idx, person('x', { gender: 'f' })))).toBe('Parent, husband, child, brother or sister');
   });
   it('soft hyphens break long family names between syllables, never short words', () => {
     expect(softHyphens('Chempakamattom family')).toBe('Chem\u00ADpa\u00ADka\u00ADmattom family');

@@ -105,12 +105,15 @@ export function ageOn(person: AgeFields, today: Date): number | null {
   return Math.max(0, age);
 }
 
-/** "age 62", "about 70", or null. In memory: never an age. */
+/**
+ * "age 62", "about 70", or null. In memory: never an age. A non-breaking space keeps the word with
+ * its number, so a line breaks after the dot, never inside "age 31" (round-2 audit, m2).
+ */
 export function ageText(person: AgeFields & Pick<Person, 'inMemory'>, today: Date): string | null {
   if (person.inMemory) return null;
   const age = ageOn(person, today);
   if (age == null) return null;
-  return isRoughAge(person) ? `about ${age}` : `age ${age}`;
+  return isRoughAge(person) ? `about\u00A0${age}` : `age\u00A0${age}`;
 }
 
 /**

@@ -127,7 +127,7 @@ export const join = (...parts: (string | null | undefined)[]) => parts.filter(Bo
 
 /**
  * Line 2 of a person card on a family page (S2).
- * - Married in: "Joy's wife · from the Chiramel family"; with no birth
+ * - Married in: "Joy's wife" (the link alone, search-first audit section 5); with no birth
  *   family "Mathew's wife · about 84".
  * - Has a parent: "Mathew's son · age 62".
  * - Neither: "Kokkad family · age 90".
@@ -137,7 +137,7 @@ export function familyCardLine(index: TreeIndex, p: Person, pageFamilyId: Id | n
   const age = ageText(p, today);
   if (partner && own !== pageFamilyId) {
     if (!own) return join(spouseLine(index, p, partner), age);
-    return join(spouseLine(index, p, partner), `from the ${familyLabel(index.family(own)!.name)}`);
+    return spouseLine(index, p, partner)!;
   }
   const parent = parentLine(index, p);
   if (parent) return join(parent, age);
@@ -253,18 +253,6 @@ export function familyRows(index: TreeIndex, p: Person): { id: Id; line: string 
     ...other.linked.filter((id) => index.family(id)).map((id) => ({ id, line: 'Also in this family' })),
     ...(other.notLinked ? [{ id: other.notLinked, line: 'Not linked yet' }] : []),
   ];
-}
-
-/** The add row's second line: what "Add a relative" can add for this person ("Parent, husband or wife, child, brother or sister"). */
-export function addRelativeLine(relations: Relation[]): string {
-  const has = (r: Relation) => relations.includes(r);
-  const words = [
-    has('father') || has('mother') ? 'parent' : null,
-    has('husband') && has('wife') ? 'husband or wife' : has('husband') ? 'husband' : has('wife') ? 'wife' : null,
-    has('son') || has('daughter') ? 'child' : null,
-    has('brother') || has('sister') ? 'brother or sister' : null,
-  ].filter(Boolean) as string[];
-  return cap(words.join(', '));
 }
 
 /**
