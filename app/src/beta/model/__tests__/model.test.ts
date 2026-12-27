@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
 import { findDuplicates, withinOneLetter } from '../duplicates';
 import { addPersonEdits, applyEdits, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
-import { ageView, familyCards, familyCount, seniorityView, type PageMember, type PageRow } from '../familyPage';
+import { familyCards, familyCount, threadView, unnamedLine, type PageMember, type ThreadSection, type UnnamedRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
 import { addRelativeLine, cleanFamilyName, familyCardLine, familyLabel, familyRows, nameInLabel, personDetails, plainText, roleLine, searchLine, softHyphens } from '../labels';
@@ -32,9 +32,6 @@ function kokkad(): Snapshot {
     person('tina', { gender: 'f', birthDate: '1993', fatherId: 'joy', motherId: 'mini' }),
   ]);
 }
-
-/** A person row of a section (these sections have no Children rows). */
-const m = (r: PageRow) => r as PageMember;
 
 const fields = (over: Partial<PersonFields> = {}): PersonFields => ({ calledName: 'Appu', gender: 'm', inMemory: false, familyId: 'kok', ...over });
 
@@ -76,26 +73,16 @@ describe('dates', () => {
   });
 });
 
+/** Each row of a thread section as "id@depth" ("children:a,b@1", "unnamed:a,b@0"). */
+const shape = (secs: ThreadSection[]) =>
+  secs.map((sec) =>
+    sec.rows.map(({ row, depth }) => {
+      const id = row.kind === 'children' ? `children:${row.children.map((c) => c.id).join(',')}` : row.kind === 'unnamed' ? `unnamed:${row.children.map((c) => c.id).join(',')}` : row.person.id;
+      return `${id}@${depth}`;
+    }),
+  );
+
 describe('generation rule (acceptance 6 and 7)', () => {
-  it('grandfather, son, son\'s wife and grandchild are 1, 2, 2, 3; the wife sits under her husband', () => {
-    const index = new TreeIndex(kokkad());
-    const sections = seniorityView(index, 'kok');
-    expect(sections.map((s) => s.title)).toEqual(['Generation 1 · the eldest', 'Generation 2', 'Generation 3']);
-    expect(sections[0].rows.map((r) => m(r).person.id)).toEqual(['mathew', 'annamma']);
-    expect(sections[1].rows.map((r) => m(r).person.id)).toEqual(['joy', 'mini']);
-    expect(m(sections[1].rows[1]).partner?.id).toBe('joy');
-    expect(familyCardLine(index, m(sections[1].rows[1]).person, 'kok', today, m(sections[1].rows[1]).partner)).toBe("Joy's wife · from the Chempakamattom family");
-    expect(sections[2].rows.map((r) => m(r).person.id)).toEqual(['tony', 'tina']);
-  });
-  it('an unlinked person goes under "Not linked yet"', () => {
-    const s = kokkad();
-    s.people.push(person('stray', { birthDate: '1920' }));
-    const sections = seniorityView(new TreeIndex(s), 'kok');
-    const last = sections[sections.length - 1];
-    expect(last.title).toBe('Not linked yet');
-    expect(last.hint).toBe('Tap a person to link them to this family.');
-    expect(last.rows.map((r) => m(r).person.id)).toEqual(['stray']);
-  });
   it('contradictory links break nothing: the first level given wins', () => {
     // a is b's father, b is c's father, and c is a's father: a cycle.
     const s = snap([person('a', { fatherId: 'c' }), person('b', { fatherId: 'a' }), person('c', { fatherId: 'b' }), person('d', { spouseIds: ['a'], fatherId: 'd' })]);
@@ -103,7 +90,6 @@ describe('generation rule (acceptance 6 and 7)', () => {
     const r = generationsFor(index, ['a', 'b', 'c', 'd']);
     expect(r.notLinked).toEqual([]);
     expect(Math.min(...r.generation.values())).toBe(1);
-    expect(() => seniorityView(index, 'kok')).not.toThrow();
   });
   it('picks the group with the most people on the page', () => {
     const s = snap([person('x1'), person('x2', { fatherId: 'x1' }), person('y1', { birthDate: '1900' })]);
@@ -112,28 +98,101 @@ describe('generation rule (acceptance 6 and 7)', () => {
     expect(r.generation.get('x1')).toBe(1);
     expect(r.generation.get('x2')).toBe(2);
   });
-  it('people linked only through someone off the page still get generations', () => {
+});
+
+describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', () => {
+  it('grandfather at the top, his wife under him, children one step in, grandchildren two; the wife under her husband', () => {
+    const index = new TreeIndex(kokkad());
+    const secs = threadView(index, 'kok');
+    expect(secs.map((sec) => sec.title)).toEqual(['Eldest first']);
+    expect(shape(secs)).toEqual([['mathew@0', 'annamma@0', 'joy@1', 'mini@1', 'tony@2', 'tina@2']]);
+    const mini = secs[0].rows[3].row as PageMember;
+    expect(mini.partner?.id).toBe('joy');
+    expect(mini.under).toBe(true);
+    expect(familyCardLine(index, mini.person, 'kok', today, mini.partner)).toBe("Joy's wife · from the Chempakamattom family");
+  });
+  it('lines: a parent\'s line starts under the wife and ends at the last child; nested lines run inside it', () => {
+    const secs = threadView(new TreeIndex(kokkad()), 'kok');
+    const lines = secs[0].rows.map((r) => r.lines.map((l) => `${l.level}${l.end ? 'e' : ''}`).join(' '));
+    // mathew, annamma: no line yet; joy: Mathew's line ends at Joy (his only child), so Mini and Joy's children carry none of it.
+    expect(lines).toEqual(['', '', '0e', '', '1', '1e']);
+  });
+  it('eldest first under each parent; no birthday or age last; a rough age after exact years', () => {
+    const s = snap([
+      person('mathew', { gender: 'm', birthDate: '1935' }),
+      person('lissy', { gender: 'f', fatherId: 'mathew' }),
+      person('baby', { gender: 'm', fatherId: 'mathew', ageRecorded: 58, ageRecordedOn: '2026-12-26' }),
+      person('joy', { gender: 'm', fatherId: 'mathew', birthDate: '1964-08-14' }),
+      person('appu', { gender: 'm', fatherId: 'joy', birthDate: '1990' }),
+    ]);
+    const secs = threadView(new TreeIndex(s), 'kok');
+    expect(shape(secs)).toEqual([['mathew@0', 'joy@1', 'appu@2', 'baby@1', 'lissy@1']]);
+    const lines = secs[0].rows.map((r) => r.lines.map((l) => `${l.level}${l.end ? 'e' : ''}`).join(' '));
+    expect(lines).toEqual(['', '0', '0 1e', '0', '0e']);
+  });
+  it('heads of lines go by generation, then eldest first: a son-in-law with no parents heads a line below his wife\'s father', () => {
+    const s = snap([
+      person('mathew', { gender: 'm', birthDate: '1935' }),
+      person('tina', { gender: 'f', birthDate: '1965', fatherId: 'mathew', spouseIds: ['sunny'] }),
+      person('sunny', { gender: 'm', birthDate: '1960', spouseIds: ['tina'] }),
+    ]);
+    expect(shape(threadView(new TreeIndex(s), 'kok'))).toEqual([['mathew@0', 'tina@1', 'sunny@0']]);
+  });
+  it('brothers added without their father\'s name share one line headed by "Name not added"; not counted', () => {
+    const s = snap([
+      person('ph', { isPlaceholder: true, calledName: '', gender: 'm' }),
+      person('jojy', { gender: 'm', fatherId: 'ph' }),
+      person('joy', { gender: 'm', fatherId: 'ph', birthDate: '1964', spouseIds: ['mini'] }),
+      person('mini', { gender: 'f', familyId: 'che', spouseIds: ['joy'] }),
+      person('tony', { gender: 'm', fatherId: 'joy', motherId: 'mini', birthDate: '1990' }),
+    ]);
+    const index = new TreeIndex(s);
+    const secs = threadView(index, 'kok');
+    expect(shape(secs)).toEqual([['unnamed:joy,jojy@0', 'joy@1', 'mini@1', 'tony@2', 'jojy@1']]);
+    expect(unnamedLine(secs[0].rows[0].row as UnnamedRow)).toBe('Father of Joy and Jojy');
+    expect(familyCount(index, 'kok')).toBe(4);
+    // One child alone does not get a "Name not added" row.
+    const one = snap([person('ph', { isPlaceholder: true, calledName: '' }), person('solo', { fatherId: 'ph' })]);
+    expect(shape(threadView(new TreeIndex(one), 'kok'))).toEqual([['solo@0']]);
+  });
+  it('an unlinked person, and a household joined to no one, go under "Not linked yet", each as its own line', () => {
+    const s = kokkad();
+    s.people.push(person('stray', { birthDate: '1920' }), person('jaya', { gender: 'f', familyId: null, spouseIds: ['jojy'] }), person('jojy', { gender: 'm', birthDate: '1962', spouseIds: ['jaya'] }), person('kiran', { gender: 'm', fatherId: 'jojy', motherId: 'jaya' }));
+    const secs = threadView(new TreeIndex(s), 'kok');
+    const last = secs[secs.length - 1];
+    expect(last.title).toBe('Not linked yet · 4 people');
+    expect(last.hint).toBe('Tap a person to link them to this family.');
+    expect(shape([last])).toEqual([['stray@0', 'jojy@0', 'jaya@0', 'kiran@1']]);
+  });
+  it('a line goes three steps in; a fourth generation goes in its parent\'s "Children" row, and the flat list keeps everyone', () => {
+    const s = snap([
+      person('g1', { gender: 'm', birthDate: '1900' }),
+      person('g2', { gender: 'm', birthDate: '1930', fatherId: 'g1' }),
+      person('g3', { gender: 'm', birthDate: '1955', fatherId: 'g2' }),
+      person('g4', { gender: 'm', birthDate: '1980', fatherId: 'g3' }),
+      person('g5', { gender: 'f', birthDate: '2005', fatherId: 'g4' }),
+      person('g5b', { gender: 'm', birthDate: '2008', fatherId: 'g4' }),
+    ]);
+    const index = new TreeIndex(s);
+    expect(shape(threadView(index, 'kok'))).toEqual([['g1@0', 'g2@1', 'g3@2', 'g4@3', 'children:g5,g5b@3']]);
+    expect(shape(threadView(index, 'kok', { maxDepth: Infinity }))).toEqual([['g1@0', 'g2@1', 'g3@2', 'g4@3', 'g5@4', 'g5b@4']]);
+    expect(familyCount(index, 'kok')).toBe(6);
+  });
+  it('contradictory links: everyone shows exactly once', () => {
+    const s = snap([person('a', { fatherId: 'c' }), person('b', { fatherId: 'a' }), person('c', { fatherId: 'b' }), person('d', { spouseIds: ['a'], fatherId: 'd' })]);
+    const all = shape(threadView(new TreeIndex(s), 'kok')).flat().map((x) => x.split('@')[0]);
+    expect([...all].sort()).toEqual(['a', 'b', 'c', 'd']);
+  });
+  it('people linked only through someone off the page sit on one line', () => {
     // Mini's brother is on the Chempakamattom page, linked through their placeholder father.
     const s = snap([
       person('ph', { isPlaceholder: true, calledName: '', familyId: 'che' }),
       person('mini', { familyId: 'che', fatherId: 'ph' }),
       person('bro', { familyId: 'che', fatherId: 'ph' }),
     ]);
-    const sections = seniorityView(new TreeIndex(s), 'che');
-    expect(sections).toHaveLength(1);
-    expect(sections[0].title).toBe('Generation 1 · the eldest');
-    expect(sections[0].rows).toHaveLength(2);
-  });
-});
-
-describe('by age (acceptance 8)', () => {
-  it('one flat list oldest first, unknown years last under "Age not added", A to Z', () => {
-    const s = kokkad();
-    s.people.push(person('zed'), person('abe'));
-    const sections = ageView(new TreeIndex(s), 'kok');
-    expect(sections[0].rows.map((r) => m(r).person.id)).toEqual(['mathew', 'annamma', 'joy', 'mini', 'tony', 'tina']);
-    expect(sections[1].title).toBe('Age not added');
-    expect(sections[1].rows.map((r) => m(r).person.id)).toEqual(['abe', 'zed']);
+    const secs = threadView(new TreeIndex(s), 'che');
+    expect(secs).toHaveLength(1);
+    expect(shape(secs)).toEqual([['unnamed:mini,bro@0', 'mini@1', 'bro@1']]);
   });
 });
 
@@ -160,7 +219,6 @@ describe('labels relative to a person', () => {
     expect(familyCardLine(index, g('joy'), 'kok', today)).toBe("Mathew's son · age 62");
     expect(familyCardLine(index, g('mathew'), 'kok', today)).toBe('Kokkad family');
     expect(familyCardLine(index, g('annamma'), 'kok', today, g('mathew'))).toBe("Mathew's wife · about 86");
-    expect(familyCardLine(index, g('mini'), 'kok', today, g('joy'), true)).toBe("Joy's wife · age 59");
     expect(searchLine(index, g('tony'))).toBe("Joy's son · Kokkad family");
   });
   it('role lines on a person page', () => {

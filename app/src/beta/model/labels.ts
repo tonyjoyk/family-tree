@@ -128,15 +128,15 @@ export const join = (...parts: (string | null | undefined)[]) => parts.filter(Bo
 /**
  * Line 2 of a person card on a family page (S2).
  * - Married in: "Joy's wife · from the Chiramel family"; with no birth
- *   family "Mathew's wife · about 84". By age: "Joy's wife · age 58".
+ *   family "Mathew's wife · about 84".
  * - Has a parent: "Mathew's son · age 62".
  * - Neither: "Kokkad family · age 90".
  */
-export function familyCardLine(index: TreeIndex, p: Person, pageFamilyId: Id | null, today: Date, partner?: Person, byAge = false): string {
+export function familyCardLine(index: TreeIndex, p: Person, pageFamilyId: Id | null, today: Date, partner?: Person): string {
   const own = birthFamilyId(index, p);
   const age = ageText(p, today);
   if (partner && own !== pageFamilyId) {
-    if (byAge || !own) return join(spouseLine(index, p, partner), age);
+    if (!own) return join(spouseLine(index, p, partner), age);
     return join(spouseLine(index, p, partner), `from the ${familyLabel(index.family(own)!.name)}`);
   }
   const parent = parentLine(index, p);

@@ -1,4 +1,4 @@
-import { ageText, elderKey } from './dates';
+import { ageText, compareElder } from './dates';
 import { generationsFor } from './generations';
 import type { TreeIndex } from './graph';
 import { openParentSlots } from './edits';
@@ -103,35 +103,26 @@ export function countText(n: number): string {
   return n === 1 ? '1 person' : `${n} people`;
 }
 
-export interface Section {
-  key: string;
-  title: string;
-  hint?: string;
-  rows: PageRow[];
-}
-
 /**
  * Line 2 of a row on a family page.
  * - Husband or wife: "Joy's wife · from the Chempakamattom family" (labels.familyCardLine).
- * - Mother or father: "Tony's mother · from the Chempakamattom family"; By age "Tony's mother · age 58".
- * - Not linked yet: "from the Chempakamattom family" or "No family yet"; By age adds the age.
+ * - Mother or father: "Tony's mother · from the Chempakamattom family".
+ * - Not linked yet: "from the Chempakamattom family" or "No family yet".
  */
-export function memberLine(index: TreeIndex, m: PageMember, familyId: Id | null, today: Date, byAge = false): string {
+export function memberLine(index: TreeIndex, m: PageMember, familyId: Id | null, today: Date): string {
   const p = m.person;
   const own = index.family(birthFamilyId(index, p));
   switch (m.kind) {
     case 'spouse':
-      return familyCardLine(index, p, familyId, today, m.partner, byAge);
+      return familyCardLine(index, p, familyId, today, m.partner);
     case 'parent': {
       const rel = `${m.child!.calledName}'s ${parentWord(p)}`;
-      return !byAge && own ? join(rel, `from the ${familyLabel(own.name)}`) : join(rel, ageText(p, today));
+      return own ? join(rel, `from the ${familyLabel(own.name)}`) : join(rel, ageText(p, today));
     }
-    case 'joined': {
-      const fam = own ? `from the ${familyLabel(own.name)}` : NO_FAMILY_YET;
-      return byAge ? join(fam, ageText(p, today)) : fam;
-    }
+    case 'joined':
+      return own ? `from the ${familyLabel(own.name)}` : NO_FAMILY_YET;
     default:
-      return familyCardLine(index, p, familyId, today, undefined, byAge);
+      return familyCardLine(index, p, familyId, today);
   }
 }
 
@@ -158,79 +149,220 @@ export function childrenFamilies(index: TreeIndex, row: ChildrenRow): string {
   return names.join(' · ');
 }
 
-/** Heads elder first, each followed by the rows under them and their Children row. */
-function expand(index: TreeIndex, familyId: Id | null, page: PagePeople, heads: PageMember[], onPage: Set<Id>, used: Set<Id>): PageRow[] {
-  const byId = new Map(heads.map((h) => [h.person.id, h]));
-  const rows: PageRow[] = [];
-  for (const p of index.sortElder(heads.map((h) => h.person))) {
-    const h = byId.get(p.id)!;
-    rows.push(h);
-    for (const m of page.under.get(p.id) ?? []) rows.push(m);
-    if (h.kind === 'born') {
-      const kids = childrenRow(index, familyId, p, onPage, used);
-      if (kids) rows.push(kids);
-    }
-  }
-  return rows;
+export const isMember = (r: PageRow | UnnamedRow): r is PageMember => r.kind !== 'children' && r.kind !== 'unnamed';
+
+/**
+ * A "Name not added" father or mother who heads a line on the family page because two or more
+ * people on the page share them (Joy and Jojy, added as brothers). Not counted, not searched.
+ */
+export interface UnnamedRow {
+  kind: 'unnamed';
+  person: Person;
+  /** Their children on this page, eldest first. */
+  children: Person[];
 }
 
-export const isMember = (r: PageRow): r is PageMember => r.kind !== 'children';
+/** A vertical thread line drawn across a row: the line of the person at `level`; `end` stops it at the row's avatar. */
+export interface LineMark {
+  level: number;
+  end: boolean;
+}
 
-/** By seniority: "Generation 1 · the eldest", "Generation 2"…, then "Not linked yet". */
-export function seniorityView(index: TreeIndex, familyId: Id | null): Section[] {
+export interface ThreadRow {
+  row: PageRow | UnnamedRow;
+  /** Steps in from the left: 0 for a head of a line, 1 for their children, and so on. */
+  depth: number;
+  /** The lines that pass this row (decorative: the second line of every row says the relation). */
+  lines: LineMark[];
+}
+
+export interface ThreadSection {
+  key: string;
+  title: string;
+  hint?: string;
+  rows: ThreadRow[];
+}
+
+/** "Father of Joy and Jojy". */
+export function unnamedLine(row: UnnamedRow): string {
+  const names = row.children.map((c) => c.calledName.trim() || 'someone');
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '';
+  return `${row.person.gender === 'f' ? 'Mother' : 'Father'} of ${list}`;
+}
+
+/** Steps a line can go in before the rest of a line's children go in its "Children" row (rule 5.3). */
+export const THREAD_MAX_DEPTH = 3;
+
+interface Node {
+  /** The head's row, or the "Name not added" row. */
+  head: PageMember | UnnamedRow;
+  /** Husband or wife (or the other parent) under the head: same step, the teal thread. */
+  under: PageMember[];
+  kids: Node[];
+  /** Children past the deepest step: they go in the head's "Children" row. */
+  deep: Person[];
+}
+
+/**
+ * The family page (S2), one fixed order (Tony, 27 Dec 2026; replaces "By seniority / By age"):
+ * - Eldest generation at the top: each person hangs under their father (else mother) when that
+ *   parent is on the page, so a grandfather sits above his children and grandchildren.
+ * - Under each parent and among the heads of lines, the eldest first; no birthday or age last.
+ * - Heads of lines in the main group by generation, then eldest first.
+ * - A "Name not added" parent with two or more children on the page heads their line, so brothers
+ *   and sisters added without a parent's name still share one line.
+ * - People added here and not linked, and households joined to no one else on the page, sit under
+ *   "Not linked yet", each household as its own line.
+ * - A line goes at most `maxDepth` steps in; deeper children go in their parent's "Children" row
+ *   with any who belong to another family. Pass Infinity for the flat list at large text.
+ * Every page person shows exactly once, whatever the links (contradictions fall back to a head).
+ */
+export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDepth?: number } = {}): ThreadSection[] {
+  const maxDepth = opts.maxDepth ?? THREAD_MAX_DEPTH;
   const page = pagePeople(index, familyId);
   const onPage = new Set(page.ids);
   const joinedSet = new Set(page.joined.map((p) => p.id));
-  // People added here and not linked are never placed by the graph: they wait under "Not linked yet".
   const { generation, notLinked } = generationsFor(index, page.ids.filter((id) => !joinedSet.has(id)));
-  const notLinkedSet = new Set(notLinked);
-  const heads: PageMember[] = [...page.bornIn.map((p): PageMember => ({ kind: 'born', person: p })), ...page.parents, ...page.childOf];
-  const byGen = new Map<number, PageMember[]>();
-  const loose: PageMember[] = page.joined.map((p) => ({ kind: 'joined', person: p }));
+  const looseSet = new Set([...notLinked, ...joinedSet]);
+  const heads: PageMember[] = [
+    ...page.bornIn.map((p): PageMember => ({ kind: 'born', person: p })),
+    ...page.parents,
+    ...page.childOf,
+    ...page.joined.map((p): PageMember => ({ kind: 'joined', person: p })),
+  ];
+  const headIds = new Set(heads.map((h) => h.person.id));
+  /** Head of each page person: themselves, or the head an under row sits under. */
+  const headOf = new Map<Id, Id>();
+  for (const h of heads) headOf.set(h.person.id, h.person.id);
+  for (const [k, list] of page.under) for (const m of list) if (!headOf.has(m.person.id)) headOf.set(m.person.id, k);
+  const loose = (id: Id) => looseSet.has(headOf.get(id) ?? id);
+
+  // Each head's parent on the line: father first, else mother; a "Name not added" one only when shared.
+  const unnamedKids = new Map<Id, Person[]>();
+  const parentOf = new Map<Id, Id>();
   for (const h of heads) {
-    const g = generation.get(h.person.id);
-    if (notLinkedSet.has(h.person.id) || g === undefined) loose.push(h);
-    else byGen.set(g, [...(byGen.get(g) ?? []), h]);
+    const p = h.person;
+    if (h.kind === 'joined') continue;
+    let up: Id | undefined;
+    for (const q of [index.father(p), index.mother(p)]) {
+      if (!q || q.isPlaceholder) continue;
+      const hq = headOf.get(q.id);
+      if (hq && hq !== p.id && loose(hq) === loose(p.id)) {
+        up = hq;
+        break;
+      }
+    }
+    if (up) parentOf.set(p.id, up);
+    else {
+      const ph = [index.father(p), index.mother(p)].find((q) => q?.isPlaceholder);
+      if (ph) unnamedKids.set(ph.id, [...(unnamedKids.get(ph.id) ?? []), p]);
+    }
   }
+  const unnamed = new Map<Id, UnnamedRow>();
+  for (const [phId, kids] of unnamedKids) {
+    const ph = index.get(phId)!;
+    // Shared by two or more in the same part of the page; one alone just heads their own line.
+    const groups = [kids.filter((k) => !loose(k.id)), kids.filter((k) => loose(k.id))];
+    for (const g of groups) {
+      if (g.length < 2) continue;
+      const sorted = index.sortElder(g);
+      const key = `${phId}${loose(g[0].id) ? ':loose' : ''}`;
+      unnamed.set(key, { kind: 'unnamed', person: ph, children: sorted });
+      for (const k of sorted) parentOf.set(k.id, key);
+    }
+  }
+
+  // Children on the line, eldest first.
+  const kidsOf = new Map<Id, Person[]>();
+  for (const [kid, up] of parentOf) kidsOf.set(up, [...(kidsOf.get(up) ?? []), index.get(kid)!]);
+  const headById = new Map(heads.map((h) => [h.person.id, h]));
+
+  const covered = new Set<Id>();
   const used = new Set<Id>();
-  const sections: Section[] = [...byGen.keys()]
-    .sort((a, b) => a - b)
-    .map((g) => ({
-      key: `g${g}`,
-      title: g === 1 ? 'Generation 1 · the eldest' : `Generation ${g}`,
-      rows: expand(index, familyId, page, byGen.get(g)!, onPage, used),
-    }));
-  if (loose.length) {
-    const rows = expand(index, familyId, page, loose, onPage, used);
-    const n = rows.filter(isMember).length;
+  const build = (id: Id, depth: number, stack: Set<Id>): Node => {
+    covered.add(id);
+    const head = headById.get(id) ?? unnamed.get(id)!;
+    const under = headById.has(id) ? (page.under.get(id) ?? []) : [];
+    for (const m of under) covered.add(m.person.id);
+    const kids: Node[] = [];
+    const deep: Person[] = [];
+    for (const k of index.sortElder(kidsOf.get(id) ?? [])) {
+      if (covered.has(k.id) || stack.has(k.id)) continue;
+      if (depth + 1 > maxDepth) {
+        deep.push(k);
+        coverAll(k.id);
+      } else kids.push(build(k.id, depth + 1, new Set([...stack, k.id])));
+    }
+    return { head, under, kids, deep };
+  };
+  /** Everyone under a child that went in a "Children" row: reached from that child's page. */
+  const coverAll = (id: Id) => {
+    if (covered.has(id)) return;
+    covered.add(id);
+    for (const m of page.under.get(id) ?? []) covered.add(m.person.id);
+    for (const k of kidsOf.get(id) ?? []) coverAll(k.id);
+  };
+
+  /** Roots: generation first (a "Name not added" parent one above their eldest child), then eldest first. */
+  const genOf = (id: Id): number => {
+    const u = unnamed.get(id);
+    if (u) return Math.min(...u.children.map((c) => generation.get(c.id) ?? 99)) - 1;
+    return generation.get(id) ?? 99;
+  };
+  const elderRep = (id: Id): Person => unnamed.get(id)?.children[0] ?? index.get(id)!;
+  const order = new Map(index.people.map((p, i) => [p.id, i]));
+  const sortRoots = (ids: Id[]) =>
+    [...ids].sort((a, b) => genOf(a) - genOf(b) || compareElder(elderRep(a), elderRep(b)) || (order.get(elderRep(a).id) ?? 0) - (order.get(elderRep(b).id) ?? 0));
+
+  const forest = (isLoose: boolean): Node[] => {
+    const all = [...[...headIds].filter((id) => loose(id) === isLoose), ...[...unnamed.keys()].filter((k) => k.endsWith(':loose') === isLoose)];
+    const nodes: Node[] = [];
+    for (const r of sortRoots(all.filter((id) => !parentOf.has(id)))) if (!covered.has(r)) nodes.push(build(r, 0, new Set([r])));
+    // Links that go round in a circle: the first person left heads a line of their own.
+    for (let left = sortRoots(all.filter((id) => !covered.has(id))); left.length; left = sortRoots(all.filter((id) => !covered.has(id)))) {
+      nodes.push(build(left[0], 0, new Set([left[0]])));
+    }
+    return nodes;
+  };
+
+  const flatten = (nodes: Node[]): ThreadRow[] => {
+    const rows: ThreadRow[] = [];
+    const walk = (n: Node, depth: number) => {
+      rows.push({ row: n.head, depth, lines: [] });
+      for (const m of n.under) rows.push({ row: m, depth, lines: [] });
+      const deep = n.deep;
+      const off = n.head.kind === 'born' ? childrenRow(index, familyId, n.head.person, onPage, used) : null;
+      const kidsRow = off || deep.length ? { kind: 'children' as const, parent: n.head.person, children: [...(off?.children ?? []), ...deep] } : null;
+      if (kidsRow) rows.push({ row: kidsRow, depth, lines: [] });
+      const lineStart = rows.length;
+      const childRows: number[] = [];
+      for (const k of n.kids) {
+        childRows.push(rows.length);
+        walk(k, depth + 1);
+      }
+      if (childRows.length) {
+        const last = childRows[childRows.length - 1];
+        for (let i = lineStart; i <= last; i++) rows[i].lines.push({ level: depth, end: i === last });
+      }
+    };
+    for (const n of nodes) walk(n, 0);
+    for (const r of rows) r.lines.sort((a, b) => a.level - b.level);
+    return rows;
+  };
+
+  const sections: ThreadSection[] = [];
+  const main = flatten(forest(false));
+  if (main.length) sections.push({ key: 'main', title: 'Eldest first', rows: main });
+  const rest = flatten(forest(true));
+  if (rest.length) {
+    const n = rest.filter((r) => isMember(r.row)).length;
     sections.push({
       key: 'loose',
       title: n > 1 ? `Not linked yet · ${n} people` : 'Not linked yet',
       hint: 'Tap a person to link them to this family.',
-      rows,
+      rows: rest,
     });
   }
-  return sections;
-}
-
-/** By age: one flat list, oldest first; no birth year last under "Age not added", A to Z. No Children rows. */
-export function ageView(index: TreeIndex, familyId: Id | null): Section[] {
-  const page = pagePeople(index, familyId);
-  const member = new Map<Id, PageMember>();
-  for (const p of page.bornIn) member.set(p.id, { kind: 'born', person: p });
-  for (const list of page.under.values()) for (const m of list) member.set(m.person.id, { ...m, under: false });
-  for (const m of page.parents) member.set(m.person.id, m);
-  for (const m of page.childOf) member.set(m.person.id, m);
-  for (const p of page.joined) member.set(p.id, { kind: 'joined', person: p });
-  const all = page.ids.map((id) => index.byId.get(id)!);
-  const known = index.sortElder(all.filter((p) => elderKey(p) != null));
-  const unknown = all
-    .filter((p) => elderKey(p) == null)
-    .sort((a, b) => a.calledName.localeCompare(b.calledName, undefined, { sensitivity: 'base' }));
-  const row = (p: Person): PageMember => member.get(p.id)!;
-  const sections: Section[] = [];
-  if (known.length) sections.push({ key: 'age', title: 'Oldest first', rows: known.map(row) });
-  if (unknown.length) sections.push({ key: 'noage', title: 'Age not added', rows: unknown.map(row) });
   return sections;
 }
 

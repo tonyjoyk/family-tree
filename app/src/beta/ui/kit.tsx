@@ -9,8 +9,7 @@ import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
 /**
  * The Veedu UI kit, matched to design/veedu/comps (veedu.css). Every value
  * comes from the theme. Components: text, icon, buttons, tags, banner, group
- * header, avatar, person row (and its add-row and family-row variants), family card, detail line,
- * segmented toggle.
+ * header, avatar, person row (and its add-row and family-row variants), family card, detail line.
  */
 
 export function Txt({
@@ -327,9 +326,11 @@ export function PersonRow({
   accessibilityLabel,
   icon,
   square,
+  indent = 0,
 }: {
   name: string;
-  line: ReactNode;
+  /** The second line; left out for a one-line add row ("Add Joy's wife"). */
+  line?: ReactNode;
   tintIndex: number;
   onPress?: () => void;
   inMemory?: boolean;
@@ -342,13 +343,15 @@ export function PersonRow({
   icon?: 'plus';
   /** A family row (S3 Families): the family's square avatar. */
   square?: boolean;
+  /** Steps in on a family page thread (RULES.md 5.5): the row starts this much further right. */
+  indent?: number;
 }) {
   const t = useVeedu();
   const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
   const body = (
     <>
-      {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
-      {thread ? <View style={[styles.thread, { left: t.space.gutter + 23, backgroundColor: t.color.accent }]} /> : null}
+      {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
+      {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23, backgroundColor: t.color.accent }]} /> : null}
       {icon ? (
         <View aria-hidden style={[styles.plusAvatar, { backgroundColor: t.color.surface }]}>
           <Icon name={icon} size={22} />
@@ -364,9 +367,11 @@ export function PersonRow({
           {inMemory ? <Tag kind="memory" /> : null}
         </View>
         {typeof line === 'string' ? (
-          <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
-            <Breakable>{line}</Breakable>
-          </Txt>
+          line ? (
+            <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
+              <Breakable>{line}</Breakable>
+            </Txt>
+          ) : null
         ) : (
           line
         )}
@@ -377,13 +382,14 @@ export function PersonRow({
   );
   // A row you can't open is a plain container, not a disabled button, so a link inside it
   // ("Add his name") works from the keyboard and is not announced as disabled (QA BUG-3).
-  if (!onPress) return <View style={[styles.prow, { paddingHorizontal: t.space.gutter }]}>{body}</View>;
+  const pad = { paddingLeft: t.space.gutter + indent, paddingRight: t.space.gutter };
+  if (!onPress) return <View style={[styles.prow, pad]}>{body}</View>;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.prow, { paddingHorizontal: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      style={({ pressed }) => [styles.prow, pad, { backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
       {body}
     </Pressable>
   );
@@ -394,14 +400,14 @@ export function PersonRow({
  * family page (RULES.md 5.3), for children who belong to another family. Lined up with the row
  * text, the whole row is one 48 px target that opens a sheet (wireframe 05b).
  */
-export function ChildrenRow({ names, family, onPress, accessibilityLabel }: { names: string; family: string; onPress: () => void; accessibilityLabel: string }) {
+export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent = 0 }: { names: string; family: string; onPress: () => void; accessibilityLabel: string; indent?: number }) {
   const t = useVeedu();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={({ pressed }) => [styles.kids, { paddingLeft: t.space.gutter + 62, paddingRight: t.space.gutter, minHeight: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      style={({ pressed }) => [styles.kids, { paddingLeft: t.space.gutter + indent + 62, paddingRight: t.space.gutter, minHeight: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt variant="meta" weight="semibold">
           <Txt variant="meta" color={t.color.inkMuted}>
@@ -467,33 +473,6 @@ export function Detail({ icon, label, value, children }: { icon: IconName; label
   );
 }
 
-/** Two equal halves; the selected half is black with a tick. */
-export function Segmented<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
-  const t = useVeedu();
-  return (
-    <View accessibilityRole="radiogroup" aria-label={label} style={[styles.seg, { backgroundColor: t.color.surface, borderRadius: 10 }]}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
-            aria-checked={on}
-            accessibilityLabel={o.label}
-            onPress={() => onChange(o.value)}
-            style={[styles.segItem, { minHeight: t.size.target, borderRadius: 7, backgroundColor: on ? t.color.ink : 'transparent' }]}>
-            {on ? <Icon name="check" color={t.color.inkInverse} size={18} strokeWidth={2.5} /> : null}
-            <Txt variant="label" weight={on ? 'bold' : 'medium'} color={on ? t.color.inkInverse : t.color.inkMuted} style={{ textAlign: 'center', flexShrink: 1 }}>
-              {o.label}
-            </Txt>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 /** "Search for a person": a button that looks like a field (S1). */
 export function SearchButton({ onPress }: { onPress: () => void }) {
   const t = useVeedu();
@@ -542,7 +521,5 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
   fcard: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1 },
   detail: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  seg: { flexDirection: 'row', gap: 4, padding: 4 },
-  segItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderWidth: 1 },
 });

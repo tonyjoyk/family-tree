@@ -15,7 +15,6 @@ import {
   type PersonFields,
 } from '../edits';
 import {
-  ageView,
   childrenFamilies,
   familyCards,
   familyCount,
@@ -25,10 +24,12 @@ import {
   memberLine,
   openParentWord,
   pagePeople,
-  seniorityView,
+  threadView,
   type ChildrenRow,
   type PageMember,
   type PageRow,
+  type ThreadSection,
+  type UnnamedRow,
 } from '../familyPage';
 import { TreeIndex } from '../graph';
 import { otherFamilies, searchLine } from '../labels';
@@ -48,7 +49,10 @@ function person(id: string, over: Partial<Person> = {}): Person {
   return { id, familyId: 'kok', calledName: id[0].toUpperCase() + id.slice(1), inMemory: false, spouseIds: [], updatedAt: '2026-01-01', ...over };
 }
 const snap = (people: Person[]): Snapshot => ({ tree: { key: 'k', name: 'Kokkad', createdAt: '' }, version: 1, families: FAMILIES, people });
-const ids = (rows: PageRow[]) => rows.filter(isMember).map((r) => r.person.id);
+const ids = (rows: (PageRow | UnnamedRow)[]) => rows.filter(isMember).map((r) => r.person.id);
+/** The rows of a thread section, without the step and line marks. */
+const plain = (sec: ThreadSection) => sec.rows.map((r) => r.row);
+const depthOf = (secs: ThreadSection[], id: string) => secs.flatMap((sec) => sec.rows).find((r) => isMember(r.row) && r.row.person.id === id)!.depth;
 const after = (s: Snapshot, edits: ReturnType<typeof setJoinedFamilyEdits>) => applyEdits(s, edits);
 
 describe('the four placement rules', () => {
@@ -62,7 +66,7 @@ describe('the four placement rules', () => {
     expect(familyCount(index, 'che')).toBe(2); // Mini counts in both; Joy is on her page too.
   });
 
-  it('3 a mother of a child born here, with no husband link, gets her own row one generation up', () => {
+  it('3 a mother of a child born here, with no husband link, gets her own row; the child is on the father\'s line', () => {
     const s = snap([
       person('ouseph', { gender: 'm', birthDate: '1930' }),
       person('tony', { gender: 'm', birthDate: '1990', fatherId: 'joy', motherId: 'mini' }),
@@ -74,21 +78,21 @@ describe('the four placement rules', () => {
     const page = pagePeople(index, 'kok');
     expect(page.parents.map((m) => m.person.id).sort()).toEqual(['joy', 'mini']);
     expect(familyCount(index, 'kok')).toBe(4);
-    const sections = seniorityView(index, 'kok');
-    const tonyGen = sections.find((sec) => ids(sec.rows).includes('tony'))!;
-    const miniGen = sections.find((sec) => ids(sec.rows).includes('mini'))!;
-    expect(sections.indexOf(miniGen)).toBe(sections.indexOf(tonyGen) - 1);
-    const mini = miniGen.rows.find((r) => isMember(r) && r.person.id === 'mini') as PageMember;
+    const sections = threadView(index, 'kok');
+    expect(sections).toHaveLength(1);
+    expect(ids(plain(sections[0]))).toEqual(['ouseph', 'joy', 'tony', 'mini']);
+    expect(['ouseph', 'joy', 'tony', 'mini'].map((id) => depthOf(sections, id))).toEqual([0, 1, 2, 0]);
+    const mini = plain(sections[0]).find((r) => isMember(r) && r.person.id === 'mini') as PageMember;
     expect(memberLine(index, mini, 'kok', today)).toBe("Tony's mother · from the Chempakamattom family");
-    expect(memberLine(index, mini, 'kok', today, true)).toBe("Tony's mother · age 64");
   });
 
   it('3 a mother sits under the child\'s other parent when that parent is on the page', () => {
     const s = snap([person('joy', { gender: 'm' }), person('mini', { gender: 'f', familyId: 'che' }), person('tony', { gender: 'm', fatherId: 'joy', motherId: 'mini' })]);
     const index = new TreeIndex(s);
     expect(pagePeople(index, 'kok').under.get('joy')?.map((m) => [m.kind, m.person.id, m.child?.id])).toEqual([['parent', 'mini', 'tony']]);
-    const g1 = seniorityView(index, 'kok')[0];
-    expect(ids(g1.rows)).toEqual(['joy', 'mini']);
+    const main = threadView(index, 'kok')[0];
+    expect(ids(plain(main))).toEqual(['joy', 'mini', 'tony']);
+    expect(main.rows.map((r) => r.depth)).toEqual([0, 0, 1]);
   });
 
   it('4 added here and not linked: under "Not linked yet", counted, with the family line', () => {
@@ -101,14 +105,14 @@ describe('the four placement rules', () => {
     ]);
     const index = new TreeIndex(s);
     expect(familyCount(index, 'kok')).toBe(5);
-    const sections = seniorityView(index, 'kok');
+    const sections = threadView(index, 'kok');
     const loose = sections[sections.length - 1];
     expect(loose.title).toBe('Not linked yet · 3 people');
     expect(loose.hint).toBe('Tap a person to link them to this family.');
-    expect(ids(loose.rows)).toEqual(['mini', 'thomas', 'rosamma']);
-    const line = (id: string, byAge = false) => memberLine(index, loose.rows.find((r) => isMember(r) && r.person.id === id) as PageMember, 'kok', today, byAge);
+    // Each on a line of their own, eldest first, no age last.
+    expect(ids(plain(loose))).toEqual(['mini', 'thomas', 'rosamma']);
+    const line = (id: string) => memberLine(index, plain(loose).find((r) => isMember(r) && r.person.id === id) as PageMember, 'kok', today);
     expect(line('mini')).toBe('from the Chempakamattom family');
-    expect(line('mini', true)).toBe('from the Chempakamattom family · age 58');
     expect(line('rosamma')).toBe('No family yet');
     expect(line('thomas')).toBe('Kokkad family');
     // Still on her birth family's page, and Rosamma on "No family yet".
@@ -139,9 +143,9 @@ describe('the four placement rules', () => {
       person('bro', { gender: 'm', familyId: 'che', fatherId: 'ph', spouseIds: ['ammu'] }),
       person('ammu', { gender: 'f', spouseIds: ['bro'] }),
     ]);
-    const sections = seniorityView(new TreeIndex(s), 'kok');
-    expect(sections.map((sec) => sec.title)).toEqual(['Generation 1 · the eldest', 'Not linked yet']);
-    expect(ids(sections[1].rows)).toEqual(['mini']);
+    const sections = threadView(new TreeIndex(s), 'kok');
+    expect(sections.map((sec) => sec.title)).toEqual(['Eldest first', 'Not linked yet']);
+    expect(ids(plain(sections[1]))).toEqual(['mini']);
   });
 
   it('home cards count rules 1 to 4; a married-in person counts in both families', () => {
@@ -170,24 +174,27 @@ describe('the "Children" row under a daughter who married out', () => {
   it('one row under the couple, elder first, with the family; the children are not counted', () => {
     const index = new TreeIndex(tree());
     expect(familyCount(index, 'kok')).toBe(3); // Joy, Annu, Saji
-    const g1 = seniorityView(index, 'kok')[0];
-    expect(g1.rows.map((r) => (isMember(r) ? r.person.id : `children:${r.children.map((c) => c.id).join(',')}`))).toEqual(['joy', 'annu', 'saji', 'children:bibin,binu']);
-    const row = g1.rows[3] as ChildrenRow;
+    const main = plain(threadView(index, 'kok')[0]);
+    // Joy and Annu share a "Name not added" father, who heads their line.
+    const label = (r: (typeof main)[number]) => (isMember(r) ? r.person.id : r.kind === 'unnamed' ? `unnamed:${r.children.map((c) => c.id).join(',')}` : `children:${r.children.map((c) => c.id).join(',')}`);
+    expect(main.map(label)).toEqual(['unnamed:joy,annu', 'joy', 'annu', 'saji', 'children:bibin,binu']);
+    const row = main[4] as ChildrenRow;
     expect(row.parent.id).toBe('annu');
     expect(childrenFamilies(index, row)).toBe('Puthenpurakkal family');
   });
 
-  it('is not shown By age, nor for children with no family yet, nor on the children\'s own page', () => {
+  it('is not shown for children with no family yet, nor on the children\'s own page', () => {
     const index = new TreeIndex(tree());
-    expect(ageView(index, 'kok').flatMap((sec) => sec.rows).every(isMember)).toBe(true);
-    expect(seniorityView(index, 'put').flatMap((sec) => sec.rows).every(isMember)).toBe(true);
+    expect(threadView(index, 'put').flatMap((sec) => plain(sec)).every(isMember)).toBe(true);
+    const kidsRow = plain(threadView(index, 'kok')[0]).find((r) => r.kind === 'children') as ChildrenRow;
+    expect(kidsRow.children.map((c) => c.id)).toEqual(['bibin', 'binu']);
   });
 
   it('a person linked as a daughter shows as a name, not a card', () => {
     const s = snap([person('tina', { gender: 'f' }), person('anu', { gender: 'f', familyId: 'che', motherId: 'tina' })]);
     const index = new TreeIndex(s);
     expect(familyCount(index, 'kok')).toBe(1);
-    const rows = seniorityView(index, 'kok')[0].rows;
+    const rows = plain(threadView(index, 'kok')[0]);
     expect(rows.map((r) => r.kind)).toEqual(['born', 'children']);
   });
 });
@@ -408,11 +415,11 @@ describe('code review M2: someone with no birth family linked as a daughter stay
     const page = pagePeople(index, 'kok');
     expect(page.joined).toEqual([]);
     expect(page.childOf.map((m) => m.person.id)).toEqual(['anu']);
-    const sections = seniorityView(index, 'kok');
-    expect(sections.map((sec) => sec.title)).toEqual(['Generation 1 · the eldest', 'Generation 2', 'Generation 3']);
-    expect(ids(sections[2].rows)).toEqual(['anu']);
-    expect(memberLine(index, sections[2].rows[0] as PageMember, 'kok', today)).toBe("Tina's daughter · age 36");
-    expect(ageView(index, 'kok').flatMap((sec) => ids(sec.rows))).toEqual(['ouseph', 'tina', 'anu']);
+    const sections = threadView(index, 'kok');
+    expect(sections.map((sec) => sec.title)).toEqual(['Eldest first']);
+    expect(ids(plain(sections[0]))).toEqual(['ouseph', 'tina', 'anu']);
+    expect(sections[0].rows.map((r) => r.depth)).toEqual([0, 1, 2]);
+    expect(memberLine(index, plain(sections[0])[2] as PageMember, 'kok', today)).toBe("Tina's daughter · age 36");
     // Her page: "Also in the Kokkad family", no "not linked" panel; Search finds her by Kokkad.
     expect(otherFamilies(index, index.get('anu')!)).toEqual({ linked: ['kok'], notLinked: null });
     expect(searchPeople(index, 'kokkad').map((p) => p.id)).toContain('anu');
@@ -439,7 +446,7 @@ describe('code review M2: someone with no birth family linked as a daughter stay
     const s = snap([...tree().people.filter((p) => p.id !== 'anu'), person('anu', { gender: 'f', familyId: 'che', joinedFamilyId: 'kok' })]);
     const after = applyEdits(s, joinLinkEdits(s, 'anu', 'tina', 'child'));
     expect(after.people.find((p) => p.id === 'anu')!.joinedFamilyId).toBeNull();
-    const rows = seniorityView(new TreeIndex(after), 'kok').flatMap((sec) => sec.rows);
+    const rows = threadView(new TreeIndex(after), 'kok').flatMap((sec) => plain(sec));
     expect(rows.some((r) => r.kind === 'children' && r.children[0].id === 'anu')).toBe(true);
   });
 
