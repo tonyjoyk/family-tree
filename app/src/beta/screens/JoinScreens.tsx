@@ -11,7 +11,7 @@ import { useVeedu } from '@/theme/veedu';
 import { addHref, chooseHref, familyHref, goBack, howHref, personHref, useReturnTo, type AddContext, type JoinFrom } from '../nav';
 import { getToday } from '../today';
 import { Screen, Title, TopBar } from '../ui/chrome';
-import { GroupHeader, PersonRow, Txt } from '../ui/kit';
+import { GroupHeader, PersonRow, QuietAddRow, Txt } from '../ui/kit';
 import { SheetRow } from '../ui/overlay';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
 
@@ -176,13 +176,6 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
         ? `people with no ${m ? 'father' : 'mother'} added`
         : undefined;
   const addLabel = role === 'spouse' ? (f ? 'Add her husband' : m ? 'Add his wife' : 'Add their husband or wife') : role === 'parent' ? `Add ${w.her} son or daughter` : `Add ${w.her} ${parentWordOpen}`;
-  const addLine =
-    role === 'spouse' && (f || m)
-      ? `${f ? 'He' : 'She'} is not in the tree yet.`
-      : role === 'child' && parentWordOpen !== 'father or mother'
-        ? `${parentWordOpen === 'father' ? 'He' : 'She'} is not in the tree yet.`
-        : 'They are not in the tree yet.';
-
   const pick = (c: Person) => {
     const edits = joinLinkEdits(state.view!, id, c.id, role);
     if (!edits.length) {
@@ -234,7 +227,8 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
                 onPress={() => pick(c)}
               />
             ))}
-            <PersonRow name={addLabel} line={addLine} tintIndex={-1} icon="plus" divider={candidates.length > 0} onPress={() => router.push(addHref(key, addFor(p, role, familyId, from)))} />
+            {/* The quiet add row, as on every page (RULES.md 5.4; code review minor 10). */}
+            <QuietAddRow label={addLabel} divider={candidates.length > 0} onPress={() => router.push(addHref(key, addFor(p, role, familyId, from)))} />
           </View>
         </>
       )}

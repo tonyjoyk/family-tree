@@ -151,8 +151,9 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
       top={<TopBar left="back" onLeft={() => goBack(fallback)} />}
       // Warnings only (UX audit M2): never "Saved" or a line carried from the page before.
       status={<StatusLine state={state} onRetry={() => store.retryNow()} warningsOnly />}
-      // The first scroll closes the keyboard; the rows stay where they are (B-req 8, 12).
-      onScroll={() => field.current?.isFocused() && field.current.blur()}>
+      // Scrolling by hand closes the keyboard; the rows stay where they are (B-req 8, 12). Only a
+      // drag, touch move or wheel: a scroll the page makes itself never closes it (code review minor 9).
+      onUserScroll={() => field.current?.isFocused() && field.current.blur()}>
       <Title overline={`Add to ${a}'s family`}>{title}</Title>
       <Input
         ref={field}

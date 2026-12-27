@@ -22,11 +22,13 @@ import {
   type PersonFields,
 } from '@/beta/model/edits';
 import { pagePeople } from '@/beta/model/familyPage';
+import { cantLink } from '@/beta/model/suggest';
 import { TreeIndex } from '@/beta/model/graph';
 import { addedMessage, birthFamilyId, cap, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
 import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
+import { linkWithUndo } from '../linking';
 import { familyHref, goBack, howHref, personHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { getToday } from '../today';
 import { Screen, Title, TopBar } from '../ui/chrome';
@@ -45,7 +47,7 @@ export function EditPersonScreen() {
   return <TreeGate>{(ctx) => <PersonForm {...ctx} mode="edit" />}</TreeGate>;
 }
 
-type NavRoute = { name?: string; params?: Record<string, unknown> };
+type NavRoute = { name?: string; key?: string; params?: Record<string, unknown> };
 
 /** A screen in the tree's stack that is about this person: their page, their Edit form, a question about them or a form adding their relative. */
 const isAbout = (r: NavRoute | undefined, id: string): boolean => {
@@ -361,17 +363,20 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         if (linking) return linkBack();
         return goBack(fallback);
       }
-      const r = linkExisting(state.view!, p.id, anchor.id, rel);
-      if (r.refused) {
-        // The server refuses a loop too (rule 6): say so here, before anything is sent.
-        store.showFlash(`${p.calledName} was not linked: it would make someone their own ancestor.`, 'warn');
-        if (linking) return linkBack();
-        return goBack(fallback);
+      if (linking) {
+        // The married-in flow lands on another page: the plain result line, as before.
+        const r = linkExisting(state.view!, p.id, anchor.id, rel);
+        if (r.refused) store.showFlash(notLinkedSameText(p, rel), 'warn');
+        else {
+          store.apply([...r.edits, ...unjoinAnchor(r.edits)], 'link');
+          store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.`, 'ok', { reveal: p.id });
+        }
+        return linkBack();
       }
-      const edits = r.edits;
-      store.apply([...edits, ...unjoinAnchor(edits)], 'link');
-      store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.`, 'ok', { reveal: p.id });
-      if (linking) return linkBack();
+      // The same line with Undo as a link from the find screen (RULES.md 6.3; UX audit m2), on the
+      // page the form goes back to.
+      const out = linkWithUndo({ store, view: state.view!, anchor, target: p, relation: rel, word: rel, page: backPageKey() });
+      if (out === 'refused') store.showFlash(notLinkedSameText(p, rel), 'warn');
       goBack(fallback);
     } else if (pageFamily && !anchor) {
       // From a family page: no one is added. Already on the page: say so. Else she joins it and S4b asks how.
@@ -389,6 +394,18 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     } else {
       router.replace(personHref(key, p.id));
     }
+  };
+
+  /** The navigation key of the page Back lands on, for a result line with Undo; null when unknown. */
+  const backPageKey = (): string | null => {
+    const st = navigation.getState?.();
+    const i = st?.index ?? -1;
+    return i > 0 ? (st?.routes?.[i - 1]?.key ?? null) : null;
+  };
+  /** Why "Yes, it's the same Jojy" linked nobody: a loop, or a father, mother, grandparent… as husband or wife. */
+  const notLinkedSameText = (p: Person, rel: Relation): string => {
+    const why = cantLink(state.view!, index, anchor!, p, rel);
+    return why?.kind === 'loop' && why.sentence !== 'It would make someone their own ancestor.' ? `${p.calledName} was not linked: ${why.sentence.replace(/\.$/, '')}.` : `${p.calledName} was not linked: it would make someone their own ancestor.`;
   };
 
   /** The top-bar Back: ask first when something was typed. */

@@ -7,7 +7,7 @@ import type { TreeState } from '@/remote/RemoteTreeStore';
 import { useVeedu } from '@/theme/veedu';
 
 import { datesHref, goFamilies, searchHref } from '../nav';
-import { Brand, enterPresses, Icon, Txt } from './kit';
+import { Brand, enterPresses, Icon, signSize, Txt } from './kit';
 import { CARRY_MS, statusOf } from './status';
 import type { IconName } from './svgs';
 
@@ -27,7 +27,7 @@ export function Screen({
   afterDock,
   tabs,
   scroll = true,
-  onScroll,
+  onUserScroll,
 }: {
   top?: ReactNode;
   status?: ReactNode;
@@ -42,8 +42,12 @@ export function Screen({
   afterDock?: ReactNode;
   tabs?: ReactNode;
   scroll?: boolean;
-  /** Called as the body scrolls (the find screen closes the keyboard on the first movement). */
-  onScroll?: () => void;
+  /**
+   * Called when the person scrolls the body by hand: a drag, a touch move or a wheel (the find screen
+   * closes the keyboard then). Never for a scroll the page makes itself, such as a focused field
+   * brought into view or a layout change (code review minor 9).
+   */
+  onUserScroll?: () => void;
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
@@ -61,8 +65,9 @@ export function Screen({
             style={[{ flex: 1 }, sticky ? ({ scrollPaddingBottom: dockHeight + 8 } as object) : null]}
             contentContainerStyle={[{ paddingHorizontal: t.space.gutter, paddingBottom: 40 }, sticky ? { flexGrow: 1 } : null]}
             keyboardShouldPersistTaps="handled"
-            onScroll={onScroll}
-            scrollEventThrottle={onScroll ? 16 : undefined}>
+            onScrollBeginDrag={onUserScroll}
+            onTouchMove={onUserScroll}
+            {...(onUserScroll && Platform.OS === 'web' ? ({ onWheel: onUserScroll } as object) : {})}>
             {children}
             {sticky ? (
               <>
@@ -239,7 +244,7 @@ export function StatusLine({
 
   const undoLine = undo ? (
     <View style={[styles.status, styles.undoLine, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: t.color.bg }]}>
-      <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} />
+      <Icon name="check" color={t.color.accentInk} size={signSize(t.textScale)} strokeWidth={2.5} />
       <Txt variant="meta" weight="semibold" color={t.color.accentInk} style={{ flex: 1 }}>
         {undo.text}
       </Txt>
@@ -256,7 +261,7 @@ export function StatusLine({
     </View>
   ) : resultAbove ? (
     <View style={[styles.status, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: t.color.bg }]}>
-      <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} />
+      <Icon name="check" color={t.color.accentInk} size={signSize(t.textScale)} strokeWidth={2.5} />
       <Txt variant="meta" weight="semibold" color={t.color.accentInk} style={{ flex: 1 }}>
         {resultAbove}
       </Txt>
@@ -269,7 +274,7 @@ export function StatusLine({
       <View style={text ? [styles.status, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: kind === 'warn' ? t.color.warnTint : t.color.bg }] : undefined}>
         {text ? (
           <>
-            {kind === 'ok' ? <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} /> : null}
+            {kind === 'ok' ? <Icon name="check" color={t.color.accentInk} size={signSize(t.textScale)} strokeWidth={2.5} /> : null}
             <Txt variant="meta" weight={kind === 'ok' ? 'semibold' : kind === 'warn' ? 'medium' : 'regular'} color={kind === 'ok' ? t.color.accentInk : kind === 'warn' ? t.color.ink : t.color.inkMuted} style={{ flex: 1 }}>
               {text}
             </Txt>

@@ -261,7 +261,8 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           <SheetRow
             key={rel}
             title={REL_LABEL[rel]}
-            sub={`${cap(who)}'s ${rel}`}
+            // One line each: the title already names whose family (UX audit m7). Screen readers keep "Father. Tony's father".
+            accessibilityLabel={`${REL_LABEL[rel]}. ${cap(who)}'s ${rel}`}
             onPress={() => {
               setLeaving(true);
               setRelChoice(null);

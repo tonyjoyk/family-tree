@@ -98,7 +98,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         line={memberLine(index, row, familyId, today)}
         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
         inMemory={p.inMemory}
-        thread={!!row.under}
+        // The couple thread goes with the steps and lines in the flat list (RULES.md 5.5; UX audit m6).
+        thread={!!row.under && !layout.flat}
         indent={indent}
         divider={dividerOf(tr, i)}
         hyphenate={hyphenate}

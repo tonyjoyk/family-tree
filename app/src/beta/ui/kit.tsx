@@ -327,7 +327,6 @@ export function PersonRow({
   placeholder,
   action,
   accessibilityLabel,
-  icon,
   square,
   indent = 0,
   hyphenate,
@@ -345,8 +344,6 @@ export function PersonRow({
   placeholder?: boolean;
   action?: ReactNode;
   accessibilityLabel?: string;
-  /** The add row (RULES.md 5.4): a plus in a grey circle instead of the initial ("Add her husband", "Add a relative"). */
-  icon?: 'plus';
   /** A family row (S3 Families): the family's square avatar. */
   square?: boolean;
   /** Steps in on a family page thread (RULES.md 5.5): the row starts this much further right. */
@@ -364,13 +361,7 @@ export function PersonRow({
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23, backgroundColor: t.color.accent }]} /> : null}
-      {icon ? (
-        <View aria-hidden style={[styles.plusAvatar, { backgroundColor: t.color.surface }]}>
-          <Icon name={icon} size={22} />
-        </View>
-      ) : (
-        <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} square={square} />
-      )}
+      <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} square={square} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
           <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>
@@ -420,6 +411,9 @@ export function PersonRow({
  * with the names, no chevron. The whole row is one 48 px target; pressed, `surfacePressed`.
  * People outrank add rows: the row is there, never louder than the people it adds to.
  */
+/** The plus of an add row and the tick of the status line grow with the text, to 32 at most (UX audit m5). */
+export const signSize = (textScale: number) => Math.min(32, Math.round(20 * Math.max(1, textScale)));
+
 export function QuietAddRow({ label, accessibilityLabel, onPress, indent = 0, divider, style }: { label: string; accessibilityLabel?: string; onPress: () => void; indent?: number; divider?: boolean; style?: StyleProp<ViewStyle> }) {
   const t = useVeedu();
   return (
@@ -429,8 +423,8 @@ export function QuietAddRow({ label, accessibilityLabel, onPress, indent = 0, di
       onPress={onPress}
       style={({ pressed }) => [styles.quiet, { minHeight: t.size.target, paddingLeft: t.space.gutter + indent, paddingRight: t.space.gutter, backgroundColor: pressed ? t.color.surfacePressed : 'transparent' }, style]}>
       {divider ? <View style={[styles.prowRule, { left: t.space.gutter + indent, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
-      <View aria-hidden style={[styles.quietPlus, { height: Math.round(22 * t.textScale) }]}>
-        <Icon name="plus" size={20} strokeWidth={2} color={t.color.inkMuted} />
+      <View aria-hidden style={[styles.quietPlus, { height: Math.round(22 * t.textScale), minWidth: signSize(t.textScale) }]}>
+        <Icon name="plus" size={signSize(t.textScale)} strokeWidth={2} color={t.color.inkMuted} />
       </View>
       <Txt variant="meta" weight="medium" color={t.color.inkMuted} style={[{ flex: 1, minWidth: 0 }, styles.wrapAnywhere]}>
         {label}
@@ -560,7 +554,6 @@ const styles = StyleSheet.create({
   prow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 12, position: 'relative' },
   prowRule: { position: 'absolute', top: 0, height: 1 },
   thread: { position: 'absolute', top: -14, height: 28, width: 2, borderRadius: 1 },
-  plusAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   quiet: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 13, position: 'relative' },
   quietPlus: { width: 48, alignItems: 'center', justifyContent: 'center' },
   kids: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingBottom: 12, marginTop: -4 },

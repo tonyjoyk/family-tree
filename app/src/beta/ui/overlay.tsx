@@ -76,13 +76,13 @@ export function Sheet({
   );
 }
 
-/** A row in a sheet: one line, an optional sub-line, a tick when chosen. */
-export function SheetRow({ title, sub, current, onPress, icon }: { title: string; sub?: string; current?: boolean; onPress: () => void; icon?: 'plus' }) {
+/** A row in a sheet: one line, an optional sub-line, a tick when chosen. `accessibilityLabel` when the spoken name says more than the row. */
+export function SheetRow({ title, sub, current, onPress, icon, accessibilityLabel }: { title: string; sub?: string; current?: boolean; onPress: () => void; icon?: 'plus'; accessibilityLabel?: string }) {
   const t = useVeedu();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={sub ? `${title}. ${sub}` : title}
+      accessibilityLabel={accessibilityLabel ?? (sub ? `${title}. ${sub}` : title)}
       accessibilityState={{ selected: !!current }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { borderTopColor: t.color.hairline, minHeight: t.size.button, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
