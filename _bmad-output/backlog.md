@@ -60,6 +60,10 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Fixes
 
+- [ ] **Removing a middle person splits the family page the wrong way** (batch 1 audit, 27 Dec 2026). Remove Joy and the bigger group stays on top, so Ouseph and Mariakutty, the family's eldest, show under "Not linked yet" on their own family's page. Fix in `generationsFor`: the top group is the one holding the eldest born-here line head (ties: most born-here people, then most people). Being built with batch 1.
+- [ ] **One tint per person?** (batch 1 audit 1-m3) With figures, same-gender brothers have identical avatars; names do the work. Revisit after the elder "Open Thomas" check.
+- [ ] **Very long names at 200% text break mid-word** (batch 1 audit). Consider syllable-aware breaks for long Malayalam house names.
+
 - [ ] **Search-first QA follow-ups (live QA, 27 Dec 2026).** All 14 key flows passed; these are smaller points to decide or polish:
   - Linking a brother or sister whose parents are only a few years older than the person is accepted with no word (Rosa 1955 gets parents born 1948 and 1950). No limits is the rule, but a soft warning on the status line may help. Decide with Tony.
   - The typed add row reads `New person: "Babu"`, which looks like a label. Try "Add Babu as a new person" (check it stays one line, RULES 6.7).

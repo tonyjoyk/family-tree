@@ -180,3 +180,71 @@ All frames pass 8.3: one column, nothing cut, no sideways scroll, avatars 48. Th
 | 2 | Placeholder: solid and faint in a dashed ring, or fully dashed | **A, solid and faint.** B breaks the head into dots at true size and reads as damage. The dashed ring already says "not added" |
 | 3 | Label carries the names, header carries "not linked yet", the screen reader hears the full sentence | **Agree.** With the label in `ink` and the hairline from the gutter (2-M1, 2-M2) |
 | 4 | Case B: words only, age left off | **Words only: agree. Age left off: no.** Keep "Ouseph's son · age 59" and put "Annie's husband" on its own line under it (4-M1). Clearer, and no row looks as if its age is missing |
+
+---
+
+## 8. Round 2 (27 Dec 2026, wireframes at commit e4a5eb9)
+
+Checked: every round 1 finding against the round 2 frames, the README and the updated spec. Frames read at true size. Still not tested with elders. No frame needs a redraw; what is left is for the builder, in code.
+
+| Item | Round 1 | Round 2 | In one line |
+|---|---|---|---|
+| 1 Figures in avatars | FAIL | **PASS** | Two figures and the letter differ in outline at 48, blurred and in greyscale. The release gate stays |
+| 2 Household label | PASS WITH FIXES | **PASS** | Hairline from the gutter, label in `ink`. One wrap to fix in code (B1) |
+| 3 Remove sheet | PASS WITH FIXES | **PASS** | All eight bodies are right. The split is real; the page after it is a separate fix (below) |
+| 4 Same-family couple | PASS WITH FIXES | **PASS** | Case B is two lines with the age, at 375, 320 and 200% |
+
+### Findings, one by one
+
+| Finding | Status | Note |
+|---|---|---|
+| 1-C1 third figure | Fixed | No "not added" figure. Letter for no gender, "?" for a placeholder with no gender. Files deleted |
+| 1-M1 man's hair | Fixed | Filled cap above a chord at y 7. Blurred, it stays a dark top; the woman stays a ring (`1d-true-size-blur`) |
+| 1-M2 four brothers | Fixed in spec | Release gate written. Not run: it needs elders. `1f` shows four identical avatars, as expected |
+| 1-m1 screen-reader rule | Fixed in spec | Decided from the relation. Builder to implement |
+| 1-m2 placeholder | Fixed | Option A drawn, B dropped |
+| 1-m3 one tint per person | Not done | Named in the spec, but not yet a line in `backlog.md` |
+| 1-m4 rules first | Open, by design | Builder updates DESIGN.md before the screens |
+| 2-M1 hairline | Fixed | Full width between households, inset inside one (`2a`, `2c`, `2f`) |
+| 2-M2 label colour | Fixed | `ink` 500. No longer reads as a second hint |
+| 2-m1 spacing | Fixed | 24 above after a hairline, 16 after the hint, 4 below |
+| 2-m2 household then lone person | Fixed | `2f` at 375 and 200% |
+| 2-m3 header at 200% | Fixed | Count on its own line; live form, no dot |
+| 2-m4 screen-reader group | Fixed in spec | Builder to implement |
+| 3-M1 "This can't be undone" | Fixed | "Removing Joy can't be undone." in every frame |
+| 3-M2 the split | Fixed, with a new finding | Model run done; `3a` says the family splits; `3a-after` drawn. See "The split" |
+| 3-M3 "5 of Joy's relatives" | Fixed | "Joy's wife and 4 children" |
+| 3-m1 both kinds | Fixed | `3d` at 320 and 200%, plain sentence first |
+| 3-m2 "this person" twice | Fixed | "This removes them for everyone…" |
+| 3-m3 apostrophes | Fixed | Straight, as the app's strings |
+| 4-M1 case B line | Fixed | Two lines, age kept, breaks only between phrases (`4b`, `4c`) |
+| 4-M2 couple with children | Fixed | `4d`, `4e`: under the father only; no "Children:" row on Annie |
+| 4-m1 husband under wife | Fixed | `4f` |
+| 4-m2, 4-m3, 4-m4 | Fixed in spec | Tests, the accepted note, and RULES 5.5 first |
+| Section 6, syllable break | Not done | Not yet a line in `backlog.md` |
+
+### New, small: for the builder, in code
+
+**B1. One phrase rule for every second line.** Item 4 breaks only between phrases. Item 2's frames do not: "Jojy's son · age / 34" (`2f` at 200%), and "Tony's mother · from the / Chempakamattom family" (`3a-after`). *Fix:* build every row's second line from phrases, on every screen. Join the words inside a phrase with a no-break space (U+00A0); keep a plain space after the dot. A phrase longer than the line still wraps, uncut. Add a unit test on the built string.
+
+**B2. Case B extra line.** Keep the 4 gap above "Annie's husband" at every text size, so it is not read as a wrapped part of the line above (`4c`). No dot, not a target.
+
+**B3. The cap is the one fill.** `fill="currentColor"` on the cap path only; the placeholder's cap takes `border`, like its stroke. Check 48 on a 1x Android screen: the cap must stay a solid top, not a grey smear.
+
+**B4. Lead, not builder:** add three lines to `backlog.md`: one tint per person (1-m3), syllable breaks for long names (section 6), and the split fix below.
+
+### The split: removing Joy
+
+The drawer's finding is right and my round 1 guess was wrong: the larger group stays on top, so Mini, Tony and Tina stay under `ELDEST FIRST` and Ouseph and Mariakutty move to `NOT LINKED YET`.
+
+**The sheet: acceptable as drawn.** "Mini, Tony and Tina stay in the tree, not linked to the rest of the family." is true whichever group stays on top, so it will not need to change again. Do not add a sentence that names Ouseph and Mariakutty: they are not Joy's wife or children, and the sheet would grow to three sentences.
+
+**The page after (`3a-after`): acceptable for this batch, and to be raised as a separate fix.** It is today's model, not something batch 1 adds; nobody is lost; one link puts it right. But it reads wrong to an elder, in three ways:
+
+- The family's eldest man is "not linked yet" on his own family's page.
+- The Kokkad page now opens with Mini, who is "from the Chempakamattom family".
+- `ELDEST FIRST` heads a group that no longer holds the eldest.
+
+*Fix to raise (model, outside batch 1; do it before the demo tree and the elder test):* in `generationsFor`, the group that stays on top is the one that holds the page's eldest born-here line head (Ouseph). Ties: most born-here people, then most people. The test: the `beta-12` family without Joy gives Ouseph and Mariakutty under `ELDEST FIRST`, and "Mini, Tony and Tina" as a labelled household under `NOT LINKED YET`. The sheet's words stay as they are, and then match the page exactly.
+
+Spec open point 5 ("no model change in this batch") is right. It should also say the fix is raised, not dropped.
