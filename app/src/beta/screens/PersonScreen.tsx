@@ -9,6 +9,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { addRelativeHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
 import { getToday } from '../today';
+import { nameWithGender } from '../ui/avatar';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
 import { Avatar, Breakable, Button, Detail, GroupHeader, PersonRow, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
@@ -92,6 +93,8 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   const crumbLabel = (c: Crumb) => (c.kind === 'f' ? (c.id === 'none' ? 'No family yet' : familyLabel(index.family(c.id)?.name ?? 'Family')) : index.get(c.id)?.calledName ?? '…');
   const items: TrailItem[] = trail.map((c, i) => ({ key: `${c.kind}${c.id}`, label: crumbLabel(c), onPress: () => nav.openCrumb(i) }));
 
+  const headingLabel = p.isPlaceholder ? undefined : nameWithGender(name, p.gender, false);
+
   // Relatives, in the spec's order.
   const parents = index.parents(p);
   const spouses = index.spouses(p).filter((s) => !s.isPlaceholder);
@@ -104,6 +107,9 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
       key={r.id}
       name={displayName(r)}
       line={roleLine(index, p, r, kind, today)}
+      // "Father", "Wife", "Elder brother": the line names the relation, so the label adds no "man" or "woman".
+      gender={r.gender}
+      lineNamesRelation
       tintIndex={tintIndexOf(index, r.familyId)}
       inMemory={r.inMemory}
       divider={i > 0}
@@ -178,9 +184,10 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
 
       {/* Who: plain text, no links (DESIGN.md, Person heading). At 150% text and up the avatar sits above the name (8.3). */}
       <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 12 : 16, marginTop: 12 }}>
-        <Avatar name={name} tintIndex={tint} size={72} />
+        <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} />
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
-          <Txt variant="display" accessibilityRole="header" aria-level={1} style={{ overflowWrap: 'anywhere' } as object}>
+          {/* "Joy, man" once, on the name (DESIGN.md "Avatar"); the avatar itself is hidden. */}
+          <Txt variant="display" accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>
             <Breakable>{name}</Breakable>
           </Txt>
           {p.inMemory ? (

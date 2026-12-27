@@ -2,7 +2,7 @@ import { ageText, compareElder } from './dates';
 import { generationsFor } from './generations';
 import type { TreeIndex } from './graph';
 import { openParentSlots } from './edits';
-import { birthFamilyId, childByJoin, displayName, familyCardLine, familyLabel, join, nameInLabel, NO_FAMILY_YET, parentWord, spouseLine, spouseWord } from './labels';
+import { birthFamilyId, childByJoin, displayName, familyCardInfo, familyLabel, join, nameInLabel, NO_FAMILY_YET, parentWord, spouseLine, spouseWord } from './labels';
 import type { Family, Id, Person } from './types';
 
 /**
@@ -135,19 +135,24 @@ export function countText(n: number): string {
  * - Not linked yet: "from the Chempakamattom family" or "No family yet".
  */
 export function memberLine(index: TreeIndex, m: PageMember, familyId: Id | null, today: Date): string {
+  return memberInfo(index, m, familyId, today).text;
+}
+
+/** memberLine, and whether it was built from a relation of the person (labels.familyCardInfo). */
+export function memberInfo(index: TreeIndex, m: PageMember, familyId: Id | null, today: Date): { text: string; relation: boolean } {
   const p = m.person;
   const own = index.family(birthFamilyId(index, p));
   switch (m.kind) {
     case 'spouse':
-      return familyCardLine(index, p, familyId, today, m.partner);
+      return familyCardInfo(index, p, familyId, today, m.partner);
     case 'parent': {
       const rel = `${m.child!.calledName}'s ${parentWord(p)}`;
-      return own ? join(rel, `from the ${familyLabel(own.name)}`) : join(rel, ageText(p, today));
+      return { text: own ? join(rel, `from the ${familyLabel(own.name)}`) : join(rel, ageText(p, today)), relation: true };
     }
     case 'joined':
-      return own ? `from the ${familyLabel(own.name)}` : NO_FAMILY_YET;
+      return { text: own ? `from the ${familyLabel(own.name)}` : NO_FAMILY_YET, relation: false };
     default:
-      return familyCardLine(index, p, familyId, today);
+      return familyCardInfo(index, p, familyId, today);
   }
 }
 

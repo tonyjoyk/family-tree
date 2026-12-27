@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { findDuplicates } from '@/beta/model/duplicates';
-import { keepPhrases, plainText, searchLine } from '@/beta/model/labels';
+import { keepPhrases, plainText, searchInfo } from '@/beta/model/labels';
 import { searchPeople } from '@/beta/model/search';
 import { groupDates, upcomingDates } from '@/beta/model/upcoming';
 import { useVeedu } from '@/theme/veedu';
@@ -49,7 +49,9 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
           <PersonRow
             key={p.id}
             name={p.calledName}
-            line={searchLine(index, p)}
+            line={searchInfo(index, p).text}
+            gender={p.gender}
+            lineNamesRelation={searchInfo(index, p).relation}
             tintIndex={tintIndexOf(index, p.familyId)}
             inMemory={p.inMemory}
             divider={i > 0}
@@ -66,7 +68,9 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
             <PersonRow
               key={p.id}
               name={p.calledName}
-              line={searchLine(index, p)}
+              line={searchInfo(index, p).text}
+            gender={p.gender}
+            lineNamesRelation={searchInfo(index, p).relation}
               tintIndex={tintIndexOf(index, p.familyId)}
               inMemory={p.inMemory}
               divider={i > 0}
@@ -113,6 +117,7 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
                     </Txt>
                   }
                   tintIndex={tintIndexOf(index, r.person.familyId)}
+                  gender={r.person.gender}
                   divider={i > 0}
                   onPress={() => router.push(personHref(key, r.person.id))}
                 />

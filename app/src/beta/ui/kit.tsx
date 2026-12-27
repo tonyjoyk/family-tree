@@ -4,6 +4,7 @@ import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View
 import { keepPhrases, plainText, softHyphens } from '@/beta/model/labels';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
+import { avatarMark, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
 import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
 
 /**
@@ -303,11 +304,16 @@ export function GroupHeader({ title, sub, first, highlight, stackSub }: { title:
   );
 }
 
-/** Initial-letter avatar on the family's tint. A dashed ring for "Name not added". */
-export function Avatar({ name, tintIndex, size = 48, square, placeholder }: { name: string; tintIndex: number; size?: number; square?: boolean; placeholder?: boolean }) {
+/**
+ * The avatar (DESIGN.md "Avatar"; backlog batch 1, item 1): on the family's tint, the man or woman
+ * figure in `ink`, or the first letter when no gender is added. A family's square keeps its letter.
+ * "Name not added": white with a dashed ring, the figure faint in `border`, or "?" with no gender.
+ * Sizes stay 48 and 72 whatever the text size. Hidden from screen readers: the row says it.
+ */
+export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender }: { name: string; tintIndex: number; size?: number; square?: boolean; placeholder?: boolean; gender?: Gender }) {
   const t = useVeedu();
   const tint = familyTint(tintIndex);
-  const letter = placeholder ? '?' : (name.trim()[0] ?? '?').toUpperCase();
+  const mark = avatarMark({ name, gender, placeholder, square });
   return (
     <View
       aria-hidden
@@ -323,9 +329,14 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder }: { na
         borderColor: t.color.border,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
         zIndex: 1,
       }}>
-      <Text style={[textStyle(t, 'name', 'bold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: placeholder ? t.color.inkMuted : tint.ink }]}>{letter}</Text>
+      {mark.kind === 'figure' ? (
+        <SvgImg svg={figureSvg(mark.figure, mark.faint ? t.color.border : tint.ink, size)} width={figureBox(size).box} height={figureBox(size).box} />
+      ) : (
+        <Text style={[textStyle(t, 'name', 'bold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: placeholder ? t.color.inkMuted : tint.ink }]}>{mark.letter}</Text>
+      )}
     </View>
   );
 }
@@ -352,6 +363,8 @@ export function PersonRow({
   rowId,
   noChevron,
   extraLine,
+  gender,
+  lineNamesRelation,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -379,14 +392,18 @@ export function PersonRow({
    * wife of a couple both born in the family ("Annie's husband"). No dot, 4 above at every text size.
    */
   extraLine?: string | null;
+  /** Draws the man or woman figure (DESIGN.md "Avatar"); none: the letter. */
+  gender?: Gender;
+  /** Line 2 was built from a gendered relation ("Joy's son"): the label adds no "man" or "woman". */
+  lineNamesRelation?: boolean;
 }) {
   const t = useVeedu();
-  const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null, extraLine].filter(Boolean).join('. ');
+  const label = accessibilityLabel ?? rowLabel({ name, gender, lineNamesRelation, inMemory, line: typeof line === 'string' ? line : null, extraLine });
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23, backgroundColor: t.color.accent }]} /> : null}
-      <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} square={square} />
+      <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} square={square} gender={square ? null : gender} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
           <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>

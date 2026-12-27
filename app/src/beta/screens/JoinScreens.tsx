@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { joinLinkEdits, setJoinedFamilyEdits } from '@/beta/model/edits';
 import { joinAlreadyDone, joinCandidates, openParentWord, type JoinRole } from '@/beta/model/familyPage';
-import { birthFamilyId, childWord, displayName, familyCardLine, familyLabel, otherFamilies, parentWord, spouseWord } from '@/beta/model/labels';
+import { birthFamilyId, childWord, displayName, familyCardInfo, familyLabel, otherFamilies, parentWord, spouseWord } from '@/beta/model/labels';
 import type { Person } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -220,7 +220,9 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
               <PersonRow
                 key={c.id}
                 name={c.calledName}
-                line={familyCardLine(index, c, familyId, today)}
+                line={familyCardInfo(index, c, familyId, today).text}
+                gender={c.gender}
+                lineNamesRelation={familyCardInfo(index, c, familyId, today).relation}
                 tintIndex={tintIndexOf(index, c.familyId)}
                 inMemory={c.inMemory}
                 divider={i > 0}

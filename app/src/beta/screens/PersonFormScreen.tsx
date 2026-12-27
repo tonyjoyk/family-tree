@@ -23,7 +23,7 @@ import { pagePeople } from '@/beta/model/familyPage';
 import { removeSheetText } from '@/beta/model/removeSheet';
 import { cantLink } from '@/beta/model/suggest';
 import { TreeIndex } from '@/beta/model/graph';
-import { addedMessage, birthFamilyId, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
+import { addedMessage, birthFamilyId, cleanFamilyName, familyCardInfo, familyCardLine, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
 import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -547,7 +547,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
           {dups.slice(0, 3).map((p) => (
             <View key={p.id} style={{ marginTop: 12 }}>
               <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginBottom: 8 }}>
-                <PersonRow name={p.calledName} line={familyCardLine(index, p, p.familyId, today)} tintIndex={tintIndexOf(index, p.familyId)} inMemory={p.inMemory} />
+                <PersonRow name={p.calledName} line={familyCardLine(index, p, p.familyId, today)} gender={p.gender} lineNamesRelation={familyCardInfo(index, p, p.familyId, today).relation} tintIndex={tintIndexOf(index, p.familyId)} inMemory={p.inMemory} />
               </View>
               <Button label={`Yes, it's the same ${p.calledName}`} onPress={() => sameAs(p)} />
             </View>

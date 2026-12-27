@@ -160,9 +160,9 @@ function ui(page) {
       await el.waitFor({ state: 'visible', timeout: T });
       await el.click();
     },
-    /** A person row: its label starts with the name and a full stop. */
+    /** A person row: its label starts with the name (then ", man" or ", woman" when line 2 names no relation) and a full stop. */
     personRow(name) {
-      return vis(page.getByRole('button', { name: new RegExp(`^${escape(name)}\\.`) }));
+      return vis(page.getByRole('button', { name: new RegExp(`^${escape(name)}(, (man|woman))?\\.`) }));
     },
     async tapPerson(name) {
       const el = h.personRow(name);

@@ -2,7 +2,7 @@ import { router, useRoute } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, memberLine, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, memberInfo, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
@@ -83,6 +83,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
           line={line}
           tintIndex={-1}
           placeholder
+          gender={row.person.gender}
           indent={indent}
           divider={dividerOf(tr, i)}
           hyphenate={hyphenate}
@@ -92,10 +93,13 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       );
     }
     const p = row.person;
+    const info = memberInfo(index, row, familyId, today);
     return (
       <PersonRow
         name={p.calledName}
-        line={memberLine(index, row, familyId, today)}
+        line={info.text}
+        gender={p.gender}
+        lineNamesRelation={info.relation}
         extraLine={coupleLine(index, row, familyId)}
         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
         inMemory={p.inMemory}
@@ -225,6 +229,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
                 name={c.calledName}
                 line={[`${kids!.parent.calledName}'s ${childWord(c)}`, fam ? familyLabel(fam.name) : null].filter(Boolean).join(' · ')}
                 tintIndex={tintIndexOf(index, c.familyId)}
+                gender={c.gender}
+                lineNamesRelation
                 inMemory={c.inMemory}
                 divider={i > 0}
                 onPress={() => {

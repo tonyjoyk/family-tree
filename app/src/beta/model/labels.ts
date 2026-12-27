@@ -147,19 +147,29 @@ export function keepPhrases(line: string): string {
  * - Neither: "Kokkad family · age 90".
  */
 export function familyCardLine(index: TreeIndex, p: Person, pageFamilyId: Id | null, today: Date, partner?: Person): string {
+  return familyCardInfo(index, p, pageFamilyId, today, partner).text;
+}
+
+/**
+ * familyCardLine, and whether it was built from a relation of the person ("Mathew's son", "Joy's
+ * wife"; not "Kokkad family · age 90"): screen readers then hear "man" or "woman" only when it was
+ * not (backlog batch 1, item 1; decided from the relation, not the words).
+ */
+export function familyCardInfo(index: TreeIndex, p: Person, pageFamilyId: Id | null, today: Date, partner?: Person): { text: string; relation: boolean } {
   const own = birthFamilyId(index, p);
   const age = ageText(p, today);
   // Under their husband or wife: married in, or born here too with no father or mother on the
   // page (backlog batch 1, item 4, case A). The link alone.
   if (partner) {
-    if (!own) return join(spouseLine(index, p, partner), age);
-    return spouseLine(index, p, partner)!;
+    if (!own) return { text: join(spouseLine(index, p, partner), age), relation: true };
+    return { text: spouseLine(index, p, partner)!, relation: true };
   }
   const parent = parentLine(index, p);
-  if (parent) return join(parent, age);
+  if (parent) return { text: join(parent, age), relation: true };
   const fam = familyNameOf(index, p);
-  if (fam) return join(fam, age);
-  return join(spouseLine(index, p) ?? NO_FAMILY_YET, age);
+  if (fam) return { text: join(fam, age), relation: false };
+  const spouse = spouseLine(index, p);
+  return { text: join(spouse ?? NO_FAMILY_YET, age), relation: !!spouse };
 }
 
 /**
@@ -168,22 +178,27 @@ export function familyCardLine(index: TreeIndex, p: Person, pageFamilyId: Id | n
  * Not linked yet: "Chempakamattom family · also in the Kokkad family".
  */
 export function searchLine(index: TreeIndex, p: Person): string {
+  return searchInfo(index, p).text;
+}
+
+/** searchLine, and whether it was built from a relation of the person (see familyCardInfo). */
+export function searchInfo(index: TreeIndex, p: Person): { text: string; relation: boolean } {
   const own = familyNameOf(index, p);
   const ownId = birthFamilyId(index, p);
   const { notLinked } = otherFamilies(index, p);
-  if (notLinked) return join(own ?? NO_FAMILY_YET, `also in the ${familyLabel(index.family(notLinked)!.name)}`);
+  if (notLinked) return { text: join(own ?? NO_FAMILY_YET, `also in the ${familyLabel(index.family(notLinked)!.name)}`), relation: false };
   const parent = parentLine(index, p);
-  if (parent) return join(parent, own ?? NO_FAMILY_YET);
+  if (parent) return { text: join(parent, own ?? NO_FAMILY_YET), relation: true };
   const spouse = index.spouses(p).find((x) => !x.isPlaceholder);
   if (spouse) {
     const theirs = birthFamilyId(index, spouse);
     const from = own && theirs && theirs !== ownId;
-    return join(spouseLine(index, p, spouse), from ? `from the ${own}` : (own ?? NO_FAMILY_YET));
+    return { text: join(spouseLine(index, p, spouse), from ? `from the ${own}` : (own ?? NO_FAMILY_YET)), relation: true };
   }
   // A mother or father of someone in another family, with no husband or wife link (rule 3).
   const child = own ? index.children(p).find((c) => !c.isPlaceholder && birthFamilyId(index, c) && birthFamilyId(index, c) !== ownId) : undefined;
-  if (child) return join(`${child.calledName}'s ${parentWord(p)}`, `from the ${own}`);
-  return own ?? NO_FAMILY_YET;
+  if (child) return { text: join(`${child.calledName}'s ${parentWord(p)}`, `from the ${own}`), relation: true };
+  return { text: own ?? NO_FAMILY_YET, relation: false };
 }
 
 /** Header line on S3 under the name: "Mathew's son", else "Mini's husband". */
