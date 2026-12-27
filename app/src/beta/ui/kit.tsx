@@ -1,7 +1,7 @@
-import { createElement, type ReactNode } from 'react';
+import { createElement, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { keepPhrases, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens } from '@/beta/model/labels';
+import { keepPhrases, lineBreaks, lineWords, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens, type LineWord } from '@/beta/model/labels';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { avatarMark, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
@@ -72,24 +72,125 @@ export function Breakable({ children, always }: { children: string; always?: boo
 }
 
 /**
- * A second line built from phrases (DESIGN.md "Person row"), for use inside a Txt. Web and native
- * follow one rule (labels.phraseRuns): a phrase of three words or fewer is kept whole and ends with
- * its dot; a phrase of four words or more flows with the line, its first two and last two words kept
- * together. On the web each kept piece is an inline block (PhraseRun.blocks), so it moves down whole
- * and wraps at its own spaces only when wider than the line, never cut mid-word; native gets the
- * same text with no-break spaces. Screen readers get the plain line.
+ * A second line built from phrases (DESIGN.md "Person row"), for use inside a Txt. Screen readers
+ * get the plain line.
+ * - Web: the line is laid out word by word (labels.lineBreaks): the fewest lines, breaks after a dot
+ *   first, never a line holding a single word when another break does as well, never a cut inside a
+ *   word (a word wider than the line takes a line of its own and breaks between syllables). The words
+ *   are measured once the row is on screen, and again when its width changes; until then (and if
+ *   measuring is not possible) each kept phrase is an inline block (PhraseRun.blocks), as before.
+ * - Native: the same phrases with no-break spaces inside the short ones (keepPhrases).
+ * `lead` is a first phrase in `semibold` ink ("Birthday" on Dates), laid out with the rest.
  */
-export function Phrases({ line, always }: { line: string; always?: boolean }) {
-  const br = useBreakable(always);
-  if (Platform.OS !== 'web') return <Breakable always={always}>{keepPhrases(line)}</Breakable>;
-  const blocks = phraseRuns(line).flatMap((run) => run.blocks);
-  const spans = blocks.flatMap((b, i) => [...(i > 0 ? [' '] : []), createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, br(b))]);
-  // Plain text reads as it is; with soft hyphens (large text) screen readers get a plain copy, as in Breakable.
-  if (br(line) === line) return <>{spans}</>;
+export function Phrases({ line, always, lead }: { line: string; always?: boolean; lead?: string }) {
+  if (Platform.OS !== 'web') return <NativePhrases line={line} always={always} lead={lead} />;
+  return <WebPhrases line={line} always={always} lead={lead} />;
+}
+
+function LeadTxt({ children }: { children: ReactNode }) {
+  const t = useVeedu();
+  return (
+    <Txt variant="meta" weight="semibold" color={t.color.ink}>
+      {children}
+    </Txt>
+  );
+}
+
+function NativePhrases({ line, always, lead }: { line: string; always?: boolean; lead?: string }) {
+  if (!lead) return <Breakable always={always}>{keepPhrases(line)}</Breakable>;
   return (
     <>
-      {createElement('span', { 'aria-hidden': true }, spans)}
-      {createElement('span', { style: srOnly }, line)}
+      <LeadTxt>{lead}</LeadTxt>
+      {'\u00A0· '}
+      <Breakable always={always}>{keepPhrases(line)}</Breakable>
+    </>
+  );
+}
+
+/** The words of a Phrases line, the lead first. */
+function phraseWords(line: string, lead?: string): (LineWord & { lead?: boolean })[] {
+  const words = lineWords(line);
+  if (!lead) return words;
+  return [{ text: `${lead}\u00A0·`, before: null, lead: true }, ...words.map((w, i) => (i === 0 ? { ...w, before: 'dot' as const } : w))];
+}
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+/** Text widths in the font an element shows, by a canvas (null when the browser has none). */
+function measurer(el: Element): ((text: string) => number) | null {
+  if (measureCtx === undefined) measureCtx = typeof document !== 'undefined' ? (document.createElement('canvas').getContext?.('2d') ?? null) : null;
+  const ctx = measureCtx;
+  if (!ctx) return null;
+  const cs = getComputedStyle(el);
+  return (text: string) => {
+    ctx.font = cs.font || `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+    return ctx.measureText(text).width;
+  };
+}
+
+/** The nearest box that is not inline: its width is the room on the line. */
+function lineBox(el: HTMLElement): HTMLElement | null {
+  let box = el.parentElement;
+  while (box && getComputedStyle(box).display === 'inline') box = box.parentElement;
+  return box;
+}
+
+function WebPhrases({ line, always, lead }: { line: string; always?: boolean; lead?: string }) {
+  const t = useVeedu();
+  const br = useBreakable(always);
+  const words = phraseWords(line, lead);
+  const probe = useRef<HTMLElement | null>(null);
+  const leadProbe = useRef<HTMLElement | null>(null);
+  const [starts, setStarts] = useState<number[] | null>(null);
+  const key = `${lead ?? ''}|${line}|${t.textScale}`;
+  useLayoutEffect(() => {
+    const el = probe.current;
+    const box = el && lineBox(el);
+    if (!el || !box || typeof getComputedStyle !== 'function') return;
+    const lay = () => {
+      const plain = measurer(el);
+      const bold = leadProbe.current ? measurer(leadProbe.current) : plain;
+      const cs = getComputedStyle(box);
+      const room = box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      if (!plain || !bold || !(room > 0)) return setStarts(null);
+      const widths = words.map((w) => (w.lead ? bold : plain)(plainText(w.text)));
+      const next = lineBreaks(words, widths, plain(' '), room);
+      setStarts((prev) => (prev && prev.join() === next.join() ? prev : next));
+    };
+    lay();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(lay) : null;
+    ro?.observe(box);
+    void document.fonts?.ready.then(lay);
+    return () => ro?.disconnect();
+    // `key` stands for the words and the text size.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const hyphenated = br(line) !== line;
+  const show = (w: LineWord & { lead?: boolean }, i: number) => (w.lead ? <LeadTxt key={i}>{w.text}</LeadTxt> : br(w.text));
+  let body: ReactNode[];
+  if (starts) {
+    // One line after another; the space before each break keeps the text as it reads.
+    body = words.flatMap((w, i) => [...(i === 0 ? [] : starts.includes(i) ? [' ', createElement('br', { key: `b${i}` })] : [' ']), show(w, i)]);
+  } else {
+    // Before measuring: each kept phrase is an inline block, as PhraseRun.blocks.
+    const blocks = phraseRuns(line).flatMap((run) => run.blocks);
+    body = [
+      ...(lead ? [<LeadTxt key="lead">{`${lead}\u00A0·`}</LeadTxt>, ' '] : []),
+      ...blocks.flatMap((b, i) => [...(i > 0 ? [' '] : []), createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, br(b))]),
+    ];
+  }
+  const probes = [
+    createElement('span', { key: 'probe', ref: probe, 'aria-hidden': true, style: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' } }),
+    ...(lead ? [createElement('span', { key: 'lead-probe', 'aria-hidden': true, style: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' } }, <Txt variant="meta" weight="semibold"><span ref={(e) => { leadProbe.current = e; }} /></Txt>)] : []),
+  ];
+  // Plain text reads as it is; with soft hyphens (large text) screen readers get a plain copy, as in Breakable.
+  const plainLine = lead ? `${lead} · ${line}` : line;
+  if (!hyphenated) return <>{[...probes, ...body]}</>;
+  return (
+    <>
+      {probes}
+      {createElement('span', { 'aria-hidden': true }, body)}
+      {createElement('span', { style: srOnly }, plainLine)}
     </>
   );
 }
@@ -458,7 +559,7 @@ export function PersonRow({
         ) : null}
         {action}
       </View>
-      {onPress && !noChevron ? <Icon name="chev" color={t.color.border} size={20} /> : null}
+      {onPress && !noChevron ? <RowChevron /> : null}
     </>
   );
   // A row you can't open is a plain container, not a disabled button, so a link inside it
@@ -481,6 +582,16 @@ export function PersonRow({
       {body}
     </Pressable>
   );
+}
+
+/**
+ * The chevron of a row (DESIGN.md "Person row"): 20, in `border`. The icon's empty sides run into
+ * the gap and the padding, so the glyph sits on the right gutter, 8 + its own inset after the text:
+ * 11 more for the text at every size (QA of batch 1: "Thomas's daughter ·" fits two steps in at 320).
+ */
+function RowChevron() {
+  const t = useVeedu();
+  return <Icon name="chev" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5 }} />;
 }
 
 /**
@@ -536,7 +647,7 @@ export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent
           <Breakable always={hyphenate}>{family}</Breakable>
         </Txt>
       </View>
-      <Icon name="chev" color={t.color.border} size={20} />
+      <RowChevron />
     </Pressable>
   );
 }

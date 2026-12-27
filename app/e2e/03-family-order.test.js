@@ -326,24 +326,19 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   assert.equal(b.gap, 4, '4 above the extra line');
   assert.ok(b.button, 'the extra line is part of Thomas\'s row, not a target of its own');
   await u.shot('03-couple-case-b');
-  // 200% and 320: 8 above the extra line (UX audit m4) and the line breaks only between phrases.
+  // 200% and 320: 8 above the extra line (UX audit m4); "Ouseph's son ·" is wider than the line, so
+  // it breaks inside and the age joins its last line (QA of batch 1), never cut inside a word.
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=2`);
   await u.expectText('Eldest first');
-  const big = await page.evaluate(() => {
+  const gap = await page.evaluate(() => {
     const extra = [...document.querySelectorAll('div[dir]')].find((e) => e.textContent.replace(/\u00a0/g, ' ') === "Annie's husband");
-    const line = extra.previousElementSibling;
-    // Each phrase is one inline block that ends with its dot: it wraps as a whole, or at its own spaces when longer than the line.
-    const phrases = [...line.querySelectorAll('span')].filter((s) => getComputedStyle(s).display === 'inline-block');
-    return {
-      gap: Math.round(extra.getBoundingClientRect().top - line.getBoundingClientRect().bottom),
-      phrases: phrases.map((s) => s.textContent.replace(/\u00ad/g, '')),
-      cut: phrases.some((s) => s.scrollWidth > s.clientWidth + 1),
-    };
+    return Math.round(extra.getBoundingClientRect().top - extra.previousElementSibling.getBoundingClientRect().bottom);
   });
-  assert.equal(big.gap, 8, '8 above the extra line at 200%');
-  assert.deepEqual(big.phrases, ["Ouseph's son\u00a0·", `age\u00a0${age(1967, 6, 1)}`], 'the line breaks only between phrases, the dot ends the first');
-  assert.equal(big.cut, false, 'no phrase runs past the line');
+  assert.equal(gap, 8, '8 above the extra line at 200%');
+  const [big] = await h.rowLines(page, 'Thomas');
+  assert.deepEqual(big.line.lines, ["Ouseph's", `son · age ${age(1967, 6, 1)}`], 'no lone "son ·"');
+  assert.equal(big.line.cut, false, 'no word is cut');
   assert.deepEqual(await h.sideways(page), []);
   await u.shot('03-couple-case-b-200-320');
   await page.setViewportSize({ width: 375, height: 812 });
@@ -376,6 +371,65 @@ test('UX audit M2: at 200% text a "Children:" row breaks a long family name betw
   assert.deepEqual(await h.sideways(page), []);
   await u.shot('03-children-row-200-320');
   await page.setViewportSize({ width: 375, height: 812 });
+}));
+
+test('QA of batch 1: second lines wrap after a dot, no lone word when a better break exists, names never cut mid-word (320 normal; 320 and 375 at 200%)', T, h.guard(() => page, 'wrap-qa-b1', async () => {
+  const t5 = await h.createTree('Kokkad', '03-family-order');
+  const K = t5.familyId;
+  const P = (id, f) => h.put(h.person({ id, ...f }));
+  await h.seed(t5.key, [
+    P('ouseph', { calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1938' }),
+    P('george', { calledName: 'George', gender: 'm', familyId: K, birthDate: '1965', fatherId: 'ouseph' }),
+    P('thomas', { calledName: 'Thomas', gender: 'm', familyId: K, birthDate: '1967', fatherId: 'ouseph' }),
+    P('jeena', { calledName: 'Jeena', gender: 'f', familyId: K, birthDate: '1995-11-20', fatherId: 'thomas' }),
+    P('mathew', { calledName: 'Mathew', gender: 'm', familyId: K, birthDate: '1940' }),
+    P('mary', { calledName: 'Mary', gender: 'f', familyId: K, birthDate: '1975', fatherId: 'mathew' }),
+    P('pappachan', { calledName: 'Pappachan', gender: 'm', familyId: K, birthDate: '1973', spouseIds: ['mary'] }),
+    P('ph', { calledName: '', isPlaceholder: true, gender: 'm', familyId: K }),
+    P('appu', { calledName: 'Appu', gender: 'm', familyId: K, fatherId: 'ph' }),
+    P('ammu', { calledName: 'Ammu', gender: 'f', familyId: K, fatherId: 'ph' }),
+  ]);
+  const one = async (name) => {
+    const rows = await h.rowLines(page, name);
+    assert.equal(rows.length, 1, `one row for ${name}`);
+    return rows[0];
+  };
+  const noCuts = async () => {
+    const all = await h.rowLines(page, '');
+    const cut = all.filter((r) => r.name?.cut || r.line?.cut || r.extra?.cut).map((r) => JSON.stringify(r));
+    assert.deepEqual(cut, [], 'no name or line is cut inside a word without a hyphen');
+  };
+  // 320 wide, normal text: two steps in, the phrase stays whole and the break comes after the dot.
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=1`);
+  await u.expectText('Eldest first');
+  assert.deepEqual((await one('Jeena')).line.lines, ["Thomas's daughter ·", `age ${age(1995, 11, 20)}`], 'was "Thomas\'s / daughter · / age 31"');
+  await noCuts();
+  await u.shot('03-wrap-320');
+  // 320 wide at 200%: "Ouseph's / son · age 61", not "son ·" alone; Pappachan whole or hyphenated.
+  await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=2`);
+  await u.expectText('Eldest first');
+  assert.deepEqual((await one('George')).line.lines, ["Ouseph's", `son · age ${age(1965)}`]);
+  const papp = await one('Pappachan');
+  assert.equal(papp.name.cut, false, `Pappachan is not cut mid-word: ${JSON.stringify(papp.name.lines)}`);
+  await noCuts();
+  assert.deepEqual(await h.sideways(page), []);
+  await u.shot('03-wrap-320-200');
+  // 375 wide at 200%: "Father of / Appu and Ammu", never "Appu" alone.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=2`);
+  await u.expectText('Eldest first');
+  assert.deepEqual((await one('Name not added')).line.lines, ['Father of', 'Appu and Ammu']);
+  await noCuts();
+  // Dates at 375 and 200%: every break comes after a dot.
+  await page.goto(`${h.BASE}/t/${t5.key}/dates?textScale=2`);
+  await u.expectText('Jeena');
+  const date = await one('Jeena');
+  assert.ok(date.line.lines.length > 1 && date.line.lines.slice(0, -1).every((l) => l.endsWith('·')), JSON.stringify(date.line.lines));
+  assert.equal(date.line.cut, false);
+  await u.shot('03-wrap-dates-375-200');
+  await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=1`);
+  await u.expectText('Eldest first');
 }));
 
 test('no page or console errors', T, () => {

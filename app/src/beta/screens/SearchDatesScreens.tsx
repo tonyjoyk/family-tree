@@ -117,11 +117,7 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
                   inMemory={r.kind === 'ormma'}
                   line={
                     <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 1 }}>
-                      <Txt variant="meta" weight="semibold" color={t.color.ink}>
-                        {kind}
-                      </Txt>
-                      {'\u00A0· '}
-                      <Phrases line={rest.join(' · ')} />
+                      <Phrases lead={kind} line={rest.join(' · ')} />
                     </Txt>
                   }
                   tintIndex={tintIndexOf(index, r.person.familyId)}

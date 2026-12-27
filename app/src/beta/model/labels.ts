@@ -174,6 +174,90 @@ export function keepPhrases(line: string): string {
 }
 
 /**
+ * How dear a line break before a word is (QA of batch 1): after a dot costs nothing; inside a long
+ * phrase (four words or more, between its first two and last two words) a little, more before a
+ * small joining word ("Father of" / "Appu and Ammu", not "Father of Appu" / "and Ammu"); inside a
+ * short phrase, or inside a long phrase's first or last two words, more than a line: "Birthday ·" /
+ * "2 March ·" / "turns 89" rather than "Birthday · 2" / "March · turns 89".
+ */
+export type LineBreakKind = 'dot' | 'flow' | 'join' | 'keep';
+const BREAK_COST: Record<LineBreakKind, number> = { dot: 0, flow: 1, join: 2, keep: 20 };
+/** What one more line costs. */
+const LINE_COST = 8;
+/** A line holding a single word ("son ·", "wife", "Appu"; not "age 31"): avoided when another break does as well. */
+const LONE_WORD_COST = 5;
+const JOINING_WORDS = new Set(['and', 'of', 'the', 'from', 'in', 'or']);
+
+/** One word of a row's second line, as the web lays it out: the dot ends its phrase's last word. */
+export interface LineWord {
+  text: string;
+  /** The break before this word (null for the first word). */
+  before: LineBreakKind | null;
+}
+
+/** The words of a row's second line, each with how dear a break before it is (lineBreaks). */
+export function lineWords(line: string): LineWord[] {
+  if (!line) return [];
+  const out: LineWord[] = [];
+  const phrases = line.split(' · ');
+  phrases.forEach((phrase, p) => {
+    const words = phrase.split(' ').filter(Boolean);
+    const long = words.length >= LONG_PHRASE_WORDS;
+    words.forEach((w, i) => {
+      let before: LineBreakKind | null;
+      if (i === 0) before = p === 0 ? null : 'dot';
+      else if (!long || i === 1 || i === words.length - 1) before = 'keep';
+      else before = JOINING_WORDS.has(w.toLowerCase()) ? 'join' : 'flow';
+      // The dot ends its phrase, glued by a no-break space (U+00A0).
+      out.push({ text: i === words.length - 1 && p < phrases.length - 1 ? `${w}\u00A0·` : w, before });
+    });
+  });
+  return out;
+}
+
+/**
+ * Where a row's second line breaks (QA of batch 1; DESIGN.md "Person row"), given each word's width,
+ * the width of a space and the room on the line. Returns the indexes of the words that start a new
+ * line. The cheapest layout wins: each line costs LINE_COST, each break its BREAK_COST, and a line
+ * holding a single word LONE_WORD_COST; so the fewest lines, unless saving one would break inside a
+ * short phrase. Ties go to full lines before the last. A word wider than the line takes a line of
+ * its own (it breaks between syllables there).
+ */
+export function lineBreaks(words: Pick<LineWord, 'before' | 'text'>[], widths: number[], space: number, room: number): number[] {
+  const n = words.length;
+  if (n === 0) return [];
+  type Cost = [cost: number, ragged: number];
+  const less = (a: Cost, b: Cost) => a[0] - b[0] || a[1] - b[1];
+  // One word, not "age 31" (its words are joined by a no-break space).
+  const single = (w: Pick<LineWord, 'text'>) => !w.text.replace(/\u00A0·$/, '').includes('\u00A0');
+  // best[i]: the cheapest way to lay out words[0..i), the last line ending before word i.
+  const best: (Cost | null)[] = Array(n + 1).fill(null);
+  const from: number[] = Array(n + 1).fill(0);
+  best[0] = [0, 0];
+  for (let end = 1; end <= n; end++) {
+    let width = -space;
+    for (let start = end - 1; start >= 0; start--) {
+      width += widths[start] + space;
+      const alone = start === end - 1;
+      if (width > room + 0.5 && !alone) break;
+      const prev = best[start];
+      if (!prev) continue;
+      const brk = start > 0 ? BREAK_COST[words[start].before ?? 'keep'] : 0;
+      const lone = alone && n > 1 && single(words[start]) ? LONE_WORD_COST : 0;
+      const slack = end < n ? Math.max(0, room - width) : 0;
+      const cost: Cost = [prev[0] + LINE_COST + brk + lone, prev[1] + slack * slack];
+      if (!best[end] || less(cost, best[end]!) < 0) {
+        best[end] = cost;
+        from[end] = start;
+      }
+    }
+  }
+  const starts: number[] = [];
+  for (let i = n; i > 0; i = from[i]) if (from[i] > 0) starts.unshift(from[i]);
+  return starts;
+}
+
+/**
  * Line 2 of a person card on a family page (S2).
  * - Married in: "Joy's wife" (the link alone, search-first audit section 5); with no birth
  *   family "Mathew's wife · about 84".
@@ -321,18 +405,25 @@ export function familyRows(index: TreeIndex, p: Person): { id: Id; line: string 
 }
 
 /**
- * Soft hyphens in long words (10 letters and more), so "Chempakamattom" breaks as "Chempaka-" /
- * "mattom" at 200% text instead of at a random letter (wireframe D). Break points: vowel |
- * consonant-vowel and vowel-consonant | consonant-vowel, with at least 4 letters on each side.
+ * Soft hyphens in long words (8 letters and more), so "Chempakamattom" breaks as "Chempaka-" /
+ * "mattom" and "Pappachan" as "Pappa-" / "chan" at 200% text instead of at a random letter
+ * (wireframe D; QA of batch 1). Break points: vowel | consonant-vowel and vowel-consonant |
+ * consonant-vowel, with at least 3 letters before and 4 after. "ch", "th", "sh", "kh" and the like
+ * count as one consonant and are never split ("Pappa-chan", not "Pappac-han").
  * Only for text that is shown; spoken labels keep the plain word.
  */
 export function softHyphens(text: string): string {
   const isV = (c: string | undefined) => !!c && 'aeiouyAEIOUY'.includes(c);
   const isC = (c: string | undefined) => !!c && /[a-z]/i.test(c) && !isV(c);
-  return text.replace(/[A-Za-z]{10,}/g, (w) => {
+  // The h of a pair such as "ch" or "th" belongs to the consonant before it.
+  const pairH = (w: string, i: number) => (w[i] === 'h' || w[i] === 'H') && /[bcdgjkpstz]/i.test(w[i - 1] ?? '');
+  return text.replace(/[A-Za-z]{8,}/g, (w) => {
     let out = '';
     for (let i = 0; i < w.length; i++) {
-      const ok = i >= 4 && w.length - i >= 4 && isC(w[i]) && isV(w[i + 1]) && (isV(w[i - 1]) || (isC(w[i - 1]) && isV(w[i - 2])));
+      const next = w[pairH(w, i + 1) ? i + 2 : i + 1];
+      const single = (j: number) => isC(w[j]) && !pairH(w, j);
+      const after = isV(w[i - 1]) || (single(i - 1) && isV(w[i - 2]));
+      const ok = i >= 3 && w.length - i >= 4 && isC(w[i]) && !pairH(w, i) && isV(next) && after;
       out += (ok ? '\u00AD' : '') + w[i];
     }
     return out;

@@ -363,6 +363,55 @@ async function smallTargets(page) {
   );
 }
 
+/**
+ * How a row's texts wrap on screen (QA of batch 1): for every person row button whose label starts
+ * with `name`, its name, second line and extra line as the lines shown ("Thomas's daughter ·",
+ * "age 31"; no-break spaces as spaces, soft hyphens left out), and `cut`: a line that ends inside a
+ * word with no hyphen. Read from the characters' boxes, so it is what the eye sees.
+ */
+async function rowLines(page, name) {
+  return page.evaluate((name) => {
+    const lines = (el) => {
+      const rows = [];
+      let cut = false;
+      let prev = null;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        // Skip the visually hidden plain copy that screen readers read.
+        const box = node.parentElement.getBoundingClientRect();
+        if (box.width <= 1 && box.height <= 1) continue;
+        for (let i = 0; i < node.textContent.length; i++) {
+          const ch = node.textContent[i];
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const r = [...range.getClientRects()].find((x) => x.width > 0 || ch === ' ');
+          if (!r) {
+            prev = { ch, top: prev?.top };
+            continue;
+          }
+          const top = Math.round(r.top);
+          if (!rows.length || (top > rows[rows.length - 1].top + 4 && ch !== ' ')) {
+            if (rows.length && prev && /[\p{L}\p{N}]/u.test(prev.ch) && /[\p{L}\p{N}]/u.test(ch)) cut = true;
+            rows.push({ top, text: '' });
+          }
+          rows[rows.length - 1].text += ch;
+          prev = { ch, top };
+        }
+      }
+      return { lines: rows.map((x) => x.text.replace(/\u00ad/g, '').replace(/\u00a0/g, ' ').trim()).filter(Boolean), cut };
+    };
+    return [...document.querySelectorAll('[role=button]')]
+      .filter((b) => (b.getAttribute('aria-label') || '').startsWith(name) && b.getBoundingClientRect().height > 0)
+      .map((b) => {
+        const texts = [...b.querySelectorAll('div[dir]')].filter((d) => !d.querySelector('div[dir]') && !/^In memory$/.test(d.textContent));
+        const [nameEl, lineEl, extraEl] = texts;
+        return { name: nameEl && lines(nameEl), line: lineEl && lines(lineEl), extra: extraEl && lines(extraEl) };
+      });
+  }, name);
+}
+
 /** The person page's marker for route sweeps: its top-bar Edit, named for them. */
 const personMarker = (name) => Object.assign((page) => page.getByRole('button', { name: `Edit ${name}'s details`, exact: true }), { toString: () => `Edit ${name}'s details (top bar)` });
 
@@ -393,4 +442,5 @@ module.exports = {
   shotPath,
   sideways,
   smallTargets,
+  rowLines,
 };
