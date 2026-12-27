@@ -105,6 +105,8 @@ Applied to `design/veedu/RULES.md` and `DESIGN.md` on 27 Dec 2026, adjusted for 
 
 > Do: "Remove Joy from the tree" at the foot of "Edit Joy's details", under Save.
 
+As applied (27 Dec): "32 below the last field (Save stays docked at the bottom of the screen)". Save on the form is a docked button, so "under Save" in the scroll is not possible; the link is the last thing in the form's scroll.
+
 **2.5, add:**
 
 > The top-bar action is one word with its icon ("Edit"). Its screen-reader name carries the person: "Edit Joy's details".
@@ -182,7 +184,7 @@ Four frames, drawn with `design/wireframes/beta-married-in/build.js` and `wire.c
 
 **D. After: Joy at 200% text.** Frame B with `--k:2`, as `miniPage(true)` does.
 
-1. Top bar: same height; "Edit" grows to about 34px text and stays on one line.
+1. Top bar: same height; "Edit" grows to about 23px text (135%, the tab-label cap; changed while building, 27 Dec: at 34px "Share" on S1 ran into the mark) and stays on one line.
 2. Trail collapsed: Families › <u>2 more</u> ›, then **Joy** on its own line.
 3. Identity in one column: avatar 72 (does not scale), then "Joy" at 64px across the full width, then "Ouseph's son", then "Kokkad family", each on its own line.
 4. Group headers wrap ("BROTHERS AND SISTERS" takes two lines where shown). Rows grow; avatars and chevrons keep their size; second lines wrap ("Wife · from the Chempakamattom family" takes three lines).

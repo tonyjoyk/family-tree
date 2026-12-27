@@ -1,9 +1,9 @@
 /* Additions for the person page wireframes, on top of ../../veedu/comps/veedu.css and ../beta-married-in/wire.css. Same tokens. */
 
 /* Top bar "Edit": pencil 20 + one word, text button (17/600 ink), no border, no underline.
-   48 high, at least 72 wide. Text grows with --k; the bar stays 56 high. */
+   48 high, at least 72 wide. Text grows with --k up to 135% (as the tab labels); the bar stays 56 high. */
 .tedit{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;min-width:72px;padding:0 12px;border-radius:8px;
-  font-size:calc(17px*var(--k));line-height:1.2;font-weight:600;color:var(--ink);white-space:nowrap}
+  font-size:calc(17px*min(var(--k),1.35));line-height:1.2;font-weight:600;color:var(--ink);white-space:nowrap}
 .tedit .ic{width:20px;height:20px;flex:none}
 
 /* Header after: name, then how they are related (17/26 500 ink), then the family (meta, inkMuted). Plain text, 2 apart. */

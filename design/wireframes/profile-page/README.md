@@ -7,7 +7,7 @@ Approved by Tony on 27 Dec 2026, with one change: the person's own details (birt
 | File | What it shows |
 |---|---|
 | `png/compare-joy.png` | Start here. Today and proposed side by side, with numbered callouts on the proposed page and one line per improvement. |
-| `png/compare-mini.png` | Someone not linked yet: today's live screen (`app/screenshots/beta-35-s3-not-linked.png`) beside frame C. |
+| `png/compare-mini.png` | Someone not linked yet: the live screen before the redesign (`png/today-rosamma-not-linked.png`, kept from `app/screenshots/beta-35-s3-not-linked.png` as it was on 27 Dec 2026) beside frame C. |
 | `png/A-before-joy.png` | A. Joy's page today, drawn to match `app/screenshots/beta-10-s3-person-joy.png`. |
 | `png/B-after-joy.png` | B. Joy's page, approved: heading, birthday line, relatives, add row, families. |
 | `png/C-after-mini-not-linked.png` | C. Mini's page, not linked yet, approved. No birthday added, so no details line. |
@@ -29,7 +29,7 @@ To rebuild: `node design/wireframes/profile-page/build.js`. It reuses the marrie
 ## Things to look at
 
 - **Edit in the top bar is easy to overlook.** At normal size it is a quiet word at the far right, away from where the reader is looking. That is the point of the change, but it is also the risk. The doc's test ("change Joy's birthday") and its fallback (an "Edit Joy's details" row at the foot of Details) still stand.
-- **At 200% text, "Edit" is bigger than "Veedu".** The word grows to 34 px while the mark and name stay 18 px, so Edit becomes the heaviest thing in the top bar. It fits on one line and does not touch the mark.
+- **At 200% text, "Edit" grows only to 135% (23 px), like the tab labels.** At full 200% (34 px) it became the heaviest thing in the top bar, and "Share" on S1 ran into the centred mark on a 360 px phone. Changed while building, 27 Dec 2026.
 - **"Add a relative" has the same weight as a relative's name.** The plus avatar, the second line and the hairline above set it apart, but it is still a row in the list. That is what the doc asks for.
 - **The birthday is one line under the heading** in B (Tony's change). Label in grey, value in ink 500, cake icon in grey: quieter than the name, louder than nothing.
 - **Where the first relative starts.** Measured from the top of the phone frame, including the 44 px status bar: today 504 px (without the status line), approved 338 px.

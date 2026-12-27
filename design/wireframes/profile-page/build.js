@@ -196,7 +196,7 @@ ol li strong{font-weight:700}
   await sheet('compare-mini.png', `
 <header>${logo}<h1>Someone not linked yet: today and approved</h1></header>
 <div class="pair" style="gap:72px">
-  <figure><div class="lbl">Today</div><div class="sub">Live beta, shown with Rosamma.</div><div class="shot" style="padding-top:44px"><img style="width:375px" src="${root}/app/screenshots/beta-35-s3-not-linked.png"></div></figure>
+  <figure><div class="lbl">Today</div><div class="sub">Live beta, shown with Rosamma.</div><div class="shot" style="padding-top:44px"><img style="width:375px" src="today-rosamma-not-linked.png"></div></figure>
   <figure><div class="lbl">Approved</div><div class="sub">Mini, from the Chempakamattom family.</div><div class="shot"><img src="C-after-mini-not-linked.png"></div></figure>
 </div>
 <ol>
