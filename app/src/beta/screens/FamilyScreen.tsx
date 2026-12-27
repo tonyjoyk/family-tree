@@ -126,8 +126,17 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   );
 
   const back = () => goBack(treeHref(key));
+  const removal = familyRemoval(count, index.families.length);
+  /** Someone may have been added on another phone while the sheet was open: say so calmly, remove nothing. */
+  const stillRemovable = () => {
+    if (removal === 'remove') return true;
+    setEditing(false);
+    setRemoving(false);
+    store.showFlash(removal === 'has-people' ? `Someone has just been added to the ${title}, so it stays.` : `The ${title} is the only family, so it stays.`);
+    return false;
+  };
   const removeFamily = () => {
-    if (!family) return;
+    if (!family || !stillRemovable()) return;
     setRemoving(false);
     store.apply([{ op: 'deleteFamily', id: family.id }]);
     store.showFlash(`Removed the ${title}.`);
@@ -138,7 +147,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
     <Screen
       top={
         // "Edit" as on a person's page (R2): one sheet to rename the family, or remove it when it is empty.
-        family ? <TopBar left="back" onLeft={back} right="edit" rightText="Edit" rightLabel={`Edit the ${title}`} onRight={() => setEditing(true)} /> : <TopBar left="back" onLeft={back} />
+        // Not in a read-only month: nothing on the sheet could be saved (the person page's Edit should follow; noted for later).
+        family && state.sync !== 'readonly' ? <TopBar left="back" onLeft={back} right="edit" rightText="Edit" rightLabel={`Edit the ${title}`} onRight={() => setEditing(true)} /> : <TopBar left="back" onLeft={back} />
       }
       status={status}
       tabs={<TabBar treeKey={key} active="families" />}>
@@ -243,7 +253,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
           visible={editing}
           current={family.name}
           title={title}
-          removal={familyRemoval(count, index.families.length)}
+          removal={removal}
           onClose={() => setEditing(false)}
           onSave={(name) => {
             store.apply([{ op: 'putFamily', family: { ...family, name } }]);
@@ -251,6 +261,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
             setEditing(false);
           }}
           onRemove={() => {
+            if (!stillRemovable()) return;
             setEditing(false);
             setRemoving(true);
           }}
@@ -376,17 +387,30 @@ function EditFamilySheet({
 }) {
   const [name, setName] = useState(current);
   const [error, setError] = useState<string | null>(null);
+  // Each opening starts from the saved name with no error (code review minor 2).
   useEffect(() => {
-    if (visible) setName(current);
-  }, [visible, current]);
+    if (visible) {
+      setName(current);
+      setError(null);
+    }
+    // Only on opening: a rename from another phone must not wipe what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
   const save = () => {
     const clean = cleanFamilyName(name);
     if (!clean) return setError('Please type the family name.');
     setError(null);
+    // The same name: nothing to save, and no "Renamed" line.
+    if (clean === current) return close();
     onSave(clean);
   };
+  // Closing forgets the error too, so the next opening never shows it, even for a frame.
+  const close = () => {
+    setError(null);
+    onClose();
+  };
   return (
-    <Sheet visible={visible} instant title={`Edit the ${title}`} onClose={onClose}>
+    <Sheet visible={visible} instant title={`Edit the ${title}`} onClose={close}>
       <FieldBlock label="What is this family called?" error={error} first>
         <Input label="What is this family called?" value={name} onChangeText={setName} autoCapitalize="words" onSubmitEditing={save} invalid={!!error} />
       </FieldBlock>

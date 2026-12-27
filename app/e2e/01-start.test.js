@@ -134,6 +134,23 @@ test('"Edit" on the family page opens one sheet: rename, then remove an empty fa
   await u.fill('What is this family called?', 'Chiramel House');
   await u.tap('Save');
   await u.expectText('Renamed to Chiramel House family.');
+  // A blank name is refused; the error is gone when the sheet opens again, and saving the same name
+  // changes nothing (no edit sent).
+  await u.tap('Edit the Chiramel House family');
+  await u.fill('What is this family called?', '');
+  await u.tap('Save');
+  await u.expectText('Please type the family name.');
+  await u.tap('Close');
+  await page.waitForTimeout(400);
+  await u.tap('Edit the Chiramel House family');
+  await page.waitForTimeout(300);
+  assert.ok(!(await sheetState()).text.includes('Please type the family name.'), 'the error is gone on reopening');
+  assert.equal(await page.getByLabel('What is this family called?', { exact: true }).filter({ visible: true }).inputValue(), 'Chiramel House');
+  const version = (await h.getTree(key, (t) => t.families.some((f) => f.name === 'Chiramel House'))).version; // the rename has landed
+  await u.tap('Save');
+  await page.waitForTimeout(2500);
+  assert.equal(await sheetState(), null, 'Save with the same name closes the sheet');
+  assert.equal((await h.getTree(key)).version, version, 'the same name sends no edit');
   await u.tap('Edit the Chiramel House family');
   await u.tap('Remove the Chiramel House family');
   sheet = await sheetState();
@@ -178,6 +195,27 @@ test('A family with people: a plain grey line says when it can be removed; it is
   assert.deepEqual(sheet.controls, ['What is this family called?', 'Save'], 'no Remove control while people are in it');
   assert.ok(sheet.text.includes('You can remove the Kokkad family once no one is in it.'), sheet.text);
   await u.tap('Close');
+  // 320 px with 200% text, typing: the field and Save stay in view (built audit fix 5).
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${h.BASE}/t/${key}/family/${kokkad}?textScale=2`);
+  await u.tap('Edit the Kokkad family');
+  const field = u.vis(page.getByLabel('What is this family called?', { exact: true }));
+  await field.click();
+  await page.keyboard.type(' House');
+  await page.waitForTimeout(400);
+  const inView = await page.evaluate(() => {
+    const vis = (e) => e && e.getBoundingClientRect().height > 0;
+    const d = [...document.querySelectorAll('[role=dialog]')].filter(vis).pop();
+    const f = [...d.querySelectorAll('input')].find(vis);
+    const save = [...d.querySelectorAll('[role=button]')].find((e) => vis(e) && e.textContent === 'Save');
+    const box = (e) => e.getBoundingClientRect();
+    const sideways = [...document.querySelectorAll('body *')].some((e) => box(e).width > 0 && box(e).right > window.innerWidth + 1 && getComputedStyle(e).position !== 'fixed');
+    return { field: box(f).top >= 0 && box(f).bottom <= window.innerHeight, save: box(save).top >= 0 && box(save).bottom <= window.innerHeight, value: f.value, sideways };
+  });
+  assert.deepEqual(inView, { field: true, save: true, value: 'Kokkad House', sideways: false }, 'typing at 320 and 200%: field and Save in view, nothing sideways');
+  await u.shot('01-edit-family-typing-320-200');
+  await u.tap('Close');
+  await page.setViewportSize({ width: 375, height: 812 });
 }));
 
 test('no page or console errors', T, () => {
