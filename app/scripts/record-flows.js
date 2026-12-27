@@ -19,6 +19,8 @@ const OUT = path.join(h.ARTIFACTS, 'videos');
 const SIZE = { width: 375, height: 812 };
 const BAR = 52; // caption bar height; the app is laid out below it so no header is hidden
 const READ_MS = 1200;
+// A synthetic drawing, not a photo of anyone (as in e2e/13-photos.test.js).
+const PHOTO_FIXTURE = path.join(__dirname, '..', 'e2e', 'fixtures', 'synthetic-portrait.jpg');
 
 // ---------------------------------------------------------------- caption
 
@@ -504,6 +506,42 @@ const FLOWS = {
     await u.tap('Save');
     await k.screen("Added Lissy as Joy's sister.");
     await k.look();
+  },
+  async '11-add-photo'(k) {
+    const { u, page } = k;
+    const tree = await kokkad(({ K }) => [
+      { id: 'joy', calledName: 'Joy', gender: 'm', familyId: K, birthDate: '1964' },
+      { id: 'tony', calledName: 'Tony', gender: 'm', familyId: K, birthDate: '1990', fatherId: 'joy' },
+    ]);
+    await k.open(`${h.BASE}/t/${tree.key}/person/joy`, "Joy's page: no photo yet");
+    await k.person('Joy');
+    await k.step("Tap 'Add photo' and choose a picture");
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), u.tap('Add a photo of Joy', 'link')]);
+    await chooser.setFiles(PHOTO_FIXTURE);
+    await k.screen("Joy's photo");
+    await u.vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'visible', timeout: 20_000 });
+    await k.step('Drag to place the face in the circle; zoom with the slider');
+    const zoom = u.vis(page.getByRole('slider', { name: 'Zoom', exact: true }));
+    for (const z of ['1.2', '1.4', '1.6']) {
+      await zoom.fill(z);
+      await k.look(400);
+    }
+    await k.look();
+    await k.step("Tap 'Use this photo'");
+    await u.tap('Use this photo');
+    await k.status(/^Photo saved\.$/);
+    await k.step("Joy's page shows the photo. Change or remove it here");
+    await k.look(2000);
+    await k.step("Tap 'Remove photo': it asks first, keeping is the safe choice");
+    await u.tap("Remove Joy's photo", 'link');
+    await k.screen("Remove Joy's photo?");
+    await k.step("Keep it: tap 'Keep Joy's photo'");
+    await u.tap("Keep Joy's photo");
+    await k.person('Joy');
+    await k.step('The family page shows Joy with his photo');
+    await page.goto(tree.url);
+    await k.screen('Joy');
+    await k.look(2000);
   },
 };
 
