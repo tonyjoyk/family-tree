@@ -2,7 +2,7 @@ import { ageText, compareElder } from './dates';
 import { generationsFor } from './generations';
 import type { TreeIndex } from './graph';
 import { openParentSlots } from './edits';
-import { birthFamilyId, childByJoin, displayName, familyCardLine, familyLabel, join, NO_FAMILY_YET, parentWord, spouseWord } from './labels';
+import { birthFamilyId, childByJoin, displayName, familyCardLine, familyLabel, join, nameInLabel, NO_FAMILY_YET, parentWord, spouseWord } from './labels';
 import type { Family, Id, Person } from './types';
 
 /**
@@ -105,7 +105,7 @@ export function countText(n: number): string {
 
 /**
  * Line 2 of a row on a family page.
- * - Husband or wife: "Joy's wife · from the Chempakamattom family" (labels.familyCardLine).
+ * - Husband or wife: "Joy's wife" (labels.familyCardLine).
  * - Mother or father: "Tony's mother · from the Chempakamattom family".
  * - Not linked yet: "from the Chempakamattom family" or "No family yet".
  */
@@ -377,6 +377,47 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
     });
   }
   return sections;
+}
+
+/** A quiet add row on the family page (round-2 audit, "A only"). */
+export interface FamilyAddRow {
+  key: string;
+  /** What the find screen is for: the head's father or mother, or a child. */
+  target: 'parent' | 'child';
+  person: Person;
+  /** One line (6.7): "Add Ouseph's father or mother", "Add a child of Ouseph". */
+  label: string;
+  /** Steps in: 0 above the head, 1 for the child row (on the head's line). */
+  depth: number;
+}
+
+/**
+ * Which lines of the family page get add rows: this one function, so the fallback in the round-2
+ * audit (a child row on more lines) is a small change here (B-req 30). Today, for each top line
+ * in "Eldest first" whose head was born here (not a "Name not added" parent, not someone who
+ * married in):
+ * - "Add Ouseph's father or mother" just above the head, when the head has no father or mother;
+ * - "Add a child of Ouseph" closing the line, one step in.
+ * No other add rows, at any size: none for a head's brother or sister, second wife or second
+ * parent, and none under "Not linked yet". The foot row and the hint are the screen's.
+ * `before` and `after` are keyed by the index of the section's row they sit before or after.
+ */
+export function familyAddRows(index: TreeIndex, sec: ThreadSection): { before: Map<number, FamilyAddRow>; after: Map<number, FamilyAddRow> } {
+  const before = new Map<number, FamilyAddRow>();
+  const after = new Map<number, FamilyAddRow>();
+  if (sec.key !== 'main') return { before, after };
+  const starts = sec.rows.map((r, i) => (r.start ? i : -1)).filter((i) => i >= 0);
+  starts.forEach((i, n) => {
+    const head = sec.rows[i].row;
+    if (!isMember(head) || head.kind !== 'born' || head.person.isPlaceholder) return;
+    const p = head.person;
+    const who = nameInLabel(p);
+    const real = (q: Person | undefined) => !!q && !q.isPlaceholder;
+    if (!real(index.father(p)) && !real(index.mother(p))) before.set(i, { key: `parent-${p.id}`, target: 'parent', person: p, label: `Add ${who}'s father or mother`, depth: 0 });
+    const end = (starts[n + 1] ?? sec.rows.length) - 1;
+    after.set(end, { key: `child-${p.id}`, target: 'child', person: p, label: `Add a child of ${who}`, depth: 1 });
+  });
+  return { before, after };
 }
 
 export interface FamilyCardData {

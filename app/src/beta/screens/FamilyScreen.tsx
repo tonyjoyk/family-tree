@@ -1,16 +1,16 @@
-import { router } from 'expo-router';
+import { router, useRoute } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { childrenFamilies, countText, familyCount, memberLine, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { childrenFamilies, countText, familyAddRows, familyCount, memberLine, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
-import { addHref, editHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
+import { addHref, addRelativeHref, editHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
 import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
-import { Button, ChildrenRow, GroupHeader, Muted, PersonRow, SvgPicture, TextLink, Txt } from '../ui/kit';
+import { Button, ChildrenRow, GroupHeader, Muted, PersonRow, QuietAddRow, SvgPicture, TextLink, Txt } from '../ui/kit';
 import { Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
@@ -28,7 +28,12 @@ function useThreadLayout() {
   return threadLayout({ textScale: t.textScale, fontScale, width, gutter: t.space.gutter });
 }
 
-/** S2 Family page. */
+/**
+ * S2 Family page. Add rows (search-first round-2 audit, "A only"; RULES.md 5.5): the hint under
+ * `ELDEST FIRST`, "Add Ouseph's father or mother" above a head, "Add a child of Ouseph" closing
+ * each top line (familyAddRows decides which), and the quiet foot row "Add someone to this family".
+ * No black button but "Add the first person" on an empty family (1.1). People outrank add rows.
+ */
 export function FamilyScreen() {
   return <TreeGate>{(ctx) => <Family {...ctx} />}</TreeGate>;
 }
@@ -43,6 +48,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const layout = useThreadLayout();
   const [renaming, setRenaming] = useState(false);
   const [kids, setKids] = useState<ChildrenRowData | null>(null);
+  const page = useRoute().key;
   const today = getToday();
 
   if (familyId && !family) return <BadLink text="This family is no longer in the tree." />;
@@ -96,10 +102,21 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         indent={indent}
         divider={dividerOf(tr, i)}
         hyphenate={hyphenate}
+        rowId={p.id}
         onPress={() => nav.openPerson(p.id)}
       />
     );
   };
+  /** A quiet add row of the page: it opens the find screen for that person and relation. */
+  const addRow = (a: { key: string; target: 'parent' | 'child'; person: { id: string }; label: string; depth: number }, divider: boolean) => (
+    <QuietAddRow
+      key={a.key}
+      label={a.label}
+      indent={layout.flat ? 0 : a.depth * layout.step}
+      divider={divider}
+      onPress={() => router.push(addRelativeHref(key, index, a.person.id, a.target, page))}
+    />
+  );
 
   const back = () => goBack(treeHref(key));
   const removeFamily = () => {
@@ -143,22 +160,37 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         <>
           {sections.map((sec, si) => {
             const [head, ...rest] = sec.title.split(' · ');
+            const adds = familyAddRows(index, sec);
+            // The page's hint: weight 400, no plus, 16 above the first row (round-2 audit, m1).
+            const hint = sec.key === 'main' ? 'Tap a person to add their relatives.' : sec.hint;
             return (
               <View key={sec.key}>
                 <GroupHeader title={head} sub={rest.join(' · ') || undefined} first={si === 0} />
-                {sec.hint ? <Muted style={{ marginTop: 4 }}>{sec.hint}</Muted> : null}
+                {hint ? <Muted style={{ marginTop: 4, marginBottom: sec.key === 'main' ? 12 : 0 }}>{hint}</Muted> : null}
                 <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
-                  {sec.rows.map((tr, i) => (
-                    <ThreadLine key={`${si}-${rowKey(tr)}`} tr={tr} layout={layout}>
-                      {renderRow(tr, i)}
-                    </ThreadLine>
-                  ))}
+                  {sec.rows.map((tr, i) => {
+                    const above = adds.before.get(i);
+                    const below = adds.after.get(i);
+                    const row = (
+                      <ThreadLine key={`${si}-${rowKey(tr)}`} tr={tr} layout={layout}>
+                        {/* Under a parent row, the head has no hairline of its own (the flat list keeps one on every row). */}
+                        {renderRow(above ? { ...tr, start: false } : tr, above ? (layout.flat ? 1 : 0) : i)}
+                      </ThreadLine>
+                    );
+                    if (!above && !below) return row;
+                    return [above ? addRow(above, dividerOf(tr, i)) : null, row, below ? addRow(below, layout.flat) : null];
+                  })}
                 </View>
               </View>
             );
           })}
-          <View style={{ marginTop: 20 }}>
-            <Button icon="plus" label="Add someone to this family" onPress={() => router.push(addHref(key, family ? { family: family.id } : {}))} />
+          {/* The foot row: quiet, after a hairline (no black button, round-2 audit). */}
+          <View style={{ height: 1, backgroundColor: t.color.hairline, marginTop: 16 }} />
+          <View style={{ marginHorizontal: -t.space.gutter }}>
+            <QuietAddRow
+              label="Add someone to this family"
+              onPress={() => router.push(addHref(key, family ? { family: family.id } : {}))}
+            />
           </View>
         </>
       )}
