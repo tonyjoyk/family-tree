@@ -5,6 +5,9 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Search first when adding a relative, from the person page and the family page.** (Tony, 27 Dec 2026) **Plan drafted, waiting for Tony's review:** `planning-artifacts/search-first-add-relative.md`.
+  Connecting people is the app's main job. As the tree grows, the brother, father or wife being added is usually in it already, so an add row should open a search, not an empty form: likely people listed first (best guess at the top, each with its reason), type to search the whole tree, and "Add a new person" always in reach above the keyboard. Tapping a person shows what the link will change, in sentences, before it is saved. The app does what a link means and says so; it asks before changing anyone else; it never replaces a real parent. The family page gets quiet add rows on its lines ("Add a son or daughter of Joy", "Add Ouseph's father or mother") that open the same flow, and its black button becomes an add row, which would settle the open question below. Seven open questions for Tony are in the plan. Builds on ideas B, C and H below.
+
 - [x] **One fixed order on the family page; remove the "By seniority / By age" switch.** (Tony, 27 Dec 2026) **Done 27 Dec 2026** with the thread lines (Concept 4) below; `plan-relations-slots-and-thread-lines.md`, RULES.md 5.5.
   The switch takes attention for little value. Use one order everywhere:
   - eldest generation at the top (a grandfather above his children);
