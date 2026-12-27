@@ -153,7 +153,8 @@ function WebPhrases({ line, always, lead }: { line: string; always?: boolean; le
       const cs = getComputedStyle(box);
       const room = box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
       if (!plain || !bold || !(room > 0)) return setStarts(null);
-      const widths = words.map((w) => (w.lead ? bold : plain)(plainText(w.text)));
+      // The lead is semibold; its dot is not (as on Dates before).
+      const widths = words.map((w) => (w.lead ? bold(lead ?? '') + plain('\u00A0·') : plain(plainText(w.text))));
       const next = lineBreaks(words, widths, plain(' '), room);
       setStarts((prev) => (prev && prev.join() === next.join() ? prev : next));
     };
@@ -166,16 +167,17 @@ function WebPhrases({ line, always, lead }: { line: string; always?: boolean; le
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const hyphenated = br(line) !== line;
-  const show = (w: LineWord & { lead?: boolean }, i: number) => (w.lead ? <LeadTxt key={i}>{w.text}</LeadTxt> : br(w.text));
+  const show = (w: LineWord & { lead?: boolean }, i: number): ReactNode => (w.lead ? <LeadTxt key={i}>{lead}</LeadTxt> : br(w.text));
+  const dot = (w: LineWord & { lead?: boolean }) => (w.lead ? ['\u00A0·'] : []);
   let body: ReactNode[];
   if (starts) {
     // One line after another; the space before each break keeps the text as it reads.
-    body = words.flatMap((w, i) => [...(i === 0 ? [] : starts.includes(i) ? [' ', createElement('br', { key: `b${i}` })] : [' ']), show(w, i)]);
+    body = words.flatMap((w, i) => [...(i === 0 ? [] : starts.includes(i) ? [' ', createElement('br', { key: `b${i}` })] : [' ']), show(w, i), ...dot(w)]);
   } else {
     // Before measuring: each kept phrase is an inline block, as PhraseRun.blocks.
     const blocks = phraseRuns(line).flatMap((run) => run.blocks);
     body = [
-      ...(lead ? [<LeadTxt key="lead">{`${lead}\u00A0·`}</LeadTxt>, ' '] : []),
+      ...(lead ? [<LeadTxt key="lead">{lead}</LeadTxt>, '\u00A0· '] : []),
       ...blocks.flatMap((b, i) => [...(i > 0 ? [' '] : []), createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, br(b))]),
     ];
   }
