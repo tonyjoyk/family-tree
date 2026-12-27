@@ -513,27 +513,28 @@ const FLOWS = {
       { id: 'joy', calledName: 'Joy', gender: 'm', familyId: K, birthDate: '1964' },
       { id: 'tony', calledName: 'Tony', gender: 'm', familyId: K, birthDate: '1990', fatherId: 'joy' },
     ]);
-    await k.open(`${h.BASE}/t/${tree.key}/person/joy`, "Joy's page: no photo yet");
+    await k.open(`${h.BASE}/t/${tree.key}/person/joy`, "Joy's page: no photo yet, a camera on his picture");
     await k.person('Joy');
-    await k.step("Tap 'Add photo' and choose a picture");
+    await k.step("Tap 'Add photo' (or the picture) and choose a photo");
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), u.tap('Add a photo of Joy', 'link')]);
     await chooser.setFiles(PHOTO_FIXTURE);
     await k.screen("Joy's photo");
     await u.vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'visible', timeout: 20_000 });
-    await k.step('Drag to place the face in the circle; zoom with the slider');
-    const zoom = u.vis(page.getByRole('slider', { name: 'Zoom', exact: true }));
-    for (const z of ['1.2', '1.4', '1.6']) {
-      await zoom.fill(z);
-      await k.look(400);
-    }
+    await k.step('Move the photo until his face is in the circle');
+    await k.look();
+    await k.step("Tap '+' to make it bigger");
+    await u.tap('Make the photo bigger');
     await k.look();
     await k.step("Tap 'Use this photo'");
     await u.tap('Use this photo');
-    await k.status(/^Photo saved\.$/);
-    await k.step("Joy's page shows the photo. Change or remove it here");
+    await k.status(/^Saved Joy's photo\.$/);
+    await k.step("Joy's page shows the photo. 'Change photo' changes or removes it");
     await k.look(2000);
-    await k.step("Tap 'Remove photo': it asks first, keeping is the safe choice");
-    await u.tap("Remove Joy's photo", 'link');
+    await k.step("Tap 'Change photo': choose another, or remove it (last, in red)");
+    await u.tap("Change Joy's photo", 'link');
+    await k.screen('Choose another photo');
+    await k.step("Tap 'Remove Joy's photo': it asks first, keeping is the safe choice");
+    await u.tap("Remove Joy's photo");
     await k.screen("Remove Joy's photo?");
     await k.step("Keep it: tap 'Keep Joy's photo'");
     await u.tap("Keep Joy's photo");

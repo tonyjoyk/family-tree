@@ -1,8 +1,10 @@
 'use strict';
 /**
- * Suite 13: profile photos (photos-architecture.md). Add a photo from the person page (pick, circle
- * crop, "Use this photo"), see it in the heading and in rows, Change, Remove (safe-first sheet),
- * reload, offline upload, a broken image falling back to the figure, and the 320 px / 200% text floor.
+ * Suite 13: profile photos (photos-architecture.md; photos UX audit). Add a photo from the person page
+ * (the link or the heading avatar; pick, circle crop, "Use this photo"), see it in the heading and in
+ * rows, Change and Remove through the "Joy's photo" sheet (safe-first confirmation), reload, offline
+ * upload, uploading and failure states, a broken image falling back to the figure, no photo actions
+ * on "Name not added", and the 320 px / 200% text floor for the page and the cropper.
  * The fixture is a synthetic drawing (e2e/fixtures/synthetic-portrait.jpg), not a photo of anyone.
  */
 const path = require('node:path');
@@ -19,7 +21,8 @@ before(async () => {
   tree = await h.createTree('Kokkad', '13-photos');
   await h.seed(tree.key, [
     h.put(h.person({ id: 'joy', calledName: 'Joy', gender: 'm', familyId: tree.familyId })),
-    h.put(h.person({ id: 'ann', calledName: 'Ann', gender: 'f', familyId: tree.familyId, fatherId: 'joy' })),
+    h.put(h.person({ id: 'ann', calledName: 'Ann', gender: 'f', familyId: tree.familyId, fatherId: 'joy', motherId: 'ph' })),
+    h.put(h.person({ id: 'ph', calledName: '', isPlaceholder: true, gender: 'f', familyId: tree.familyId })),
   ]);
   browser = await h.launch();
   context = await h.phone(browser);
@@ -54,9 +57,21 @@ async function waitPhotos(pred, timeout = 15_000, p = page) {
   throw new assert.AssertionError({ message: `avatar photos never matched; last ${JSON.stringify(last)}` });
 }
 
-/** Pick the fixture through the photo picker the link opens, then "Use this photo". */
-async function choosePhoto(linkName) {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), u.tap(linkName, 'link')]);
+/** Opens the picker: the "Add photo" link, or "Change photo" and then "Choose another photo" in the sheet. */
+async function openPicker(how) {
+  if (how === 'change') {
+    await u.tap("Change Joy's photo", 'link');
+    await u.expectText('Choose another photo');
+    await page.waitForTimeout(400);
+    return (await Promise.all([page.waitForEvent('filechooser'), u.tap('Choose another photo')]))[0];
+  }
+  if (how === 'avatar') return (await Promise.all([page.waitForEvent('filechooser'), u.vis(page.getByTestId('heading-avatar')).click()]))[0];
+  return (await Promise.all([page.waitForEvent('filechooser'), u.tap('Add a photo of Joy', 'link')]))[0];
+}
+
+/** Pick the fixture through the photo picker, then "Use this photo". */
+async function choosePhoto(how = 'add') {
+  const chooser = await openPicker(how);
   await chooser.setFiles(FIXTURE);
   await u.expectText("Joy's photo");
   await u.vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'visible', timeout: 20_000 });
@@ -76,12 +91,15 @@ test('Add photo: pick, crop to a circle, "Use this photo"; the heading and the r
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
   assert.deepEqual(await avatarPhotos(), [], 'no photo yet');
-  await choosePhoto('Add a photo of Joy');
-  await u.waitStatus(/^Photo saved\.$/, 30_000);
+  assert.equal(await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count(), 1, 'the camera badge on the avatar');
+  await choosePhoto('add');
+  await u.waitStatus(/^Saved Joy's photo\.$/, 30_000);
   await page.waitForTimeout(600);
   await u.shot('13-photo-saved');
   const shown = await waitPhotos((l) => l.length === 1 && l[0].loaded);
   assert.equal(shown[0].size, 72, 'the heading avatar');
+  assert.equal(await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count(), 0, 'no badge once there is a photo');
+  assert.equal(await page.getByRole('link', { name: "Remove Joy's photo" }).count(), 0, 'Remove is not on the page');
 
   const snap = await h.getTree(tree.key, (s) => !!joy(s).photo);
   firstPhoto = joy(snap).photo;
@@ -127,8 +145,8 @@ test('After a reload the photo comes from the server: page and row', T, h.guard(
 test('Change photo: the new one shows and the old files are deleted', T, h.guard(() => page, 'photo-change', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
-  await choosePhoto("Change Joy's photo");
-  await u.waitStatus(/^Photo saved\.$/, 30_000);
+  await choosePhoto('change');
+  await u.waitStatus(/^Saved Joy's photo\.$/, 30_000);
   const snap = await h.getTree(tree.key, (s) => joy(s).photo && joy(s).photo.id !== firstPhoto.id);
   const end = Date.now() + 10_000;
   let old;
@@ -143,7 +161,15 @@ test('Remove photo asks first ("Keep Joy\'s photo" first), then the figure comes
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
   const current = joy(await h.getTree(tree.key)).photo;
-  await u.tap("Remove Joy's photo", 'link');
+  // The heading avatar opens the same sheet as "Change photo".
+  await u.vis(page.getByTestId('heading-avatar')).click();
+  const photoSheet = page.getByRole('dialog', { name: "Joy's photo" });
+  await photoSheet.waitFor({ state: 'visible' });
+  const order = await photoSheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim()).filter((l) => l && l !== 'Close'));
+  assert.deepEqual(order, ['Choose another photo', "Remove Joy's photo"], 'Remove is last in the sheet');
+  await page.waitForTimeout(600);
+  await u.shot('13-photo-sheet');
+  await photoSheet.getByRole('button', { name: "Remove Joy's photo", exact: true }).click();
   await u.expectText("Remove Joy's photo?");
   // The safe choice is the black button, first; the red one is last (RULES.md 2.4).
   const sheet = page.getByRole('dialog', { name: "Remove Joy's photo?" });
@@ -152,7 +178,7 @@ test('Remove photo asks first ("Keep Joy\'s photo" first), then the figure comes
   await page.waitForTimeout(600); // the sheet's fade
   await u.shot('13-photo-remove-sheet');
   await sheet.getByRole('button', { name: "Remove Joy's photo", exact: true }).click();
-  await u.waitStatus(/^(Photo removed\.|Saved)$/, 15_000);
+  await u.waitStatus(/^(Removed Joy's photo\.|Saved)$/, 15_000);
   await waitPhotos((l) => l.length === 0);
   await u.expectText('Add photo');
   const snap = await h.getTree(tree.key, (s) => !joy(s).photo);
@@ -173,7 +199,7 @@ test('Offline: the photo shows at once from the phone, waits, and uploads when b
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
   // Load the cropper's code while online, as a phone that used it before would have it.
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), u.tap('Add a photo of Joy', 'link')]);
+  const chooser = await openPicker('avatar');
   await chooser.setFiles(FIXTURE);
   await u.vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'visible', timeout: 20_000 });
   await page.waitForTimeout(500);
@@ -188,6 +214,104 @@ test('Offline: the photo shows at once from the phone, waits, and uploads when b
   await context.setOffline(false);
   const snap = await h.getTree(tree.key, (s) => !!joy(s).photo, 30_000);
   assert.ok(joy(snap).photo.id);
+}));
+
+test('Uploading: the heading avatar shows a spinner until the server answers', T, h.guard(() => page, 'photo-uploading', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
+  await u.personPage('Joy');
+  let release;
+  const held = new Promise((r) => (release = r));
+  const hold = async (route) => {
+    await held;
+    await route.continue().catch(() => undefined);
+  };
+  await page.route(/\/photos$/, hold);
+  try {
+    await choosePhoto('change');
+    await page.waitForSelector('[data-testid="heading-avatar"] [role="progressbar"]', { timeout: 10_000 });
+    await page.waitForTimeout(300);
+    await u.shot('13-photo-uploading');
+  } finally {
+    release();
+  }
+  await u.waitStatus(/^Saved Joy's photo\.$/, 30_000);
+  await page.unroute(/\/photos$/, hold);
+}));
+
+test('"Name not added" has no photo link and no camera badge', T, h.guard(() => page, 'photo-placeholder', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/person/ph`);
+  await page.getByRole('heading', { level: 1 }).first().waitFor({ state: 'visible', timeout: 15_000 });
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByRole('link', { name: /photo/i }).count(), 0);
+  assert.equal(await page.getByTestId('avatar-camera-badge').count(), 0);
+  assert.equal(await page.getByTestId('heading-avatar').count(), 0, 'the avatar is not a target');
+}));
+
+test('Cropper failures: a file that is not a photo, a HEIC photo, and the cropper code not loading', T, h.guard(() => page, 'photo-fail', async () => {
+  const p2 = await context.newPage();
+  const u2 = h.ui(p2);
+  try {
+    // The cropper code fails to load (a fresh page, the chunk blocked).
+    await p2.goto(`${h.BASE}/t/${tree.key}/person/ann`);
+    await u2.personPage('Ann');
+    await p2.route(/\/_expo\/static\/js\/.*\.js$/, (r) => r.abort());
+    const [c1] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    await c1.setFiles(FIXTURE);
+    await u2.expectText("The photo couldn't be opened. Check your connection and try again.");
+    await p2.waitForTimeout(400);
+    await p2.screenshot({ path: h.shotPath('13-photo-tool-failed') });
+    await u2.tap('Close');
+    await p2.unroute(/\/_expo\/static\/js\/.*\.js$/);
+    await p2.reload();
+    await u2.personPage('Ann');
+    // Not a photo.
+    const [c2] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    await c2.setFiles({ name: 'notes.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('this is not a picture') });
+    await u2.expectText("This photo couldn't be opened. Try another one.");
+    await p2.waitForTimeout(400);
+    await p2.screenshot({ path: h.shotPath('13-photo-cannot-open') });
+    await u2.tap('Close');
+    // A HEIC this browser can't open.
+    const [c3] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    await c3.setFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('ftypheic not really') });
+    await u2.expectText("This photo couldn't be opened. Try a JPEG photo instead.");
+    await u2.tap('Close');
+    assert.equal(joy(await h.getTree(tree.key)).photo === undefined ? 'none' : 'kept', 'kept', "Joy's photo is untouched");
+  } finally {
+    await p2.close();
+  }
+}));
+
+test('The cropper at 320 × 568 with 200% text: the crop square leaves room to scroll, zoom buttons work, nothing sideways', T, h.guard(() => page, 'photo-crop-200', async () => {
+  const small = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 });
+  const p2 = await small.newPage();
+  const u2 = h.ui(p2);
+  try {
+    await p2.goto(`${h.BASE}/t/${tree.key}/person/ann?textScale=2`);
+    await u2.personPage('Ann');
+    const [chooser] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    await chooser.setFiles(FIXTURE);
+    const use = u2.vis(p2.getByRole('button', { name: 'Use this photo', exact: true }));
+    await use.waitFor({ state: 'attached', timeout: 20_000 });
+    await p2.waitForTimeout(800);
+    const square = await p2.getByTestId('photo-crop-area').boundingBox();
+    assert.ok(square && square.height <= 568 / 2 + 1, `the crop square is at most half the screen (${square && square.height})`);
+    assert.deepEqual(await h.sideways(p2), []);
+    assert.deepEqual(await h.smallTargets(p2), []);
+    await p2.screenshot({ path: h.shotPath('13-photo-crop-320-200') });
+    // Zoom with the buttons: the slider says how big, as a percentage.
+    const slider = p2.getByRole('slider', { name: 'Make it bigger or smaller' });
+    assert.equal(await slider.getAttribute('aria-valuetext'), '100%');
+    assert.equal(await p2.getByRole('button', { name: 'Make the photo smaller' }).isDisabled(), true, 'smaller is off at 100%');
+    await u2.tap('Make the photo bigger');
+    assert.equal(await slider.getAttribute('aria-valuetext'), '150%');
+    // "Use this photo" is reached by scrolling from beside the crop square.
+    await use.scrollIntoViewIfNeeded();
+    assert.ok(await use.isVisible());
+    await u2.tap('Cancel');
+  } finally {
+    await small.close();
+  }
 }));
 
 test('A photo that fails to load shows the figure instead', T, h.guard(() => page, 'photo-broken', async () => {
@@ -205,7 +329,7 @@ test('A photo that fails to load shows the figure instead', T, h.guard(() => pag
   }
 }));
 
-test('320 px wide at 200% text: the photo links wrap, nothing scrolls sideways, targets are 48', T, h.guard(() => page, 'photo-200', async () => {
+test('320 px wide at 200% text: the photo link, nothing scrolls sideways, targets are 48', T, h.guard(() => page, 'photo-200', async () => {
   const small = await browser.newContext({ viewport: { width: 320, height: 700 }, deviceScaleFactor: 2 });
   const p2 = await small.newPage();
   try {
