@@ -3,7 +3,7 @@ import { applyEdits, photoIds, setPhoto } from './applyEdits';
 import { afterResponse, empty, error, json, keyFrom, methodNotAllowed, readJson } from './http';
 import { adminToken, mintKey, photoDir, verifyAdminToken, verifyKey } from './keys';
 import { LIMITS } from './limits';
-import { AlreadyExistsError, backupPath, type FileStore, photoFiles, photoFolder, PreconditionFailedError, type ReadResult, treePath, type TreeStore } from './store';
+import { AlreadyExistsError, backupPath, type FileStore, photoFiles, photoFolder, PhotosOffError, PreconditionFailedError, type ReadResult, treePath, type TreeStore } from './store';
 import type { ApplyResult, ChangeCounts, PersonPhoto, Snapshot, TreeDoc } from './types';
 import type { CountsReport } from './validate';
 import { checkCreateRequest, checkEditsRequest, checkPhotoFields } from './validate';
@@ -25,6 +25,8 @@ export interface Deps {
   files?: FileStore;
   /** Where work after the response goes (deleting unused photo files). Tests await it. */
   defer?: (p: Promise<unknown>) => void;
+  /** Uploads in flight on this instance, by tree. Defaults to one map per instance; tests pass their own to act as another instance. */
+  uploads?: Map<string, Promise<unknown>>;
 }
 
 const CACHE_MAX_AGE = 60;
@@ -174,7 +176,16 @@ export async function getStats(req: Request, deps: Deps): Promise<Response> {
 /** What one attempt of the compare-and-swap loop does with the tree it read. */
 type Step =
   | { kind: 'answer'; response: Response }
-  | { kind: 'save'; next: TreeDoc; result: Pick<ApplyResult, 'overwritten' | 'rejected'>; counts?: CountsReport | null; extraWrites?: number; photos?: number };
+  | {
+      kind: 'save';
+      next: TreeDoc;
+      result: Pick<ApplyResult, 'overwritten' | 'rejected'>;
+      counts?: CountsReport | null;
+      extraWrites?: number;
+      photos?: number;
+      /** Answer with this instead of the usual 200 once the save is written (a refused photo whose files were put). */
+      respond?: (saved: TreeDoc, now: Date, etag: string) => Response;
+    };
 
 /**
  * Read fresh, change, write only if nobody wrote meanwhile; up to LIMITS.casAttempts times. Shared by
@@ -222,6 +233,7 @@ async function casSave(deps: Deps, key: string, versionHint: number | undefined,
           .catch((err) => deps.log?.('backup failed', { version: next.version, err: String(err) }));
       }
       dropUnusedPhotos(deps, key, doc, next);
+      if (todo.respond) return todo.respond(next, now, etag);
       return json(200, { snapshot: toSnapshot(next, now, deps), overwritten: todo.result.overwritten, rejected: todo.result.rejected }, { ETag: etag, 'Cache-Control': 'no-store' });
     } catch (err) {
       if (!(err instanceof PreconditionFailedError)) {
@@ -344,50 +356,112 @@ export async function postPhoto(req: Request, deps: Deps): Promise<Response> {
   };
   const already = (doc: TreeDoc) => (doc.people.find((x) => x.id === person)?.photo as PersonPhoto | undefined)?.id === photo.id;
 
-  // A fresh read first: no file is put for a person who is gone or a tree that is read only.
-  let first: ReadResult | null;
-  try {
-    first = await deps.store.read(treePath(key), { fresh: true });
-  } catch (err) {
-    deps.log?.('fresh read failed', { err: String(err) });
-    return unavailable();
-  }
-  if (!first) return notFound();
-  if (first.status !== 200) return unavailable();
-  const doc0 = parseDoc(first.body);
-  if (!doc0) return unreadable();
-  const now0 = (deps.now ?? (() => new Date()))();
-  if (doc0.stats.month !== monthOf(now0)) doc0.stats = { month: monthOf(now0), writes: 0 };
-  // A retry after a lost reply: the person already has this photo; nothing is put or saved.
-  if (already(doc0)) return json(200, { snapshot: toSnapshot(doc0, now0, deps), overwritten: [], rejected: [] }, { ETag: first.etag, 'Cache-Control': 'no-store' });
-  const no = refuse(doc0, now0);
-  if (no) return no;
+  const ok = (doc: TreeDoc, now: Date, etag: string) => json(200, { snapshot: toSnapshot(doc, now, deps), overwritten: [], rejected: [] }, { ETag: etag, 'Cache-Control': 'no-store' });
 
-  const dir = photoDir(deps.secret, key);
-  const [profilePath, thumbPath] = photoFiles(dir, photo.id);
-  try {
-    // Never overwritten: "already exists" is success, so a retry is safe.
-    await files.putFile(profilePath, profile, { contentType: 'image/webp', cacheMaxAge: LIMITS.photoCacheSeconds });
-    await files.putFile(thumbPath, thumb, { contentType: 'image/webp', cacheMaxAge: LIMITS.photoCacheSeconds });
-  } catch (err) {
-    deps.log?.('photo put failed', { err: String(err) });
-    return unavailable();
-  }
+  // One upload at a time per tree on this instance: parallel uploads from one phone or many would
+  // otherwise all put files and then fight over the save. Instances can still race; the counting
+  // and clean-up below cover that.
+  return oneAtATime(deps.uploads ?? uploadsInFlight, key, async () => {
+    // A fresh read first: no file is put for a person who is gone or a tree that is read only.
+    let first: ReadResult | null;
+    try {
+      first = await deps.store.read(treePath(key), { fresh: true });
+    } catch (err) {
+      deps.log?.('fresh read failed', { err: String(err) });
+      return unavailable();
+    }
+    if (!first) return notFound();
+    if (first.status !== 200) return unavailable();
+    const doc0 = parseDoc(first.body);
+    if (!doc0) return unreadable();
+    const now0 = (deps.now ?? (() => new Date()))();
+    if (doc0.stats.month !== monthOf(now0)) doc0.stats = { month: monthOf(now0), writes: 0 };
+    // A retry after a lost reply: the person already has this photo; nothing is put or saved.
+    // If another phone set a different photo in between, the retry is a new save and wins (last save
+    // wins, as for edits): the phone that retries is the one that most recently chose a photo.
+    if (already(doc0)) return ok(doc0, now0, first.etag);
+    const no = refuse(doc0, now0);
+    if (no) return no;
 
-  return casSave(
-    deps,
-    key,
-    undefined,
-    (doc, now, etag) => {
-      if (already(doc)) return { kind: 'answer', response: json(200, { snapshot: toSnapshot(doc, now, deps), overwritten: [], rejected: [] }, { ETag: etag, 'Cache-Control': 'no-store' }) };
-      const no = refuse(doc, now);
-      if (no) return { kind: 'answer', response: no };
-      const set = setPhoto(doc, person, photo, now.toISOString());
-      if (!set) return { kind: 'answer', response: error(409, 'person-removed', 'This person was removed, so the photo was not saved.') };
-      return { kind: 'save', next: set.doc, result: { overwritten: [], rejected: [] }, extraWrites: LIMITS.photoWrites - 1, photos: 1 };
-    },
-    first,
+    const dir = photoDir(deps.secret, key);
+    const paths = photoFiles(dir, photo.id);
+    const [profilePath, thumbPath] = paths;
+    try {
+      // Never overwritten: "already exists" is success, so a retry is safe.
+      await Promise.all([
+        files.putFile(profilePath, profile, { contentType: 'image/webp', cacheMaxAge: LIMITS.photoCacheSeconds }),
+        files.putFile(thumbPath, thumb, { contentType: 'image/webp', cacheMaxAge: LIMITS.photoCacheSeconds }),
+      ]);
+    } catch (err) {
+      dropIfUnused(deps, key, photo.id, paths);
+      if (err instanceof PhotosOffError) {
+        deps.log?.('photos off', { reason: err.message });
+        return error(503, 'photos-off', "Photos can't be added right now.");
+      }
+      deps.log?.('photo put failed', { err: String(err) });
+      return unavailable();
+    }
+
+    // From here the two puts have happened, so every save counts them: the photo's own save (3
+    // writes), or, when the photo is refused now, a save of the counts alone (the puts and that save).
+    const res = await casSave(
+      deps,
+      key,
+      undefined,
+      (doc, now) => {
+        const set = already(doc) || refuse(doc, now) ? null : setPhoto(doc, person, photo, now.toISOString());
+        if (set) return { kind: 'save', next: set.doc, result: { overwritten: [], rejected: [] }, extraWrites: LIMITS.photoWrites - 1, photos: 1 };
+        return {
+          kind: 'save',
+          next: structuredClone(doc),
+          result: { overwritten: [], rejected: [] },
+          extraWrites: LIMITS.photoWrites - 1,
+          respond: (saved, at, etag) => (already(saved) ? ok(saved, at, etag) : (refuse(saved, at) ?? error(409, 'person-removed', 'This person was removed, so the photo was not saved.'))),
+        };
+      },
+      first,
+    );
+    if (res.status === 503) {
+      // The photo's save lost every try (many saves at once). The puts still happened: record them
+      // with a save of the counts alone, which has its own tries; the answer stays 503.
+      const counted = await casSave(deps, key, undefined, (doc) => ({ kind: 'save', next: structuredClone(doc), result: { overwritten: [], rejected: [] }, extraWrites: paths.length }));
+      if (counted.status !== 200) deps.log?.('photo puts not counted', { puts: paths.length });
+    }
+    // Refused or not saved: this request's files are deleted, unless a person uses the id by now.
+    if (res.status !== 200) dropIfUnused(deps, key, photo.id, paths);
+    return res;
+  });
+}
+
+const uploadsInFlight = new Map<string, Promise<unknown>>();
+/** Runs `work` after any earlier work for the same tree on this instance has finished. */
+async function oneAtATime<T>(inFlight: Map<string, Promise<unknown>>, key: string, work: () => Promise<T>): Promise<T> {
+  const before = inFlight.get(key) ?? Promise.resolve();
+  const mine = before.then(work, work);
+  const settled = mine.then(
+    () => undefined,
+    () => undefined,
   );
+  inFlight.set(key, settled);
+  try {
+    return await mine;
+  } finally {
+    if (inFlight.get(key) === settled) inFlight.delete(key);
+  }
+}
+
+/** After the response: delete a photo's files if, on a fresh read, no person uses the id. Best effort, logged. */
+function dropIfUnused(deps: Deps, key: string, id: string, paths: string[]) {
+  if (!deps.files) return;
+  const files = deps.files;
+  const work = (async () => {
+    const res = await deps.store.read(treePath(key), { fresh: true });
+    const doc = res?.status === 200 ? parseDoc(res.body) : null;
+    if (res && !doc) return; // Could not tell: keep the files (the orphan sweep is on production-readiness.md).
+    if (doc && photoIds(doc).has(id)) return;
+    await files.delete(paths);
+  })().catch((err) => deps.log?.('photo delete failed', { count: paths.length, err: String(err) }));
+  (deps.defer ?? afterResponse)(work);
 }
 
 /**
@@ -406,11 +480,9 @@ export async function deleteTree(req: Request, deps: Deps): Promise<Response> {
   const res = await deps.store.read(treePath(key), { fresh: true }).catch(() => undefined);
   if (res === null) return notFound();
   const doc = res?.status === 200 ? parseDoc(res.body) : null;
-  const paths = [treePath(key)];
-  for (let v = LIMITS.backupEvery; doc && v <= doc.version; v += LIMITS.backupEvery) paths.push(backupPath(key, v));
-  await deps.store.delete(paths);
-  // The photo folder: one list() per tree delete finds files that were put but never linked too
-  // (photos-architecture.md section 3). Best effort: the tree is gone whatever happens here.
+  // The photo folder first: one list() per tree delete finds files that were put but never linked
+  // too (photos-architecture.md section 3). If it fails, the tree stays, so the delete can be run
+  // again; the folder's name comes from the key, which would be gone with the tree.
   let photos = 0;
   if (deps.files) {
     try {
@@ -419,7 +491,11 @@ export async function deleteTree(req: Request, deps: Deps): Promise<Response> {
       photos = found.length;
     } catch (err) {
       deps.log?.('photo folder delete failed', { err: String(err) });
+      return error(503, 'photos-not-deleted', "The photos couldn't be deleted, so the tree was kept. Try again.", { 'Retry-After': '2' });
     }
   }
+  const paths = [treePath(key)];
+  for (let v = LIMITS.backupEvery; doc && v <= doc.version; v += LIMITS.backupEvery) paths.push(backupPath(key, v));
+  await deps.store.delete(paths);
   return json(200, { deleted: paths.length, photos }, { 'Cache-Control': 'no-store' });
 }

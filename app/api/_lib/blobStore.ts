@@ -1,6 +1,6 @@
 import { BlobError, BlobNotFoundError, BlobPreconditionFailedError, del, get, head, list, put } from '@vercel/blob';
 import { afterResponse } from './http';
-import { AlreadyExistsError, type FileStore, PreconditionFailedError, type ReadOptions, type ReadResult, type TreeStore, type WriteOptions } from './store';
+import { AlreadyExistsError, type FileStore, PhotosOffError, PreconditionFailedError, type ReadOptions, type ReadResult, type TreeStore, type WriteOptions } from './store';
 
 /**
  * Production TreeStore on Vercel Blob (`@vercel/blob@^3`). Calls list() only to empty a deleted tree's
@@ -338,16 +338,30 @@ export class BlobTreeStore implements TreeStore, FileStore {
     return { etag: seqEtag(next) };
   }
 
+  /** Set once a put shows that BLOB_PUBLIC_BASE names another store: photos stay off on this instance. */
+  private wrongBase = false;
+
+  /**
+   * Photo links need a public store: with TREE_BLOB_ACCESS=private, or once BLOB_PUBLIC_BASE is seen
+   * to be wrong, there is no base and photos are off (the upload answers 503 photos-off, which the
+   * phone does not retry).
+   */
   publicBase(): string | null {
+    if (this.access === 'private' || this.wrongBase) return null;
     return blobPublicBase();
   }
 
   async putFile(path: string, bytes: Uint8Array, opts: { contentType: string; cacheMaxAge: number }): Promise<void> {
     if (!this.api.putFile) throw new Error('this Blob API cannot put files');
-    const { url } = await this.api.putFile(path, bytes, opts);
-    // BLOB_PUBLIC_BASE must name this store (architecture section 6): say so in the logs if it does not.
     const base = this.publicBase();
-    if (url && base && url !== `${base}${path}`) console.log(JSON.stringify({ msg: 'photo url does not match BLOB_PUBLIC_BASE', path }));
+    if (!base) throw new PhotosOffError('no public base for photos');
+    const { url } = await this.api.putFile(path, bytes, opts);
+    // BLOB_PUBLIC_BASE must name this store (architecture section 6), or every photo link is broken.
+    if (url && url !== `${base}${path}`) {
+      this.wrongBase = true;
+      console.log(JSON.stringify({ msg: 'photo url does not match BLOB_PUBLIC_BASE; photos are off', path }));
+      throw new PhotosOffError('BLOB_PUBLIC_BASE does not match the store');
+    }
   }
 
   list(prefix: string): Promise<string[]> {

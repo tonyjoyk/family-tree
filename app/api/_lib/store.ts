@@ -38,6 +38,14 @@ export class PreconditionFailedError extends Error {
   }
 }
 
+/** The photo store is set up wrongly (for example BLOB_PUBLIC_BASE names another store): photos are off. */
+export class PhotosOffError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'PhotosOffError';
+  }
+}
+
 export class AlreadyExistsError extends Error {
   constructor() {
     super('already exists');

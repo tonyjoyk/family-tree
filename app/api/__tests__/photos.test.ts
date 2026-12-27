@@ -7,7 +7,7 @@ import { photoDir } from '../_lib/keys';
 import { LIMITS } from '../_lib/limits';
 import { MemoryTreeStore } from '../_lib/memoryStore';
 import { createTree, deleteTree, type Deps, getTree, postEdits, postPhoto } from '../_lib/service';
-import { photoFiles, treePath } from '../_lib/store';
+import { PhotosOffError, photoFiles, treePath } from '../_lib/store';
 import type { TreeDoc } from '../_lib/types';
 import { checkEdit, checkPhotoFields } from '../_lib/validate';
 import { readWebp } from '../_lib/webp';
@@ -34,7 +34,7 @@ beforeEach(() => {
  * A simple lossy WebP header around filler bytes: what the server reads (RIFF, WEBP, one VP8 chunk,
  * a key frame, the start code and the size). `total` is the whole file's length (even).
  */
-function webp(w: number, h: number, total = 400, opts: { chunk?: string; keyframe?: boolean; riffDelta?: number } = {}): Uint8Array {
+function webp(w: number, h: number, total = 400, opts: { chunk?: string; keyframe?: boolean; riffDelta?: number; firstPart?: number } = {}): Uint8Array {
   const b = new Uint8Array(total);
   const put = (at: number, s: string) => [...s].forEach((c, i) => (b[at + i] = c.charCodeAt(0)));
   const u32 = (at: number, v: number) => new DataView(b.buffer).setUint32(at, v, true);
@@ -43,7 +43,11 @@ function webp(w: number, h: number, total = 400, opts: { chunk?: string; keyfram
   put(8, 'WEBP');
   put(12, opts.chunk ?? 'VP8 ');
   u32(16, total - 20);
-  b[20] = opts.keyframe === false ? 0x01 : 0x10;
+  // Frame tag: key frame bit, show-frame bit, then the first partition's size in the top 19 bits.
+  const tag = (opts.keyframe === false ? 0x01 : 0x10) | ((opts.firstPart ?? Math.max(1, total - 40)) << 5);
+  b[20] = tag & 0xff;
+  b[21] = (tag >> 8) & 0xff;
+  b[22] = (tag >> 16) & 0xff;
   b[23] = 0x9d;
   b[24] = 0x01;
   b[25] = 0x2a;
@@ -64,7 +68,7 @@ async function create() {
   return j;
 }
 
-function upload(key: string, fields: Partial<Record<'person' | 'id' | 'hash' | 'w', string>> = {}, files: { photo?: Uint8Array | null; thumb?: Uint8Array | null } = {}) {
+function upload(key: string, fields: Partial<Record<'person' | 'id' | 'hash' | 'w', string>> = {}, files: { photo?: Uint8Array | null; thumb?: Uint8Array | null } = {}, using: Deps = deps) {
   const form = new FormData();
   const f = { person: 'joy', id: PHOTO_ID, hash: HASH, w: '512', ...fields };
   for (const [k, v] of Object.entries(f)) form.set(k, v);
@@ -72,7 +76,7 @@ function upload(key: string, fields: Partial<Record<'person' | 'id' | 'hash' | '
   const thumb = files.thumb === undefined ? webp(128, 128, 3_000) : files.thumb;
   if (photo) form.set('photo', new Blob([photo as BlobPart], { type: 'image/webp' }), 'photo.webp');
   if (thumb) form.set('thumb', new Blob([thumb as BlobPart], { type: 'image/webp' }), 'thumb.webp');
-  return postPhoto(new Request(`${BASE}/api/trees/${key}/photos`, { method: 'POST', body: form }), deps);
+  return postPhoto(new Request(`${BASE}/api/trees/${key}/photos`, { method: 'POST', body: form }), using);
 }
 
 const stored = (key: string) => JSON.parse(store.files.get(treePath(key))!.body) as TreeDoc;
@@ -89,6 +93,8 @@ describe('WebP header checks', () => {
     ['extended WebP (room for EXIF, alpha, animation)', webp(64, 64, 400, { chunk: 'VP8X' })],
     ['a length that does not match', webp(64, 64, 400, { riffDelta: 2 })],
     ['not a key frame', webp(64, 64, 400, { keyframe: false })],
+    ['a first partition of size 0', webp(64, 64, 400, { firstPart: 0 })],
+    ['a first partition larger than the chunk', webp(64, 64, 400, { firstPart: 400 })],
     ['too short', new Uint8Array(10)],
   ])('refuses %s', (_what, bytes) => {
     expect(readWebp(bytes).ok).toBe(false);
@@ -331,5 +337,143 @@ describe('deleting files no one uses', () => {
     expect(store.fileCounters.lists).toBe(1);
     expect([...store.blobs.keys()].every((p) => p.includes(photoDir(SECRET, other.key)))).toBe(true);
     expect(store.blobs.size).toBe(2);
+  });
+});
+
+describe('parallel uploads and failures after the files are put (code review M1)', () => {
+  const id = (i: number) => `p${String(i).padStart(3, '0')}`.padEnd(22, 'x');
+  /** Every put is counted in stats.writes: in the photo's save, or in a save of the counts alone when the photo is refused or its save is lost. */
+  function expectCounted(key: string, before: { writes: number; treeWrites: number; puts: number }, statuses: number[]) {
+    const doc = stored(key);
+    const puts = store.fileCounters.puts - before.puts;
+    const treeWrites = store.counters.writes - store.counters.preconditionFailures - before.treeWrites;
+    // Only when even the save of the counts alone lost every try (logged); never in the 200s.
+    const lost = logs.filter((l) => l.msg === 'photo puts not counted').length * 2;
+    expect(lost / 2).toBeLessThanOrEqual(statuses.filter((s) => s === 503).length);
+    expect(doc.stats.writes - before.writes).toBe(treeWrites + puts - lost);
+  }
+  const snapshot = (key: string) => ({ writes: stored(key).stats.writes, treeWrites: store.counters.writes - store.counters.preconditionFailures, puts: store.fileCounters.puts });
+
+  it('20 uploads at once on one instance go one at a time: all saved and counted, only the last photo has files', async () => {
+    const { key } = await create();
+    const before = snapshot(key);
+    store.readDelayMs = 2;
+    const res = await Promise.all(Array.from({ length: 20 }, (_, i) => upload(key, { id: id(i) })));
+    await Promise.all(deferred);
+    const statuses = res.map((r) => r.status);
+    expect(statuses.every((s) => s === 200)).toBe(true);
+    expect(stored(key).stats.photos).toBe(20);
+    expectCounted(key, before, statuses);
+    const winner = (stored(key).people[0].photo as { id: string }).id;
+    expect([...store.blobs.keys()].sort()).toEqual(photoFiles(photoDir(SECRET, key), winner).sort());
+  });
+
+  it('20 uploads at once from 20 instances: every put that was saved is counted, no file is left without a person', async () => {
+    const { key } = await create();
+    const before = snapshot(key);
+    store.readDelayMs = 2;
+    const res = await Promise.all(Array.from({ length: 20 }, (_, i) => upload(key, { id: id(i) }, {}, { ...deps, uploads: new Map() })));
+    await Promise.all(deferred);
+    const statuses = res.map((r) => r.status);
+    expect(statuses.every((s) => s === 200 || s === 503)).toBe(true);
+    expectCounted(key, before, statuses);
+    const winner = (stored(key).people[0].photo as { id: string }).id;
+    expect([...store.blobs.keys()].sort()).toEqual(photoFiles(photoDir(SECRET, key), winner).sort());
+  });
+
+  it('the person is removed while the files are put: 409, the files are deleted, the puts are counted', async () => {
+    const { key } = await create();
+    const before = snapshot(key);
+    const put = store.putFile.bind(store);
+    let removed = false;
+    store.putFile = async (path, bytes, opts) => {
+      if (!removed) {
+        removed = true;
+        expect((await edits(key, [{ op: 'deletePerson', id: 'joy' }])).status).toBe(200);
+      }
+      return put(path, bytes, opts);
+    };
+    const res = await upload(key);
+    await Promise.all(deferred);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('person-removed');
+    expect(store.blobs.size).toBe(0);
+    // The puts and the save of the counts, on top of the deletePerson edit's own write.
+    expect(stored(key).stats.writes - before.writes).toBe(1 + 2 + 1);
+    expect(stored(key).stats.photos ?? 0).toBe(0);
+  });
+
+  it('the month fills up while the files are put: 429, the files are deleted', async () => {
+    const { key } = await create();
+    const put = store.putFile.bind(store);
+    let filled = false;
+    store.putFile = async (path, bytes, opts) => {
+      if (!filled) {
+        filled = true;
+        const doc = stored(key);
+        doc.stats.photos = LIMITS.monthlyPhotoCap;
+        const cur = store.files.get(treePath(key))!;
+        store.files.set(treePath(key), { body: JSON.stringify(doc), etag: `${cur.etag}-filled` });
+      }
+      return put(path, bytes, opts);
+    };
+    const res = await upload(key);
+    await Promise.all(deferred);
+    expect(res.status).toBe(429);
+    expect(store.blobs.size).toBe(0);
+  });
+
+  it('a put that fails: 503, the other file is deleted, nothing is saved', async () => {
+    const { key } = await create();
+    const before = stored(key).version;
+    const put = store.putFile.bind(store);
+    store.putFile = async (path, bytes, opts) => {
+      if (path.endsWith('.t.webp')) throw new Error('blob put failed');
+      return put(path, bytes, opts);
+    };
+    const res = await upload(key);
+    await Promise.all(deferred);
+    expect(res.status).toBe(503);
+    expect(store.blobs.size).toBe(0);
+    expect(stored(key).version).toBe(before);
+  });
+
+  it('a photo store that turns out to be set up wrongly: 503 photos-off, the files are deleted', async () => {
+    const { key } = await create();
+    const put = store.putFile.bind(store);
+    store.putFile = async (path, bytes, opts) => {
+      await put(path, bytes, opts);
+      throw new PhotosOffError('BLOB_PUBLIC_BASE does not match the store');
+    };
+    const res = await upload(key);
+    await Promise.all(deferred);
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe('photos-off');
+    expect(store.blobs.size).toBe(0);
+  });
+
+  it('the same photo sent twice at once (a retry after a lost reply): both 200, saved once, files kept', async () => {
+    const { key } = await create();
+    const res = await Promise.all([upload(key, {}, {}, { ...deps, uploads: new Map() }), upload(key, {}, {}, { ...deps, uploads: new Map() })]);
+    await Promise.all(deferred);
+    expect(res.map((r) => r.status)).toEqual([200, 200]);
+    expect(stored(key).stats.photos).toBe(1);
+    expect([...store.blobs.keys()].sort()).toEqual(photoFiles(photoDir(SECRET, key), PHOTO_ID).sort());
+  });
+
+  it('deleting the tree: the photos go first; if that fails, the tree stays and the answer says so', async () => {
+    const { key, adminToken } = await create();
+    expect((await upload(key)).status).toBe(200);
+    const del = () => deleteTree(new Request(`${BASE}/api/trees/${key}`, { method: 'DELETE', headers: { authorization: `Bearer ${adminToken}` } }), deps);
+    store.failFiles = true;
+    const failed = await del();
+    expect(failed.status).toBe(503);
+    expect((await failed.json()).error).toBe('photos-not-deleted');
+    expect(store.files.has(treePath(key))).toBe(true);
+    store.failFiles = false;
+    const ok = await del();
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ photos: 2 });
+    expect(store.files.has(treePath(key))).toBe(false);
   });
 });
