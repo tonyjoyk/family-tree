@@ -39,6 +39,8 @@ A model or agent knows only what is in its context window. Switching costs token
 - **Tight briefs.** Name the exact files and sections to read, say what is already ruled out, and cap the report length. Never paste whole files into a brief.
 - **Reports are short and point to files.** Findings live in committed markdown; the chat gets a summary.
 
+- **Never run `e2e/cleanup.js` while another live test run is going.** It deletes every open tree in the shared ledger, including trees a running suite still needs. QA agents clean up only after all other runs have finished.
+
 ## 4. Process per feature (unchanged)
 
 Strategy tier writes the spec → build tier draws wireframes → Tony sees them → strategy tier audits → build tier builds → independent code review (build tier) and built-screens UX audit (strategy tier) → the builder fixes both → fast tier QA on the live site → videos → live. Nothing goes live until the audit passes and the live tests pass.
