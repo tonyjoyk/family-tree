@@ -118,7 +118,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
     if (!rel) return setAskParent(row.person);
     link(row.person, rel);
   };
-  const addNew = () => router.replace(addHref(key, { anchor: anchor.id, relation: target, name: typed || undefined, viaFind: true }));
+  const addNew = () => router.replace(addHref(key, { anchor: anchor.id, relation: target, name: typed || undefined, viaFind: true, origin }));
 
   const personRow = (row: { person: Person; line: string; cant: CantLink | null }, i: number) => {
     const p = row.person;

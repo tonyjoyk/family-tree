@@ -497,6 +497,25 @@ describe('Undo and counts (search first)', () => {
     expect(store.getState().lastAppliedAt).toBe(timers.now());
   });
 
+  it('a change left unsent before a reload belongs to the screen that opens after it, so "Saved" shows there', async () => {
+    const { make, timers, setOffline } = await setup();
+    const storage = memoryStorage();
+    const first = make(storage);
+    await first.start();
+    setOffline(true);
+    first.apply(addPersonEdits(first.getState().view!, fields('Jojy')).edits);
+    await timers.advance(1000);
+    first.stop();
+    await timers.advance(5000);
+    setOffline(false);
+    const again = make(storage);
+    const opened = timers.now();
+    await again.start();
+    await timers.advance(1000);
+    expect(again.getState().pendingCount).toBe(0);
+    expect(again.getState().lastAppliedAt).toBeGreaterThanOrEqual(opened);
+  });
+
   it('sends the kinds of change with the save, no names', async () => {
     const server = new MockServer();
     const bodies: string[] = [];

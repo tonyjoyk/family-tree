@@ -47,7 +47,7 @@ export function EditPersonScreen() {
   return <TreeGate>{(ctx) => <PersonForm {...ctx} mode="edit" />}</TreeGate>;
 }
 
-type NavRoute = { name?: string; key?: string; params?: Record<string, unknown> };
+type NavRoute = { name?: string; params?: Record<string, unknown> };
 
 /** A screen in the tree's stack that is about this person: their page, their Edit form, a question about them or a form adding their relative. */
 const isAbout = (r: NavRoute | undefined, id: string): boolean => {
@@ -86,6 +86,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   /** The name typed on the find screen ("Add a new person"), carried over. */
   const nameRaw = useParam('name');
   const viaRaw = useParam('via');
+  /** The page the flow started on (from the find screen or an add row): a link's Undo line shows there. */
+  const origin = useParam('origin');
   const nameParam = mode === 'add' ? (nameRaw ?? '').trim() : '';
   const viaFind = mode === 'add' && viaRaw === 'find';
   const fromParam = useParam('from');
@@ -375,7 +377,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       }
       // The same line with Undo as a link from the find screen (RULES.md 6.3; UX audit m2), on the
       // page the form goes back to.
-      const out = linkWithUndo({ store, view: state.view!, anchor, target: p, relation: rel, word: rel, page: backPageKey() });
+      const out = linkWithUndo({ store, view: state.view!, anchor, target: p, relation: rel, word: rel, page: origin && router.canGoBack() ? origin : null });
       if (out === 'refused') store.showFlash(notLinkedSameText(p, rel), 'warn');
       goBack(fallback);
     } else if (pageFamily && !anchor) {
@@ -396,12 +398,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     }
   };
 
-  /** The navigation key of the page Back lands on, for a result line with Undo; null when unknown. */
-  const backPageKey = (): string | null => {
-    const st = navigation.getState?.();
-    const i = st?.index ?? -1;
-    return i > 0 ? (st?.routes?.[i - 1]?.key ?? null) : null;
-  };
   /** Why "Yes, it's the same Jojy" linked nobody: a loop, or a father, mother, grandparent… as husband or wife. */
   const notLinkedSameText = (p: Person, rel: Relation): string => {
     const why = cantLink(state.view!, index, anchor!, p, rel);

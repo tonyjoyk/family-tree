@@ -235,6 +235,8 @@ export class RemoteTreeStore {
     } catch {
       // A broken cache is ignored; the server has the tree.
     }
+    // Changes left unsent before a reload belong to the screen that opens now: its "Saved" is theirs.
+    if (this.pending.length) this.set({ lastAppliedAt: this.opts.now() });
     if (this.server) this.recompute({ phase: 'ready', ...(this.server.readOnly ? { sync: 'readonly' as const } : {}) });
     this.listen();
     await this.refresh(true);

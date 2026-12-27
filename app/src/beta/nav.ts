@@ -67,6 +67,8 @@ export interface AddContext {
   name?: string;
   /** Opened from the find screen ("Add a new person"): the form says what the person will be. */
   viaFind?: boolean;
+  /** The navigation key of the page the flow started on: a link made in the form shows its Undo line there. */
+  origin?: string;
 }
 
 export function addHref(key: string, ctx: AddContext = {}): Href {
@@ -78,6 +80,7 @@ export function addHref(key: string, ctx: AddContext = {}): Href {
   if (ctx.from) params.from = ctx.from;
   if (ctx.name) params.name = ctx.name;
   if (ctx.viaFind) params.via = 'find';
+  if (ctx.origin) params.origin = ctx.origin;
   return { pathname: '/t/[key]/add', params };
 }
 
@@ -96,7 +99,7 @@ export function findHref(key: string, anchor: Id, relation: NonNullable<AddConte
  * to find (search-first plan, "Nobody to suggest, and the empty tree").
  */
 export function addRelativeHref(key: string, index: TreeIndex, anchor: Id, relation: NonNullable<AddContext['relation']>, origin?: string): Href {
-  return nobodyToFind(index, anchor) ? addHref(key, { anchor, relation }) : findHref(key, anchor, relation, origin);
+  return nobodyToFind(index, anchor) ? addHref(key, { anchor, relation, origin }) : findHref(key, anchor, relation, origin);
 }
 
 /** S4b "How is Mini part of the Kokkad family?" */
