@@ -43,7 +43,7 @@ test('The same link on a second phone shows the same families and people; no scr
     assert.equal(await p.getByText(/Using as|Who is using|Who are you|You call/i).count(), 0);
   }
   await ub.tapPerson('Kokkad family');
-  await ub.vis(B.getByRole('button', { name: /^Joy\./ })).waitFor();
+  await ub.vis(B.getByRole('button', { name: /^Joy(, man)?\./ })).waitFor();
   await ub.vis(B.getByRole('button', { name: /^Mini\./ })).waitFor();
 }));
 

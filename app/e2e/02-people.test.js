@@ -70,7 +70,7 @@ test('Add the first person saves with only a called name and Man or Woman', T, h
   await u.tap('Man', 'radio');
   await u.tap('Save');
   await u.expectText('Added Joy.');
-  await expectRow('Joy. Kokkad family');
+  await expectRow('Joy, man. Kokkad family');
   const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Joy'));
   const joy = byName(snap, 'Joy');
   assert.equal(joy.gender, 'm');
@@ -160,7 +160,7 @@ test('Each group ends with its own quiet add row; groups that are full have none
   assert.ok(await u.shown(page.getByRole('button', { name: 'Add a relative of Joy', exact: true })), '"Add a relative" on a full page');
   await u.expectNoText('Wife, child, brother or sister');
   // The add row sits right after its group, in reading order (RULES.md 4.5).
-  const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0]);
+  const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0].replace(/, (man|woman)$/, ''));
   assert.ok(order.indexOf('Add a relative of Joy') < order.indexOf('Parents'), JSON.stringify(order));
   assert.ok(order.indexOf('Brothers and sisters') < order.indexOf('Add a brother or sister of Joy'), JSON.stringify(order));
   assert.ok(order.indexOf('Add a child of Joy') < order.indexOf('Brothers and sisters'), JSON.stringify(order));
@@ -182,7 +182,7 @@ test('Son and daughter get Joy as father and his wife Mini as mother', T, h.guar
   await u.expectText("Added Tina as Joy's daughter.");
   assert.equal(await sectionOf('Tony.'), 'Children');
   assert.equal(await sectionOf('Tina.'), 'Children');
-  const o = (await u.outline()).filter((x) => x.p && /^(Tony|Tina)\./.test(x.p)).map((x) => x.p.split('.')[0]);
+  const o = (await u.outline()).filter((x) => x.p && /^(Tony|Tina)\./.test(x.p)).map((x) => x.p.split('.')[0].replace(/, (man|woman)$/, ''));
   assert.deepEqual(o, ['Tony', 'Tina'], 'children elder first');
   await u.tapPerson('Tony');
   await expectRow('Joy. Father');
@@ -202,7 +202,7 @@ test('Person page layout: Edit in the top bar, details above Parents, the add ro
   await openPerson('Tony');
   const box = (loc) => u.vis(loc).boundingBox();
   const edit = await box(page.getByRole('button', { name: "Edit Tony's details", exact: true }));
-  const heading = await box(page.getByRole('heading', { name: 'Tony', exact: true }));
+  const heading = await box(page.getByRole('heading', { name: 'Tony, man', exact: true }));
   assert.ok(edit.height >= 47.5 && edit.width >= 72, `Edit is a 48px target, 72 wide: ${JSON.stringify(edit)}`);
   assert.ok(edit.y + edit.height <= heading.y, 'Edit sits in the top bar, above the name');
   assert.ok(await u.shown(page.getByRole('button', { name: "Edit Tony's details", exact: true }).filter({ hasText: /^Edit$/ })), 'the top-bar button shows the one word "Edit"');
@@ -210,7 +210,7 @@ test('Person page layout: Edit in the top bar, details above Parents, the add ro
   const parents = await box(page.getByRole('heading', { name: 'Parents', exact: true }));
   assert.ok(birthday.y < parents.y, 'the birthday is above PARENTS, with the heading');
   // Reading order: name, details, relatives, the add row, then FAMILIES (RULES.md 4.5).
-  const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0]);
+  const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0].replace(/, (man|woman)$/, ''));
   const at = (x) => order.indexOf(x);
   assert.ok(at('Tony') < at('Parents') && at('Parents') < at('Brothers and sisters'), JSON.stringify(order));
   assert.ok(at('Tony') < at('Add a relative of Tony') && at('Add a relative of Tony') < at('Parents'), JSON.stringify(order));

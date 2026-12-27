@@ -49,6 +49,9 @@ after(async () => {
   await h.cleanupTrees();
 });
 
+/** The name a row's label starts with ("Mathew, man. Kokkad family" is Mathew's row). */
+const rowName = (label) => label.split('.')[0].replace(/, (man|woman)$/, '');
+
 /** Group the outline into {heading: [row labels]}. */
 async function sections() {
   const o = await u.outline();
@@ -72,7 +75,7 @@ async function lefts() {
       const r = el.getBoundingClientRect();
       if (!r.width) continue;
       const av = el.querySelector('[aria-hidden=true]');
-      out[el.getAttribute('aria-label').split('.')[0]] = Math.round((av ?? el).getBoundingClientRect().left);
+      out[el.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '')] = Math.round((av ?? el).getBoundingClientRect().left);
     }
     return out;
   });
@@ -92,7 +95,7 @@ async function lineCount() {
  */
 async function lineUnder(parent, lastChild) {
   return page.evaluate(([parentName, childName]) => {
-    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0] === n);
+    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '') === n);
     const pr = rowOf(parentName);
     const av = pr.querySelector('[aria-hidden=true]').getBoundingClientRect();
     const cx = av.left + av.width / 2;
@@ -131,15 +134,16 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.deepEqual(s.map((x) => x.h), ['Eldest first', 'Not linked yet']);
   const [main, loose] = s.map((x) => x.rows);
   assert.deepEqual(main, [
-    `Mathew. Kokkad family · age ${age(1935, 3, 10)}`,
+    `Mathew, man. Kokkad family · age ${age(1935, 3, 10)}`,
     `Joy. Mathew's son · age ${age(1964, 8, 14)}`,
     "Mini. Joy's wife",
-    `Appu. Joy's son · age ${age(1990, 6, 26)}`,
+    // Appu and Leela are both born here and both have a father on the page: each keeps their line and adds the other (batch 1, case B).
+    `Appu. Joy's son · age ${age(1990, 6, 26)}. Leela's husband`,
     "Baby. Mathew's son · about 58",
-    `Leela. Mathew's daughter · age ${age(1970)}`,
+    `Leela. Mathew's daughter · age ${age(1970)}. Appu's wife`,
     "Lissy. Mathew's daughter",
   ], 'eldest first under Mathew; rough age after exact years; no age last; Appu on his father\'s line');
-  assert.deepEqual(loose, ['Kunjamma. Kokkad family']);
+  assert.deepEqual(loose, ['Kunjamma, woman. Kokkad family']);
   await u.expectText('Tap a person to link them.');
   const x = await lefts();
   assert.equal(x.Joy - x.Mathew, 32, 'children one step (32) in');
@@ -156,7 +160,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.equal(m.round, false, 'square ends, no notches');
   // Joy has his wife under him: his line starts 8 below Mini's avatar, and reaches Appu, his only child.
   const j = await page.evaluate(() => {
-    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0] === n);
+    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '') === n);
     return rowOf('Mini').querySelector('[aria-hidden=true]').getBoundingClientRect().bottom;
   });
   const jl = await lineUnder('Joy', 'Appu');
@@ -164,14 +168,14 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.ok(Math.abs(jl.top + joyAvatarBottom - j - 8) <= 1, 'Joy\'s line starts 8 below his wife\'s avatar');
   assert.ok(Math.abs(jl.end) <= 2, 'a one-child line reaches the child');
   // A hairline divides separate lines: one above Kunjamma's line, none inside Mathew's.
-  const rules = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => [...e.children].some((c) => { const r = c.getBoundingClientRect(); return r.height === 1 && getComputedStyle(c).position === 'absolute'; })).map((e) => e.getAttribute('aria-label').split('.')[0]));
+  const rules = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => [...e.children].some((c) => { const r = c.getBoundingClientRect(); return r.height === 1 && getComputedStyle(c).position === 'absolute'; })).map((e) => e.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '')));
   assert.deepEqual(rules, [], 'no hairline inside a line, and the first row of a section has none');
   const hidden = await page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => e.getBoundingClientRect().width === 2).every((e) => !e.textContent));
   assert.ok(hidden, 'lines are empty and hidden from screen readers');
 }));
 
 test('Contradictory links break nothing: everyone shows exactly once', T, h.guard(() => page, 'contradiction', async () => {
-  const all = (await sections()).flatMap((x) => x.rows.map((r) => r.split('.')[0]));
+  const all = (await sections()).flatMap((x) => x.rows.map((r) => rowName(r)));
   for (const n of ['Mathew', 'Joy', 'Mini', 'Baby', 'Lissy', 'Appu', 'Leela', 'Kunjamma']) {
     assert.equal(all.filter((x) => x === n).length, 1, `${n} once in ${JSON.stringify(all)}`);
   }
@@ -189,7 +193,7 @@ test('At 200% text the lines and steps go; the same order stays, nothing scrolls
   assert.equal(x.Appu, x.Mathew);
   assert.deepEqual(await h.sideways(page), []);
   assert.deepEqual(await h.smallTargets(page), []);
-  const names = (await sections()).flatMap((y) => y.rows.map((r) => r.split('.')[0]));
+  const names = (await sections()).flatMap((y) => y.rows.map((r) => rowName(r)));
   assert.deepEqual(names, ['Mathew', 'Joy', 'Mini', 'Appu', 'Baby', 'Leela', 'Lissy', 'Kunjamma']);
   // 320 wide at normal text: lines stay, with the narrow 24 step.
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
@@ -207,14 +211,14 @@ test('A married-in wife also shows on her own family page with her husband under
   await u.expectText('Eldest first');
   const rows = (await sections()).flatMap((x) => x.rows);
   // Appu is Kokkad by birth: one "Children" row under Mini, not counted (wireframe 05b).
-  assert.deepEqual(rows, [`Mini. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband", "Children: Appu. Kokkad family. Opens Mini's children."]);
+  assert.deepEqual(rows, [`Mini, woman. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband", "Children: Appu. Kokkad family. Opens Mini's children."]);
 }));
 
 test('The "No family yet" page lists people with no family', T, h.guard(() => page, 'no-family', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/none`);
   await u.expectText('No family yet');
   const rows = (await sections()).flatMap((x) => x.rows);
-  assert.deepEqual(rows, ['Stranger. No family yet']);
+  assert.deepEqual(rows, ['Stranger, man. No family yet']);
 }));
 
 test('Batch 1, item 2: each household under "Not linked yet" has its label in ink, a full-width hairline, and is one group for screen readers', T, h.guard(() => page, 'households', async () => {
@@ -231,7 +235,8 @@ test('Batch 1, item 2: each household under "Not linked yet" has its label in in
     P('jaya', { calledName: 'Jaya', gender: 'f', familyId: null, spouseIds: ['jojy'] }),
     P('kiran', { calledName: 'Kiran', gender: 'm', familyId: K, birthDate: '1992-05-01', fatherId: 'jojy', motherId: 'jaya' }),
   ]);
-  await page.goto(`${h.BASE}/t/${t2.key}/family/${K}`);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${h.BASE}/t/${t2.key}/family/${K}?textScale=1`);
   await u.expectText('Tap a person to link them.');
   await u.expectNoText('Tap a person to link them to this family.');
   await u.expectText('Jojy, Jaya and Kiran');
@@ -286,7 +291,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
     P('annie', { calledName: 'Annie', gender: 'f', familyId: K, birthDate: '1971-05-01', spouseIds: ['thomas'] }),
     P('mathew', { calledName: 'Mathew', gender: 'm', familyId: K, birthDate: '1940-01-01', fatherId: 'ouseph' }),
   ]);
-  await page.goto(`${h.BASE}/t/${t3.key}/family/${K}`);
+  await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=1`);
   await u.expectText('Eldest first');
   await u.expectText('4 people');
   let main = (await sections())[0].rows;
@@ -328,10 +333,17 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   const big = await page.evaluate(() => {
     const extra = [...document.querySelectorAll('div[dir]')].find((e) => e.textContent.replace(/\u00a0/g, ' ') === "Annie's husband");
     const line = extra.previousElementSibling;
-    return { gap: Math.round(extra.getBoundingClientRect().top - line.getBoundingClientRect().bottom), text: line.textContent };
+    // Each phrase is one inline block that ends with its dot: it wraps as a whole, or at its own spaces when longer than the line.
+    const phrases = [...line.querySelectorAll('span')].filter((s) => getComputedStyle(s).display === 'inline-block');
+    return {
+      gap: Math.round(extra.getBoundingClientRect().top - line.getBoundingClientRect().bottom),
+      phrases: phrases.map((s) => s.textContent.replace(/\u00ad/g, '')),
+      cut: phrases.some((s) => s.scrollWidth > s.clientWidth + 1),
+    };
   });
   assert.equal(big.gap, 4, '4 above the extra line at 200%');
-  assert.equal(big.text, `Ouseph's\u00a0son\u00a0· age\u00a0${age(1967, 6, 1)}`, 'words inside a phrase are joined by no-break spaces');
+  assert.deepEqual(big.phrases, ["Ouseph's son\u00a0·", `age\u00a0${age(1967, 6, 1)}`], 'the line breaks only between phrases, the dot ends the first');
+  assert.equal(big.cut, false, 'no phrase runs past the line');
   assert.deepEqual(await h.sideways(page), []);
   await u.shot('03-couple-case-b-200-320');
   await page.setViewportSize({ width: 375, height: 812 });

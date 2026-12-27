@@ -91,7 +91,7 @@ test("Tony's case: empty Kokkad, add Mini of Chempakamattom, she is someone's wi
   await u.waitStatus(/Added Joy as Mini's husband\./);
   await u.expectText('2 people');
   const r = await rows();
-  assert.ok(r.some((x) => x.p === "Joy. Kokkad family"), JSON.stringify(r));
+  assert.ok(r.some((x) => x.p === "Joy, man. Kokkad family"), JSON.stringify(r));
   assert.ok(r.some((x) => x.p === "Mini. Joy's wife"), JSON.stringify(r));
   await u.shot('11-s2-joy-mini');
   snap = await h.getTree(tree.key, (s) => !!byName(s, 'Joy'));
@@ -122,14 +122,14 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
   const r = await rows();
   const at = r.findIndex((x) => x.h === 'Not linked yet');
   assert.ok(at >= 0, JSON.stringify(r));
-  assert.equal(r[at + 1].p, 'Rosa. from the Chempakamattom family');
+  assert.equal(r[at + 1].p, 'Rosa, woman. from the Chempakamattom family');
   assert.equal(await page.getByRole('button', { name: /^Link Rosa/ }).count(), 0, 'no button on the row (RULES.md 5.2)');
   await u.shot('11-s2-not-linked');
 
   // Search by the family she was added from.
   await page.goto(`${h.BASE}/t/${tree.key}/search`);
   await u.fill('Search for a person', 'kokkad');
-  assert.ok(await u.shown(page.getByRole('button', { name: /^Rosa\. (New\. )?Chempakamattom family · also in the Kokkad family$/ })), 'search line for someone not linked');
+  assert.ok(await u.shown(page.getByRole('button', { name: /^Rosa, woman\. (New\. )?Chempakamattom family · also in the Kokkad family$/ })), 'search line for someone not linked');
 
   await page.goto(tree.url);
   await u.tapPerson('Rosa');
@@ -158,7 +158,7 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
     await page.evaluate(() => {
       const rows = [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => e.getBoundingClientRect().height > 0);
       const add = rows.find((e) => e.getAttribute('aria-label') === 'Add her husband');
-      const ouseph = rows.find((e) => /^Ouseph\./.test(e.getAttribute('aria-label')));
+      const ouseph = rows.find((e) => /^Ouseph(, man)?\./.test(e.getAttribute('aria-label')));
       return !!add && !!ouseph && ouseph.getBoundingClientRect().top < add.getBoundingClientRect().top;
     }),
     'the add row is last, under the people',
@@ -314,7 +314,7 @@ test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Cl
   await u.waitStatus(/Removed Joy from the tree\./);
   const r = await rows();
   const at = r.findIndex((x) => x.h === 'Not linked yet');
-  assert.ok(at >= 0 && r[at + 1].p === 'Mini. from the Chempakamattom family', JSON.stringify(r));
+  assert.ok(at >= 0 && r[at + 1].p === 'Mini, woman. from the Chempakamattom family', JSON.stringify(r));
 }));
 
 test('Discard: "Keep editing" is black, "Discard" is a red link last, with a visible Close', T, h.guard(() => page, 'married-in-discard', async () => {

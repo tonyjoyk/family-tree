@@ -56,7 +56,7 @@ test('From a person page: guesses with a reason, a close spelling, an unlinkable
   await page.goto(personUrl('joy'));
   await u.personPage('Joy');
   // "Add a relative" sits under the details, before the first group (audit B-req 28).
-  const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0]);
+  const order = (await u.outline()).map((x) => x.h ?? x.p.split('.')[0].replace(/, (man|woman)$/, ''));
   assert.ok(order.indexOf('Add a relative of Joy') >= 0 && order.indexOf('Add a relative of Joy') < order.indexOf('Parents'), JSON.stringify(order));
   await u.tap('Add a brother or sister of Joy');
   await u.expectText("Add to Joy's family");
@@ -124,7 +124,7 @@ test('From the family page: a hint, quiet rows for the top line, and a tap links
   await page.goto(familyUrl());
   await u.expectText('Eldest first');
   await u.expectText('Tap a person to add their relatives.');
-  const o = (await u.outline()).filter((x) => x.p).map((x) => x.p.split('.')[0]);
+  const o = (await u.outline()).filter((x) => x.p).map((x) => x.p.split('.')[0].replace(/, (man|woman)$/, ''));
   assert.ok(o.indexOf("Add Ouseph's father or mother") >= 0 && o.indexOf("Add Ouseph's father or mother") < o.indexOf('Ouseph'), JSON.stringify(o));
   assert.ok(o.indexOf('Add a child of Ouseph') > o.indexOf('Tina'), JSON.stringify(o));
   assert.ok(o.includes('Add someone to this family'), JSON.stringify(o));

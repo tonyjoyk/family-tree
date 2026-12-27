@@ -96,7 +96,7 @@ test('A full name that matches shows the panel even when the called name differs
 async function untilBrowserHas(id, name) {
   for (const end = Date.now() + 90_000; ; ) {
     await page.goto(`${h.BASE}/t/${tree.key}/person/${id}`);
-    if (await u.shown(page.getByRole('heading', { name, exact: true }), 5_000)) return;
+    if (await u.shown(page.getByRole('heading', { name: new RegExp(`^${name}(, (man|woman))?$`) }), 5_000)) return;
     if (Date.now() > end) assert.fail(`${name} never reached the browser`);
   }
 }

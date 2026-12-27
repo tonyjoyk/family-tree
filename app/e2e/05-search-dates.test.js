@@ -71,10 +71,10 @@ test('Search finds people by family name, and people in memory say so', T, h.gua
   // A family name also finds who married in, with "from the … family" (married-in flow).
   assert.deepEqual(await results(), ["Joy. Mini's husband · from the Kokkad family", "Mini. Joy's wife · from the Chiramel family"]);
   await u.fill('Search for a person', 'kokkad family');
-  await u.vis(page.getByRole('button', { name: /^Appachan\./ })).waitFor();
+  await u.vis(page.getByRole('button', { name: /^Appachan(, man)?\./ })).waitFor();
   const r = await results();
-  assert.deepEqual(r.map((x) => x.split('.')[0]).sort(), ['Ammachi', 'Appachan', 'Babu', 'Joy', 'Lissy', 'Mini', 'Tony']);
-  assert.ok(r.includes('Appachan. In memory. Kokkad family'), JSON.stringify(r));
+  assert.deepEqual(r.map((x) => x.split('.')[0].replace(/, (man|woman)$/, '')).sort(), ['Ammachi', 'Appachan', 'Babu', 'Joy', 'Lissy', 'Mini', 'Tony']);
+  assert.ok(r.includes('Appachan, man. In memory. Kokkad family'), JSON.stringify(r));
 }));
 
 test('No match says so; "Can\'t find them? Add a person" opens the form', T, h.guard(() => page, 'search-none', async () => {

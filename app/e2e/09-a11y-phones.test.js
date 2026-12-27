@@ -121,7 +121,7 @@ test('200% text on the person page: Edit stays one line in the top bar, the avat
     await u.personPage('Joy');
     const edit = await u.vis(page.getByRole('button', { name: "Edit Joy's details", exact: true })).boundingBox();
     assert.ok(edit.height >= 47.5 && edit.height <= 60, `Edit is one line, 48 high: ${JSON.stringify(edit)}`);
-    const name = await u.vis(page.getByRole('heading', { name: 'Joy', exact: true })).boundingBox();
+    const name = await u.vis(page.getByRole('heading', { name: 'Joy, man', exact: true })).boundingBox();
     assert.ok(edit.y + edit.height <= name.y, 'Edit is in the top bar');
     // The heading is one column: the name starts at the gutter, under the 72px avatar.
     assert.ok(name.x < 30, `the name has the full width at 200% (x=${name.x})`);
@@ -326,6 +326,32 @@ test('Every control has a spoken name; the status line is a live region', T, asy
     await u.expectText('Chempakamattom family tree');
     assert.ok(await page.locator('[role=status][aria-live=polite]').count(), 'status line is role=status, aria-live=polite');
     assert.deepEqual(unnamed, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Batch 1, item 1: rows say "man" or "woman" only when line 2 names no relation; avatars and figures are hidden from screen readers', T, async () => {
+  const context = await h.phone(browser);
+  const page = await context.newPage();
+  const u = h.ui(page);
+  try {
+    await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
+    await u.expectText('Eldest first');
+    const names = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].map((e) => e.getAttribute('aria-label').replace(/\u00a0/g, ' ')));
+    assert.ok(names.some((n) => /^Mathew, man\. Chempakamattom family · age \d+$/.test(n)), `the eldest's row adds "man": ${JSON.stringify(names)}`);
+    assert.ok(names.some((n) => /^Appu\. Joy's son · age \d+$/.test(n)), `"Joy's son" adds nothing: ${JSON.stringify(names)}`);
+    assert.ok(names.includes("Mariakutty. In memory. Mathew's wife"), 'a wife adds nothing');
+    const figures = await page.evaluate(() => {
+      const imgs = [...document.querySelectorAll('img')].filter((i) => /svg/.test(i.getAttribute('src') || '') && decodeURIComponent(i.getAttribute('src')).includes('M7.76 7A4.5'));
+      return { men: imgs.length, hidden: imgs.every((i) => i.closest('[aria-hidden=true]')) };
+    });
+    assert.ok(figures.men >= 3, `men are drawn with the figure (${figures.men})`);
+    assert.equal(figures.hidden, true, 'every figure is inside an aria-hidden avatar');
+    assert.equal(await page.getByRole('img').count(), 0, 'no avatar is exposed to screen readers');
+    await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
+    await u.vis(page.getByRole('heading', { name: 'Joy, man', exact: true })).waitFor({ timeout: 15_000 });
+    assert.equal(await page.getByRole('img').count(), 0, 'the heading avatar is hidden too');
   } finally {
     await context.close();
   }

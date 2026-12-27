@@ -93,7 +93,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   const crumbLabel = (c: Crumb) => (c.kind === 'f' ? (c.id === 'none' ? 'No family yet' : familyLabel(index.family(c.id)?.name ?? 'Family')) : index.get(c.id)?.calledName ?? '…');
   const items: TrailItem[] = trail.map((c, i) => ({ key: `${c.kind}${c.id}`, label: crumbLabel(c), onPress: () => nav.openCrumb(i) }));
 
-  const headingLabel = p.isPlaceholder ? undefined : nameWithGender(name, p.gender, false);
+  const headingLabel = p.isPlaceholder || !p.calledName.trim() ? undefined : nameWithGender(name, p.gender, false);
 
   // Relatives, in the spec's order.
   const parents = index.parents(p);
