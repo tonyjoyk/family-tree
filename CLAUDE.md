@@ -1,0 +1,3 @@
+# Veedu
+
+Before planning or delegating work, read `WAYS-OF-WORKING.md`: how work is split between model tiers and agents, and how to switch between them without wasting tokens. Design rules are in `design/veedu/RULES.md` and `design/veedu/DESIGN.md`; the app's own notes are in `app/AGENTS.md`.
