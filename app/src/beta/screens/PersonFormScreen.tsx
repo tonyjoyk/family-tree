@@ -139,7 +139,9 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   const birthParts = toParts(birth);
   const birthProblem = rough ? null : dateProblem(birthParts, today);
-  const birthEcho = !rough && !birthProblem && (birthParts.year || birthParts.month) ? formatDateWords(formatPartial(birthParts)) : null;
+  // The echo adds the age, so the person adding can check it ("14 August 1964 · age 62"). No age for someone in memory.
+  const birthAge = !inMemory && birthParts.year ? ageOn({ birthDate: formatPartial(birthParts), ageRecorded: null, ageRecordedOn: null }, today) : null;
+  const birthEcho = !rough && !birthProblem && (birthParts.year || birthParts.month) ? formatDateWords(formatPartial(birthParts)) + (birthAge != null ? ` · age ${birthAge}` : '') : null;
   const deathParts = toParts(death);
   const deathProblem = inMemory ? dateProblem(deathParts, today) : null;
   const deathEcho = inMemory && !deathProblem && (deathParts.year || deathParts.month) ? formatDateWords(formatPartial(deathParts)) : null;
