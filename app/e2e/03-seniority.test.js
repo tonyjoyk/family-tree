@@ -90,7 +90,7 @@ test('By seniority: grandfather, son, son\'s wife and grandchild are Generation 
   ], 'Generation 2: elder first, the wife under her husband, rough age after exact years, unknown last');
   assert.ok(g3.includes(`Appu. Joy's son · age ${age(1990, 6, 26)}`), JSON.stringify(g3));
   assert.deepEqual(loose, ['Kunjamma. Kokkad family']);
-  await u.expectText('Add a parent, husband, wife or child to place them.');
+  await u.expectText('Tap a person to link them to this family.');
 }));
 
 test('Contradictory links break nothing: everyone shows exactly once', T, h.guard(() => page, 'contradiction', async () => {
@@ -123,20 +123,21 @@ test('By age: one flat list oldest first, rough age by its year, unknown ages la
   await u.expectText('Generation 1');
 }));
 
-test('A married-in wife also shows on her own family page with her husband under her', T, h.guard(() => page, 'two-families', async () => {
+test('A married-in wife also shows on her own family page with her husband under her, and her children in one row', T, h.guard(() => page, 'two-families', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${chiramel}`);
   await u.expectText('2 people');
   await u.tap('By seniority', 'radio');
   await u.expectText('Generation 1');
   const rows = (await sections()).flatMap((x) => x.rows);
-  assert.deepEqual(rows, [`Mini. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband · from the Kokkad family"]);
+  // Appu is Kokkad by birth: one "Children" row under Mini, not counted (wireframe 05b).
+  assert.deepEqual(rows, [`Mini. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband · from the Kokkad family", "Children: Appu. Kokkad family. Opens Mini's children."]);
 }));
 
 test('The "No family yet" page lists people with no family', T, h.guard(() => page, 'no-family', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/none`);
   await u.expectText('No family yet');
   const rows = (await sections()).flatMap((x) => x.rows);
-  assert.deepEqual(rows, ['Stranger. Family not added']);
+  assert.deepEqual(rows, ['Stranger. No family yet']);
 }));
 
 test('no page or console errors', T, () => {

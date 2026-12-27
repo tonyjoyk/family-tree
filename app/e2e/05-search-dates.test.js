@@ -68,11 +68,12 @@ test('Search finds people by full name', T, h.guard(() => page, 'search-full', a
 test('Search finds people by family name, and people in memory say so', T, h.guard(() => page, 'search-family', async () => {
   await u.fill('Search for a person', 'chiramel');
   await u.vis(page.getByRole('button', { name: /^Mini\./ })).waitFor();
-  assert.deepEqual(await results(), ["Mini. Joy's wife · Chiramel family"]);
+  // A family name also finds who married in, with "from the … family" (married-in flow).
+  assert.deepEqual(await results(), ["Joy. Mini's husband · from the Kokkad family", "Mini. Joy's wife · from the Chiramel family"]);
   await u.fill('Search for a person', 'kokkad family');
   await u.vis(page.getByRole('button', { name: /^Appachan\./ })).waitFor();
   const r = await results();
-  assert.deepEqual(r.map((x) => x.split('.')[0]).sort(), ['Ammachi', 'Appachan', 'Babu', 'Joy', 'Lissy', 'Tony']);
+  assert.deepEqual(r.map((x) => x.split('.')[0]).sort(), ['Ammachi', 'Appachan', 'Babu', 'Joy', 'Lissy', 'Mini', 'Tony']);
   assert.ok(r.includes('Appachan. In memory. Kokkad family'), JSON.stringify(r));
 }));
 

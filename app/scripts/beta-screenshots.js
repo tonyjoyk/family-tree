@@ -388,6 +388,52 @@ const check = (ok, what) => {
   await shot('s0-start-200');
   console.log('deep link reload', joyUrl);
 
+  // ---- Married in (beta-married-in-flow.md): new shots go last so the numbers above stay ----
+  console.log('Married in');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${treeUrl}?textScale=1`);
+  await tapPerson('Kokkad family');
+  await tap('Add someone to this family');
+  await fill('Name the family uses', 'Rosamma');
+  await tap('Woman', 'radio');
+  await vis(page.getByRole('button', { name: /^Family they were born in/ })).click();
+  await tap('Chempakamattom family');
+  check(await see("After you save, we'll ask how Rosamma is part of the Kokkad family."), 'S4 says what happens after Save');
+  await shot('s4-married-in-note');
+  await tap('Save');
+  check(await see('How is Rosamma part of the Kokkad family?'), 'Save from another family opens S4b');
+  check(await see('Added Rosamma.'), '"Added Rosamma." shows on S4b');
+  await shot('s4b-how');
+  await tap("She is someone's wife. Choose her husband");
+  check(await see("Who is Rosamma's husband?"), 'S4c lists who can be her husband');
+  await shot('s4c-picker');
+  await tap('Back');
+  await tap('Not now. She stays in the Kokkad family. Link her later.');
+  check(await see('Rosamma is in the Kokkad family. Not linked yet.'), '"Not now" keeps her on the Kokkad page');
+  await shot('s2-not-linked-married-in', true);
+  await tapPerson('Rosamma');
+  check(await see('Rosamma is not linked to anyone in the Kokkad family yet.'), 'her page has the grey panel');
+  await shot('s3-not-linked', true);
+  await tap('Back');
+  // A Kokkad daughter who married out: her son shows as a name in a Children row.
+  await tapPerson('Tina');
+  await openRelative('Tina', 'Husband');
+  await fill('Name the family uses', 'Saji');
+  await vis(page.getByRole('button', { name: /^His family/ })).click();
+  await tap('A new family');
+  await fill('What is this family called?', 'Puthenpurakkal');
+  await tap('Add family');
+  await tap('Save');
+  await openRelative('Tina', 'Son');
+  await fill('Name the family uses', 'Bibin');
+  await tap('Save');
+  await tap('Kokkad family', 'link');
+  check(await see('Children:'), 'a Children row under Tina and Saji');
+  await shot('s2-children', true);
+  await tap("Children: Bibin. Puthenpurakkal family. Opens Tina's children.");
+  check(await see("Tina's children"), 'the Children row opens a sheet');
+  await shot('s2-children-sheet');
+
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();
   server.close();

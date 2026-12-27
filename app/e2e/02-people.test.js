@@ -271,6 +271,9 @@ test('Edit changes every field in one form and says "Saved … details."', T, h.
   await u.vis(page.getByRole('button', { name: /^Family they were born in/ })).click();
   await u.tap('Chiramel family');
   await u.tap('Save');
+  // Nothing else ties her to Kokkad, so S5 asks first (married-in flow, wireframe 10).
+  await u.expectText('Is Tinu still part of the Kokkad family?');
+  await u.tap('No, only the Chiramel family');
   await u.expectText("Saved Tinu's details.");
   await u.expectText('Tina Joy Kokkad');
   await u.expectText('Ormma: 1 May 2020');
