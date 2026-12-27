@@ -47,3 +47,4 @@ example
 
 # e2e: the tree ledger holds admin tokens for throwaway test trees
 e2e/artifacts/tree-ledger.jsonl
+e2e/artifacts/videos/
