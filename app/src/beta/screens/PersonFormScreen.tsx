@@ -23,7 +23,7 @@ import {
 } from '@/beta/model/edits';
 import { pagePeople } from '@/beta/model/familyPage';
 import { TreeIndex } from '@/beta/model/graph';
-import { addedMessage, birthFamilyId, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, parentWord, spouseWord } from '@/beta/model/labels';
+import { addedMessage, birthFamilyId, cap, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
 import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -44,6 +44,16 @@ export function AddPersonScreen() {
 export function EditPersonScreen() {
   return <TreeGate>{(ctx) => <PersonForm {...ctx} mode="edit" />}</TreeGate>;
 }
+
+type NavRoute = { name?: string; params?: Record<string, unknown> };
+
+/** A screen in the tree's stack that is about this person: their page, their Edit form, a question about them or a form adding their relative. */
+const isAbout = (r: NavRoute | undefined, id: string): boolean => {
+  const name = r?.name ?? '';
+  const p = r?.params ?? {};
+  if (/^(person|edit|how|choose)\//.test(name)) return String(p.id) === id;
+  return name === 'add' && String(p.anchor) === id;
+};
 
 const toInput = (v: string | null | undefined): DateInput => {
   const p = parsePartial(v);
@@ -79,7 +89,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const navigation = useNavigation() as unknown as {
     addListener: (event: 'beforeRemove', cb: (e: { preventDefault: () => void; data: { action: unknown } }) => void) => () => void;
     dispatch: (action: unknown) => void;
-    getState?: () => { routes?: { name?: string; params?: Record<string, unknown> }[]; index?: number } | undefined;
+    getState?: () => ({ routes?: NavRoute[]; index?: number } & Record<string, unknown>) | undefined;
+    reset: (state: Record<string, unknown> & { stale: false; index: number; routes: { name: string; params: Record<string, string> }[] }) => void;
   };
   const leaving = useRef(false);
   const familyTouched = useRef(false);
@@ -170,7 +181,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     if (editing!.isPlaceholder) {
       overline = 'Add the name';
       title = placeholderChild ? `${placeholderChild.calledName}'s ${placeholderChild.fatherId === editing!.id ? 'father' : 'mother'}` : 'A parent';
-    } else title = `Edit ${editing!.calledName}'s details`;
+    } else title = `Edit ${nameInLabel(editing)}'s details`;
   } else if ((relation || generic) && anchor) {
     const linkFamily = linkParam ? index.family(linkParam) : undefined;
     overline = linkFamily ? `Add to the ${familyLabel(linkFamily.name)}` : `Add to ${anchorName}'s family`;
@@ -229,7 +240,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   const save = () => {
     const e: Record<string, string | null> = {};
-    if (!calledName.trim()) e.name = 'Please enter the name the family uses.';
+    if (!plainText(calledName).trim()) e.name = 'Please enter the name the family uses.';
     const g = impliedGender ?? gender;
     if (!g) e.gender = 'Please choose one.';
     if (rough) {
@@ -241,9 +252,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     if (Object.values(e).some(Boolean)) return;
     if (checkDuplicates().length) return;
 
+    // Soft hyphens are stripped as they are typed; a name already saved with one loses it here too.
     const fields: PersonFields = {
-      calledName: calledName.trim(),
-      legalName: legalName.trim() || null,
+      calledName: plainText(calledName).trim(),
+      legalName: plainText(legalName).trim() || null,
       gender: g,
       birthDate: rough ? null : formatPartial(birthParts) ?? null,
       ageRecorded: rough ? Number(roughAge) : null,
@@ -362,21 +374,22 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   // Remove, at the foot of the form: only for someone already in the tree (not a "Name not added" parent).
   const removable = mode === 'edit' && !!editing && !editing.isPlaceholder;
-  const removeName = editing?.calledName ?? '';
+  // "this person" when they have no name: never "Remove  from the tree" (nameInLabel).
+  const removeName = nameInLabel(editing);
   const removeBody = (() => {
     if (!removable || !removing) return '';
     const impact = removalImpact(state.view!, editing!.id);
     const stays = [
       impact.spouses.length ? `${removeName}'s ${impact.spouses.length === 1 ? spouseWord(impact.spouses[0]) : 'husband or wife'}` : null,
       impact.children.length ? `${impact.children.length} ${impact.children.length === 1 ? 'child' : 'children'}` : null,
-    ].filter(Boolean);
+    ].filter(Boolean) as string[];
     // Rebuilds the tree without this person, so only while the sheet is open.
     const stranded = strandedByRemoval(state.view!, editing!.id)
       .map((x) => `${x.person.calledName} stays in the ${familyLabel(index.family(x.familyId)?.name ?? '')}, not linked.`)
       .join(' ');
     return [
       stays.length
-        ? `${stays.join(' and ')} ${stays.length > 1 || impact.spouses.length > 1 || impact.children.length > 1 ? 'stay' : 'stays'} in the tree, but will no longer be linked to ${removeName}. It cannot be undone.`
+        ? `${cap(stays.join(' and '))} ${stays.length > 1 || impact.spouses.length > 1 || impact.children.length > 1 ? 'stay' : 'stays'} in the tree, but will no longer be linked to ${removeName}. It cannot be undone.`
         : `This removes ${removeName} for everyone. It cannot be undone.`,
       stranded,
     ]
@@ -389,21 +402,26 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     setRemoving(false);
     leaving.current = true;
     store.apply(removePersonEdits(state.view!, id));
-    store.showFlash(`Removed ${removeName} from the tree.`);
-    // Their page is under this form: leave both, back to where the person page was opened from.
+    store.showFlash(editing!.calledName.trim() ? `Removed ${editing!.calledName.trim()} from the tree.` : 'Removed the person with no name from the tree.');
+    // One navigation, so Back never reaches a page about them. Their page (and any of their
+    // screens) sit under this form: pop to the nearest screen below that is not about them, where
+    // the person page was opened from (a family page, a relative, Search). Nothing below (their
+    // page was opened by a link, or this form was reloaded): the stack becomes their family page
+    // alone (the tree home if they had none). On the web the reset also moves the browser back
+    // over their page; only an entry from before a reload stays, and it shows "This person is no
+    // longer in the tree." with "Go to Families".
     const nav = navigation.getState?.();
     const routes = nav?.routes ?? [];
     const top = nav?.index ?? routes.length - 1;
-    const below = routes[top - 1];
-    const fromTheirPage = !!below?.name?.startsWith('person') && String(below.params?.id) === id;
-    const home = fam ? familyHref(key, fam) : treeHref(key);
-    if (fromTheirPage && top >= 2) router.dismiss(2);
-    else if (fromTheirPage) {
-      // Their page was opened by a link (nothing under it): replace it too.
-      router.dismiss(1);
-      router.replace(home);
-    } else if (top >= 1) router.back();
-    else router.replace(home);
+    let below = top - 1;
+    while (below >= 0 && isAbout(routes[below], id)) below--;
+    if (below >= 0) router.dismiss(top - below);
+    else if (nav) {
+      // This Expo Router takes only a complete state for a reset: the stack's own key, route names
+      // and key sequence, with `stale: false`. The new route gets its key from the router.
+      const home: { name: string; params: Record<string, string> } = fam ? { name: 'family/[id]', params: { key, id: fam } } : { name: 'index', params: { key } };
+      navigation.reset({ ...nav, stale: false, index: 0, routes: [home] });
+    } else router.replace(fam ? familyHref(key, fam) : treeHref(key));
   };
 
   const families = index.families;
@@ -445,7 +463,18 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const dupLine = (p: Person) => [p.calledName, headerRelationLine(index, p), familyNameOf(index, p)].filter(Boolean).join(', ');
 
   return (
-    <Screen top={<TopBar left="back" onLeft={leave} />} dock={<Button label="Save" onPress={save} />}>
+    <Screen
+      top={<TopBar left="back" onLeft={leave} />}
+      dock={<Button label="Save" onPress={save} />}
+      afterDock={
+        removable ? (
+          // The action that loses the most: a red link, last, after the fields and Save in reading order
+          // and on screen (RULES.md 2.4, 4.5). 32 below Save: the dock's 16 under the button, then 16.
+          <View style={{ marginTop: 16, alignItems: 'center' }}>
+            <Button kind="danger" label={`Remove ${removeName} from the tree`} onPress={() => setRemoving(true)} />
+          </View>
+        ) : undefined
+      }>
       <Title overline={overline}>{title}</Title>
       {parentOnly === 'm' || parentOnly === 'f' ? (
         // Why there is no Man or Woman choice: only the free place can be filled (code review M1).
@@ -458,7 +487,9 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         <Input
           label="Name the family uses"
           value={calledName}
-          onChangeText={(v) => {
+          onChangeText={(raw) => {
+            // A name copied from a page at large text carries invisible soft hyphens.
+            const v = plainText(raw);
             setCalledName(v);
             if (dups.length) setDups([]);
             if (errors.name && v.trim()) setErrors({ ...errors, name: null });
@@ -504,7 +535,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         <Input
           label="Full name (if you know it)"
           value={legalName}
-          onChangeText={(v) => {
+          onChangeText={(raw) => {
+            const v = plainText(raw);
             setLegalName(v);
             suggestFamily(v);
           }}
@@ -563,12 +595,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
       {mode === 'edit' ? familyBlock : null}
       {Object.values(errors).some(Boolean) ? <ErrorText text="Please check the fields above." /> : null}
-      {removable ? (
-        // The action that loses the most: a red link, last, below the fields and Save (RULES.md 2.4, 4.5).
-        <View style={{ marginTop: 32, alignItems: 'center' }}>
-          <Button kind="danger" label={`Remove ${removeName} from the tree`} onPress={() => setRemoving(true)} />
-        </View>
-      ) : null}
       <Confirm
         visible={removing}
         title={`Remove ${removeName} from the tree?`}
@@ -648,7 +674,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
           }}
         />
       ) : null}
-      <Sheet visible={!!confirmLeave} title={editing ? `Discard your changes to ${editing.calledName || 'this person'}?` : 'Discard this new person?'} onClose={() => setConfirmLeave(null)}>
+      <Sheet visible={!!confirmLeave} title={editing ? `Discard your changes to ${nameInLabel(editing)}?` : 'Discard this new person?'} onClose={() => setConfirmLeave(null)}>
         <Txt variant="body" style={{ marginTop: 4 }}>
           {"What you typed here hasn't been saved."}
         </Txt>

@@ -23,6 +23,7 @@ export function Screen({
   status,
   children,
   dock,
+  afterDock,
   tabs,
   scroll = true,
 }: {
@@ -30,24 +31,52 @@ export function Screen({
   status?: ReactNode;
   children: ReactNode;
   dock?: ReactNode;
+  /**
+   * What comes after the dock in reading order: the Edit form's Remove link (RULES.md 2.4, 4.5:
+   * fields, Save, remove). On the web the dock then sits in the scroll after the content and
+   * sticks to the foot of the screen, so it still looks docked while screen readers and Tab
+   * reach Save before Remove; at the end of the scroll Remove shows under Save.
+   */
+  afterDock?: ReactNode;
   tabs?: ReactNode;
   scroll?: boolean;
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
+  const [dockHeight, setDockHeight] = useState(0);
+  const dockStyle = { paddingHorizontal: t.space.gutter, paddingTop: 12, paddingBottom: tabs ? 8 : Math.max(insets.bottom, 16), backgroundColor: t.color.bg };
+  const sticky = !!dock && !!afterDock && scroll && Platform.OS === 'web';
   return (
     <View style={{ flex: 1, backgroundColor: t.color.bg, alignItems: 'center' }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.column, { paddingTop: insets.top }]}>
         {top}
         {status}
         {scroll ? (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: t.space.gutter, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            // A field brought into view by focus stops above the sticky dock, not under it.
+            style={[{ flex: 1 }, sticky ? ({ scrollPaddingBottom: dockHeight + 8 } as object) : null]}
+            contentContainerStyle={[{ paddingHorizontal: t.space.gutter, paddingBottom: 40 }, sticky ? { flexGrow: 1 } : null]}
+            keyboardShouldPersistTaps="handled">
             {children}
+            {sticky ? (
+              <>
+                {/* Short content: the spacer keeps Save at the foot of the screen. */}
+                <View style={{ flexGrow: 1 }} />
+                <View
+                  onLayout={(e) => setDockHeight(Math.round(e.nativeEvent.layout.height))}
+                  style={[dockStyle, { marginHorizontal: -t.space.gutter, zIndex: 1 }, { position: 'sticky', bottom: 0 } as object]}>
+                  {dock}
+                </View>
+                {afterDock}
+              </>
+            ) : (
+              afterDock
+            )}
           </ScrollView>
         ) : (
           <View style={{ flex: 1, paddingHorizontal: t.space.gutter }}>{children}</View>
         )}
-        {dock ? <View style={{ paddingHorizontal: t.space.gutter, paddingTop: 12, paddingBottom: tabs ? 8 : Math.max(insets.bottom, 16), backgroundColor: t.color.bg }}>{dock}</View> : null}
+        {dock && !sticky ? <View style={dockStyle}>{dock}</View> : null}
         {tabs}
       </KeyboardAvoidingView>
     </View>

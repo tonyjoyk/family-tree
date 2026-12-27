@@ -47,7 +47,7 @@ Do: "Rename", "Don't know the birthday? Type a rough age."
 
 **2.4 The action that removes or loses something is a red underlined link, placed last.**
 Why: the hardest action to undo should be the hardest to hit by mistake.
-Do: "Remove Joy from the tree" at the foot of "Edit Joy's details", 32 below the last field (Save stays docked at the bottom of the screen).
+Do: "Remove Joy from the tree" at the foot of "Edit Joy's details", 32 below Save. Save sticks to the bottom of the screen while the form scrolls and comes to rest above the link at the end, so Save is read and tabbed to before Remove (4.5).
 Don't: a filled red button, or the destructive choice first in a sheet.
 
 **2.5 Edit, link, remove and confirmation buttons name the person or family.**
