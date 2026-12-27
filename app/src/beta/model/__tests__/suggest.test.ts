@@ -67,10 +67,10 @@ describe('close spellings (B-req 15)', () => {
 
 describe('suggestions: ten scripted cases on the sample tree', () => {
   it('1 Joy\'s brother or sister: Jojy first, "not linked yet"; then close ages; Tina, 29 years younger, is left out', () => {
-    expect(suggest(sample(), 'joy', 'sibling')).toEqual(['jojy: Kokkad family · not linked yet', 'annie: Kokkad family · not linked yet', 'thomas: Kokkad family · age 59']);
+    expect(suggest(sample(), 'joy', 'sibling')).toEqual(['jojy: Kokkad family · not linked yet', 'annie: Kokkad family · not linked yet', 'thomas: Kokkad family · age\u00A059']);
   });
   it('2 Joy\'s brother: men only', () => {
-    expect(suggest(sample(), 'joy', 'brother')).toEqual(['jojy: Kokkad family · not linked yet', 'thomas: Kokkad family · age 59']);
+    expect(suggest(sample(), 'joy', 'brother')).toEqual(['jojy: Kokkad family · not linked yet', 'thomas: Kokkad family · age\u00A059']);
   });
   it('3 Joy\'s son or daughter: Tina, born in the family, not linked yet; never his father or brothers', () => {
     const s = suggest(sample(), 'joy', 'child');
@@ -136,7 +136,7 @@ describe('typing searches the whole tree', () => {
   it('people who can be linked come first; a grandson is listed lower with the reason', () => {
     const s = snap([...sample().people, person('thomas2', { calledName: 'Thomas', gender: 'm', birthDate: '2015', fatherId: 'tony' })]);
     const r = rows('joy', 'sibling', 'tho', s);
-    expect(r[0]).toBe('thomas: Kokkad family · age 59');
+    expect(r[0]).toBe('thomas: Kokkad family · age\u00A059');
     expect(r).toContain("thomas2: Joy's grandson · can't be linked (x)");
     const firstCant = r.findIndex((x) => x.endsWith('(x)'));
     expect(r.slice(firstCant).every((x) => x.endsWith('(x)'))).toBe(true);
@@ -163,7 +163,7 @@ describe('why a link can\'t be made, and the words', () => {
     const s = snap([...sample().people, person('thomas2', { calledName: 'Thomas', gender: 'm', fatherId: 'tony' })]);
     const idx = new TreeIndex(s);
     const c = cantLink(s, idx, idx.get('joy')!, idx.get('thomas2')!, 'sibling')!;
-    expect([c.title, c.sentence]).toEqual(["Thomas can't be Joy's brother or sister", 'Thomas is Joy\'s grandson.']);
+    expect([c.title, c.sentence]).toEqual(["Thomas can't be Joy's brother", 'Thomas is Joy\'s grandson.']);
     expect(lineageWord(idx, idx.get('thomas2')!, idx.get('ouseph')!)).toBe('great-grandfather');
   });
   it('the relation follows Man or Woman; with neither, a parent needs the sheet', () => {

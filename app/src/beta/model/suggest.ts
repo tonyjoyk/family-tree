@@ -139,7 +139,7 @@ export function cantLink(view: Pick<Snapshot, 'people' | 'families'>, index: Tre
   const words = targetWords(find);
   if (alreadyIs(index, anchor, target, find)) {
     const w = alreadyWord(index, anchor, target, find);
-    return { kind: 'already', line: `Already ${a}'s ${w}`, title: `${t} is already ${a}'s ${w}`, sentence: `${t} is already ${a}'s ${w}.` };
+    return { kind: 'already', line: `Already ${a}'s ${w}`, title: `${t} is already ${a}'s ${w}`, sentence: 'Nothing needs to change.' };
   }
   const need = GENDER_OF[find];
   if (need && target.gender && target.gender !== need) {
@@ -152,9 +152,11 @@ export function cantLink(view: Pick<Snapshot, 'people' | 'families'>, index: Tre
   const refused = find === 'parent' && !target.gender ? tryRel('father') && tryRel('mother') : tryRel(rel);
   if (!refused) return null;
   const kin = lineageWord(index, anchor, target);
+  // The title names the place as this person would fill it: "Thomas can't be Joy's brother".
+  const as = relationWord(find, target.gender);
   return kin
-    ? { kind: 'loop', line: `${a}'s ${kin} · can't be linked`, title: `${t} can't be ${a}'s ${words}`, sentence: `${t} is ${a}'s ${kin}.` }
-    : { kind: 'loop', line: "Can't be linked", title: `${t} can't be ${a}'s ${words}`, sentence: 'It would make someone their own ancestor.' };
+    ? { kind: 'loop', line: `${a}'s ${kin} · can't be linked`, title: `${t} can't be ${a}'s ${as}`, sentence: `${t} is ${a}'s ${kin}.` }
+    : { kind: 'loop', line: "Can't be linked", title: `${t} can't be ${a}'s ${as}`, sentence: 'It would make someone their own ancestor.' };
 }
 
 /** A suggested person and the reason, at most two parts, strongest first. */

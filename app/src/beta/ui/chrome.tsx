@@ -270,6 +270,9 @@ export function StatusLine({ state, onRetry, onUndo, onLeavePage }: { state: Tre
 
   // With Undo, only a warning still shows, under the result line; "Saving…" and the like wait.
   if (undo && kind !== 'warn') text = null;
+  // A result ("Undone. …", "Added …") made while a warning shows sits above the warning, as the
+  // Undo line does, instead of being hidden by it.
+  const resultAbove = !undo && kind === 'warn' && flashOn && !warnFlash && flash!.text !== text ? flash!.text : null;
 
   const undoLine = undo ? (
     <View style={[styles.status, styles.undoLine, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: t.color.bg }]}>
@@ -287,6 +290,13 @@ export function StatusLine({ state, onRetry, onUndo, onLeavePage }: { state: Tre
           Undo
         </Txt>
       </Pressable>
+    </View>
+  ) : resultAbove ? (
+    <View style={[styles.status, { borderBottomColor: t.color.hairline, paddingHorizontal: t.space.gutter, backgroundColor: t.color.bg }]}>
+      <Icon name="check" color={t.color.accentInk} size={20} strokeWidth={2.5} />
+      <Txt variant="meta" weight="semibold" color={t.color.accentInk} style={{ flex: 1 }}>
+        {resultAbove}
+      </Txt>
     </View>
   ) : null;
 

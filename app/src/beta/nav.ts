@@ -2,6 +2,8 @@ import { router, useNavigation, type Href } from 'expo-router';
 import { useCallback } from 'react';
 
 import type { JoinRole } from './model/familyPage';
+import type { TreeIndex } from './model/graph';
+import { nobodyToFind } from './model/suggest';
 import type { Id, Relation } from './model/types';
 
 /**
@@ -61,6 +63,10 @@ export interface AddContext {
   /** Married-in flow: adding `anchor`'s relative links her to this family (clears joinedFamilyId). */
   link?: Id;
   from?: JoinFrom;
+  /** A name typed on the find screen, carried into the form. */
+  name?: string;
+  /** Opened from the find screen ("Add a new person"): the form says what the person will be. */
+  viaFind?: boolean;
 }
 
 export function addHref(key: string, ctx: AddContext = {}): Href {
@@ -70,7 +76,27 @@ export function addHref(key: string, ctx: AddContext = {}): Href {
   if (ctx.family) params.family = ctx.family;
   if (ctx.link) params.link = ctx.link;
   if (ctx.from) params.from = ctx.from;
+  if (ctx.name) params.name = ctx.name;
+  if (ctx.viaFind) params.via = 'find';
   return { pathname: '/t/[key]/add', params };
+}
+
+/**
+ * The find screen (search first): "Joy's brother or sister". `origin` is the navigation key of the
+ * page it was opened from, so the result line with Undo shows there when the flow returns.
+ */
+export function findHref(key: string, anchor: Id, relation: NonNullable<AddContext['relation']>, origin?: string): Href {
+  const params: Record<string, string> = { key, anchor, relation };
+  if (origin) params.origin = origin;
+  return { pathname: '/t/[key]/find', params };
+}
+
+/**
+ * Where an add row goes: the find screen, or straight to the form when nobody else is in the tree
+ * to find (search-first plan, "Nobody to suggest, and the empty tree").
+ */
+export function addRelativeHref(key: string, index: TreeIndex, anchor: Id, relation: NonNullable<AddContext['relation']>, origin?: string): Href {
+  return nobodyToFind(index, anchor) ? addHref(key, { anchor, relation }) : findHref(key, anchor, relation, origin);
 }
 
 /** S4b "How is Mini part of the Kokkad family?" */

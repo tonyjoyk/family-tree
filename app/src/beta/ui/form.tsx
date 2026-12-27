@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { MONTHS } from '@/beta/model/dates';
@@ -36,7 +36,7 @@ export function ErrorText({ text }: { text: string }) {
 }
 
 /** A text input: white, 1.5px border, radius 8; 2px ink border and a blue ring on focus. */
-export function Input({ invalid, label, style, ...rest }: TextInputProps & { invalid?: boolean; label: string }) {
+export function Input({ invalid, label, style, ...rest }: TextInputProps & { invalid?: boolean; label: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const t = useVeedu();
   const [focused, setFocused] = useState(false);
   return (

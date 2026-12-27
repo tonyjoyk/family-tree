@@ -17,17 +17,23 @@ export function Sheet({
   onClose,
   children,
   noClose,
+  instant,
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   noClose?: boolean;
+  /**
+   * Close at once, with no fade: for a row that opens another page. A fade left running on a
+   * page that is hidden finishes only when the page shows again, so the sheet flashed on return.
+   */
+  instant?: boolean;
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={instant ? 'none' : 'fade'} onRequestClose={onClose}>
       <View style={[styles.backdrop, { backgroundColor: t.color.scrim }]}>
         <Pressable accessibilityLabel={noClose ? undefined : 'Close'} accessible={!noClose} style={StyleSheet.absoluteFill} onPress={noClose ? undefined : onClose} />
         <View

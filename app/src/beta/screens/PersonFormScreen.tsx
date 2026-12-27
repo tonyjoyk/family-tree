@@ -81,6 +81,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const generic = mode === 'add' && (relParam === 'child' || relParam === 'parent' || relParam === 'sibling') ? relParam : undefined;
   /** Married-in flow: adding the anchor's relative links the anchor to this family. */
   const linkParam = useParam('link');
+  /** The name typed on the find screen ("Add a new person"), carried over. */
+  const nameRaw = useParam('name');
+  const viaRaw = useParam('via');
+  const nameParam = mode === 'add' ? (nameRaw ?? '').trim() : '';
+  const viaFind = mode === 'add' && viaRaw === 'find';
   const fromParam = useParam('from');
   const from: JoinFrom = fromParam === 'person' ? 'person' : fromParam === 'add' ? 'add' : 'family';
   const returnTo = useReturnTo();
@@ -122,7 +127,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     // or mother waits for Man or Woman (a mother is usually from another family).
     const guess: Relation | undefined = relation ?? (generic === 'child' ? 'son' : generic === 'sibling' ? 'brother' : undefined);
     const fam = familyParam && index.family(familyParam) ? familyParam : defaultFamilyFor(index, anchor, guess);
-    return { calledName: '', legalName: '', gender: null, birth: emptyDate, rough: false, roughAge: '', inMemory: false, death: emptyDate, familyId: fam };
+    return { calledName: nameParam, legalName: '', gender: null, birth: emptyDate, rough: false, roughAge: '', inMemory: false, death: emptyDate, familyId: fam };
     // The form starts once; later changes to the tree do not reset it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -223,6 +228,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   const checkDuplicates = (): Person[] => {
     if (mode !== 'add' || !calledName.trim()) return [];
+    // The name was just searched on the find screen: the yellow check would only repeat it (B-req 14).
+    if (nameParam && normalizeName(calledName) === normalizeName(nameParam)) return [];
     if (dismissed.includes(normalizeName(calledName))) return [];
     const found = findDuplicates(index, { calledName, legalName: legalName || undefined }, anchor ? [anchor.id] : []);
     setDups(found);
@@ -311,26 +318,24 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const rel = relationFor(g)!;
       const r = addPersonEdits(state.view!, fields, anchor!.id, rel);
       leaving.current = true;
-      store.apply([...r.edits, ...unjoinAnchor(r.edits)]);
-      if (r.linked) store.showFlash(addedMessage(fields.calledName, anchorName, rel));
+      store.apply([...r.edits, ...unjoinAnchor(r.edits)], 'newPerson');
+      if (r.linked) store.showFlash(addedMessage(fields.calledName, anchorName, rel), 'ok', { reveal: r.personId });
       else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
       return linkBack();
     } else if (asksHow) {
       // Saved first, so nothing is lost; then S4b asks how they are part of the family page they started on.
       const r = addPersonEdits(state.view!, { ...fields, joinedFamilyId: pageFamily });
       leaving.current = true;
-      store.apply(r.edits);
+      store.apply(r.edits, 'newPerson');
       store.showFlash(addedMessage(fields.calledName, null, null));
       return router.replace(howHref(key, r.personId, pageFamily!, 'add'));
     } else {
       const rel = relationFor(g);
       const r = addPersonEdits(state.view!, fields, anchor?.id, rel);
       leaving.current = true;
-      store.apply(r.edits);
-      // A brother or sister of someone with no father or mother shares a "Name not added" father (CONCEPTS.md, shared copy).
-      const unnamed = (rel === 'brother' || rel === 'sister') && !!anchor && !index.father(anchor) && !index.mother(anchor) && r.linked;
-      if (unnamed) store.showFlash(`${addedMessage(fields.calledName, anchorName, rel)} Their father's name isn't added yet.`);
-      else if (r.linked || !rel) store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null));
+      store.apply(r.edits, 'newPerson');
+      // Only what happened, naming the two people (RULES.md 6.8): no note about a father's name.
+      if (r.linked || !rel) store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null), 'ok', { reveal: r.personId });
       else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
     }
     goBack(fallback);
@@ -364,10 +369,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         return goBack(fallback);
       }
       const edits = r.edits;
-      store.apply([...edits, ...unjoinAnchor(edits)]);
-      // Neither had a father or mother: they now share a "Name not added" father, as when adding a new one.
-      const unnamed = (rel === 'brother' || rel === 'sister') && !index.father(anchor) && !index.mother(anchor) && !index.father(p) && !index.mother(p);
-      store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.${unnamed ? " Their father's name isn't added yet." : ''}`);
+      store.apply([...edits, ...unjoinAnchor(edits)], 'link');
+      store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.`, 'ok', { reveal: p.id });
       if (linking) return linkBack();
       goBack(fallback);
     } else if (pageFamily && !anchor) {
@@ -506,6 +509,14 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         ) : undefined
       }>
       <Title overline={overline}>{title}</Title>
+      {viaFind && anchor && (relation || generic) ? (
+        // From the find screen: one line saying what the person will be (audit section 5, frames 10, 11).
+        <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 4 }}>
+          {`${calledName.trim() || 'This person'} will be ${anchorName}'s ${
+            relation ?? (gender ? relationFor(gender) : generic === 'child' ? 'son or daughter' : generic === 'sibling' ? 'brother or sister' : parentOnly === 'm' ? 'father' : parentOnly === 'f' ? 'mother' : 'father or mother')
+          }.`}
+        </Txt>
+      ) : null}
       {parentOnly === 'm' || parentOnly === 'f' ? (
         // Why there is no Man or Woman choice: only the free place can be filled (code review M1).
         <Txt variant="body" color={t.color.inkMuted} style={{ marginTop: 8 }}>
