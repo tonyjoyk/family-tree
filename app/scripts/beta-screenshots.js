@@ -299,7 +299,9 @@ const check = (ok, what) => {
   check(await see('Already in the tree?'), 'duplicate panel for one letter different (acceptance 10)');
   await shot('s4-duplicate');
   await tap("Yes, it's the same Tony");
-  check(await see("Linked Tony as Joy's son."), 'Yes links the existing person and adds no one');
+  // Tony is Joy's son already: the form says so instead of "Linked…" (it now uses the find screen's link).
+  check(await see("Tony is already Joy's son."), 'Yes on the person already in that place says so and adds no one');
+  await page.waitForTimeout(3000); // a person's pace: the result line stays on its own page (UX audit m4)
 
   // ---- S2 thread lines, one fixed order (RULES.md 5.5) ----
   console.log('S2 thread lines');
@@ -520,6 +522,7 @@ const check = (ok, what) => {
   await tap('Man', 'radio');
   await tap('Save');
   check(await see('Added Kuttan.'), '"Added Kuttan."');
+  await page.waitForTimeout(3000); // a person's pace: the result line stays on its own page (UX audit m4)
   await tapPerson('Kuttan');
   check(await see("Add Kuttan's father or mother"), 'a page with no relatives shows one likely place (no age added: father or mother)');
   check(await see('Add a relative'), 'and "Add a relative" for the rest');
@@ -571,6 +574,7 @@ const check = (ok, what) => {
   await shot('s8-linked-undo');
   await tap("Undo linking Kuttan as Tony's brother");
   check(await see("Undone. Kuttan is not Tony's brother now."), 'Undo puts it back and says so');
+  await page.waitForTimeout(3000); // a person's pace: the result line stays on its own page (UX audit m4)
   await shot('s8-undone');
   await tapPerson('Kokkad family');
   check(await see('Tap a person to add their relatives.'), 'family page: one hint over the people');
@@ -578,6 +582,16 @@ const check = (ok, what) => {
   check(await page.getByRole('button', { name: 'Add someone to this family', exact: true }).count() > 0, 'family page: the quiet foot row');
   check(await page.evaluate(() => [...document.querySelectorAll('[role=button]')].filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).backgroundColor === 'rgb(17, 17, 17)').length) === 0, 'family page: no black button');
   await shot('s2-family-add-rows', true);
+  // A second mother: Mariakutty is already Tony's grandmother, so she is never guessed, and found by
+  // typing her line says the tie first (UX audit M1).
+  await tapPerson('Tony');
+  await tap('Add a relative of Tony');
+  await tap("Mother. Tony's mother");
+  check(await see("Tony's mother"), 'find screen for a second mother');
+  check((await page.getByRole('button', { name: /^Mariakutty, / }).count()) === 0, 'a grandmother is never guessed as a mother');
+  await fill("Tony's mother. Type a name", 'Mari');
+  check(await page.getByRole('button', { name: /^Mariakutty, Tony's grandmother\./ }).count() > 0, 'found by typing, her line says "Tony\'s grandmother" first');
+  await shot('s8-find-ancestor');
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();
