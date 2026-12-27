@@ -1,38 +1,17 @@
 import type { TreeIndex } from './graph';
+import { sameNameSpelling, withinOneLetter } from './names';
 import type { Id, Person } from './types';
 
 /**
  * Duplicate warning (S4). A match is the same called name or full name in the
- * tree, ignoring case and spaces, or one letter different.
+ * tree, ignoring case and spaces, one letter different, or a close spelling (names.ts).
  */
 
 export function normalizeName(s: string | undefined | null): string {
   return (s ?? '').toLowerCase().replace(/\s+/g, '');
 }
 
-/** True when a and b are equal or one edit (insert, delete, change) apart. */
-export function withinOneLetter(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  let j = 0;
-  let edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++;
-      j++;
-      continue;
-    }
-    if (++edits > 1) return false;
-    if (a.length > b.length) i++;
-    else if (b.length > a.length) j++;
-    else {
-      i++;
-      j++;
-    }
-  }
-  return edits + (a.length - i) + (b.length - j) <= 1;
-}
+export { withinOneLetter };
 
 function matches(typed: string, existing: string | null | undefined): boolean {
   const a = normalizeName(typed);
@@ -40,7 +19,8 @@ function matches(typed: string, existing: string | null | undefined): boolean {
   if (!a || !b) return false;
   // Very short names: exact only, or every two-letter name would match.
   if (Math.min(a.length, b.length) <= 2) return a === b;
-  return withinOneLetter(a, b);
+  // Also the elders' other spellings: "Joji" and "Jojy", "Lisy" and "Lissy" (names.ts).
+  return withinOneLetter(a, b) || sameNameSpelling(a, b);
 }
 
 export function findDuplicates(
