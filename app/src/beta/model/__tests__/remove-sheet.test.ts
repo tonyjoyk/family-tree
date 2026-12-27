@@ -113,7 +113,7 @@ describe('removeSheetText', () => {
   });
 });
 
-describe('the split fix: the part with the eldest born-here head of a line stays on top', () => {
+describe('the split fix (code review C1): the part with a born-here head of a line, then the most born-here people, stays on top', () => {
   const sections = (s: Snapshot) =>
     threadView(new TreeIndex(s), 'kok').map((sec) => ({ key: sec.key, title: sec.title, ids: sec.rows.filter((r) => isMember(r.row)).map((r) => (isMember(r.row) ? r.row.person.id : '')), labels: sec.rows.map((r) => r.household?.label ?? null).filter(Boolean) }));
 
@@ -132,14 +132,48 @@ describe('the split fix: the part with the eldest born-here head of a line stays
     expect(sections(beta12()).map((x) => x.ids)).toEqual([['ouseph', 'mariakutty', 'joy', 'mini', 'tony', 'tina']]);
   });
 
-  it('the eldest head wins over a bigger group', () => {
+  it('a lone elder born here never takes the top from the family: the most born-here people win, not the eldest head', () => {
     const s = snap([
       person('ouseph', { gender: 'm', birthDate: '1930' }),
       person('jojy', { gender: 'm', birthDate: '1962', spouseIds: ['jaya'] }),
       person('jaya', { gender: 'f', familyId: null, spouseIds: ['jojy'] }),
       person('kiran', { gender: 'm', birthDate: '1992', fatherId: 'jojy', motherId: 'jaya' }),
     ]);
-    expect(sections(s).map((x) => x.ids)).toEqual([['ouseph'], ['jojy', 'jaya', 'kiran']]);
+    expect(sections(s).map((x) => x.ids)).toEqual([['jojy', 'jaya', 'kiran'], ['ouseph']]);
+  });
+
+  it('a stray elder added to the beta-12 family goes under NOT LINKED YET', () => {
+    const s = beta12();
+    s.people.push(person('kunjappan', { gender: 'm', birthDate: '1925' }));
+    expect(sections(s).map((x) => x.ids)).toEqual([['ouseph', 'mariakutty', 'joy', 'mini', 'tony', 'tina'], ['kunjappan']]);
+  });
+
+  it('an undated founder keeps the top over a dated stray', () => {
+    const s = snap([
+      person('ouseph', { gender: 'm', spouseIds: ['mariakutty'] }),
+      person('mariakutty', { gender: 'f', familyId: 'che', spouseIds: ['ouseph'] }),
+      person('joy', { gender: 'm', fatherId: 'ouseph', motherId: 'mariakutty' }),
+      person('kunjappan', { gender: 'm', birthDate: '1925' }),
+    ]);
+    expect(sections(s).map((x) => x.ids)).toEqual([['ouseph', 'mariakutty', 'joy'], ['kunjappan']]);
+  });
+
+  it('an unlinked older couple never takes the top from the family', () => {
+    const s = beta12();
+    s.people.push(
+      person('varkey', { gender: 'm', birthDate: '1920', spouseIds: ['eliamma'] }),
+      person('eliamma', { gender: 'f', familyId: 'che', birthDate: '1922', spouseIds: ['varkey'] }),
+    );
+    const secs = sections(s);
+    expect(secs.map((x) => x.ids)).toEqual([['ouseph', 'mariakutty', 'joy', 'mini', 'tony', 'tina'], ['varkey', 'eliamma']]);
+    expect(secs[1].labels).toEqual(['Varkey and Eliamma']);
+  });
+
+  it('after removing Joy, Ouseph stays on top even with a dated stray elder on the page', () => {
+    const s = beta12();
+    s.people.push(person('kunjappan', { gender: 'm', birthDate: '1925' }));
+    const after = applyEdits(s, removePersonEdits(s, 'joy'));
+    expect(sections(after).map((x) => x.ids)).toEqual([['ouseph', 'mariakutty'], ['kunjappan', 'mini', 'tony', 'tina']]);
   });
 
   it('ties (heads with no age): the most people born here, then the most people', () => {

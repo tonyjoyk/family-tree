@@ -74,8 +74,11 @@ describe('family page add rows (round 2: A only)', () => {
     expect([...a.after.values()][0].depth).toBe(1);
   });
   it('a head who married in (a mother from another family) gets none; "Not linked yet" gets none', () => {
+    // Jojy was added from this page (not born here): born here, he would head a line, and a part with a
+    // born-here head stays on top over one with none (code review C1), so he would get the rows.
     const people = [person('ma', { gender: 'f', familyId: 'che' }), person('joy', { gender: 'm', motherId: 'ma' }), person('jojy', { gender: 'm', familyId: null, joinedFamilyId: 'kok' })];
     expect(quietRows(people)).toEqual([]);
+    expect(quietRows([...people.slice(0, 2), person('jojy', { gender: 'm' })])).toEqual(["Add Jojy's father or mother", 'Add a child of Jojy']);
   });
   it('a head born here with a real parent in another family gets the child row only', () => {
     const people = [person('ma', { gender: 'f', familyId: 'che', spouseIds: ['ap'] }), person('ap', { gender: 'm', familyId: 'put', spouseIds: ['ma'] }), person('joy', { gender: 'm', fatherId: 'ap', motherId: 'ma' })];

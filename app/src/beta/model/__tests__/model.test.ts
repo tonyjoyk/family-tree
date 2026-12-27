@@ -100,14 +100,19 @@ describe('generation rule (acceptance 6 and 7)', () => {
     expect(r.generation.get('x1')).toBe(1);
     expect(r.generation.get('x2')).toBe(2);
   });
-  it('with the born-here people given: the group with the eldest born-here head of a line wins (batch 1 split fix)', () => {
+  it('with the born-here people given (code review C1): a group with a born-here head of a line, then the most born-here people; a head\'s age alone never wins', () => {
     const s = snap([person('x1'), person('x2', { fatherId: 'x1' }), person('y1', { birthDate: '1900' })]);
+    // Both groups hold a head (x1, y1); x1's has two born here, so the dated elder y1 does not take the top.
     const r = generationsFor(new TreeIndex(s), ['x1', 'x2', 'y1'], ['x1', 'x2', 'y1']);
-    expect(r.notLinked).toEqual(['x1', 'x2']);
-    expect(r.generation.get('y1')).toBe(1);
-    // A head with an age beats one without; x2 has a father, so it heads no line.
+    expect(r.notLinked).toEqual(['y1']);
+    expect(r.generation.get('x1')).toBe(1);
+    expect(r.generation.get('x2')).toBe(2);
+    // y1 not born here: only x1's group holds a head.
     const r2 = generationsFor(new TreeIndex(s), ['x1', 'x2', 'y1'], ['x1', 'x2']);
     expect(r2.notLinked).toEqual(['y1']);
+    // A group with a head beats a bigger one with none: x2 has a father, so x1 born elsewhere leaves it headless.
+    const r3 = generationsFor(new TreeIndex(s), ['x1', 'x2', 'y1'], ['x2', 'y1']);
+    expect(r3.notLinked).toEqual(['x1', 'x2']);
   });
 });
 
@@ -171,7 +176,7 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
   });
   it('an unlinked person, and a household joined to no one, go under "Not linked yet", each as its own line', () => {
     const s = kokkad();
-    s.people.push(person('stray', { birthDate: '1940' }), person('jaya', { gender: 'f', familyId: null, spouseIds: ['jojy'] }), person('jojy', { gender: 'm', birthDate: '1962', spouseIds: ['jaya'] }), person('kiran', { gender: 'm', fatherId: 'jojy', motherId: 'jaya' }));
+    s.people.push(person('stray', { birthDate: '1920' }), person('jaya', { gender: 'f', familyId: null, spouseIds: ['jojy'] }), person('jojy', { gender: 'm', birthDate: '1962', spouseIds: ['jaya'] }), person('kiran', { gender: 'm', fatherId: 'jojy', motherId: 'jaya' }));
     const secs = threadView(new TreeIndex(s), 'kok');
     const last = secs[secs.length - 1];
     expect(last.title).toBe('Not linked yet · 4 people');

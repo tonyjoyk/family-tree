@@ -6,10 +6,12 @@ import type { Id, Person } from './types';
  * The generation (seniority) rule, exactly as the beta spec defines it (S2):
  * 1. The whole tree is one graph. Child = parent + 1. Husband and wife are
  *    equal. Two parents of one child are equal.
- * 2. Pick the connected group that stays on top (batch 1 audit, "The split"; RULES 5.5): the one
- *    holding the page's eldest born-here head of a line (born here, no real father or mother);
- *    ties: the most born-here people, then the most people on this page, then the oldest person.
- *    With no born-here people given, the most people, then the oldest person.
+ * 2. Pick the connected group that stays on top (batch 1 audit, "The split"; code review C1;
+ *    RULES 5.5), keys in order: (1) it holds a born-here head of a line (born here, no real
+ *    father or mother): yes beats no; (2) the most born-here people; (3) the most people on this
+ *    page; (4) the oldest person. A head's age is never compared on its own, so a lone elder, an
+ *    older couple or a dated stray never takes the top from the family. With no born-here people
+ *    given, keys 3 and 4 decide.
  * 3. Walk it breadth first from any person, giving each a level. If two
  *    routes disagree, the first level given wins. Never fail.
  * 4. Among the people on this page, the lowest level is Generation 1.
@@ -79,20 +81,15 @@ export function generationsFor(index: TreeIndex, pageIds: Id[], bornIds: Iterabl
   const edges = buildEdges(index);
   const groups = connectedGroups(index);
 
-  // Step 2: the group holding the eldest born-here head of a line; ties: most born-here people,
-  // then most page people, then the oldest page person.
+  // Step 2: (1) holds a born-here head of a line, (2) most born-here people, (3) most page people,
+  // (4) the oldest page person.
   const born = new Set(bornIds);
   const isHead = (p: Person) => born.has(p.id) && !index.parents(p).some((q) => !q.isPlaceholder);
   let best: Id[] | null = null;
-  let bestKey: { head?: Person; born: number; count: number; eldest?: Person } | null = null;
+  let bestKey: { head: boolean; born: number; count: number; eldest?: Person } | null = null;
   /** < 0 when `a` should stay on top rather than `b`. */
   const cmp = (a: NonNullable<typeof bestKey>, b: NonNullable<typeof bestKey>): number => {
-    if (a.head && !b.head) return -1;
-    if (!a.head && b.head) return 1;
-    if (a.head && b.head) {
-      const c = compareElder(a.head, b.head);
-      if (c !== 0) return c;
-    }
+    if (a.head !== b.head) return a.head ? -1 : 1;
     if (a.born !== b.born) return b.born - a.born;
     if (a.count !== b.count) return b.count - a.count;
     if (a.eldest && b.eldest) return compareElder(a.eldest, b.eldest);
@@ -102,7 +99,7 @@ export function generationsFor(index: TreeIndex, pageIds: Id[], bornIds: Iterabl
     const members = g.filter((id) => onPage.has(id)).map((id) => index.byId.get(id)!);
     if (members.length === 0) continue;
     const key = {
-      head: index.sortElder(members.filter(isHead))[0],
+      head: members.some(isHead),
       born: members.filter((p) => born.has(p.id)).length,
       count: members.length,
       eldest: index.sortElder(members)[0],
