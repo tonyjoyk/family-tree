@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { findDuplicates } from '@/beta/model/duplicates';
-import { keepPhrases, plainText, searchInfo } from '@/beta/model/labels';
+import { plainText, searchInfo } from '@/beta/model/labels';
 import { searchPeople } from '@/beta/model/search';
 import { groupDates, upcomingDates } from '@/beta/model/upcoming';
 import { useVeedu } from '@/theme/veedu';
@@ -12,7 +12,7 @@ import { addHref, personHref } from '../nav';
 import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
-import { GroupHeader, Icon, Muted, PersonRow, TextLink, Txt } from '../ui/kit';
+import { GroupHeader, Icon, Muted, PersonRow, Phrases, TextLink, Txt } from '../ui/kit';
 import { TreeGate, tintIndexOf, type TreeCtx } from './common';
 
 /** Search tab: called names, full names and family names. The trail starts fresh. */
@@ -113,7 +113,8 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
                       <Txt variant="meta" weight="semibold" color={t.color.ink}>
                         {kind}
                       </Txt>
-                      {`\u00A0· ${keepPhrases(rest.join(' · '))}`}
+                      {'\u00A0· '}
+                      <Phrases line={rest.join(' · ')} />
                     </Txt>
                   }
                   tintIndex={tintIndexOf(index, r.person.familyId)}

@@ -71,6 +71,30 @@ export function Breakable({ children, always }: { children: string; always?: boo
   );
 }
 
+/**
+ * A second line built from phrases (DESIGN.md "Person row"), for use inside a Txt. It wraps only
+ * between phrases: on the web each phrase is an inline block that ends with its dot, so a phrase that
+ * fits is never split, and one longer than the line wraps at its own spaces, never cut mid-word.
+ * Elsewhere the no-break spaces of keepPhrases do the same. Screen readers get the plain line.
+ */
+export function Phrases({ line, always }: { line: string; always?: boolean }) {
+  const br = useBreakable(always);
+  if (Platform.OS !== 'web') return <Breakable always={always}>{keepPhrases(line)}</Breakable>;
+  const parts = line.split(' · ');
+  const spans = parts.flatMap((phrase, i) => [
+    ...(i > 0 ? [' '] : []),
+    createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, i < parts.length - 1 ? `${br(phrase)}\u00A0·` : br(phrase)),
+  ]);
+  // Plain text reads as it is; with soft hyphens (large text) screen readers get a plain copy, as in Breakable.
+  if (br(line) === line) return <>{spans}</>;
+  return (
+    <>
+      {createElement('span', { 'aria-hidden': true }, spans)}
+      {createElement('span', { style: srOnly }, line)}
+    </>
+  );
+}
+
 const svgUri = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
 /** An SVG picture: a plain <img> on the web (the beta's platform), an Image elsewhere. */
@@ -414,8 +438,7 @@ export function PersonRow({
         {typeof line === 'string' ? (
           line ? (
             <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
-              {/* Wraps only between phrases (keepPhrases); the label above keeps the plain line. */}
-              <Breakable always={hyphenate}>{keepPhrases(line)}</Breakable>
+              <Phrases line={line} always={hyphenate} />
             </Txt>
           ) : null
         ) : (
@@ -423,7 +446,7 @@ export function PersonRow({
         )}
         {extraLine ? (
           <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 4 }, styles.wrapAnywhere]}>
-            <Breakable always={hyphenate}>{keepPhrases(extraLine)}</Breakable>
+            <Phrases line={extraLine} always={hyphenate} />
           </Txt>
         ) : null}
         {action}
