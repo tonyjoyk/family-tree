@@ -12,7 +12,7 @@ Why: an elder learns once where "the main thing" is.
 | Start | Start a family tree |
 | Home | None. "Add a family" is outlined |
 | Family page | Add someone to this family ("Add the first person" when empty) |
-| Person page | Add a relative |
+| Person page | None. "Add a relative" is the add row that closes the relatives. "Edit" is in the top bar |
 | Add or Edit form | Save |
 | Search | None. "Add a person" is a link |
 | Dates | None |
@@ -22,10 +22,12 @@ Why: an elder learns once where "the main thing" is.
 | Confirmation sheet | The choice that loses nothing ("Keep Joy", "Keep editing") |
 | Other sheets | None, or one "Done" |
 
+Pages you read (Home, Person page, Search, Dates) have no black button. Pages where you do one job (forms, Share, confirmations) have one. Open question for later: the Family page is read too, yet keeps its black "Add someone to this family"; decide after the person page ships whether it follows (Tony, 27 Dec 2026).
+
 **1.2 A temporary or state-specific action never takes the black button.**
 Why: the button's meaning must not change between two visits to the same page.
-Do: "Link Mini to the Kokkad family" is outlined, inside a panel; "Add a relative" stays black.
-Don't: turn "Add a relative" outlined while Mini is not linked.
+Do: "Link Mini to the Kokkad family" is outlined, inside a panel. On a person page it is the only button.
+Don't: make it black because nothing else on the page is.
 
 **1.3 A sheet counts as its own screen.**
 Why: the scrim hides the page behind it.
@@ -37,7 +39,7 @@ Why: two black buttons is a question with no answer.
 Don't: black "Yes, it's the same Tony" above black Save.
 
 **2.2 Second-level actions are outlined: white fill, 1.5px ink border.**
-Do: "Edit Joy's details".
+Do: "Link Mini to the Kokkad family".
 Don't: fill a button with yellow, grey, teal or red.
 
 **2.3 Low-emphasis actions are underlined links.**
@@ -45,13 +47,14 @@ Do: "Rename", "Don't know the birthday? Type a rough age."
 
 **2.4 The action that removes or loses something is a red underlined link, placed last.**
 Why: the hardest action to undo should be the hardest to hit by mistake.
-Do: "Remove Joy from the tree" under everything else.
+Do: "Remove Joy from the tree" at the foot of "Edit Joy's details", under Save.
 Don't: a filled red button, or the destructive choice first in a sheet.
 
 **2.5 Edit, link, remove and confirmation buttons name the person or family.**
 Why: the label must make sense read alone or by a screen reader.
 Do: "Keep Joy", "Link Mini to the Kokkad family".
 Don't: "OK", "Yes", "Confirm".
+The top-bar action is one word with its icon ("Edit"). Its screen-reader name carries the person: "Edit Joy's details".
 
 **2.6 Buttons are full width, stacked, 8 apart. Never side by side.**
 Why: labels wrap at 200% text.
@@ -85,12 +88,15 @@ Don't: four full-width buttons 8 to 20 apart (wireframe 09, audit 1).
 **4.3 Every group of rows or actions starts with a group header.**
 Why: "No relatives added yet." needs something to belong to.
 Do: `RELATIVES`, `PARENTS`, `NOT LINKED YET`.
+The add row belongs to the relatives and needs no header of its own. The person's own details under the heading (birthday, full name, ormma) are part of the heading and need no header either.
 
 **4.4 Stacked links keep normal line height, 4 apart. The tap area grows invisibly to 48.**
 Why: tall lines split things that belong together.
 Do: "Chempakamattom family" / "Also in the Kokkad family".
 
 **4.5 Reading order: who, status, main action, other actions, remove.**
+On a person page: who (name, how they are related, family, then their own details), status, relatives, add row, families. On a form: fields, Save, remove.
+Why: the details that are about this one person belong with their name (Tony, 27 Dec 2026).
 
 ## 5. Lists
 
@@ -105,6 +111,9 @@ Do: "Tap a person to link them to this family." once, under the header.
 **5.3 A row may carry one extra line, in `meta`. If it opens something, the whole line is one 48px target.**
 Do: one "Children: Bibin, Binu" row with "Puthenpurakkal family" under it and a chevron, opening a sheet of the children (wireframe 05b).
 Don't: a separate link for each name; the links overlap once the line wraps (8.2).
+
+**5.4 An add row is a person row whose avatar is a plus on `surface`. One per list, always last.**
+Do: "Add a relative" closing Joy's relatives; "Add her husband" closing "Who is Mini's husband?".
 
 ## 6. Copy
 
@@ -178,4 +187,3 @@ Screens already live that break a rule above. Tony has not approved changing the
 |---|---|---|
 | S4 duplicate panel | "Yes, it's the same Tony" is a black button, so the form shows two black buttons with Save. DESIGN.md wants two outlined buttons in the yellow panel. | 1.2, 2.1, 3.3 |
 | Status line, every screen | A result line also shows on any screen opened within 2.5 seconds of the action (so "Removed Kunjamma from the tree." can follow onto Search), and a warning line stays up to 20 seconds on every screen it reaches (`StatusLine` in `app/src/beta/ui/chrome.tsx`). | 6.4 |
-| S3 person header | With one family link, the link sits on its own 48px line, so the gap under the name is tall. Stacked links ("Also in the Kokkad family") already follow 4.4. | 4.4, 8.1 |

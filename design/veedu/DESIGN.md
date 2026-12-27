@@ -53,7 +53,7 @@ Veedu means home. The interface is a clean white room: the family is the only de
 Five principles:
 
 1. **White first.** Every screen is white. Grey is for hairlines and one quiet surface. No cream, beige, rust, terracotta or gold.
-2. **Black does the work.** One black primary button per screen. Type is near-black.
+2. **Black does the work.** At most one black button per screen, for the one job on it. Pages you only read (Home, a person, Search, Dates) have none. Type is near-black.
 3. **Colour is a guest.** Teal, blue, yellow and coral appear only in avatars, the thread, tags and spot illustrations. Never as a ground.
 4. **Big and calm.** 17px body, 56px controls, 20px gutters, generous gaps. An 80-year-old reads it without glasses panic.
 5. **One flourish.** The success state gets the illustration. Everything else stays quiet.
@@ -114,13 +114,17 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 
 ## Components
 
-**Top bar.** 56 high, white, no border. Centre: the mark (26) and "Veedu" in 18/700. Left: Back arrow on inner screens. Right: one action (Share on S1, Close on S0c). The screen title sits below, in `title`, left aligned.
+**Top bar.** 56 high, white, no border. Centre: the mark (26) and "Veedu" in 18/700. Left: Back arrow on inner screens. Right: one action, an icon with one word in `button` (17/600 ink, grows with text size), no border, 48 high and at least 72 wide: Share on S1, Close on S0c, Edit (pencil) on S3. Its screen-reader name carries the person ("Edit Joy's details"). The screen title sits below, in `title`, left aligned.
 
 **Mark.** A black roof line with a teal dot under it: one person at home. Files in `assets/`. Keep clear space of half its width. The app icon reverses it: white roof on black.
 
 **Person row.** Min height 76, padding 12 × 20. Avatar 48 with the first letter (19/700 ink) on the family tint. Line 1 `name`, with the slate "In memory" tag and lamp icon beside it when it applies. There is no "New" tag: the status line ("Added Mini.") confirms a save (removed 27 Dec 2026 at Tony's request: it was distracting and lasted one visit). Line 2 `meta` in `inkMuted`. Chevron 20 in `border`. Rows are divided by a hairline that starts at the text, not the avatar. **Married in:** the row sits under the partner, no divider, and a 2px teal thread joins the two avatars.
+**Add row** (RULES 5.4): the same row with a plus (22) in a 48 circle of `surface` for the avatar, the action in `name` ("Add a relative", "Add her husband") and one `meta` line saying what it adds. Always the last row of its list. On S3 a full-width hairline 16 below the last relative sets it off; with no relatives it sits 8 under "No relatives added yet.".
+**Family row:** the same row with the family's square tinted avatar (radius 12), the family name in `name` and a `meta` line: "Born in this family", "Also in this family" or "Not linked yet". Used in the `FAMILIES` group at the foot of S3.
 
 **Choice row** (live `SheetRow`, the add-relative sheet). Full width, no border, no fill. Title in `body` 500, an optional second line in `meta` `inkMuted`, a hairline above each row. Min height 56 (64 with two lines), 12 top and bottom. The whole row is one target. Used in sheets and on question screens such as "How is Mini part of the Kokkad family?". Pressed: `surface`.
+
+**Person heading (S3).** Avatar 72 beside the name in `display`, the "In memory" tag under the name when it applies, then "Ouseph's son" in `body` 500 ink and "Kokkad family" in `meta` `inkMuted`. Plain text: no links (the family is a row in `FAMILIES`). At 200% text the avatar sits above the name. 16 below come the person's own details, one line each, 4 apart: icon 20 in `inkMuted`, label in `body` `inkMuted`, value in `body` 500 ink ("Birthday 14 August 1964 · age 62"; also "Full name", "Ormma", and the "Add family" link for someone with no family yet). A detail not added yet is left out. Then the relatives, the add row and `FAMILIES`. No black button on the page; the only button that can appear is the outlined Link in the not-linked panel.
 
 **Family card.** White, 1px hairline, radius 12, min height 80, padding 14 × 16. Square tinted avatar, name in `name`, count in `meta`, chevron. 8 between cards.
 
@@ -153,7 +157,7 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 ## Do's and don'ts
 
 - Do keep every ground white. Don't tint a screen.
-- Do use one black button per screen. Don't colour a button teal or yellow.
+- Do use at most one black button per screen. Don't colour a button teal or yellow.
 - Do underline links. Don't rely on blue alone.
 - Do let text wrap. Don't truncate a name.
 - Don't add shadows, gradients, rust, cream or gold.

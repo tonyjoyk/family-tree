@@ -13,7 +13,7 @@ So the built page is: heading (name, how they are related, family), then the per
 **Details at the top, as built:**
 
 - 16 below the heading, one line per detail, 4 apart, full width from the gutter. Icon 20 in `inkMuted`, 12 gap, then the label in `body` `inkMuted` and the value in `body` 500 ink on the same line ("Birthday 14 August 1964 · age 62"). The line wraps under itself at 200%. No box, no hairlines, no group header: the lines belong to the heading.
-- Lines, in this order: Birthday (or "Born" with a month or year only, or "Age" with "About 88 years old" for a rough age); "Ormma" with the date for someone in memory; "Full name" when one was added; and, for someone with no family yet, an "Add family" link on its own 48 line with a house icon.
+- Lines, in today's order: "Full name" when one was added; Birthday (or "Born" with a month or year only, or "Age" with "About 88 years old" for a rough age); "Ormma" with the date for someone in memory; and, for someone with no family yet, an "Add family" link on its own 48 line with a house icon.
 - A detail that has not been added is left out, not shown as "Not added yet". Edit is where it gets added, and an empty line says nothing a reader needs. A person with no details at all goes straight from the heading to the relatives. The same goes for "Ormma day not added" and "Age not added".
 - The not-linked panel comes after the details: who (with their details), status, relatives.
 
