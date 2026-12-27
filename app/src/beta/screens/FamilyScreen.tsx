@@ -101,6 +101,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         name={p.calledName}
         line={info.text}
         gender={p.gender}
+        photo={p.photo}
         lineNamesRelation={info.relation}
         extraLine={coupleLine(index, row, familyId, people)}
         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
@@ -232,6 +233,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
                 line={[`${kids!.parent.calledName}'s ${childWord(c)}`, fam ? familyLabel(fam.name) : null].filter(Boolean).join(' · ')}
                 tintIndex={tintIndexOf(index, c.familyId)}
                 gender={c.gender}
+                photo={c.photo}
                 lineNamesRelation
                 inMemory={c.inMemory}
                 divider={i > 0}

@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import type { TreeIndex } from '@/beta/model/graph';
 import type { RemoteTreeStore, TreeState } from '@/remote/RemoteTreeStore';
+import { PhotoBaseContext } from '@/beta/photo/url';
 import { useTree } from '@/remote/useTree';
 import { useVeedu } from '@/theme/veedu';
 
@@ -36,7 +37,7 @@ export function TreeGate({ children }: { children: (ctx: TreeCtx) => ReactNode }
     return <Opening />;
   }
   const status = <StatusLine state={state} onRetry={() => store.retryNow()} onUndo={() => store.runUndo()} onLeavePage={(page) => store.clearUndo(page)} />;
-  return <>{children({ treeKey: key, store, state, index, status })}</>;
+  return <PhotoBaseContext.Provider value={state.view?.photoBase}>{children({ treeKey: key, store, state, index, status })}</PhotoBaseContext.Provider>;
 }
 
 function Opening() {

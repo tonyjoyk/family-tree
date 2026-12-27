@@ -12,7 +12,9 @@ import { getToday } from '../today';
 import { nameWithGender } from '../ui/avatar';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
 import { Avatar, Breakable, Button, Detail, GroupHeader, PersonRow, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
-import { Sheet, SheetRow } from '../ui/overlay';
+import { Confirm, Sheet, SheetRow } from '../ui/overlay';
+import type { PreparedPhoto } from '../photo/encode';
+import { canAddPhotos, PhotoCropModal, pickPhoto } from '../photo/PhotoFlow';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
 
 /**
@@ -43,7 +45,7 @@ const REL_LABEL: Record<string, string> = {
   sister: 'Sister',
 };
 
-function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
+function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const large = t.textScale >= 1.5;
   const id = useParam('id') ?? '';
@@ -58,6 +60,9 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
     setRelChoice(rels);
   };
   const [howOpen, setHowOpen] = useState(false);
+  /** The photo chosen and being cropped; the Remove photo confirmation. */
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
   const page = useRoute().key;
   const today = getToday();
   const p = index.get(id);
@@ -109,6 +114,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
       line={roleLine(index, p, r, kind, today)}
       // "Father", "Wife", "Elder brother": the line names the relation, so the label adds no "man" or "woman".
       gender={r.gender}
+      photo={r.photo}
       lineNamesRelation
       tintIndex={tintIndexOf(index, r.familyId)}
       inMemory={r.inMemory}
@@ -157,6 +163,23 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
 
   const overwritten = state.overwritten.includes(p.id) && state.overwrittenAt && Date.now() - state.overwrittenAt < 60000;
 
+  // Photo actions: links, never the black button (RULES.md 1.1, 2.3); Remove is red, last, and asks first (2.4).
+  const hasPhoto = !!p.photo;
+  const choosePhoto = async () => {
+    const file = await pickPhoto();
+    if (file) setCropFile(file);
+  };
+  const usePhoto = (prepared: PreparedPhoto) => {
+    setCropFile(null);
+    store.addPhoto(p.id, prepared);
+  };
+  const removePhoto = () => {
+    setRemovingPhoto(false);
+    store.removePhoto(p.id);
+    store.showFlash('Photo removed.');
+  };
+  const uploading = store.photoWaiting(p.id) && state.online && state.sync !== 'offline';
+
   const relations = relationsFor(index, p);
   /** "Add a relative": every relation, a second father, mother, husband or wife included; one line (6.7). */
   const addRelative = <QuietAddRow label="Add a relative" accessibilityLabel={`Add a relative of ${who}`} onPress={() => openChoice(relations)} />;
@@ -184,7 +207,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
 
       {/* Who: plain text, no links (DESIGN.md, Person heading). At 150% text and up the avatar sits above the name (8.3). */}
       <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 12 : 16, marginTop: 12 }}>
-        <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} placeholder={p.isPlaceholder || !p.calledName.trim()} />
+        <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} placeholder={p.isPlaceholder || !p.calledName.trim()} photo={p.photo} busy={uploading} />
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
           {/* "Joy, man" once, on the name (DESIGN.md "Avatar"); the avatar itself is hidden. */}
           <Txt variant="display" accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>
@@ -205,6 +228,21 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           </Txt>
         </View>
       </View>
+
+      {canAddPhotos ? (
+        // Under the heading, at the gutter: the photo belongs to who they are (RULES.md 4.5).
+        // One row, Remove last; at large text the two wrap onto their own lines, 48 px targets each.
+        <View style={{ marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
+          {hasPhoto ? (
+            <>
+              <TextLink label="Change photo" accessibilityLabel={`Change ${who}'s photo`} variant="body" onPress={choosePhoto} />
+              <TextLink label="Remove photo" accessibilityLabel={`Remove ${who}'s photo`} variant="body" danger onPress={() => setRemovingPhoto(true)} />
+            </>
+          ) : (
+            <TextLink label="Add photo" accessibilityLabel={`Add a photo of ${who}`} variant="body" onPress={choosePhoto} />
+          )}
+        </View>
+      ) : null}
 
       {/* Their own details, part of the heading: one line each, 16 below, 4 apart. Not added yet: left out. */}
       {details.length || !fam ? (
@@ -278,6 +316,17 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           />
         ))}
       </Sheet>
+
+      <PhotoCropModal file={cropFile} title={`${cap(who)}'s photo`} who={who} onDone={usePhoto} onCancel={() => setCropFile(null)} />
+      <Confirm
+        visible={removingPhoto}
+        title={`Remove ${who}'s photo?`}
+        body="The photo will be removed for everyone in this family tree."
+        cancelLabel={`Keep ${who}'s photo`}
+        confirmLabel={`Remove ${who}'s photo`}
+        onCancel={() => setRemovingPhoto(false)}
+        onConfirm={removePhoto}
+      />
 
       <Sheet visible={howOpen} title="How you got here" onClose={() => setHowOpen(false)}>
         <SheetRow

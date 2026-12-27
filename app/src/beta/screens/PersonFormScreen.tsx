@@ -554,7 +554,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             return (
               <View key={p.id} style={{ marginTop: 12 }}>
                 <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginBottom: 8 }}>
-                  <PersonRow name={p.calledName} line={info.text} gender={p.gender} lineNamesRelation={info.relation} tintIndex={tintIndexOf(index, p.familyId)} inMemory={p.inMemory} />
+                  <PersonRow name={p.calledName} line={info.text} gender={p.gender} photo={p.photo} lineNamesRelation={info.relation} tintIndex={tintIndexOf(index, p.familyId)} inMemory={p.inMemory} />
                 </View>
                 <Button label={`Yes, it's the same ${p.calledName}`} onPress={() => sameAs(p)} />
               </View>

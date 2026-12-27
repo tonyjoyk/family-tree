@@ -1,7 +1,9 @@
-import { createElement, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { createElement, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
 import { keepPhrases, lineBreaks, lineWords, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens, type LineWord } from '@/beta/model/labels';
+import type { PersonPhoto } from '@/beta/model/types';
+import { blurUri, PhotoBaseContext, photoUri } from '@/beta/photo/url';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { avatarMark, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
@@ -321,18 +323,21 @@ export function TextLink({
   variant = 'meta',
   inline,
   style,
+  danger,
 }: {
   label: string;
   onPress: () => void;
   accessibilityLabel?: string;
   variant?: TextVariant;
   inline?: boolean;
+  /** The red link of an action that removes something (RULES.md 2.4). */
+  danger?: boolean;
   /** Standalone only: e.g. stacked links whose 48 px tap areas grow away from each other (RULES.md 4.4). */
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useVeedu();
   const text = (
-    <Txt variant={variant} weight="semibold" color={t.color.link} style={[styles.underline, styles.wrapAnywhere]}>
+    <Txt variant={variant} weight="semibold" color={danger ? t.color.danger : t.color.link} style={[styles.underline, styles.wrapAnywhere]}>
       {label}
     </Txt>
   );
@@ -435,11 +440,16 @@ export function GroupHeader({ title, sub, first, highlight, stackSub }: { title:
  * figure in `ink`, or the first letter when no gender is added. A family's square keeps its letter.
  * "Name not added": white with a dashed ring, the figure faint in `border`, or "?" with no gender.
  * Sizes stay 48 and 72 whatever the text size. Hidden from screen readers: the row says it.
+ * A person's photo comes first (DESIGN.md: photo, then figure, then letter): the blur preview at once,
+ * the picture over it once loaded, and the figure or letter underneath if the picture fails. The photo
+ * layer is its own component, so the figure can be redrawn without touching it.
  */
-export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender }: { name: string; tintIndex: number; size?: number; square?: boolean; placeholder?: boolean; gender?: Gender }) {
+export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender, photo, busy }: { name: string; tintIndex: number; size?: number; square?: boolean; placeholder?: boolean; gender?: Gender; photo?: PersonPhoto | null; busy?: boolean }) {
   const t = useVeedu();
   const tint = familyTint(tintIndex);
   const mark = avatarMark({ name, gender, placeholder, square });
+  const base = useContext(PhotoBaseContext);
+  const uri = square || placeholder ? null : photoUri(base, photo, size > 48 ? 'profile' : 'thumb');
   return (
     <View
       aria-hidden
@@ -463,7 +473,33 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender
       ) : (
         <Text style={[textStyle(t, 'name', 'bold'), { fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5), color: placeholder ? t.color.inkMuted : tint.ink }]}>{mark.letter}</Text>
       )}
+      {uri ? <AvatarPhoto key={uri} uri={uri} hash={photo?.hash} /> : null}
+      {busy ? (
+        <View style={[StyleSheet.absoluteFill, styles.avatarBusy, { backgroundColor: t.color.scrim }]}>
+          <ActivityIndicator color={t.color.bg} />
+        </View>
+      ) : null}
     </View>
+  );
+}
+
+/** The photo layer of an avatar: blur preview, then the picture fading in; nothing once it fails. */
+function AvatarPhoto({ uri, hash }: { uri: string; hash?: string }) {
+  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  if (state === 'failed') return null;
+  const blur = state === 'loading' ? blurUri(hash) : null;
+  return (
+    <>
+      {blur ? <Image source={{ uri: blur }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      <Image
+        testID="avatar-photo"
+        source={{ uri }}
+        style={[StyleSheet.absoluteFill, { opacity: state === 'loaded' ? 1 : 0 }, webOnly({ transition: 'opacity 200ms' }) as object]}
+        resizeMode="cover"
+        onLoad={() => setState('loaded')}
+        onError={() => setState('failed')}
+      />
+    </>
   );
 }
 
@@ -494,6 +530,7 @@ export function PersonRow({
   extraLine,
   gender,
   lineNamesRelation,
+  photo,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -525,6 +562,8 @@ export function PersonRow({
   gender?: Gender;
   /** Line 2 was built from a gendered relation ("Joy's son"): the label adds no "man" or "woman". */
   lineNamesRelation?: boolean;
+  /** The person's photo: shown in place of the figure or letter (DESIGN.md "Avatar"). */
+  photo?: PersonPhoto | null;
 }) {
   const t = useVeedu();
   const { fontScale } = useWindowDimensions();
@@ -536,7 +575,7 @@ export function PersonRow({
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23, backgroundColor: t.color.accent }]} /> : null}
-      <Avatar name={name} tintIndex={tintIndex} placeholder={dashed} square={square} gender={square ? null : gender} />
+      <Avatar name={name} tintIndex={tintIndex} placeholder={dashed} square={square} gender={square ? null : gender} photo={square || dashed ? null : photo} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
           <Txt variant="name" color={dashed ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>
@@ -733,6 +772,7 @@ export function Muted({ children, style, center }: { children: ReactNode; style?
 export const webOnly = <T,>(v: T): T | undefined => (Platform.OS === 'web' ? v : undefined);
 
 const styles = StyleSheet.create({
+  avatarBusy: { alignItems: 'center', justifyContent: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', paddingHorizontal: 20, paddingVertical: 12 },
   underline: { textDecorationLine: 'underline' },

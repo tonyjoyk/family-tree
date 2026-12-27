@@ -132,6 +132,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
         line={row.line}
         tintIndex={tintIndexOf(index, p.familyId)}
         gender={p.gender}
+        photo={p.photo}
         inMemory={p.inMemory}
         divider={i > 0}
         noChevron={!!row.cant}

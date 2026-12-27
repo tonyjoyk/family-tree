@@ -54,6 +54,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
               name={p.calledName}
               line={info.text}
               gender={p.gender}
+              photo={p.photo}
               lineNamesRelation={info.relation}
               tintIndex={tintIndexOf(index, p.familyId)}
               inMemory={p.inMemory}
@@ -76,6 +77,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
                 name={p.calledName}
                 line={info.text}
                 gender={p.gender}
+                photo={p.photo}
                 lineNamesRelation={info.relation}
                 tintIndex={tintIndexOf(index, p.familyId)}
                 inMemory={p.inMemory}
@@ -122,6 +124,7 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
                   }
                   tintIndex={tintIndexOf(index, r.person.familyId)}
                   gender={r.person.gender}
+                  photo={r.person.photo}
                   divider={i > 0}
                   onPress={() => router.push(personHref(key, r.person.id))}
                 />

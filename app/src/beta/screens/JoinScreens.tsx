@@ -224,6 +224,7 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
                   name={c.calledName}
                   line={info.text}
                   gender={c.gender}
+                  photo={c.photo}
                   lineNamesRelation={info.relation}
                   tintIndex={tintIndexOf(index, c.familyId)}
                   inMemory={c.inMemory}
