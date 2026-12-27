@@ -264,18 +264,18 @@ export function defaultFamilyFor(index: TreeIndex, anchor: Person | undefined, r
   return birthFamilyId(index, anchor);
 }
 
-/** Which "Add a relative" rows apply to a person (S4 sheet). */
+/**
+ * Which "Add a relative" rows apply to a person (S4 sheet). A husband or wife can always be added,
+ * also when there is one already (a second marriage, code review M3).
+ */
 export function relationsFor(index: TreeIndex, anchor: Person): Relation[] {
   const out: Relation[] = [];
   const father = index.father(anchor);
   const mother = index.mother(anchor);
   if (!father || father.isPlaceholder) out.push('father');
   if (!mother || mother.isPlaceholder) out.push('mother');
-  const hasSpouse = index.spouses(anchor).some((s) => !s.isPlaceholder);
-  if (!hasSpouse) {
-    if (anchor.gender !== 'f') out.push('wife');
-    if (anchor.gender !== 'm') out.push('husband');
-  }
+  if (anchor.gender !== 'f') out.push('wife');
+  if (anchor.gender !== 'm') out.push('husband');
   out.push('son', 'daughter', 'brother', 'sister');
   return out;
 }
@@ -342,13 +342,14 @@ export function addSlots(index: TreeIndex, p: Person): AddSlot[] {
 
 /**
  * A page with no relatives shows one place, not four (Tony, 27 Dec 2026): the likeliest next one,
- * then "Add a relative" for the rest. Under 18: their father or mother. Otherwise (or no age): their
- * wife or husband, the first relative most people add after someone from a family page.
+ * then "Add a relative" for the rest. Known to be 18 or older: their wife or husband, the first
+ * relative most grown-ups get after being added from a family page. Otherwise, also with no age
+ * added: their father or mother (code review: "Add Baby's wife" for someone of unknown age is a guess).
  */
 export function likelySlot(index: TreeIndex, p: Person, today: Date): AddSlot {
   const age = ageOn(p, today);
   const slots = addSlots(index, p);
-  const want: SlotGroup = age != null && age < 18 && !p.inMemory ? 'parent' : 'spouse';
+  const want: SlotGroup = age != null && age >= 18 ? 'spouse' : 'parent';
   return slots.find((s) => s.group === want) ?? slots.find((s) => s.group === 'child')!;
 }
 

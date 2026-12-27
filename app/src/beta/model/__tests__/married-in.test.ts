@@ -234,9 +234,13 @@ describe('S4c candidates', () => {
   it('father or mother: anyone born here', () => {
     expect(joinCandidates(index, 'mini', 'kok', 'child').map((p) => p.id)).toEqual(['ouseph', 'thomas', 'joy', 'lissy']);
   });
-  it('none for husband once she has one', () => {
+  it('a second husband can be chosen once she has one (code review M3); the one she has is not offered again', () => {
     const s2 = snap([...s.people.filter((p) => p.id !== 'mini'), person('mini', { gender: 'f', familyId: 'che', spouseIds: ['x'] }), person('x', { gender: 'm', familyId: 'put', spouseIds: ['mini'] })]);
-    expect(joinCandidates(new TreeIndex(s2), 'mini', 'kok', 'spouse')).toEqual([]);
+    const first = joinCandidates(new TreeIndex(s), 'mini', 'kok', 'spouse').map((p) => p.id);
+    expect(first.length).toBeGreaterThan(0);
+    expect(joinCandidates(new TreeIndex(s2), 'mini', 'kok', 'spouse').map((p) => p.id)).toEqual(first);
+    const s3 = snap([...s.people.filter((p) => p.id !== 'mini' && p.id !== first[0]), person('mini', { gender: 'f', familyId: 'che', spouseIds: [first[0]] }), { ...s.people.find((p) => p.id === first[0])!, spouseIds: ['mini'] }]);
+    expect(joinCandidates(new TreeIndex(s3), 'mini', 'kok', 'spouse').map((p) => p.id)).not.toContain(first[0]);
   });
 });
 

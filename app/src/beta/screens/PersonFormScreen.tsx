@@ -11,7 +11,7 @@ import {
   changedFieldNames,
   clearJoinIfShownEdits,
   defaultFamilyFor,
-  linkExistingEdits,
+  linkExisting,
   linkWouldReplaceParent,
   openParentSlots,
   removalImpact,
@@ -345,13 +345,17 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       if (sibling) {
         // Brothers and sisters share a father and mother. A real one is never replaced (M1), and a
         // parent or grandparent cannot also be a brother: nothing changes, and the status line says why.
+        const both = [p.gender, anchor.gender];
+        const as = both.every((g) => g === 'm') ? 'brothers' : both.every((g) => g === 'f') ? 'sisters' : both.includes('m') && both.includes('f') ? 'brother and sister' : 'brothers and sisters';
         const why =
           sibling === 'father' || sibling === 'mother'
-            ? `${p.calledName}'s ${sibling} is already in the tree, and is not ${anchorName}'s ${sibling}.`
+            ? `${p.calledName} and ${anchorName} have different ${sibling}s in the tree, so they weren't linked as ${as}.`
             : sibling === 'ancestor'
-              ? `${p.calledName} is already ${anchorName}'s parent or grandparent.`
-              : `${p.calledName} is already ${anchorName}'s child or grandchild.`;
-        store.showFlash(`${p.calledName} was not linked: ${why}`, 'warn');
+              ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s parent or grandparent.`
+              : sibling === 'descendant'
+                ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s child or grandchild.`
+                : `${p.calledName} was not linked: it would make someone their own ancestor.`;
+        store.showFlash(why, 'warn');
         if (linking) return linkBack();
         return goBack(fallback);
       }
@@ -362,9 +366,18 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         if (linking) return linkBack();
         return goBack(fallback);
       }
-      const edits = linkExistingEdits(state.view!, p.id, anchor.id, rel);
+      const r = linkExisting(state.view!, p.id, anchor.id, rel);
+      if (r.refused) {
+        // The server refuses a loop too (rule 6): say so here, before anything is sent.
+        store.showFlash(`${p.calledName} was not linked: it would make someone their own ancestor.`, 'warn');
+        if (linking) return linkBack();
+        return goBack(fallback);
+      }
+      const edits = r.edits;
       store.apply([...edits, ...unjoinAnchor(edits)]);
-      store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.`);
+      // Neither had a father or mother: they now share a "Name not added" father, as when adding a new one.
+      const unnamed = (rel === 'brother' || rel === 'sister') && !index.father(anchor) && !index.mother(anchor) && !index.father(p) && !index.mother(p);
+      store.showFlash(`Linked ${p.calledName} as ${anchorName}'s ${rel}.${unnamed ? " Their father's name isn't added yet." : ''}`);
       if (linking) return linkBack();
       goBack(fallback);
     } else if (pageFamily && !anchor) {

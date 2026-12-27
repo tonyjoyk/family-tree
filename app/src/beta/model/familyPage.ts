@@ -415,7 +415,8 @@ function isAncestor(index: TreeIndex, ancestorId: Id, id: Id): boolean {
 
 /**
  * S4c "Who is Mini's husband?": the people born in the family who can take the link, elder first.
- * - spouse: men (for a woman) or women (for a man) born here with no husband or wife added.
+ * - spouse: men (for a woman) or women (for a man) born here with no husband or wife added (she may
+ *   have one already: a second marriage).
  * - parent ("She is someone's mother"): people born here with no mother (or father) added.
  * - child ("She is someone's daughter"): anyone born here who can be her father or mother.
  */
@@ -426,9 +427,9 @@ export function joinCandidates(index: TreeIndex, personId: Id, familyId: Id, rol
   const born = index.people.filter((c) => !c.isPlaceholder && c.id !== p.id && birthFamilyId(index, c) === familyId);
   let list: Person[];
   if (role === 'spouse') {
-    if (index.spouses(p).some(real)) return [];
+    // A second husband or wife is allowed (code review M3): only the ones already linked are left out.
     const want = p.gender === 'f' ? 'm' : p.gender === 'm' ? 'f' : null;
-    list = born.filter((c) => (!want || c.gender === want) && !index.spouses(c).some(real));
+    list = born.filter((c) => (!want || c.gender === want) && !index.spouses(c).some(real) && !p.spouseIds.includes(c.id));
   } else if (role === 'parent') {
     const slot = p.gender === 'm' ? 'fatherId' : 'motherId';
     list = born.filter((c) => !real(index.get(c[slot])) && !isAncestor(index, c.id, p.id));

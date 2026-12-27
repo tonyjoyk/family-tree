@@ -21,7 +21,8 @@ import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common
  * Edit is in the top bar; Remove is at the foot of the Edit form (2.4).
  * Relatives (Concept 1 "slots in place", approved 27 Dec 2026, design/wireframes/relations): each
  * group ends with its own add row for an open place, so where you tap is the relation (RULES.md
- * 5.4, 5.6). A page with no relatives shows one likely place and "Add a relative" (5.6).
+ * 5.4, 5.6). "Add a relative" always closes the relatives, so anything can still be added, such as
+ * a second husband or wife (code review M3). A page with no relatives shows one likely place above it.
  */
 export function PersonScreen() {
   return <TreeGate>{(ctx) => <PersonPage {...ctx} />}</TreeGate>;
@@ -121,7 +122,20 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   const slots = addSlots(index, p);
   // A "Name not added" parent is drawn as the open place it is ("Add Joy's father"), not as a person.
   const realParents = parents.filter((r) => !r.isPlaceholder);
-  const spouseTitle = spouses.length === 1 ? cap(spouseWord(spouses[0])) : spouses.length ? 'Husband or wife' : p.gender === 'm' ? 'Wife' : p.gender === 'f' ? 'Husband' : 'Husband or wife';
+  const spouseTitle =
+    spouses.length === 1
+      ? cap(spouseWord(spouses[0]))
+      : spouses.length && spouses.every((x) => x.gender === 'f')
+        ? 'Wives'
+        : spouses.length && spouses.every((x) => x.gender === 'm')
+          ? 'Husbands'
+          : spouses.length
+            ? 'Husbands and wives'
+            : p.gender === 'm'
+              ? 'Wife'
+              : p.gender === 'f'
+                ? 'Husband'
+                : 'Husband or wife';
   const group = (key: SlotGroup, title: string, list: Person[], kind: RelativeKind): ReactNode => {
     const adds = slots.filter((x) => x.group === key);
     if (!list.length && !adds.length) return null;
@@ -140,6 +154,10 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   const overwritten = state.overwritten.includes(p.id) && state.overwrittenAt && Date.now() - state.overwrittenAt < 60000;
 
   const relations = relationsFor(index, p);
+  /** "Add a relative": the full choice, a second husband or wife included; its line names what can still be added. */
+  const addRelative = (listed: Relation[], divider: boolean) => (
+    <PersonRow icon="plus" name="Add a relative" line={addRelativeLine(listed)} tintIndex={-1} divider={divider} accessibilityLabel={`Add a relative to ${who}`} onPress={() => setRelChoice(relations)} />
+  );
 
   return (
     <Screen
@@ -215,15 +233,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           <GroupHeader title="Relatives" />
           <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
             {slotRow(likely, false)}
-            <PersonRow
-              icon="plus"
-              name="Add a relative"
-              line={addRelativeLine(relations.filter((r) => !slotRelations(likely).includes(r)))}
-              tintIndex={-1}
-              divider
-              accessibilityLabel={`Add a relative to ${who}`}
-              onPress={() => setRelChoice(relations)}
-            />
+            {addRelative(relations.filter((r) => !slotRelations(likely).includes(r)), true)}
           </View>
         </View>
       ) : (
@@ -232,6 +242,9 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           {group('spouse', spouseTitle, spouses, 'spouse')}
           {group('child', 'Children', children, 'child')}
           {group('sibling', 'Brothers and sisters', siblings, 'sibling')}
+          {/* "Add a relative" closes the relatives on every page (5.6): a hairline 16 below the last group. */}
+          <View style={{ height: 1, backgroundColor: t.color.hairline, marginTop: 16 }} />
+          <View style={{ marginHorizontal: -t.space.gutter }}>{addRelative(relations, false)}</View>
         </>
       )}
 

@@ -485,8 +485,9 @@ describe('adding relatives (acceptance 5)', () => {
   });
   it('only rows that can apply are offered', () => {
     const index = new TreeIndex(kokkad());
-    expect(relationsFor(index, index.get('joy')!)).toEqual(['son', 'daughter', 'brother', 'sister']);
-    expect(relationsFor(index, index.get('mathew')!)).toEqual(['father', 'mother', 'son', 'daughter', 'brother', 'sister']);
+    // A husband or wife is always offered: a second marriage (code review M3).
+    expect(relationsFor(index, index.get('joy')!)).toEqual(['wife', 'son', 'daughter', 'brother', 'sister']);
+    expect(relationsFor(index, index.get('mathew')!)).toEqual(['father', 'mother', 'wife', 'son', 'daughter', 'brother', 'sister']);
     expect(relationsFor(index, index.get('tony')!)).toEqual(['wife', 'son', 'daughter', 'brother', 'sister']);
   });
 });
@@ -668,7 +669,8 @@ describe('person page (S3, approved 27 Dec 2026)', () => {
   });
   it('the add row says what can be added', () => {
     const idx = new TreeIndex(kokkad());
-    expect(addRelativeLine(relationsFor(idx, idx.get('joy')!))).toBe('Child, brother or sister');
+    // A second wife can always be added (code review M3).
+    expect(addRelativeLine(relationsFor(idx, idx.get('joy')!))).toBe('Wife, child, brother or sister');
     expect(addRelativeLine(relationsFor(idx, person('x')))).toBe('Parent, husband or wife, child, brother or sister');
     expect(addRelativeLine(relationsFor(idx, person('x', { gender: 'f' })))).toBe('Parent, husband, child, brother or sister');
   });
@@ -706,11 +708,21 @@ describe('person page add rows, one per open place (Concept 1, 27 Dec 2026)', ()
     const labels = addSlots(new TreeIndex(s), new TreeIndex(s).get('joy')!).map((x) => x.label);
     expect(labels).toEqual(["Add Joy's father", "Add Joy's wife", 'Add a son or daughter of Joy', 'Add a brother or sister of Joy']);
   });
-  it('no relatives: the likeliest place only; under 18 their father or mother, else a wife or husband', () => {
-    const idx = new TreeIndex(snap([person('joy', { gender: 'm', birthDate: '1964' }), person('kid', { gender: 'f', birthDate: '2015' }), person('ammu', { gender: 'f' })]));
+  it('no relatives: the likeliest place only; known to be 18 or older a wife or husband, else (no age too) their father or mother', () => {
+    const idx = new TreeIndex(
+      snap([
+        person('joy', { gender: 'm', birthDate: '1964' }),
+        person('kid', { gender: 'f', birthDate: '2015' }),
+        person('ammu', { gender: 'f' }),
+        person('baby', { gender: 'm', inMemory: true }),
+        person('appachan', { gender: 'm', inMemory: true, birthDate: '1920', deathDate: '1990' }),
+      ]),
+    );
     expect(likelySlot(idx, idx.get('joy')!, today).title).toBe("Add Joy's wife");
     expect(likelySlot(idx, idx.get('kid')!, today).title).toBe("Add Kid's father or mother");
-    expect(likelySlot(idx, idx.get('ammu')!, today).title).toBe("Add Ammu's husband");
+    expect(likelySlot(idx, idx.get('ammu')!, today).title).toBe("Add Ammu's father or mother");
+    expect(likelySlot(idx, idx.get('baby')!, today).title).toBe("Add Baby's father or mother");
+    expect(likelySlot(idx, idx.get('appachan')!, today).title).toBe("Add Appachan's wife");
   });
 });
 
