@@ -43,6 +43,7 @@ export function snapshotFromWire(raw: unknown): Snapshot {
     families: Array.isArray(r.families) ? r.families : [],
     people: Array.isArray(r.people) ? r.people.map(personFromWire) : [],
     ...((raw as { readOnly?: boolean }).readOnly ? { readOnly: true } : {}),
+    ...(typeof (raw as { photoBase?: unknown }).photoBase === 'string' ? { photoBase: (raw as { photoBase: string }).photoBase } : {}),
   };
 }
 
@@ -83,11 +84,23 @@ export interface Rejected {
   reason: string;
 }
 
+/** One photo upload: both files and the fields the server checks (photos-architecture.md section 2). */
+export interface PhotoUpload {
+  person: string;
+  id: string;
+  hash: string;
+  w: number;
+  photo: Blob;
+  thumb: Blob;
+}
+
 export interface Api {
   createTree(familyName: string): Promise<{ key: string; snapshot: Snapshot }>;
   /** `version` is the version this phone already has: a hint so the server finds the latest cheaply. */
   getTree(key: string, etag?: string | null, version?: number | null): Promise<{ notModified: true } | { notModified: false; snapshot: Snapshot; etag: string | null }>;
   postEdits(key: string, baseVersion: number, edits: Edit[], counts?: Record<'newPerson' | 'link' | 'undo', number> | null): Promise<{ snapshot: Snapshot; etag: string | null; overwritten: string[]; rejected: Rejected[] }>;
+  /** POST /api/trees/:key/photos: puts both files and sets the person's photo in one request. */
+  postPhoto?(key: string, upload: PhotoUpload): Promise<{ snapshot: Snapshot; etag: string | null }>;
 }
 
 export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api {
@@ -125,6 +138,20 @@ export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api 
         overwritten: Array.isArray(j?.overwritten) ? j.overwritten : [],
         rejected: Array.isArray(j?.rejected) ? j.rejected : [],
       };
+    },
+    async postPhoto(key, u) {
+      const form = new FormData();
+      form.set('person', u.person);
+      form.set('id', u.id);
+      form.set('hash', u.hash);
+      form.set('w', String(u.w));
+      form.set('photo', u.photo, 'photo.webp');
+      form.set('thumb', u.thumb, 'thumb.webp');
+      // No Content-Type header: the browser writes the multipart boundary itself.
+      const res = await f(`${API_BASE}/api/trees/${encodeURIComponent(key)}/photos`, { method: 'POST', body: form, headers: { Accept: 'application/json' } });
+      if (!res.ok) throw await readError(res);
+      const j = await res.json();
+      return { snapshot: snapshotFromWire(j.snapshot), etag: res.headers.get('ETag') };
     },
   };
 }

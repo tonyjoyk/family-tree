@@ -3,6 +3,7 @@ import { familyLabel } from '@/beta/model/labels';
 import type { Edit, Id, Person, Snapshot } from '@/beta/model/types';
 
 import { ApiError, isNetworkError, type Api } from './api';
+import type { PhotoJob, PhotoJobStore } from './photoJobs';
 
 /**
  * One shared tree, kept in step with the server (architecture "Client").
@@ -21,6 +22,11 @@ import { ApiError, isNetworkError, type Api } from './api';
  * - Only a definite "this edit is bad" (400 from our server, after sending
  *   saves one at a time) drops a save; any other refusal keeps it and retries
  *   with backoff (M2). Edits the server rejected are named on screen (M1).
+ * - Photos (photos-architecture.md section 5): one job per person, kept in
+ *   IndexedDB until the server says yes. A job is sent only when no edit is
+ *   waiting, so a person added offline exists on the server first; an edit
+ *   waits for the photo on its way, so "Remove photo" lands after it. While a
+ *   job waits, the view shows this phone's own copy of the picture.
  */
 
 export interface KeyValue {
@@ -89,6 +95,9 @@ export interface TreeState {
   /** People added in this visit (the NEW tag). */
   flash: { text: string; at: number; kind?: 'ok' | 'warn'; reveal?: Id } | null;
   undo: UndoLine | null;
+  /** Photos waiting to upload, and when the oldest was chosen. */
+  photoPending: number;
+  photoSince: number | null;
 }
 
 export interface StoreOptions {
@@ -102,6 +111,10 @@ export interface StoreOptions {
   retryMs?: number;
   pollMs?: number;
   activeWindowMs?: number;
+  /** Where photo jobs wait (IndexedDB in the browser). None: photos wait in memory only. */
+  photoJobs?: PhotoJobStore | null;
+  /** Object URLs for this phone's own copy of a photo (injectable for tests). */
+  objectUrls?: { create(b: Blob): string; revoke(url: string): void };
 }
 
 export const cacheKey = (key: string) => `veedu/tree/${key}`;
@@ -155,7 +168,15 @@ export class RemoteTreeStore {
   private state: TreeState;
   private started = false;
   private cleanup: (() => void)[] = [];
-  private readonly opts: Required<Omit<StoreOptions, 'api' | 'storage'>> & Pick<StoreOptions, 'api' | 'storage'>;
+  /** Photo jobs waiting, by person, and this phone's own copy of each photo it chose (by photo id). */
+  private jobs = new Map<Id, PhotoJob>();
+  private localPhotos = new Map<Id, { id: string; url: string }>();
+  private photoInflight = false;
+  /** The photo job on its way now. */
+  private photoSending: PhotoJob | null = null;
+  private photoTimer: unknown = null;
+  private photoFailures = 0;
+  private readonly opts: Required<Omit<StoreOptions, 'api' | 'storage' | 'photoJobs'>> & Pick<StoreOptions, 'api' | 'storage' | 'photoJobs'>;
 
   constructor(
     readonly key: string,
@@ -169,6 +190,10 @@ export class RemoteTreeStore {
       retryMs: 10000,
       pollMs: 60000,
       activeWindowMs: 5 * 60 * 1000,
+      objectUrls: {
+        create: (b) => (typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(b) : ''),
+        revoke: (u) => (u && typeof URL !== 'undefined' && URL.revokeObjectURL ? URL.revokeObjectURL(u) : undefined),
+      },
       ...options,
     };
     this.lastActivity = this.opts.now();
@@ -187,6 +212,8 @@ export class RemoteTreeStore {
       overwrittenAt: null,
       flash: null,
       undo: null,
+      photoPending: 0,
+      photoSince: null,
     };
   }
 
@@ -205,13 +232,40 @@ export class RemoteTreeStore {
   }
 
   private recompute(extra: Partial<TreeState> = {}) {
-    const view = this.server ? replay(this.server, this.pending) : null;
+    const view = this.server ? this.withLocalPhotos(replay(this.server, this.pending)) : null;
+    let photoSince: number | null = null;
+    for (const j of this.jobs.values()) photoSince = photoSince === null ? j.at : Math.min(photoSince, j.at);
     this.set({
       view,
       pendingCount: this.pending.length,
       pendingSince: this.pending.length ? this.pending[0].at : null,
+      photoPending: this.jobs.size,
+      photoSince,
       ...extra,
     });
+  }
+
+  /**
+   * A waiting photo shows from this phone's own copy; so does a photo this phone uploaded, for as long
+   * as the person still has it (no download for the one who chose it).
+   */
+  private withLocalPhotos(view: Snapshot): Snapshot {
+    if (!this.jobs.size && !this.localPhotos.size) return view;
+    let changed = false;
+    const people = view.people.map((p) => {
+      const job = this.jobs.get(p.id);
+      const local = this.localPhotos.get(p.id);
+      if (job && local?.id === job.id) {
+        changed = true;
+        return { ...p, photo: { id: job.id, hash: job.hash, w: job.w, local: local.url } };
+      }
+      if (!job && local && p.photo?.id === local.id) {
+        changed = true;
+        return { ...p, photo: { ...p.photo, local: local.url } };
+      }
+      return p;
+    });
+    return changed ? { ...view, people } : view;
   }
 
   // ---- life cycle ----
@@ -235,12 +289,14 @@ export class RemoteTreeStore {
     } catch {
       // A broken cache is ignored; the server has the tree.
     }
+    await this.loadPhotoJobs();
     // Changes left unsent before a reload belong to the screen that opens now: its "Saved" is theirs.
     if (this.pending.length) this.set({ lastAppliedAt: this.opts.now() });
     if (this.server) this.recompute({ phase: 'ready', ...(this.server.readOnly ? { sync: 'readonly' as const } : {}) });
     this.listen();
     await this.refresh(true);
     if (this.pending.length) this.flush();
+    else this.flushPhotos();
     this.schedulePoll();
   }
 
@@ -250,7 +306,8 @@ export class RemoteTreeStore {
     this.cleanup = [];
     if (this.flushTimer) this.opts.clearTimeout(this.flushTimer);
     if (this.pollTimer) this.opts.clearTimeout(this.pollTimer);
-    this.flushTimer = this.pollTimer = null;
+    if (this.photoTimer) this.opts.clearTimeout(this.photoTimer);
+    this.flushTimer = this.pollTimer = this.photoTimer = null;
   }
 
   private listen() {
@@ -430,7 +487,10 @@ export class RemoteTreeStore {
   }
 
   async flush(): Promise<void> {
-    if (this.inflight || this.pending.length === 0 || !this.server) return;
+    // The photo on its way finishes first (it calls flush() after), so an edit made after choosing
+    // the photo, such as "Remove photo", reaches the server after it.
+    if (this.photoInflight || this.inflight || !this.server) return;
+    if (this.pending.length === 0) return void this.flushPhotos();
     if (this.flushTimer) {
       this.opts.clearTimeout(this.flushTimer);
       this.flushTimer = null;
@@ -521,6 +581,132 @@ export class RemoteTreeStore {
       for (const w of this.settledWaiters.splice(0)) w();
     }
     if (this.pending.length && this.state.sync === 'idle') this.scheduleFlush(0);
+    else if (!this.pending.length) this.flushPhotos();
+  }
+
+  // ---- photos ----
+
+  private async loadPhotoJobs() {
+    if (!this.opts.photoJobs) return;
+    try {
+      for (const job of await this.opts.photoJobs.list(this.key)) {
+        if (this.jobs.has(job.person)) continue;
+        this.jobs.set(job.person, job);
+        this.localPhotos.set(job.person, { id: job.id, url: this.opts.objectUrls.create(job.photo) });
+      }
+    } catch {
+      // No IndexedDB (private mode): jobs wait in memory only.
+    }
+  }
+
+  /**
+   * A new photo for `person`: shown at once from this phone's copy, kept until the server says yes.
+   * A newer photo replaces a job still waiting.
+   */
+  async addPhoto(person: Id, photo: Omit<PhotoJob, 'treeKey' | 'person' | 'at'>): Promise<void> {
+    this.dropUndo();
+    this.touch();
+    const now = this.opts.now();
+    const job: PhotoJob = { treeKey: this.key, person, ...photo, at: now };
+    this.forgetLocal(person);
+    this.jobs.set(person, job);
+    this.localPhotos.set(person, { id: job.id, url: this.opts.objectUrls.create(job.photo) });
+    this.recompute({ lastAppliedAt: now });
+    await this.opts.photoJobs?.put(job).catch(() => undefined);
+    this.flushPhotos();
+  }
+
+  /**
+   * "Remove photo": cancels a job still waiting, and clears the photo on the server when the person
+   * has one there (an ordinary edit, `photo: null`). Returns the save's id, or null when nothing had
+   * to reach the server.
+   */
+  removePhoto(person: Id): string | null {
+    const job = this.jobs.get(person);
+    if (job) {
+      this.jobs.delete(person);
+      this.opts.photoJobs?.remove(this.key, person, job.id).catch(() => undefined);
+    }
+    this.forgetLocal(person);
+    const onServer = this.server ? replay(this.server, this.pending).people.find((p) => p.id === person)?.photo : null;
+    // A photo on its way may land after this: the edit waits for it (flush), so it is cleared all the same.
+    if (onServer || (job && this.photoSending === job)) return this.apply([{ op: 'putPerson', person: { id: person, photo: null } }]);
+    this.recompute({ lastAppliedAt: this.opts.now() });
+    return null;
+  }
+
+  /** True while the person's photo waits to upload (the heading's ring spins). */
+  photoWaiting(person: Id): boolean {
+    return this.jobs.has(person);
+  }
+
+  private forgetLocal(person: Id) {
+    const local = this.localPhotos.get(person);
+    if (local) {
+      this.opts.objectUrls.revoke(local.url);
+      this.localPhotos.delete(person);
+    }
+  }
+
+  private schedulePhotos(ms: number) {
+    if (this.photoTimer) this.opts.clearTimeout(this.photoTimer);
+    this.photoTimer = this.opts.setTimeout(() => {
+      this.photoTimer = null;
+      this.flushPhotos();
+    }, ms);
+  }
+
+  /** Send the oldest photo job, only when no edit is waiting or on its way. */
+  async flushPhotos(): Promise<void> {
+    const post = this.opts.api.postPhoto;
+    if (this.photoInflight || this.inflight || this.pending.length || !this.server || !this.jobs.size || !post) return;
+    if (this.photoTimer) {
+      this.opts.clearTimeout(this.photoTimer);
+      this.photoTimer = null;
+    }
+    const job = [...this.jobs.values()].sort((a, b) => a.at - b.at)[0];
+    this.photoInflight = true;
+    this.photoSending = job;
+    const drop = (patch: Partial<TreeState>) => {
+      if (this.jobs.get(job.person)?.id === job.id) this.jobs.delete(job.person);
+      if (this.localPhotos.get(job.person)?.id === job.id) this.forgetLocal(job.person);
+      this.opts.photoJobs?.remove(this.key, job.person, job.id).catch(() => undefined);
+      this.recompute(patch);
+    };
+    try {
+      const res = await post.call(this.opts.api, this.key, { person: job.person, id: job.id, hash: job.hash, w: job.w, photo: job.photo, thumb: job.thumb });
+      if (this.jobs.get(job.person)?.id === job.id) this.jobs.delete(job.person);
+      this.opts.photoJobs?.remove(this.key, job.person, job.id).catch(() => undefined);
+      this.photoFailures = 0;
+      if (!this.server || res.snapshot.version >= this.server.version) {
+        this.server = res.snapshot;
+        this.etag = res.etag ?? this.etag;
+      }
+      this.persist();
+      const now = this.opts.now();
+      this.recompute({ sync: 'idle', online: true, lastSavedAt: now, flash: { text: 'Photo saved.', at: now, kind: 'ok' } });
+    } catch (e) {
+      const api = e instanceof ApiError ? e : null;
+      const now = this.opts.now();
+      const warn = (text: string) => ({ flash: { text, at: now, kind: 'warn' as const } });
+      if (api && (api.status === 413 || api.status === 415 || (api.status === 400 && api.code === 'bad-request'))) drop(warn("This photo couldn't be saved. Try another one."));
+      else if (api && api.status === 409 && api.code === 'person-removed') drop(warn('This person was removed, so the photo was not saved.'));
+      else if (api && api.status === 423) drop({ sync: 'readonly' });
+      else if (api && api.status === 429 && api.code === 'photo-limit') drop(warn("This month's photo limit is reached. Add more next month."));
+      else if (api && api.status === 503 && api.code === 'photos-off') drop(warn("Photos can't be added right now."));
+      else {
+        // Offline, busy, or a platform page: keep the photo and try again later, waiting longer each time.
+        const online = browserOnline();
+        this.photoFailures++;
+        this.recompute({ sync: online ? 'failed' : 'offline', online });
+        this.schedulePhotos(Math.min(this.opts.retryMs * 2 ** Math.min(this.photoFailures - 1, 5), MAX_RETRY_MS));
+      }
+    } finally {
+      this.photoInflight = false;
+      this.photoSending = null;
+    }
+    if (this.pending.length) this.flush();
+    else if (this.jobs.size && this.photoFailures === 0) this.flushPhotos();
   }
 
   /**

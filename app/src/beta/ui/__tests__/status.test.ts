@@ -21,6 +21,8 @@ const base: TreeState = {
   overwrittenAt: null,
   flash: null,
   undo: null,
+  photoPending: 0,
+  photoSince: null,
 };
 const at = (state: Partial<TreeState>, now: number, since: number, warningsOnly = false) => statusOf({ ...base, ...state }, { now, since, page: 'find', warningsOnly });
 
@@ -57,5 +59,21 @@ describe('the find screen shows warnings only', () => {
   it('a warning made on this screen shows; one carried from the page before does not', () => {
     expect(at({ flash: { text: "Someone else added Tony's father first. Nothing was changed.", at: 16000, kind: 'warn' } }, now, since, true).text).toMatch(/Someone else/);
     expect(at({ flash: { text: "Couldn't undo. Tony's family was changed.", at: 14000, kind: 'warn' } }, now, since, true).text).toBeNull();
+  });
+});
+
+describe('a photo waiting to upload (photos-architecture.md section 5)', () => {
+  it('offline: the line says the photo will upload when back online', () => {
+    expect(at({ online: false, photoPending: 1, photoSince: 0 }, 5000, 0).text).toBe("You're offline. The photo will upload when you're back online.");
+    expect(at({ online: false, photoPending: 1, photoSince: 0, pendingCount: 1, pendingSince: 0 }, 5000, 0).text).toBe("You're offline. Your changes and the photo will be sent when you're back online.");
+  });
+  it('busy: "Couldn\'t save the photo" with Try again', () => {
+    const v = at({ sync: 'failed', photoPending: 1, photoSince: 0 }, 5000, 0);
+    expect(v.text).toBe("Couldn't save the photo. We'll try again.");
+    expect(v.retry).toBe(true);
+  });
+  it('uploading for over a second: "Saving…"; then "Photo saved."', () => {
+    expect(at({ photoPending: 1, photoSince: 1000 }, 2500, 0).text).toBe('Saving…');
+    expect(at({ flash: { text: 'Photo saved.', at: 3000, kind: 'ok' } }, 3500, 0)).toMatchObject({ text: 'Photo saved.', kind: 'ok' });
   });
 });

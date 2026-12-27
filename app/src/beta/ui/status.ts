@@ -40,7 +40,10 @@ export interface StatusView {
  */
 export function statusOf(state: TreeState, { now, since, page, warningsOnly = false }: StatusInput): StatusView {
   const undo = !warningsOnly && state.undo && state.undo.page === page ? state.undo : null;
-  const pending = state.pendingCount > 0;
+  const photos = (state.photoPending ?? 0) > 0;
+  const pending = state.pendingCount > 0 || photos;
+  const since0 = [state.pendingSince, photos ? state.photoSince : null].filter((x): x is number => x != null);
+  const pendingSince = since0.length ? Math.min(...since0) : null;
   const flash = state.flash;
   const warnFlash = flash?.kind === 'warn';
   const madeHere = (at: number) => at >= since - (warningsOnly ? 0 : CARRY_MS);
@@ -55,16 +58,21 @@ export function statusOf(state: TreeState, { now, since, page, warningsOnly = fa
   let text: string | null = null;
   let retry = false;
   if (!state.online || state.sync === 'offline') {
-    text = "You're offline. Your changes will be sent when you're back online.";
+    // A photo waiting says so (photos-architecture.md section 5).
+    text = photos
+      ? state.pendingCount > 0
+        ? "You're offline. Your changes and the photo will be sent when you're back online."
+        : "You're offline. The photo will upload when you're back online."
+      : "You're offline. Your changes will be sent when you're back online.";
     kind = 'warn';
   } else if (state.sync === 'readonly') {
     text = "This family tree can't be changed right now. You can still look around.";
     kind = 'warn';
   } else if (state.sync === 'failed' && pending) {
-    text = "Couldn't save. We'll try again.";
+    text = photos && state.pendingCount === 0 ? "Couldn't save the photo. We'll try again." : "Couldn't save. We'll try again.";
     kind = 'warn';
     retry = true;
-  } else if (!warningsOnly && pending && state.pendingSince != null && now - state.pendingSince >= 1000) {
+  } else if (!warningsOnly && pending && pendingSince != null && now - pendingSince >= 1000) {
     text = 'Saving…';
   } else if (flashOn && warnFlash) {
     text = flash!.text;

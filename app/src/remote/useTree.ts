@@ -5,6 +5,7 @@ import { TreeIndex } from '@/beta/model/graph';
 import type { Snapshot } from '@/beta/model/types';
 
 import { createApi } from './api';
+import { browserPhotoJobs } from './photoJobs';
 import { LAST_TREE_KEY, RemoteTreeStore, type TreeState } from './RemoteTreeStore';
 
 /** One store per tree key for the life of the page, shared by every screen. */
@@ -14,7 +15,7 @@ export const api = createApi();
 export function getStore(key: string, seed?: Snapshot): RemoteTreeStore {
   let s = stores.get(key);
   if (!s) {
-    s = new RemoteTreeStore(key, { api, storage: AsyncStorage });
+    s = new RemoteTreeStore(key, { api, storage: AsyncStorage, photoJobs: browserPhotoJobs() });
     stores.set(key, s);
     s.start(seed);
   }

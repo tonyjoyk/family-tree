@@ -1,8 +1,8 @@
 import type { Edit, Family, Snapshot } from '@/beta/model/types';
 
-import { applyEdits as serverApplyEdits } from '../../api/_lib/applyEdits';
+import { applyEdits as serverApplyEdits, setPhoto } from '../../api/_lib/applyEdits';
 import type { TreeDoc } from '../../api/_lib/types';
-import { checkEditsRequest } from '../../api/_lib/validate';
+import { checkEditsRequest, checkPhotoFields } from '../../api/_lib/validate';
 import { personFromWire } from './api';
 
 /**
@@ -10,6 +10,7 @@ import { personFromWire } from './api';
  * contract (architecture-beta-shared-tree.md). Used by the tests and, with
  * EXPO_PUBLIC_MOCK_API=1, by the web build so the app runs with no server.
  * It uses the real server's merge (`api/_lib/applyEdits`) but has no key HMAC and no Blob.
+ * Photos are off (503 photos-off) unless a test sets `photoBase`: the page has no file host to show them.
  */
 
 interface StoredTree extends Snapshot {
@@ -35,7 +36,7 @@ function randomKey(): string {
   return s;
 }
 
-const publicSnapshot = (t: StoredTree): Snapshot => ({ tree: t.tree, version: t.version, families: t.families, people: t.people });
+const publicSnapshot = (t: StoredTree, photoBase?: string | null): Snapshot => ({ tree: t.tree, version: t.version, families: t.families, people: t.people, ...(photoBase ? { photoBase } : {}) });
 /** The same ETag form as the real server. */
 const etagOf = (t: StoredTree) => `"s${t.version}"`;
 
@@ -48,14 +49,41 @@ export class MockServer {
   /** Tree creation can be switched off, as ALLOW_TREE_CREATE=0 does on the server. */
   allowCreate = true;
   readOnly = false;
+  /** Tests: where photo files would be served. Null: photo uploads answer 503 photos-off. */
+  photoBase: string | null = null;
+  /** Tests: the next photo uploads answer this refusal instead. */
+  photoRefusal: { status: number; error: string } | null = null;
+  /** Every request, as "METHOD /path", in order (tests check that edits go before photos). */
+  readonly requests: string[] = [];
 
   handle(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): MockResponse {
     const path = url.split('?')[0];
+    this.requests.push(`${method} ${path}`);
     let m: RegExpExecArray | null;
     if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string });
     if (method === 'GET' && (m = /^\/api\/trees\/([^/]+)$/.exec(path))) return this.get(decodeURIComponent(m[1]), headers['if-none-match'] ?? headers['If-None-Match']);
     if (method === 'POST' && (m = /^\/api\/trees\/([^/]+)\/edits$/.exec(path))) return this.edits(decodeURIComponent(m[1]), body as { baseVersion: number; edits: Edit[] });
+    if (method === 'POST' && (m = /^\/api\/trees\/([^/]+)\/photos$/.exec(path))) return this.photo(decodeURIComponent(m[1]), body as FormData);
     return { status: 404, body: { error: 'not-found' } };
+  }
+
+  private photo(key: string, form: FormData): MockResponse {
+    const t = this.db.trees[key];
+    if (!t) return { status: 404, body: { error: 'not-found' } };
+    if (!this.photoBase) return { status: 503, body: { error: 'photos-off', message: "Photos can't be added right now." } };
+    if (this.photoRefusal) return { status: this.photoRefusal.status, body: { error: this.photoRefusal.error } };
+    const field = (k: string) => (typeof form?.get?.(k) === 'string' ? (form.get(k) as string) : undefined);
+    const checked = checkPhotoFields({ person: field('person'), id: field('id'), hash: field('hash'), w: field('w') });
+    if (!checked.ok) return { status: 400, body: { error: 'bad-request', message: checked.reason } };
+    const doc = { schemaVersion: 1, tree: t.tree, version: t.version, families: t.families, people: t.people, deleted: t.deleted, stats: { month: '', writes: 0 } } as unknown as TreeDoc;
+    const set = setPhoto(doc, checked.value.person, checked.value.photo, iso());
+    if (!set) return { status: 409, body: { error: 'person-removed' } };
+    if (set.changed) {
+      t.people = set.doc.people.map((p) => personFromWire(p as unknown as Record<string, unknown>));
+      t.version += 1;
+      this.onChange(this.db);
+    }
+    return { status: 200, body: { snapshot: publicSnapshot(t, this.photoBase), overwritten: [], rejected: [] }, headers: { ETag: etagOf(t) } };
   }
 
   private create(body: { name?: string; familyName?: string }): MockResponse {
@@ -80,7 +108,7 @@ export class MockServer {
     const t = this.db.trees[key];
     if (!t) return { status: 404, body: { error: 'not-found' } };
     if (ifNoneMatch && ifNoneMatch === etagOf(t)) return { status: 304, headers: { ETag: etagOf(t) } };
-    return { status: 200, body: publicSnapshot(t), headers: { ETag: etagOf(t) } };
+    return { status: 200, body: publicSnapshot(t, this.photoBase), headers: { ETag: etagOf(t) } };
   }
 
   private edits(key: string, body: { baseVersion: number; edits: Edit[] }): MockResponse {
@@ -108,7 +136,7 @@ export class MockServer {
       t.version += 1;
       this.onChange(this.db);
     }
-    return { status: 200, body: { snapshot: publicSnapshot(t), overwritten: r.overwritten, rejected: r.rejected }, headers: { ETag: etagOf(t) } };
+    return { status: 200, body: { snapshot: publicSnapshot(t, this.photoBase), overwritten: r.overwritten, rejected: r.rejected }, headers: { ETag: etagOf(t) } };
   }
 
   /** A fetch that answers /api/* from this mock and passes anything else through. */
@@ -125,7 +153,7 @@ export class MockServer {
       if (opts.offline?.()) throw new TypeError('Failed to fetch');
       const headers: Record<string, string> = {};
       new Headers(init?.headers).forEach((v, k) => (headers[k.toLowerCase()] = v));
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      const body = typeof FormData !== 'undefined' && init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
       const r = self.handle((init?.method ?? 'GET').toUpperCase(), u.pathname, body, headers);
       return new Response(r.status === 304 || r.body === undefined ? null : JSON.stringify(r.body), {
         status: r.status,

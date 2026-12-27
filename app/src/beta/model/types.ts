@@ -49,7 +49,21 @@ export interface Person {
   spouseIds: Id[];
   /** "Name not added": made so a brother or sister can share a parent. */
   isPlaceholder?: boolean | null;
+  /** Profile photo (photos-architecture.md). Set by the photo upload only; an edit may only clear it (null). */
+  photo?: PersonPhoto | null;
   updatedAt: string;
+}
+
+/**
+ * A profile photo: files `<photoBase><id>.webp` (`w` × `w`) and `<photoBase><id>.t.webp` (128 × 128).
+ * `hash` is the thumbhash blur preview (base64). `local` is this phone's own copy while the upload
+ * waits (an object URL); it never goes to the server.
+ */
+export interface PersonPhoto {
+  id: string;
+  hash: string;
+  w: number;
+  local?: string;
 }
 
 export interface Family {
@@ -71,6 +85,8 @@ export interface Snapshot {
   people: Person[];
   /** The server reached its monthly write limit: changes are refused until next month. */
   readOnly?: boolean;
+  /** Where this tree's photo files are served, ending in '/'. Missing when photos are not set up. */
+  photoBase?: string;
 }
 
 export type Edit =
