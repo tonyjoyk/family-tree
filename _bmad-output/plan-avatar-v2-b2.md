@@ -3,7 +3,7 @@ title: 'Avatar figures v2, option B2'
 type: feature
 ticket: ''
 created: '2026-12-27'
-status: in-progress
+status: built
 baseline_revision: 'd596b7cb81ad07f5fe6c0c04dc86ff7863a18088'
 route: full
 route_source: auto
@@ -73,6 +73,12 @@ context:
 - WHEN text is drawn, the system shall never use `manInk`/`womanInk`.
 
 ## Implementation Notes
+
+- Implemented directly (no coding subagent available in this session).
+- Added at the coordinator's request, each in its own commit: no hint under ELDEST FIRST; the Search field gets the cursor and the keyboard on arrival (`ui/keyboard.ts`, a stand-in field focused inside the tab's tap for iPhone Safari); the family page's top-bar "Edit" with one sheet to rename or remove the family (R2).
+- The form now always asks Man or Woman, so the screenshot script adds its no-gender person (Achu) through the API with a real server; in mock runs the letter check is skipped.
+- The heading of a "Name not added" person now shows the figure in its ink, like its row (it showed "?").
+- Two builds: `dist-av2` without a pinned date for e2e (suite 05 uses the real date), and a pinned-date build for the screenshot script on a second local port.
 
 ## Plan Change Log
 

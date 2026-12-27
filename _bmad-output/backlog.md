@@ -6,7 +6,7 @@ Ideas and fixes agreed for later. Not being built yet. Newest first within each 
 1. Search-first adding.
 2. The still-relevant backlog items, each drawn, given a UX audit, built, reviewed and tested live.
 3. Profile photos (public store with secret links; see `photos-architecture.md`). Started 27 Dec 2026, built locally; plan `plan-profile-photos.md`. Needs `BLOB_PUBLIC_BASE` in production before it shows.
-4. Avatar colours and icons, version 2 (Tony, 27 Dec 2026; see the item below). Right before the demo tree.
+4. Avatar colours and icons, version 2 (Tony, 27 Dec 2026; see the item below). Right before the demo tree. **Built 27 Dec 2026** (option B2; `plan-avatar-v2-b2.md`), locally; reviews and live tests next.
 5. Last: load the WhatsApp family data into a separate demo tree from the private data repo, using best guesses and leaving out anything unsure. One command must wipe the tree and reload it, or load other fake data instead. Tony's real tree is never touched.
 When an item starts, move it to a plan file and mark it here with the date.
 
@@ -14,7 +14,7 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 - [ ] **Photos: "Saving Joy's photo…" and a spinner in "Preparing the photo…"** (photos UX audit, Later 12 and 13, 27 Dec 2026). While only a photo is waiting, the status line says the generic "Saving…"; make it "Saving Joy's photo…". On a slow phone, "Preparing the photo…" gives no sign of progress; add the spinner inside the button.
 
-- [ ] **Avatar figures, version 2: Tony's icon, blue for men, pink for women.** (Tony, 27 Dec 2026, after seeing batch 1 live. Pick up right before the demo tree is loaded.)
+- [x] **Avatar figures, version 2: Tony's icon, blue for men, pink for women.** (Tony, 27 Dec 2026, after seeing batch 1 live. Pick up right before the demo tree is loaded.) **Built 27 Dec 2026**, option B2 (Tony's choice from `design/wireframes/avatar-v2/png/minimal-options.png`): man #5985E8 on #EEF3FF, woman #D6628F on #FFF0F5, figures from `svg/figure-man.svg` / `figure-woman.svg`; plan `plan-avatar-v2-b2.md`. Reviews and live tests next.
   Tony's review of the batch 1 figures: "The colours are confusing. Colour and icon inside are not consistent." Today the circle's tint shows the family a person was born in (mint, blue, slate, yellow), while the figure inside shows man or woman. So a woman can sit on blue and a man on pink-ish or yellow, and the two cues fight.
   - **Icon:** use the same icon as Tony's screenshot (the health app's patient list): a head-and-shoulders figure, with short hair on the woman. Draw our own version of that shape rather than copying the asset; check whether a Health Icons glyph (CC0) already matches it.
   - **Colour follows gender, not family:** a blue version for men and a pink version for women, both made from our palette (Plaid-inspired, DESIGN.md tokens). Add the two tints as tokens, check contrast of the figure on each (WCAG AA for non-text 3:1), and check they still read in greyscale, since colour must not be the only cue (RULES 7.1, 7.2). People with no gender keep a neutral tint and their letter.
@@ -71,7 +71,7 @@ When an item starts, move it to a plan file and mark it here with the date.
 ## Fixes
 
 - [x] **Removing a middle person splits the family page the wrong way** (batch 1 audit, 27 Dec 2026). Remove Joy and the bigger group stays on top, so Ouseph and Mariakutty, the family's eldest, show under "Not linked yet" on their own family's page. Fix in `generationsFor`: the top group is the one holding the eldest born-here line head (ties: most born-here people, then most people). **Fixed 27 Dec 2026** with batch 1: the top group is the one holding the eldest born-here line head (`generationsFor`, unit-tested). **Corrected after code review (C1):** comparing the head's age first let a lone unlinked elder take the top; the keys are now: holds a born-here line head, most born-here people, most people, eldest person.
-- [ ] **One tint per person on every screen** (batch 1 audit 1-m3; built-screens audit m5): Mariakutty is mint on the family page and slate on Joy's page (and on Dates). With figures this shows more. Brothers with identical avatars are a separate, accepted point: names do the work until photos.
+- [x] **One tint per person on every screen** (batch 1 audit 1-m3; built-screens audit m5): **Built 27 Dec 2026** with avatar v2: a person's colour comes from man or woman only, so it is the same on every screen. Mariakutty is mint on the family page and slate on Joy's page (and on Dates). With figures this shows more. Brothers with identical avatars are a separate, accepted point: names do the work until photos.
 - [ ] **Very long names at 200% text break mid-word** (batch 1 audit). Consider syllable-aware breaks for long Malayalam house names.
 - [ ] **The person page facts line breaks inside a date at 200% text** (built-screens audit m6): "Birthday 26 / December 1990 ·" (`beta-28`). It was there before batch 1. Build the facts lines from phrases too, as the row lines are.
 
