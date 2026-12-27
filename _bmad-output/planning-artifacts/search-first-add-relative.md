@@ -478,6 +478,18 @@ It stops being the main way to find an existing person and becomes a safety net.
 6. **Mother from the father's wife.** When Ouseph becomes Thomas's father and has one wife, do we ask "Is Mariakutty Thomas's mother?" (our pick) or assume it and say so?
 7. **Counting.** May the server count kinds of change (new person, link) with no names, so we can see the share of adds that connect an existing person?
 
+### Tony's answers (27 Dec 2026)
+
+1. **Wording:** "Add a new person".
+2. **No confirmation sheet when a suggested or found person is tapped:** the link is made at once. The status line says what happened, including the knock-on links. *Our proposal, for Tony to see in the drawings:* an "Undo" on that status line, because there is no sheet to catch a wrong tap.
+3. **Agreed:** do what the link means and say it, ask for what is only likely, and never act silently. Adding a father **keeps passing to the mother's other children without asking**.
+4. **Keyboard open on arrival.** It closes as soon as the person starts scrolling the suggestions or results.
+5. **Family page:** Tony decides once he sees the options drawn. Whatever is chosen, in-place adding must be minimal and stay out of the way, but be contextual and obvious when wanted. Today it is not clear how to, for example, add a brother.
+6. **Mother from the father's wife:** assume it and make the links automatically. When a father with one wife is linked, his children get her as their mother. More wives or children can be added later.
+7. **Counting:** yes. The server may count kinds of change (new person, link), with no names.
+
+These answers replace our picks above where they differ. Sections 3, 5 and 9 follow them when built: no confirmation sheet in phase 1; the mother is assumed in the "Mother from the father's wife" rule; the keyboard closes on scroll.
+
 ---
 
 ## 9. Implementation outline
