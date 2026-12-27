@@ -181,6 +181,18 @@ const removeFromForm = async (u, name) => {
 };
 const path = (page) => new URL(page.url()).pathname;
 const familyPath = () => `/t/${tree.key}/family/${tree.familyId}`;
+/**
+ * Waits for the address to reach `want` after a Remove: the status line can show before the router
+ * has replaced the page, and production is slower (both tests failed once there, still on /edit/...).
+ */
+async function waitPath(page, want, message) {
+  try {
+    await page.waitForURL((url) => url.pathname === want, { timeout: h.LIVE ? 30_000 : 10_000, waitUntil: 'commit' });
+  } catch {
+    /* the assertion below says where it is */
+  }
+  assert.equal(path(page), want, message);
+}
 
 test('Remove from a person page opened by a link lands on their family page; Back does not reach their page', T, async () => {
   const context = await h.phone(browser);
@@ -191,7 +203,7 @@ test('Remove from a person page opened by a link lands on their family page; Bac
     await page.goto(`${h.BASE}/t/${tree.key}/person/kuttan`);
     await u.personPage('Kuttan');
     await removeFromForm(u, 'Kuttan');
-    assert.equal(path(page), familyPath(), 'on the Kokkad family page');
+    await waitPath(page, familyPath(), 'on the Kokkad family page');
     await u.expectText('Eldest first');
     assert.ok(!(await u.personRow('Kuttan').isVisible()), 'Kuttan is gone from the family page');
     // Their page and the form were both replaced: Back leaves the app instead of showing them.
@@ -219,7 +231,7 @@ test('Remove after a reload on the Edit form lands on their family page; Back sh
     await u.tap('Remove Chacko from the tree');
     await u.tap('Remove Chacko');
     await u.waitStatus(/^Removed Chacko from the tree\./);
-    assert.equal(path(page), familyPath(), 'on the Kokkad family page');
+    await waitPath(page, familyPath(), 'on the Kokkad family page');
     await u.expectText('Eldest first');
     // The browser keeps the entry for his page from before the reload: it says so and offers a way out.
     await page.goBack();
@@ -250,11 +262,11 @@ test('Families › family › person › Edit, change a field, Remove: no Discar
     // A change typed before Remove is not "lost work": no Discard sheet.
     await u.expectNoText("What you typed here hasn't been saved.");
     await u.expectNoText('Discard your changes to Thomas?');
-    assert.equal(path(page), familyPath(), 'back on the Kokkad family page');
+    await waitPath(page, familyPath(), 'back on the Kokkad family page');
     await u.expectText('Eldest first');
     await page.goBack();
     await u.expectText('Kokkad family tree');
-    assert.equal(path(page), `/t/${tree.key}`, 'Back goes to Families, not to Thomas');
+    await waitPath(page, `/t/${tree.key}`, 'Back goes to Families, not to Thomas');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -269,7 +281,7 @@ test('Remove someone with no family from a link lands on Families', T, async () 
     await page.goto(`${h.BASE}/t/${tree.key}/person/drifter`);
     await u.personPage('Drifter');
     await removeFromForm(u, 'Drifter');
-    assert.equal(path(page), `/t/${tree.key}`);
+    await waitPath(page, `/t/${tree.key}`, 'on Families');
     await u.expectText('Kokkad family tree');
   } finally {
     await context.close();
