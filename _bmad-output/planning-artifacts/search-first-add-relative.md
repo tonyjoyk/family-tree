@@ -1,6 +1,6 @@
 # Search first when adding a relative
 
-**Status:** plan drafted, waiting for Tony's review. Nothing here is built.
+**Status:** plan drafted; Tony answered the open questions on 27 Dec 2026 (section 8). Wireframes in progress. Nothing here is built.
 **Date:** 27 Dec 2026
 **By:** John (product) and Sally (UX), from Tony's feedback of 27 Dec 2026
 **Reads with:** `design/veedu/RULES.md`, `design/veedu/DESIGN.md`, `beta-shared-tree.md` (duplicate warning), `beta-married-in-flow.md` (the "How is Mini part of the Kokkad family?" and "Who is Mini's husband?" screens), `_bmad-output/plan-relations-slots-and-thread-lines.md` (add rows, thread lines, sibling-link fix), `design/wireframes/relations/CONCEPTS.md`, backlog ideas B, C and H.
@@ -487,6 +487,9 @@ It stops being the main way to find an existing person and becomes a safety net.
 5. **Family page:** Tony decides once he sees the options drawn. Whatever is chosen, in-place adding must be minimal and stay out of the way, but be contextual and obvious when wanted. Today it is not clear how to, for example, add a brother.
 6. **Mother from the father's wife:** assume it and make the links automatically. When a father with one wife is linked, his children get her as their mother. More wives or children can be added later.
 7. **Counting:** yes. The server may count kinds of change (new person, link), with no names.
+
+8. **No limits on connections (added later the same day).** The family page stays simple. Its in-place rows cover only the usual places: a father or mother while one is missing, children, and brothers and sisters. It never offers a second wife or husband, or a second father or mother. On the person page, "Add a relative" always offers every relation. If someone picks Mother when a mother is already added, the app lets them add one, with no warning or message. The same goes for every relation: the user is free to add more connections, and the app should not limit them.
+   - **What this means for the build:** today each person stores one father and one mother, and the "never replace a real parent" rule protects them. Adding another mother must therefore **add** her alongside the first, never replace her. That needs a data change: a person can have more than one father or mother, for example a stepmother or a second marriage. The server, the merge rules, ranking, labels, the person page's Parents group and the thread lines all need to handle this. Size it as its own story in phase 1, or phase 2 if phase 1 gets too big. The suggestions still rank as before; when a mother is already added, they simply no longer prefer "the father's wife".
 
 These answers replace our picks above where they differ. Sections 3, 5 and 9 follow them when built: no confirmation sheet in phase 1; the mother is assumed in the "Mother from the father's wife" rule; the keyboard closes on scroll.
 
