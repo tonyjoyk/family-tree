@@ -167,8 +167,9 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
           {sections.map((sec, si) => {
             const [head, ...rest] = sec.title.split(' · ');
             const adds = familyAddRows(index, sec);
-            // The page's hint: weight 400, no plus, 16 above the first row (round-2 audit, m1).
-            const hint = sec.key === 'main' ? 'Tap a person to add their relatives.' : sec.hint;
+            // Only "Not linked yet" has a hint ("Tap a person to link them."); the one under ELDEST FIRST
+            // was removed at Tony's request (27 Dec 2026).
+            const hint = sec.hint;
             if (sec.key === 'loose') {
               return (
                 <View key={sec.key}>
@@ -190,7 +191,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
             return (
               <View key={sec.key}>
                 <GroupHeader title={head} sub={rest.join(' · ') || undefined} first={si === 0} />
-                {hint ? <Muted style={{ marginTop: 4, marginBottom: sec.key === 'main' ? 12 : 0 }}>{hint}</Muted> : null}
+                {hint ? <Muted style={{ marginTop: 4 }}>{hint}</Muted> : null}
                 <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
                   {sec.rows.map((tr, i) => {
                     const above = adds.before.get(i);

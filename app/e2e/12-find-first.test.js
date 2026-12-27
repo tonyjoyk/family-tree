@@ -120,10 +120,10 @@ test('Undo puts it back and says so; the line has no timer', T, h.guard(() => pa
   assert.equal(await page.getByRole('button', { name: /^Jojy\. / }).filter({ visible: true }).count(), 0, "Jojy is off Joy's page");
 }));
 
-test('From the family page: a hint, quiet rows for the top line, and a tap links Jojy as Ouseph\'s son; leaving the page clears Undo', T, h.guard(() => page, 'find-family', async () => {
+test('From the family page: no hint under ELDEST FIRST, quiet rows for the top line, and a tap links Jojy as Ouseph\'s son; leaving the page clears Undo', T, h.guard(() => page, 'find-family', async () => {
   await page.goto(familyUrl());
   await u.expectText('Eldest first');
-  await u.expectText('Tap a person to add their relatives.');
+  await u.expectNoText('Tap a person to add their relatives.');
   const o = (await u.outline()).filter((x) => x.p).map((x) => x.p.split('.')[0].replace(/, (man|woman)$/, ''));
   assert.ok(o.indexOf("Add Ouseph's father or mother") >= 0 && o.indexOf("Add Ouseph's father or mother") < o.indexOf('Ouseph'), JSON.stringify(o));
   assert.ok(o.indexOf('Add a child of Ouseph') > o.indexOf('Tina'), JSON.stringify(o));

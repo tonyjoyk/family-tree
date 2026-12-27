@@ -481,7 +481,7 @@ const FLOWS = {
     await h.getTree(tree.key, (s) => !byName(s, 'Jojy').fatherId);
     await k.step("Link him again from the family page: 'Add a child of Ouseph'");
     await page.goto(tree.url);
-    await k.screen('Tap a person to add their relatives.');
+    await k.screen('Eldest first');
     await u.vis(page.getByRole('button', { name: 'Add a child of Ouseph', exact: true })).scrollIntoViewIfNeeded();
     await k.look();
     await u.tap('Add a child of Ouseph');
