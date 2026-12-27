@@ -5,7 +5,7 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
-- [ ] **One fixed order on the family page; remove the "By seniority / By age" switch.** (Tony, 27 Dec 2026)
+- [ ] **One fixed order on the family page; remove the "By seniority / By age" switch.** (Tony, 27 Dec 2026) **Started 27 Dec 2026** as part of the thread lines (Concept 4) below.
   The switch takes attention for little value. Use one order everywhere:
   - eldest generation at the top (a grandfather above his children);
   - within a generation, and under each parent, the eldest first;
@@ -22,6 +22,7 @@ When an item starts, move it to a plan file and mark it here with the date.
   - **Where:** `Avatar` in `app/src/beta/ui/kit.tsx` (person rows, person heading, pickers, search, dates), `DESIGN.md` avatar entry, screenshots and tests. Draw one wireframe sheet (rows, heading, placeholder, 200% text) for Tony before building.
 
 - [ ] **Make relations as clear as a tree.** (Fable's ideas, 27 Dec 2026; full note in the private data repo, `design-notes/ux-ideas-adding-relations.md`)
+  **Started 27 Dec 2026.** Tony agreed the wireframe recommendation (`design/wireframes/relations/CONCEPTS.md`): Concept 1 (slots in place) on the person page, Concept 4 (thread lines) on the family page, which also replaces the sort switch. Concept 3 is the fallback; Concept 2 is dropped. Trim the empty-page add rows, and check the lines at 200% text on a phone. Ideas A–E below stay for later.
   Recommended first:
   - A. Split "Not linked yet" into named households ("X, Y and Z · not linked to the rest of the family yet").
   - B. One grey "Link X to the family" card on the family page: who is X closest to, then how they are related, with one-tap rows.
@@ -36,7 +37,7 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Fixes
 
-- [ ] **Linking someone as a brother or sister can replace their real parents.** When linking an existing person as a sibling, `linkRelative` in `app/src/beta/model/edits.ts` copies the first person's parents onto the second with no check. It should refuse, as other links do, when the second person already has a real father or mother. Must be fixed before idea B or C ships.
+- [ ] **Linking someone as a brother or sister can replace their real parents.** **Started 27 Dec 2026**, first step of the relations build. When linking an existing person as a sibling, `linkRelative` in `app/src/beta/model/edits.ts` copies the first person's parents onto the second with no check. It should refuse, as other links do, when the second person already has a real father or mother. Must be fixed before idea B or C ships.
 - [ ] **Two Remove sheet sentences say the same thing.** "Joy's wife stays in the tree, but will no longer be linked to Joy" and "Mini stays in the Kokkad family, not linked" repeat each other.
 - [ ] **A couple both born in the same family shows no couple line** on that family's page, and no "X's wife" label.
 
