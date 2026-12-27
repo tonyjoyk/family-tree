@@ -92,6 +92,37 @@ test('A full name that matches shows the panel even when the called name differs
   await u.expectText("Yes, it's the same Joy");
 }));
 
+test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father; with no father it shares Thomas\'s', T, h.guard(() => page, 'dup-sibling', async () => {
+  const K = tree.familyId;
+  await h.seed(tree.key, [
+    h.put(h.person({ id: 'mathew', calledName: 'Mathew', gender: 'm', familyId: K, birthDate: '1935' })),
+    h.put(h.person({ id: 'ouseph', calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1938' })),
+    h.put(h.person({ id: 'thomas', calledName: 'Thomas', gender: 'm', familyId: K, fatherId: 'mathew' })),
+    h.put(h.person({ id: 'jojy', calledName: 'Jojy', gender: 'm', familyId: K, fatherId: 'ouseph' })),
+    h.put(h.person({ id: 'babu', calledName: 'Babu', gender: 'm', familyId: K })),
+  ]);
+  // Different real fathers: refused, nothing changes, and the status line says why.
+  await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=thomas&relation=brother`);
+  await u.fill('Name the family uses', 'Jojy');
+  await page.keyboard.press('Tab');
+  await u.expectText('Already in the tree?');
+  await u.tap("Yes, it's the same Jojy");
+  await u.waitStatus(/^Jojy was not linked: Jojy's father is already in the tree, and is not Thomas's father\.$/);
+  let snap = await h.getTree(tree.key);
+  assert.equal(snap.people.find((p) => p.id === 'jojy').fatherId, 'ouseph', "Jojy's father is still Ouseph");
+  assert.equal(snap.people.find((p) => p.id === 'thomas').fatherId, 'mathew');
+  assert.equal(snap.people.filter((p) => p.isPlaceholder).length, 0, 'no "Name not added" father was made');
+  // No father yet: Babu shares Thomas's father, Mathew.
+  await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=thomas&relation=brother`);
+  await u.fill('Name the family uses', 'Babu');
+  await page.keyboard.press('Tab');
+  await u.tap("Yes, it's the same Babu");
+  await u.expectText("Linked Babu as Thomas's brother.");
+  snap = await h.getTree(tree.key, (s) => s.people.find((p) => p.id === 'babu')?.fatherId === 'mathew');
+  assert.equal(snap.people.find((p) => p.id === 'babu').fatherId, 'mathew');
+  assert.equal(snap.people.filter((p) => p.isPlaceholder).length, 0);
+}));
+
 test('no page or console errors', T, () => {
   assert.deepEqual(errors, []);
 });

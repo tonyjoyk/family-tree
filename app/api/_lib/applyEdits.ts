@@ -16,6 +16,10 @@ import { checkEdit } from './validate';
  * 8. linkSpouse / unlinkSpouse add or remove one link on both people, so two phones adding links
  *    at once both keep theirs (code review M3). A whole `spouseIds` list in putPerson still works
  *    (older clients) and replaces the list.
+ * 9. A real father or mother is never replaced: a fatherId or motherId that would put someone else
+ *    in place of a real person (not a "Name not added" placeholder) is dropped and reported.
+ *    Clearing it (null) is allowed. The app never asks for this (edits.ts, slotOpen); the rule
+ *    catches a stale phone, for example one that replaces a placeholder another phone has named.
  * Links to records created later in the same batch are allowed: they are checked at the end.
  */
 
@@ -61,6 +65,12 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       if (p?.motherId) stack.push(p.motherId);
     }
     return false;
+  };
+
+  /** A person who stands in a parent place for real: not a "Name not added" placeholder. */
+  const isRealPerson = (id: Id | null | undefined): boolean => {
+    const p = id ? people.get(id) : undefined;
+    return !!p && p.isPlaceholder !== true && p.placeholder !== true;
   };
 
   const unlinkSpouse = (a: Id, b: Id) => {
@@ -111,6 +121,10 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
             if (person[key] === target) continue;
             if (target === id) {
               reject(index, `${key}: a person cannot be their own parent`);
+              continue;
+            }
+            if (isRealPerson(person[key] as Id | null | undefined)) {
+              reject(index, `${key}: would replace a real father or mother`);
               continue;
             }
             if (people.has(target) && makesLoop(id, target)) {

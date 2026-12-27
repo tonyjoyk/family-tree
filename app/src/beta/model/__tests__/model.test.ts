@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
 import { findDuplicates, withinOneLetter } from '../duplicates';
-import { addPersonEdits, applyEdits, linkExistingEdits, relationsFor, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
+import { addPersonEdits, applyEdits, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
 import { ageView, familyCards, familyCount, seniorityView, type PageMember, type PageRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
@@ -243,6 +243,72 @@ describe('adding relatives (acceptance 5)', () => {
     const f = add(r.s, 'father', 'solo', { calledName: 'Dad' });
     expect(f.s.people.some((p) => p.isPlaceholder)).toBe(false);
     expect(f.s.people.filter((p) => p.fatherId === f.id)).toHaveLength(2);
+  });
+  describe('linking an existing person as a brother or sister (never replaces a real parent)', () => {
+    const get = (s: Snapshot, id: string) => s.people.find((p) => p.id === id)!;
+    const link = (s: Snapshot, existing: string, anchor: string, rel: 'brother' | 'sister' = 'brother') => applyEdits(s, linkExistingEdits(s, existing, anchor, rel));
+    it('the anchor has parents, the other none: the other takes them', () => {
+      const s = link(snap([...kokkad().people, person('jojy', { gender: 'm' })]), 'jojy', 'joy');
+      expect([get(s, 'jojy').fatherId, get(s, 'jojy').motherId]).toEqual(['mathew', 'annamma']);
+    });
+    it('the anchor has none, the other a real father: the anchor takes him, and no "Name not added" father is made', () => {
+      const base = snap([person('ouseph', { gender: 'm' }), person('jojy', { gender: 'm', fatherId: 'ouseph' }), person('joy', { gender: 'm' })]);
+      const s = link(base, 'jojy', 'joy');
+      expect(get(s, 'joy').fatherId).toBe('ouseph');
+      expect(get(s, 'jojy').fatherId).toBe('ouseph');
+      expect(s.people.some((p) => p.isPlaceholder)).toBe(false);
+    });
+    it('different real fathers: refused, nothing changes, and the reason is the father', () => {
+      const base = snap([...kokkad().people, person('ouseph', { gender: 'm' }), person('jojy', { gender: 'm', fatherId: 'ouseph' })]);
+      expect(linkExistingEdits(base, 'jojy', 'joy', 'brother')).toEqual([]);
+      expect(siblingLinkProblem(base, 'joy', 'jojy')).toBe('father');
+      expect(linkWouldReplaceParent(base, 'joy', 'brother', 'jojy')).toBe(true);
+      const mothers = snap([person('ma1', { gender: 'f' }), person('ma2', { gender: 'f' }), person('a', { motherId: 'ma1' }), person('b', { motherId: 'ma2' })]);
+      expect(siblingLinkProblem(mothers, 'a', 'b')).toBe('mother');
+      expect(linkExistingEdits(mothers, 'b', 'a', 'sister')).toEqual([]);
+    });
+    it('a real father replaces a "Name not added" one, for every child of it', () => {
+      const base = snap([
+        person('ph', { isPlaceholder: true, calledName: '', gender: 'm' }),
+        person('joy', { gender: 'm', fatherId: 'ph' }),
+        person('baby', { gender: 'm', fatherId: 'ph' }),
+        person('ouseph', { gender: 'm' }),
+        person('jojy', { gender: 'm', fatherId: 'ouseph' }),
+      ]);
+      expect(siblingLinkProblem(base, 'joy', 'jojy')).toBeNull();
+      const s = link(base, 'jojy', 'joy');
+      expect(['joy', 'baby', 'jojy'].map((id) => get(s, id).fatherId)).toEqual(['ouseph', 'ouseph', 'ouseph']);
+      expect(s.people.some((p) => p.id === 'ph')).toBe(false);
+    });
+    it('two "Name not added" fathers become one', () => {
+      const base = snap([
+        person('ph1', { isPlaceholder: true, calledName: '', gender: 'm' }),
+        person('ph2', { isPlaceholder: true, calledName: '', gender: 'm' }),
+        person('joy', { gender: 'm', fatherId: 'ph1' }),
+        person('jojy', { gender: 'm', fatherId: 'ph2' }),
+      ]);
+      const s = link(base, 'jojy', 'joy');
+      expect(s.people.filter((p) => p.isPlaceholder).map((p) => p.id)).toEqual(['ph1']);
+      expect(get(s, 'jojy').fatherId).toBe('ph1');
+    });
+    it('neither has a father or mother: one shared "Name not added" father', () => {
+      const s = link(snap([person('joy', { gender: 'm' }), person('jojy', { gender: 'm' })]), 'jojy', 'joy');
+      const ph = s.people.filter((p) => p.isPlaceholder);
+      expect(ph).toHaveLength(1);
+      expect([get(s, 'joy').fatherId, get(s, 'jojy').fatherId]).toEqual([ph[0].id, ph[0].id]);
+    });
+    it('a father, grandfather or son cannot also be a brother', () => {
+      const s = kokkad();
+      expect(siblingLinkProblem(s, 'joy', 'mathew')).toBe('ancestor');
+      expect(siblingLinkProblem(s, 'tony', 'mathew')).toBe('ancestor');
+      expect(siblingLinkProblem(s, 'joy', 'tony')).toBe('descendant');
+      expect(linkExistingEdits(s, 'mathew', 'tony', 'brother')).toEqual([]);
+    });
+    it('a father on one side and a mother on the other: both share both', () => {
+      const base = snap([person('ouseph', { gender: 'm' }), person('maria', { gender: 'f', familyId: null }), person('joy', { fatherId: 'ouseph' }), person('jojy', { motherId: 'maria' })]);
+      const s = link(base, 'jojy', 'joy');
+      expect([get(s, 'joy').fatherId, get(s, 'joy').motherId, get(s, 'jojy').fatherId, get(s, 'jojy').motherId]).toEqual(['ouseph', 'maria', 'ouseph', 'maria']);
+    });
   });
   it('a father and mother added one after the other become husband and wife', () => {
     let s = snap([person('kid', { gender: 'f' })]);

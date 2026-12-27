@@ -198,6 +198,27 @@ describe('parent links', () => {
     expect(r.rejected[0].reason).toMatch(/own parent/);
   });
 
+  it('never replaces a real father or mother (rule 9); a "Name not added" one may be replaced, and null still clears', () => {
+    const start = doc([
+      person('mathew'),
+      person('ouseph'),
+      person('ph', { calledName: null, isPlaceholder: true }),
+      person('joy', { fatherId: 'mathew' }),
+      person('jojy', { fatherId: 'ph' }),
+    ]);
+    const r = applyEdits(start, [
+      { op: 'putPerson', person: { id: 'joy', fatherId: 'ouseph', calledName: 'Joy K' } },
+      { op: 'putPerson', person: { id: 'jojy', fatherId: 'ouseph' } },
+    ], NOW);
+    expect(get(r.doc, 'joy')!.fatherId).toBe('mathew');
+    expect(get(r.doc, 'joy')!.calledName).toBe('Joy K');
+    expect(get(r.doc, 'jojy')!.fatherId).toBe('ouseph');
+    expect(r.rejected).toEqual([{ index: 0, reason: 'fatherId: would replace a real father or mother' }]);
+    const cleared = applyEdits(start, [{ op: 'putPerson', person: { id: 'joy', fatherId: null } }], NOW);
+    expect(cleared.rejected).toEqual([]);
+    expect(get(cleared.doc, 'joy')!.fatherId).toBeNull();
+  });
+
   it('null clears a parent link', () => {
     const r = applyEdits(doc([person('joy'), person('appu', { fatherId: 'joy' })]), [{ op: 'putPerson', person: { id: 'appu', fatherId: null } }], NOW);
     expect(get(r.doc, 'appu')!.fatherId).toBeNull();

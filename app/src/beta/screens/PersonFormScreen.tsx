@@ -17,6 +17,7 @@ import {
   removalImpact,
   removePersonEdits,
   setJoinedFamilyEdits,
+  siblingLinkProblem,
   strandedByRemoval,
   updatePersonEdits,
   type PersonFields,
@@ -330,6 +331,20 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     leaving.current = true;
     const rel = relationFor(p.gender);
     if (anchor && rel) {
+      const sibling = rel === 'brother' || rel === 'sister' ? siblingLinkProblem(state.view!, anchor.id, p.id) : null;
+      if (sibling) {
+        // Brothers and sisters share a father and mother. A real one is never replaced (M1), and a
+        // parent or grandparent cannot also be a brother: nothing changes, and the status line says why.
+        const why =
+          sibling === 'father' || sibling === 'mother'
+            ? `${p.calledName}'s ${sibling} is already in the tree, and is not ${anchorName}'s ${sibling}.`
+            : sibling === 'ancestor'
+              ? `${p.calledName} is already ${anchorName}'s parent or grandparent.`
+              : `${p.calledName} is already ${anchorName}'s child or grandchild.`;
+        store.showFlash(`${p.calledName} was not linked: ${why}`, 'warn');
+        if (linking) return linkBack();
+        return goBack(fallback);
+      }
       if (linkWouldReplaceParent(state.view!, anchor.id, rel, p.id)) {
         // A real father or mother is never replaced (M1): nothing changes, and the status line says why.
         const whose = rel === 'father' || rel === 'mother' ? `${anchorName}'s ${rel}` : `${p.calledName}'s ${anchor.gender === 'f' ? 'mother' : 'father'}`;

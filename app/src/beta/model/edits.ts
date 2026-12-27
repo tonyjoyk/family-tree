@@ -284,6 +284,11 @@ export function linkWouldReplaceParent(snapshot: Pick<Snapshot, 'people' | 'fami
     const target = index.get(targetId);
     return !!target && !slotOpen(get, target, anchor.gender === 'f' ? 'motherId' : 'fatherId', anchorId);
   }
+  if ((relation === 'brother' || relation === 'sister') && targetId) {
+    const target = index.get(targetId);
+    const problem = target && target.id !== anchor.id ? siblingProblemOf(get, anchor, target) : null;
+    return problem === 'father' || problem === 'mother';
+  }
   return false;
 }
 
@@ -319,6 +324,97 @@ function setParent(b: Batch, anchorId: Id, slot: ParentSlot, targetId: Id): bool
   return true;
 }
 
+/**
+ * Why `target` cannot be linked as `anchor`'s brother or sister, or null when it can:
+ * - 'father' or 'mother': both have a real one and they are different people. A real father or
+ *   mother is never replaced, so the link is refused (the person form says so on the status line).
+ * - 'ancestor' or 'descendant': the target is already the anchor's parent, grandparent… or child,
+ *   grandchild…; sharing parents would make a loop.
+ * A "Name not added" parent never stands in the way: the real one replaces it.
+ */
+export type SiblingProblem = 'father' | 'mother' | 'ancestor' | 'descendant';
+
+function isAncestorOf(get: (id: Id | null | undefined) => Person | undefined, ancestorId: Id, p: Person): boolean {
+  const seen = new Set<Id>();
+  const stack: (Id | null | undefined)[] = [p.fatherId, p.motherId];
+  while (stack.length) {
+    const cur = get(stack.pop());
+    if (!cur || seen.has(cur.id)) continue;
+    if (cur.id === ancestorId) return true;
+    seen.add(cur.id);
+    stack.push(cur.fatherId, cur.motherId);
+  }
+  return false;
+}
+
+function siblingProblemOf(get: (id: Id | null | undefined) => Person | undefined, anchor: Person, target: Person): SiblingProblem | null {
+  if (isAncestorOf(get, target.id, anchor)) return 'ancestor';
+  if (isAncestorOf(get, anchor.id, target)) return 'descendant';
+  for (const slot of ['fatherId', 'motherId'] as const) {
+    const a = get(anchor[slot]);
+    const t = get(target[slot]);
+    if (a && t && a.id !== t.id && !a.isPlaceholder && !t.isPlaceholder) return slot === 'fatherId' ? 'father' : 'mother';
+  }
+  return null;
+}
+
+/** The person form's check before "Yes, it's the same Jojy" links a brother or sister. */
+export function siblingLinkProblem(snapshot: Pick<Snapshot, 'people' | 'families'>, anchorId: Id, targetId: Id): SiblingProblem | null {
+  const index = new TreeIndex(snapshot);
+  const anchor = index.get(anchorId);
+  const target = index.get(targetId);
+  if (!anchor || !target || anchor.id === target.id) return null;
+  return siblingProblemOf((id) => index.get(id), anchor, target);
+}
+
+/**
+ * Brother or sister: both end up with the same father and mother. For each place the shared parent
+ * is the real one of the two (a "Name not added" parent is replaced, for all of its children), else
+ * either "Name not added" parent (two of them become one). When neither has a father or mother, one
+ * "Name not added" father is made, so the link exists without a name (CONCEPTS.md: "A brother or
+ * sister never needs the parent's name"). Refused, with nothing changed, when it would replace a
+ * real father or mother or make a loop (siblingProblemOf).
+ */
+function linkSibling(b: Batch, anchorId: Id, targetId: Id): boolean {
+  const get = (id: Id | null | undefined) => b.get(id);
+  const anchor = b.get(anchorId)!;
+  const target = b.get(targetId)!;
+  if (siblingProblemOf(get, anchor, target)) return false;
+  const slots = ['fatherId', 'motherId'] as const;
+  const shared = slots.map((slot) => {
+    const a = get(anchor[slot]);
+    const t = get(target[slot]);
+    return (a && !a.isPlaceholder ? a : t && !t.isPlaceholder ? t : (a ?? t))?.id ?? null;
+  });
+  if (!shared[0] && !shared[1]) {
+    const placeholder: Person = {
+      id: newId(),
+      familyId: anchor.familyId,
+      calledName: '',
+      gender: 'm',
+      inMemory: false,
+      fatherId: null,
+      motherId: null,
+      spouseIds: [],
+      isPlaceholder: true,
+      updatedAt: '',
+    };
+    b.put(placeholder);
+    b.update(anchorId, { fatherId: placeholder.id });
+    b.update(targetId, { fatherId: placeholder.id });
+    return true;
+  }
+  for (let i = 0; i < slots.length; i++) {
+    const parentId = shared[i];
+    if (!parentId) continue;
+    for (const id of [anchorId, targetId]) {
+      if (b.get(id)![slots[i]] === parentId) continue;
+      if (!setParent(b, id, slots[i], parentId)) return false;
+    }
+  }
+  return true;
+}
+
 /** Make the link. False when it was refused because it would replace a real father or mother. */
 function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id): boolean {
   const anchor = b.get(anchorId)!;
@@ -344,28 +440,8 @@ function linkRelative(b: Batch, anchorId: Id, relation: Relation, targetId: Id):
       break;
     }
     case 'brother':
-    case 'sister': {
-      let a = anchor;
-      if (!a.fatherId && !a.motherId) {
-        const placeholder: Person = {
-          id: newId(),
-          familyId: a.familyId,
-          calledName: '',
-          gender: 'm',
-          inMemory: false,
-          fatherId: null,
-          motherId: null,
-          spouseIds: [],
-          isPlaceholder: true,
-          updatedAt: '',
-        };
-        b.put(placeholder);
-        b.update(anchorId, { fatherId: placeholder.id });
-        a = b.get(anchorId)!;
-      }
-      b.update(targetId, { fatherId: a.fatherId ?? null, motherId: a.motherId ?? null });
-      break;
-    }
+    case 'sister':
+      return linkSibling(b, anchorId, targetId);
   }
   return true;
 }

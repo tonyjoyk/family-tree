@@ -434,4 +434,14 @@ describe('rejectedMessage', () => {
     expect(text).toBe('Saved Mini, but someone removed the Kokkad family, so Mini is not shown there.');
     expect(rejectedMessage(edits, [{ index: 0, reason: 'joinedFamilyId: no such family' }], null)).toBe('Saved Mini, but someone removed that family, so Mini is not shown there.');
   });
+  it('server rule 9: a real father is kept, and the line says so', () => {
+    const before = {
+      tree: { key: 'k', name: 'Kokkad', createdAt: '' },
+      version: 1,
+      families: [],
+      people: [{ id: 'jojy', calledName: 'Jojy', familyId: null, inMemory: false, spouseIds: [], updatedAt: '' }],
+    };
+    const edits = [{ op: 'putPerson' as const, person: { id: 'jojy', fatherId: 'ouseph' } }];
+    expect(rejectedMessage(edits, [{ index: 0, reason: 'fatherId: would replace a real father or mother' }], before)).toBe("Couldn't change Jojy's father: Jojy's father is already in the tree.");
+  });
 });

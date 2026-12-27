@@ -503,6 +503,12 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
       const target = nameOf(e.person[field] as Id | undefined);
       return `Couldn't link ${who ?? 'this person'} to ${target ?? 'their parent'}: someone removed ${target ?? 'that person'}.${more}`;
     }
+    const kept = r.reason.match(/^(fatherId|motherId): would replace a real father or mother/)?.[1];
+    if (kept) {
+      // Another phone named or linked the parent first (server rule 9): the real one stays.
+      const word = kept === 'fatherId' ? 'father' : 'mother';
+      return `Couldn't change ${who ? `${who}'s` : 'their'} ${word}: ${who ? `${who}'s` : 'their'} ${word} is already in the tree.${more}`;
+    }
     if (/^familyId: no such family/.test(r.reason)) return `Couldn't put ${who ?? 'this person'} in that family: someone removed the family.${more}`;
     if (/^joinedFamilyId: no such family/.test(r.reason)) {
       // The person was saved; only the family page they were added to is gone (code review 4).
