@@ -75,7 +75,15 @@ export type Edit =
   | { op: 'renameTree'; name: string }
   /** Add or remove one husband-or-wife link, on both people (never a whole list, code review M3). */
   | { op: 'linkSpouse'; id: Id; spouseId: Id }
-  | { op: 'unlinkSpouse'; id: Id; spouseId: Id };
+  | { op: 'unlinkSpouse'; id: Id; spouseId: Id }
+  /**
+   * A real father or mother takes the place of a "Name not added" one, on the server, for everyone
+   * whose `slot` is still `from`; then `from` goes. Nothing changes when `from` was named meanwhile
+   * (code review C1). `child`: whose page it was done from, for the status line.
+   */
+  | { op: 'mergePlaceholder'; from: Id; into: Id; slot: 'fatherId' | 'motherId'; child?: Id }
+  /** Remove a "Name not added" parent only while it is unnamed and nobody has it as father or mother. */
+  | { op: 'deletePlaceholder'; id: Id };
 
 /** The relations a person can be added as, from S3 "Add a relative". */
 export type Relation = 'father' | 'mother' | 'husband' | 'wife' | 'son' | 'daughter' | 'brother' | 'sister';

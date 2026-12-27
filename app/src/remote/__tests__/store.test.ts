@@ -442,6 +442,6 @@ describe('rejectedMessage', () => {
       people: [{ id: 'jojy', calledName: 'Jojy', familyId: null, inMemory: false, spouseIds: [], updatedAt: '' }],
     };
     const edits = [{ op: 'putPerson' as const, person: { id: 'jojy', fatherId: 'ouseph' } }];
-    expect(rejectedMessage(edits, [{ index: 0, reason: 'fatherId: would replace a real father or mother' }], before)).toBe("Couldn't change Jojy's father: Jojy's father is already in the tree.");
+    expect(rejectedMessage(edits, [{ index: 0, reason: 'fatherId: would replace a real father or mother' }], before)).toBe("Someone else added Jojy's father first. Nothing was changed.");
   });
 });

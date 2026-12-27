@@ -432,3 +432,91 @@ describe('joinedFamilyId (married-in flow)', () => {
     expect(get(r.doc, 'mini')!.updatedAt).toBe(NOW);
   });
 });
+
+describe('mergePlaceholder and deletePlaceholder (code review C1)', () => {
+  const ph = (id: string, extra: Partial<Person> = {}) => person(id, { calledName: null, isPlaceholder: true, gender: 'm', ...extra });
+  const family = () => doc([ph('ph'), person('joy', { fatherId: 'ph' }), person('jojy', { fatherId: 'ph' }), person('jaimy', { fatherId: 'ph' }), person('ouseph'), person('ann', { motherId: 'ph' })]);
+  const merge = (from: string, into: string, slot: 'fatherId' | 'motherId' = 'fatherId') => ({ op: 'mergePlaceholder', from, into, slot });
+
+  it('moves every current child whose place is still the placeholder (children added meanwhile too), then removes it', () => {
+    const r = applyEdits(family(), [merge('ph', 'ouseph')], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(['joy', 'jojy', 'jaimy'].map((id) => get(r.doc, id)!.fatherId)).toEqual(['ouseph', 'ouseph', 'ouseph']);
+    expect(get(r.doc, 'ph')).toBeUndefined();
+    expect(r.doc.deleted.ph).toBe(NOW);
+    expect(get(r.doc, 'joy')!.updatedAt).toBe(NOW);
+    // Only the slot named: a motherId pointing at it is cleared with the removal, not moved.
+    expect(get(r.doc, 'ann')!.motherId).toBeNull();
+  });
+
+  it('refuses, changing nothing, when the placeholder was named meanwhile', () => {
+    const named = applyEdits(family(), [{ op: 'putPerson', person: { id: 'ph', calledName: 'Thomas', isPlaceholder: false } }], NOW).doc;
+    const r = applyEdits(named, [merge('ph', 'ouseph')], NOW);
+    expect(r.changed).toBe(false);
+    expect(r.rejected).toEqual([{ index: 0, reason: 'fatherId: the "Name not added" parent was named meanwhile' }]);
+    expect(get(r.doc, 'ph')!.calledName).toBe('Thomas');
+    expect(get(r.doc, 'joy')!.fatherId).toBe('ph');
+  });
+
+  it('refuses, changing nothing, when any child would become their own ancestor', () => {
+    const d = family();
+    d.people.push(person('kid', { fatherId: 'jojy' }));
+    const r = applyEdits(d, [merge('ph', 'kid')], NOW);
+    expect(r.rejected[0].reason).toBe('fatherId: this link would make a loop');
+    expect(get(r.doc, 'joy')!.fatherId).toBe('ph');
+    expect(get(r.doc, 'ph')).toBeDefined();
+  });
+
+  it('is a no-op when retried after it went through, and refused for an unknown or removed target', () => {
+    const r1 = applyEdits(family(), [merge('ph', 'ouseph')], NOW);
+    const again = applyEdits(r1.doc, [merge('ph', 'ouseph')], NOW);
+    expect(again.rejected).toEqual([]);
+    expect(again.changed).toBe(false);
+    expect(applyEdits(family(), [merge('ph', 'nobody')], NOW).rejected[0].reason).toBe('no such person');
+    expect(applyEdits(family(), [merge('nobody', 'ouseph')], NOW).rejected[0].reason).toBe('no such person');
+  });
+
+  it('may merge into a person created earlier in the same batch, and counts as a removal', () => {
+    const r = applyEdits(family(), [{ op: 'putPerson', person: { id: 'new', calledName: 'Ouseph' } }, merge('ph', 'new')], NOW);
+    expect(get(r.doc, 'joy')!.fatherId).toBe('new');
+    const many = doc([...Array.from({ length: 10 }, (_, i) => person(`p${i}`)), ph('ph'), person('joy', { fatherId: 'ph' }), person('ouseph')]);
+    const r2 = applyEdits(many, [...Array.from({ length: 10 }, (_, i) => ({ op: 'deletePerson', id: `p${i}` })), merge('ph', 'ouseph')], NOW);
+    expect(r2.rejected[0]).toEqual({ index: 10, reason: 'at most 10 removals per save' });
+    expect(get(r2.doc, 'joy')!.fatherId).toBe('ph');
+  });
+
+  it('a person with the older `placeholder` flag is a placeholder unless isPlaceholder says otherwise', () => {
+    const legacy = doc([person('old', { placeholder: true }), person('joy', { fatherId: 'old' }), person('ouseph')]);
+    expect(applyEdits(legacy, [merge('old', 'ouseph')], NOW).rejected).toEqual([]);
+    const namedLater = doc([person('old', { placeholder: true, isPlaceholder: false, calledName: 'Thomas' }), person('joy', { fatherId: 'old' }), person('ouseph')]);
+    expect(applyEdits(namedLater, [merge('old', 'ouseph')], NOW).rejected).toHaveLength(1);
+    expect(applyEdits(namedLater, [{ op: 'putPerson', person: { id: 'joy', fatherId: 'ouseph' } }], NOW).rejected[0].reason).toMatch(/would replace a real father/);
+  });
+
+  it('deletePlaceholder removes only an unnamed placeholder nobody has as father or mother; otherwise it quietly does nothing', () => {
+    const lone = doc([ph('ph'), person('thomas')]);
+    expect(get(applyEdits(lone, [{ op: 'deletePlaceholder', id: 'ph' }], NOW).doc, 'ph')).toBeUndefined();
+    const used = applyEdits(family(), [{ op: 'deletePlaceholder', id: 'ph' }], NOW);
+    expect(get(used.doc, 'ph')).toBeDefined();
+    expect(used.rejected).toEqual([]);
+    const named = applyEdits(lone, [{ op: 'deletePlaceholder', id: 'thomas' }], NOW);
+    expect(get(named.doc, 'thomas')).toBeDefined();
+    expect(named.rejected).toEqual([]);
+    expect(applyEdits(lone, [{ op: 'deletePlaceholder', id: 'gone' }], NOW).rejected).toEqual([]);
+  });
+
+  it('an older phone\'s merge (put the children, then delete the placeholder) cannot delete the parent rule 9 kept', () => {
+    const named = applyEdits(family(), [{ op: 'putPerson', person: { id: 'ph', calledName: 'Thomas', isPlaceholder: false } }], NOW).doc;
+    const r = applyEdits(named, [{ op: 'putPerson', person: { id: 'joy', fatherId: 'ouseph' } }, { op: 'deletePerson', id: 'ph' }], NOW);
+    expect(get(r.doc, 'ph')!.calledName).toBe('Thomas');
+    expect(r.rejected.map((x) => x.reason)).toEqual(['fatherId: would replace a real father or mother', 'this person is a real father or mother now, so they were not removed']);
+  });
+
+  it('shape checks', () => {
+    const bad = (e: unknown) => applyEdits(family(), [e], NOW).rejected[0]?.reason;
+    expect(bad({ op: 'mergePlaceholder', from: 'ph', into: 'ph', slot: 'fatherId' })).toMatch(/same person/);
+    expect(bad({ op: 'mergePlaceholder', from: 'ph', into: 'ouseph', slot: 'spouseIds' })).toMatch(/slot must be/);
+    expect(bad({ op: 'mergePlaceholder', from: 'ph', slot: 'fatherId' })).toMatch(/missing or invalid/);
+    expect(bad({ op: 'deletePlaceholder' })).toMatch(/missing or invalid/);
+  });
+});

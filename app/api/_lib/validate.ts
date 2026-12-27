@@ -156,6 +156,18 @@ export function checkEdit(raw: unknown): Checked<Edit> {
       if (!isId(raw.id) || !isId(raw.spouseId)) return { ok: false, reason: 'id or spouseId is missing or invalid' };
       if (raw.id === raw.spouseId) return { ok: false, reason: 'a person cannot be their own husband or wife' };
       return { ok: true, value: { op: raw.op, id: raw.id, spouseId: raw.spouseId } };
+    case 'mergePlaceholder': {
+      if (!isId(raw.from) || !isId(raw.into)) return { ok: false, reason: 'from or into is missing or invalid' };
+      if (raw.from === raw.into) return { ok: false, reason: 'from and into are the same person' };
+      if (raw.slot !== 'fatherId' && raw.slot !== 'motherId') return { ok: false, reason: "slot must be 'fatherId' or 'motherId'" };
+      if (raw.child !== undefined && !isId(raw.child)) return { ok: false, reason: 'child is not a valid id' };
+      const edit: Edit = { op: 'mergePlaceholder', from: raw.from, into: raw.into, slot: raw.slot };
+      if (raw.child !== undefined) edit.child = raw.child as string;
+      return { ok: true, value: edit };
+    }
+    case 'deletePlaceholder':
+      if (!isId(raw.id)) return { ok: false, reason: 'id is missing or invalid' };
+      return { ok: true, value: { op: 'deletePlaceholder', id: raw.id } };
     case 'renameTree': {
       const name = checkName(raw.name, 'name');
       if (!name.ok) return name;

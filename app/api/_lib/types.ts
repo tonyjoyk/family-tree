@@ -81,7 +81,15 @@ export type Edit =
   /** Add one husband-or-wife link, on both people. Concurrent additions from two phones both survive. */
   | { op: 'linkSpouse'; id: Id; spouseId: Id }
   /** Remove one husband-or-wife link, on both people. */
-  | { op: 'unlinkSpouse'; id: Id; spouseId: Id };
+  | { op: 'unlinkSpouse'; id: Id; spouseId: Id }
+  /**
+   * A real father or mother takes the place of a "Name not added" one (code review C1): every person
+   * whose `slot` is still `from` gets `into`, then `from` is removed. Refused, with nothing changed,
+   * when `from` has been named meanwhile. `child` names whose page it was done from (the message).
+   */
+  | { op: 'mergePlaceholder'; from: Id; into: Id; slot: 'fatherId' | 'motherId'; child?: Id }
+  /** Remove a "Name not added" parent nobody needs any more: only while it is still unnamed and no one has it as father or mother. */
+  | { op: 'deletePlaceholder'; id: Id };
 
 export interface Rejection {
   index: number;

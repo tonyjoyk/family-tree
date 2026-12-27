@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ageOn, ageText, compareElder, dateProblem, formatDateWords, formatPartial, parsePartial } from '../dates';
 import { findDuplicates, withinOneLetter } from '../duplicates';
-import { addPersonEdits, addSlots, applyEdits, likelySlot, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
+import { addPersonEdits, addSlots, applyEdits, likelySlot, linkExisting, linkExistingEdits, linkWouldReplaceParent, relationsFor, siblingLinkProblem, removalImpact, removePersonEdits, updatePersonEdits, type PersonFields } from '../edits';
 import { familyCards, familyCount, threadView, unnamedLine, type PageMember, type ThreadSection, type UnnamedRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
@@ -362,6 +362,42 @@ describe('adding relatives (acceptance 5)', () => {
       expect(siblingLinkProblem(s, 'joy', 'tony')).toBe('descendant');
       expect(linkExistingEdits(s, 'mathew', 'tony', 'brother')).toEqual([]);
     });
+    it('code review M4: only the two people linked change; a half-sister keeps her own parents and no one is married by it', () => {
+      // F is the father of Joy and Ann (no mother added); Jojy has mother M (no father added).
+      const base = snap([
+        person('f', { gender: 'm' }),
+        person('m', { gender: 'f', familyId: null }),
+        person('joy', { gender: 'm', fatherId: 'f' }),
+        person('ann', { gender: 'f', fatherId: 'f' }),
+        person('jojy', { gender: 'm', motherId: 'm' }),
+      ]);
+      const s = link(base, 'jojy', 'joy');
+      expect([get(s, 'joy').fatherId, get(s, 'joy').motherId, get(s, 'jojy').fatherId, get(s, 'jojy').motherId]).toEqual(['f', 'm', 'f', 'm']);
+      expect(get(s, 'ann').motherId ?? null).toBeNull();
+      expect(get(s, 'f').spouseIds).toEqual([]);
+      expect(get(s, 'm').spouseIds).toEqual([]);
+      const edits = linkExistingEdits(base, 'jojy', 'joy', 'brother');
+      expect(edits.filter((e) => e.op === 'putPerson').map((e) => (e as { person: { id: string } }).person.id).sort()).toEqual(['jojy', 'joy']);
+      expect(edits.some((e) => e.op === 'linkSpouse')).toBe(false);
+    });
+    it('a link that would make someone their own ancestor another way is refused, as the server would (rule 6)', () => {
+      // Joy and Baby share a "Name not added" father; Jojy's real father is Baby's son Kuttan.
+      const base = snap([
+        person('ph', { isPlaceholder: true, calledName: '', gender: 'm' }),
+        person('joy', { gender: 'm', fatherId: 'ph' }),
+        person('baby', { gender: 'm', fatherId: 'ph' }),
+        person('kuttan', { gender: 'm', fatherId: 'baby' }),
+        person('jojy', { gender: 'm', fatherId: 'kuttan' }),
+      ]);
+      expect(siblingLinkProblem(base, 'joy', 'jojy')).toBe('loop');
+      expect(linkExistingEdits(base, 'jojy', 'joy', 'brother')).toEqual([]);
+      // A son as his own father's father: refused before anything is sent.
+      expect(linkExisting(kokkad(), 'tony', 'joy', 'father').refused).toBe('parent');
+      const noFather = snap(kokkad().people.map((p) => (p.id === 'joy' ? { ...p, fatherId: null } : p)));
+      expect(linkExisting(noFather, 'tony', 'joy', 'father')).toEqual({ edits: [], refused: 'loop' });
+      expect(linkExisting(kokkad(), 'mathew', 'joy', 'son')).toEqual({ edits: [], refused: 'loop' });
+      expect(linkExisting(kokkad(), 'mathew', 'tony', 'son').refused).toBe('loop');
+    });
     it('a father on one side and a mother on the other: both share both', () => {
       const base = snap([person('ouseph', { gender: 'm' }), person('maria', { gender: 'f', familyId: null }), person('joy', { fatherId: 'ouseph' }), person('jojy', { motherId: 'maria' })]);
       const s = link(base, 'jojy', 'joy');
@@ -396,7 +432,8 @@ describe('merge semantics', () => {
     expect(e.person.fatherId).toBeUndefined();
     expect(Object.keys(e.person).sort()).toEqual(['id', 'legalName']);
     const after = applyEdits(s, edits).people.find((p) => p.id === 'joy')!;
-    expect(after.legalName).toBeNull();
+    // As the server merges: a cleared field is gone.
+    expect(after.legalName).toBeUndefined();
     expect(after.fatherId).toBe('mathew');
   });
   it('a rough age is stored as ageRecorded with today\'s date', () => {
@@ -404,7 +441,7 @@ describe('merge semantics', () => {
     const p = applyEdits(kokkad(), r.edits).people.find((x) => x.id === r.personId)!;
     expect(p.ageRecorded).toBe(80);
     expect(p.ageRecordedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(p.birthDate).toBeNull();
+    expect(p.birthDate).toBeUndefined();
   });
 });
 

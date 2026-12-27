@@ -277,7 +277,8 @@ describe('joinedFamilyId edits', () => {
 
     const mother = applyEdits(s, joinLinkEdits(s, 'mini', 'joy', 'parent'));
     expect(mother.people.find((p) => p.id === 'joy')!.motherId).toBe('mini');
-    expect(mother.people.find((p) => p.id === 'mini')!.joinedFamilyId).toBeNull();
+    // Cleared, as the server clears it (the field is gone).
+    expect(mother.people.find((p) => p.id === 'mini')!.joinedFamilyId ?? null).toBeNull();
 
     const daughter = applyEdits(s, joinLinkEdits(s, 'mini', 'joy', 'child'));
     expect(daughter.people.find((p) => p.id === 'mini')!.fatherId).toBe('joy');
@@ -445,7 +446,7 @@ describe('code review M2: someone with no birth family linked as a daughter stay
   it('with a birth family of her own she is still cleared and shows as a name in Tina\'s Children row', () => {
     const s = snap([...tree().people.filter((p) => p.id !== 'anu'), person('anu', { gender: 'f', familyId: 'che', joinedFamilyId: 'kok' })]);
     const after = applyEdits(s, joinLinkEdits(s, 'anu', 'tina', 'child'));
-    expect(after.people.find((p) => p.id === 'anu')!.joinedFamilyId).toBeNull();
+    expect(after.people.find((p) => p.id === 'anu')!.joinedFamilyId ?? null).toBeNull();
     const rows = threadView(new TreeIndex(after), 'kok').flatMap((sec) => plain(sec));
     expect(rows.some((r) => r.kind === 'children' && r.children[0].id === 'anu')).toBe(true);
   });

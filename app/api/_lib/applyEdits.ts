@@ -20,8 +20,27 @@ import { checkEdit } from './validate';
  *    in place of a real person (not a "Name not added" placeholder) is dropped and reported.
  *    Clearing it (null) is allowed. The app never asks for this (edits.ts, slotOpen); the rule
  *    catches a stale phone, for example one that replaces a placeholder another phone has named.
+ *    A deletePerson later in the same batch for the parent kept this way is refused too: that is
+ *    how an older phone merged a placeholder (put the children, then delete it), and the person
+ *    is real now (code review C1).
+ * 10. mergePlaceholder { from, into, slot } (code review C1): every person whose `slot` is still
+ *    `from` now gets `into` (children added meanwhile included), then `from` is removed. All or
+ *    nothing: refused when `from` has been named meanwhile, or when any of the links would make a
+ *    loop. A `from` already removed is a no-op (a retried batch). Counts as one delete (rule 7).
+ * 11. deletePlaceholder removes a "Name not added" parent only while it is still unnamed and nobody
+ *    has it as father or mother; otherwise it quietly does nothing (it was only tidying up).
+ * A person is a placeholder when `isPlaceholder` is true, or, when `isPlaceholder` is not set, the
+ * older `placeholder` field is true (isPlaceholderPerson; the client reads it the same way).
  * Links to records created later in the same batch are allowed: they are checked at the end.
  */
+
+/** "Name not added": `isPlaceholder` decides when it is set; else the older `placeholder` field. */
+export function isPlaceholderPerson(p: { isPlaceholder?: boolean | null; placeholder?: unknown }): boolean {
+  return p.isPlaceholder != null ? p.isPlaceholder === true : p.placeholder === true;
+}
+
+/** A deep copy of the stored tree (plain JSON data). */
+const clone = <T,>(x: T): T => (typeof structuredClone === 'function' ? structuredClone(x) : (JSON.parse(JSON.stringify(x)) as T));
 
 const CORE_NULLABLE = new Set(['familyId', 'calledName', 'gender', 'fatherId', 'motherId']);
 type ParentField = 'fatherId' | 'motherId';
@@ -34,7 +53,7 @@ interface PendingLink {
 }
 
 export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): ApplyResult {
-  const doc: TreeDoc = structuredClone(input);
+  const doc: TreeDoc = clone(input);
   const people = new Map<Id, Person>(doc.people.map((p) => [p.id, p]));
   const families = new Map<Id, Family>(doc.families.map((f) => [f.id, f]));
   const baseUpdatedAt = new Map<Id, string>(input.people.map((p) => [p.id, p.updatedAt]));
@@ -44,6 +63,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
   const pending: PendingLink[] = [];
   let changed = false;
   let deletes = 0;
+  /** Real parents a putPerson in this batch tried to replace (rule 9): never deleted by the same batch. */
+  const keptParents = new Set<Id>();
 
   const reject = (index: number, reason: string) => rejected.push({ index, reason });
   const touch = (p: Person) => {
@@ -70,7 +91,21 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
   /** A person who stands in a parent place for real: not a "Name not added" placeholder. */
   const isRealPerson = (id: Id | null | undefined): boolean => {
     const p = id ? people.get(id) : undefined;
-    return !!p && p.isPlaceholder !== true && p.placeholder !== true;
+    return !!p && !isPlaceholderPerson(p);
+  };
+
+  /** Hard delete (rule 4): the person goes, every link to them is cleared, a tombstone stays. */
+  const removePerson = (id: Id) => {
+    people.delete(id);
+    deleted[id] = now;
+    for (const p of people.values()) {
+      let hit = false;
+      if (p.fatherId === id) (p.fatherId = null), (hit = true);
+      if (p.motherId === id) (p.motherId = null), (hit = true);
+      if (p.spouseIds.includes(id)) (p.spouseIds = p.spouseIds.filter((s) => s !== id)), (hit = true);
+      if (hit) touch(p);
+    }
+    changed = true;
   };
 
   const unlinkSpouse = (a: Id, b: Id) => {
@@ -124,6 +159,7 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
               continue;
             }
             if (isRealPerson(person[key] as Id | null | undefined)) {
+              keptParents.add(person[key] as Id);
               reject(index, `${key}: would replace a real father or mother`);
               continue;
             }
@@ -161,17 +197,39 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
           if (!deleted[id]) reject(index, 'no such person');
           return; // Already removed: a retried batch is a no-op.
         }
+        if (keptParents.has(id)) return reject(index, 'this person is a real father or mother now, so they were not removed');
         if (++deletes > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
-        people.delete(id);
-        deleted[id] = now;
-        for (const p of people.values()) {
-          let hit = false;
-          if (p.fatherId === id) (p.fatherId = null), (hit = true);
-          if (p.motherId === id) (p.motherId = null), (hit = true);
-          if (p.spouseIds.includes(id)) (p.spouseIds = p.spouseIds.filter((s) => s !== id)), (hit = true);
-          if (hit) touch(p);
+        removePerson(id);
+        return;
+      }
+
+      case 'mergePlaceholder': {
+        const { from, into, slot } = edit;
+        const ph = people.get(from);
+        if (!ph) {
+          if (deleted[from]) return; // Already merged or removed: a retried batch is a no-op.
+          return reject(index, 'no such person');
         }
-        changed = true;
+        if (!isPlaceholderPerson(ph)) return reject(index, `${slot}: the "Name not added" parent was named meanwhile`);
+        if (!people.has(into)) return reject(index, deleted[into] ? 'this person was removed from the tree' : 'no such person');
+        const kids = [...people.values()].filter((p) => p[slot] === from);
+        if (kids.some((k) => makesLoop(k.id, into))) return reject(index, `${slot}: this link would make a loop`);
+        if (++deletes > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
+        for (const k of kids) {
+          k[slot] = into;
+          touch(k);
+        }
+        removePerson(from);
+        return;
+      }
+
+      case 'deletePlaceholder': {
+        const p = people.get(edit.id);
+        // Gone, named meanwhile, or someone's father or mother again: kept, and nothing to report.
+        if (!p || !isPlaceholderPerson(p)) return;
+        for (const c of people.values()) if (c.fatherId === p.id || c.motherId === p.id) return;
+        if (++deletes > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
+        removePerson(p.id);
         return;
       }
 

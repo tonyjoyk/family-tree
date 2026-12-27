@@ -160,7 +160,7 @@ export class RemoteTreeStore {
   }
 
   private recompute(extra: Partial<TreeState> = {}) {
-    const view = this.server ? applyEdits(this.server, this.pending.flatMap((b) => b.edits)) : null;
+    const view = this.server ? replay(this.server, this.pending) : null;
     this.set({
       view,
       pendingCount: this.pending.length,
@@ -473,6 +473,21 @@ export class RemoteTreeStore {
   }
 }
 
+/**
+ * The pending saves on top of the server snapshot, grouped as flush() will send them (takeBatches),
+ * so the view shows each request as the server's merge will apply it (rule 7 counts removals per
+ * request; rule 9 looks across one request).
+ */
+function replay(server: Snapshot, pending: PendingBatch[]): Snapshot {
+  let view = server;
+  for (let rest = pending; rest.length; ) {
+    const group = takeBatches(rest);
+    view = applyEdits(view, group.flatMap((b) => b.edits));
+    rest = rest.slice(group.length);
+  }
+  return view;
+}
+
 /** A 400 from our own server about the edits themselves (not a platform page, which has no code). */
 function isBadEdit(e: ApiError): boolean {
   return (e.status === 400 && (e.code === 'bad-request' || e.code === 'bad-json')) || (e.status === 413 && e.code === 'too-large');
@@ -495,6 +510,27 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
   const more = rejected.length > 1 ? ` (and ${rejected.length - 1} more)` : '';
   const r = rejected[0];
   const e = edits[r.index];
+  /**
+   * Another phone named or linked the father or mother first (server rule 9, mergePlaceholder): the
+   * real one stays. Plain words for what happened (code review C1): "Someone else added Joy's father
+   * first. Nothing was changed." A new person made in the same save is kept, just not linked.
+   */
+  const someoneFirst = (child: Id | null | undefined, slot: 'fatherId' | 'motherId', into: Id | null | undefined) => {
+    const who = nameOf(child);
+    const word = slot === 'fatherId' ? 'father' : 'mother';
+    const madeNow = !!into && !before?.people.some((p) => p.id === into) && edits.some((x) => x.op === 'putPerson' && x.person.id === into);
+    const tail = madeNow ? `${nameOf(into) ?? 'The new person'} was added to the tree but not linked to ${who ?? 'them'}.` : 'Nothing was changed.';
+    return `Someone else added ${who ? `${who}'s` : 'their'} ${word} first. ${tail}${more}`;
+  };
+  if (e?.op === 'mergePlaceholder') {
+    // Whose page it was done from; else the first child the placeholder had.
+    const child = e.child ?? before?.people.find((p) => p[e.slot] === e.from)?.id;
+    if (/named meanwhile/.test(r.reason)) return someoneFirst(child, e.slot, e.into);
+    const target = nameOf(e.into);
+    if (/removed|no such person/.test(r.reason)) return `Couldn't link ${nameOf(child) ?? 'them'} to ${target ?? 'that person'}: someone removed ${target ?? 'them'}.${more}`;
+    if (/loop/.test(r.reason)) return `Couldn't link ${nameOf(child) ?? 'them'} to ${target ?? 'that person'}: it would make someone their own ancestor.${more}`;
+    return `Couldn't link ${nameOf(child) ?? 'them'} to ${target ?? 'that person'}.${more}`;
+  }
   if (e?.op === 'putPerson') {
     const who = nameOf(e.person.id);
     if (/removed from the tree/.test(r.reason)) return `Couldn't save the change to ${who ?? 'this person'}: someone removed them.${more}`;
@@ -503,12 +539,8 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
       const target = nameOf(e.person[field] as Id | undefined);
       return `Couldn't link ${who ?? 'this person'} to ${target ?? 'their parent'}: someone removed ${target ?? 'that person'}.${more}`;
     }
-    const kept = r.reason.match(/^(fatherId|motherId): would replace a real father or mother/)?.[1];
-    if (kept) {
-      // Another phone named or linked the parent first (server rule 9): the real one stays.
-      const word = kept === 'fatherId' ? 'father' : 'mother';
-      return `Couldn't change ${who ? `${who}'s` : 'their'} ${word}: ${who ? `${who}'s` : 'their'} ${word} is already in the tree.${more}`;
-    }
+    const kept = r.reason.match(/^(fatherId|motherId): would replace a real father or mother/)?.[1] as 'fatherId' | 'motherId' | undefined;
+    if (kept) return someoneFirst(e.person.id, kept, e.person[kept] as Id | undefined);
     if (/^familyId: no such family/.test(r.reason)) return `Couldn't put ${who ?? 'this person'} in that family: someone removed the family.${more}`;
     if (/^joinedFamilyId: no such family/.test(r.reason)) {
       // The person was saved; only the family page they were added to is gone (code review 4).
@@ -541,7 +573,8 @@ export function takeBatches<B extends { edits: Edit[] }>(pending: B[]): B[] {
   let edits = 0;
   let deletes = 0;
   for (const b of pending) {
-    const d = b.edits.filter((e) => e.op === 'deletePerson' || e.op === 'deleteFamily').length;
+    // What the server counts as a removal (rule 7): a merge removes the "Name not added" parent.
+    const d = b.edits.filter((e) => e.op === 'deletePerson' || e.op === 'deleteFamily' || e.op === 'mergePlaceholder' || e.op === 'deletePlaceholder').length;
     if (out.length && (edits + b.edits.length > MAX_EDITS_PER_REQUEST || deletes + d > MAX_DELETES_PER_REQUEST)) break;
     out.push(b);
     edits += b.edits.length;
