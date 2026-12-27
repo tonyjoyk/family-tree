@@ -3,14 +3,14 @@ title: 'Backlog batch 1: Remove sheet copy, household label, same-family couples
 type: feature
 ticket: ''
 created: '2026-12-27'
-status: in-progress
+status: built
 baseline_revision: 'dbd07ba2e3dad7dd3be9e7fe488c98c0a0988df3'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [inline]
 review_loop_iteration: 0
 context:
   - _bmad-output/planning-artifacts/backlog-batch-1-spec.md
@@ -72,13 +72,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `design/veedu/DESIGN.md`, `design/veedu/RULES.md` -- rules first: avatar entry (figures, letter, sizes, strokes, one fill, placeholder, CC0 credit with source URL and date), household label and hairlines in Group header; RULES 5.2 hint example, 5.5 both same-family cases and the 5.3 extra line.
-- [ ] `removeSheet.ts` + `PersonFormScreen.tsx` + tests + e2e strings -- item 3.
-- [ ] `familyPage.ts`, `FamilyScreen.tsx`, `kit.tsx` GroupHeader + tests + e2e -- item 2.
-- [ ] `familyPage.ts`, `labels.ts`, `FamilyScreen.tsx`, `kit.tsx` PersonRow extra line + tests + e2e -- item 4.
-- [ ] `avatar.ts`, `kit.tsx`, screens + tests + e2e a11y -- item 1, with the B1 phrase rule and B3 cap fill.
-- [ ] `generations.ts` + tests -- split fix; check the Remove sheet sentence still holds.
-- [ ] `scripts/beta-screenshots.js`, `_bmad-output/backlog.md` -- re-shoot, add shots; mark items built.
+- [x] `design/veedu/DESIGN.md`, `design/veedu/RULES.md` -- rules first: avatar entry (figures, letter, sizes, strokes, one fill, placeholder, CC0 credit with source URL and date), household label and hairlines in Group header; RULES 5.2 hint example, 5.5 both same-family cases and the 5.3 extra line.
+- [x] `removeSheet.ts` + `PersonFormScreen.tsx` + tests + e2e strings -- item 3.
+- [x] `familyPage.ts`, `FamilyScreen.tsx`, `kit.tsx` GroupHeader + tests + e2e -- item 2.
+- [x] `familyPage.ts`, `labels.ts`, `FamilyScreen.tsx`, `kit.tsx` PersonRow extra line + tests + e2e -- item 4.
+- [x] `avatar.ts`, `kit.tsx`, screens + tests + e2e a11y -- item 1, with the B1 phrase rule and B3 cap fill.
+- [x] `generations.ts` + tests -- split fix; check the Remove sheet sentence still holds.
+- [x] `scripts/beta-screenshots.js`, `_bmad-output/backlog.md` -- re-shoot, add shots; mark items built.
 
 **Acceptance Criteria:**
 - WHEN the family page shows a household of two or more under NOT LINKED YET, the system shall show its label in ink above its rows, a full-width hairline above it when it follows another household, and expose the household as a group named by the full sentence.
@@ -87,13 +87,19 @@ context:
 
 ## Implementation Notes
 
+- Built in order 3, 2, 4, 1, split fix. Rules first (DESIGN.md, RULES.md 5.2/5.3/5.5).
+- Phrase rule on the web: a no-break space alone made a phrase longer than the line break mid-word ("Ouseph's wif / e" at 200% on 320). Rows now draw each phrase as an inline block that ends with its dot (`Phrases` in kit.tsx), so a phrase wraps as a whole or at its own spaces, never cut. `keepPhrases` stays for other platforms and is unit-tested. DESIGN.md says both.
+- Screen-reader labels add ", man" / ", woman" only when line 2 names no gendered relation. "Name not added" headings stay plain.
+- Gender is required in the add form, so "no gender" (the letter) only comes from older data. The screenshot household uses a son, and the letter is covered by unit tests and e2e on seeded data.
+- The independent review lens needs a subagent, and this run has none. The review was done inline: the diff was read, and vitest, both tsc checks, local e2e and the screenshot checks were run. No findings were deferred.
+
 ## Plan Change Log
 
 ## Review Triage Log
 
 ## Design Notes
 
-- Phrase rule (B1) is applied at display: `keepPhrases(line)` joins words inside each " · " phrase with U+00A0, the space before the dot too, and keeps a plain space after it. Labels keep the plain text.
+- Phrase rule (B1) is applied at display: on the web each " · " phrase is an inline block ending with its dot (`Phrases`); elsewhere `keepPhrases(line)` joins words inside a phrase with U+00A0. Labels keep the plain text.
 - Case A "has a parent" = a real (not placeholder) father or mother; by placement rule 3 every real parent of a born-here person is on the page.
 - Figures are drawn with `color` set on the SVG root so the cap's `fill="currentColor"` and the strokes resolve to `ink` (placeholder: `border`).
 

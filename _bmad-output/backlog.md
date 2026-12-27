@@ -35,7 +35,7 @@ When an item starts, move it to a plan file and mark it here with the date.
   - people with no birthday or age at the bottom of their group.
   Remove the switch and its "By age" view. Check the Children row and "Not linked yet" still read well, and update RULES.md and the tests.
 
-- [ ] **Man and woman icons in place of the first letter in avatars.** (Tony, 27 Dec 2026)
+- [x] **Man and woman icons in place of the first letter in avatars.** (Tony, 27 Dec 2026) **Built 27 Dec 2026** with backlog batch 1 (`plan-backlog-batch-1.md`; spec and audit in `planning-artifacts/backlog-batch-1-*.md`). Figures from Health Icons (CC0, credited in DESIGN.md "Avatar"), in the family ink on the family tint; no gender keeps the letter. Still to do: the release gate (an elder opens the right brother in a list of four).
   Today a person's avatar is a circle in a light family tint with their first letter. Tony wants a simple man or woman figure instead. His sample (a health app's patient list) shows a head-and-shoulders outline: blue for men, pink for women, with short hair on the woman. Make our own version that fits the Veedu design system, not a copy.
   - **Source:** start from Health Icons (healthicons.org), an open-source set made for health apps. Their person and gender icons are a good base. Check the licence before shipping and record it in `design/veedu/DESIGN.md`. Use SVG, one outline weight that matches our other icons, and draw it in a 48 or 72 circle.
   - **Colour:** keep our palette, with no new blue and pink. Options to compare: the figure in `ink` on today's family tint, or two quiet tints from our tokens. Colour must not be the only cue: the figure's shape and the screen-reader text ("Joy, man") carry it too.
@@ -56,11 +56,11 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 - [x] **The family page's black "Add someone to this family" button.** After the profile redesign, it's the only page you read that still has a black button. Decide whether it becomes an add row too.
 
-- [ ] **"Not linked yet" label for a whole household.** The label and its hint were written for one person who married in. Covered by idea A above.
+- [x] **"Not linked yet" label for a whole household.** The label and its hint were written for one person who married in. Covered by idea A above. **Built 27 Dec 2026** with backlog batch 1 (`plan-backlog-batch-1.md`; spec and audit in `planning-artifacts/backlog-batch-1-*.md`). Households of two or more get a label ("Jojy, Jaya and Kiran"), a full-width hairline between households, and the hint "Tap a person to link them."
 
 ## Fixes
 
-- [ ] **Removing a middle person splits the family page the wrong way** (batch 1 audit, 27 Dec 2026). Remove Joy and the bigger group stays on top, so Ouseph and Mariakutty, the family's eldest, show under "Not linked yet" on their own family's page. Fix in `generationsFor`: the top group is the one holding the eldest born-here line head (ties: most born-here people, then most people). Being built with batch 1.
+- [x] **Removing a middle person splits the family page the wrong way** (batch 1 audit, 27 Dec 2026). Remove Joy and the bigger group stays on top, so Ouseph and Mariakutty, the family's eldest, show under "Not linked yet" on their own family's page. Fix in `generationsFor`: the top group is the one holding the eldest born-here line head (ties: most born-here people, then most people). **Fixed 27 Dec 2026** with batch 1: the top group is the one holding the eldest born-here line head (`generationsFor`, unit-tested).
 - [ ] **One tint per person?** (batch 1 audit 1-m3) With figures, same-gender brothers have identical avatars; names do the work. Revisit after the elder "Open Thomas" check.
 - [ ] **Very long names at 200% text break mid-word** (batch 1 audit). Consider syllable-aware breaks for long Malayalam house names.
 
@@ -71,8 +71,8 @@ When an item starts, move it to a plan file and mark it here with the date.
   - A person with no age and no links is not guessed as a child; typing finds them. Fine for now.
 
 - [x] **Linking someone as a brother or sister can replace their real parents.** **Fixed 27 Dec 2026**, first step of the relations build: a placeholder gives way, two placeholders merge, different real parents are refused with a status line, and the server refuses it too (rule 9). When linking an existing person as a sibling, `linkRelative` in `app/src/beta/model/edits.ts` copies the first person's parents onto the second with no check. It should refuse, as other links do, when the second person already has a real father or mother. Must be fixed before idea B or C ships.
-- [ ] **Two Remove sheet sentences say the same thing.** "Joy's wife stays in the tree, but will no longer be linked to Joy" and "Mini stays in the Kokkad family, not linked" repeat each other.
-- [ ] **A couple both born in the same family shows no couple line** on that family's page, and no "X's wife" label.
+- [x] **Two Remove sheet sentences say the same thing.** **Built 27 Dec 2026** with backlog batch 1 (`plan-backlog-batch-1.md`; spec and audit in `planning-artifacts/backlog-batch-1-*.md`). One body: who stays, once each, and whether the family page splits (`removeSheetText`). "Joy's wife stays in the tree, but will no longer be linked to Joy" and "Mini stays in the Kokkad family, not linked" repeat each other.
+- [x] **A couple both born in the same family shows no couple line** on that family's page, and no "X's wife" label. **Built 27 Dec 2026** with backlog batch 1 (`plan-backlog-batch-1.md`; spec and audit in `planning-artifacts/backlog-batch-1-*.md`). Case A (one has no parent on the page): that one sits under the other with the couple thread. Case B (both have parents): each keeps their line and adds "Annie's husband" as an extra line.
 
 ## Before production
 
