@@ -60,9 +60,10 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Fixes
 
-- [x] **Removing a middle person splits the family page the wrong way** (batch 1 audit, 27 Dec 2026). Remove Joy and the bigger group stays on top, so Ouseph and Mariakutty, the family's eldest, show under "Not linked yet" on their own family's page. Fix in `generationsFor`: the top group is the one holding the eldest born-here line head (ties: most born-here people, then most people). **Fixed 27 Dec 2026** with batch 1: the top group is the one holding the eldest born-here line head (`generationsFor`, unit-tested).
-- [ ] **One tint per person?** (batch 1 audit 1-m3) With figures, same-gender brothers have identical avatars; names do the work. Revisit after the elder "Open Thomas" check.
+- [x] **Removing a middle person splits the family page the wrong way** (batch 1 audit, 27 Dec 2026). Remove Joy and the bigger group stays on top, so Ouseph and Mariakutty, the family's eldest, show under "Not linked yet" on their own family's page. Fix in `generationsFor`: the top group is the one holding the eldest born-here line head (ties: most born-here people, then most people). **Fixed 27 Dec 2026** with batch 1: the top group is the one holding the eldest born-here line head (`generationsFor`, unit-tested). **Corrected after code review (C1):** comparing the head's age first let a lone unlinked elder take the top; the keys are now: holds a born-here line head, most born-here people, most people, eldest person.
+- [ ] **One tint per person on every screen** (batch 1 audit 1-m3; built-screens audit m5): Mariakutty is mint on the family page and slate on Joy's page (and on Dates). With figures this shows more. Brothers with identical avatars are a separate, accepted point: names do the work until photos.
 - [ ] **Very long names at 200% text break mid-word** (batch 1 audit). Consider syllable-aware breaks for long Malayalam house names.
+- [ ] **The person page facts line breaks inside a date at 200% text** (built-screens audit m6): "Birthday 26 / December 1990 ·" (`beta-28`). It was there before batch 1. Build the facts lines from phrases too, as the row lines are.
 
 - [ ] **Search-first QA follow-ups (live QA, 27 Dec 2026).** All 14 key flows passed; these are smaller points to decide or polish:
   - Linking a brother or sister whose parents are only a few years older than the person is accepted with no word (Rosa 1955 gets parents born 1948 and 1950). No limits is the rule, but a soft warning on the status line may help. Decide with Tony.
