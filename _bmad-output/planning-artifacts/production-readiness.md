@@ -13,6 +13,8 @@ These are things we chose to accept for the family beta and must revisit before 
 ## Data safety
 - [ ] **Backups outside Blob.** Today the backups are old snapshot versions inside the same store. Add scheduled exports somewhere else.
 - [ ] **Edit history and undo.** Show who changed what and allow undo. This matters more once many relatives edit.
+- [ ] **Server-side link guards.** The rule "never replace a real father or mother" and "no second husband or wife" is checked on the phone only. Two phones linking at the same moment can still overwrite each other (last save wins). Add the same checks to the server's edit merge.
+- [ ] **One "not linked" family per person.** `joinedFamilyId` holds one family, so "Not now" in a second family moves her off the first family's "Not linked yet" list without a word. Rare in a beta; revisit if families report it.
 - [ ] **Photo originals.** The beta keeps only compressed photos. Decide whether production keeps originals, for printing or zooming, at a cost.
 
 ## Limits and cost

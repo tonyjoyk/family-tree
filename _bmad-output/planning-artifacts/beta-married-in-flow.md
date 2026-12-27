@@ -101,6 +101,8 @@ When not linked, top to bottom: the name and the two links; a grey panel (`surfa
 | Birth family "Not sure yet" | Same S4b, without the "is from" line. Card line: "Joy's wife". She also counts on the "No family yet" card until a birth family is set |
 | Duplicate | The check runs before S4b. **Yes, it's the same Mini** from a family page adds no one. If she is not on this page yet, it sets `joinedFamilyId` and opens S4b. If she is: "Mini is already in the Kokkad family." |
 | Chosen as someone's daughter | The link is made and `joinedFamilyId` is cleared. She belongs to her birth family, so she has no card on this page. She shows as a name under her mother, by the "Children" rule: a "Children: Anu" row with "Chiramel family" on its second line. Confirmation: "Linked Anu as Tina's daughter. Anu is in the Chiramel family and shows under Tina." |
+| Chosen as someone's daughter, no birth family ("Not sure yet") | Added after review. `joinedFamilyId` is kept, so she stays on this page as a normal, counted card one generation below her parent (rule 4 counts her as that parent's child). Confirmation: "Linked Anu as Tina's daughter. She is in the Kokkad family now." If the parent is later removed, she goes back to "Not linked yet". |
+| Father or mother already in the tree | Added after review. A real father or mother is never replaced. S4b hides the daughter row when both are real, and names the one free place otherwise ("Choose her mother"). The add form fixes Man or Woman to the free place. Only a "Name not added" placeholder can be replaced. |
 
 ## Screens that change
 
