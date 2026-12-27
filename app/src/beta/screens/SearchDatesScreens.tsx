@@ -13,7 +13,7 @@ import { getToday } from '../today';
 import { dateRowLabel } from '../ui/avatar';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
-import { takeKeyboard } from '../ui/keyboard';
+import { onSearchTabAgain, takeKeyboard } from '../ui/keyboard';
 import { GroupHeader, Icon, Muted, PersonRow, Phrases, TextLink, Txt } from '../ui/kit';
 import { TreeGate, type TreeCtx } from './common';
 
@@ -31,6 +31,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
     const typed = takeKeyboard(field.current);
     if (typed) setQ(plainText(typed));
   }, []);
+  useEffect(() => onSearchTabAgain(() => field.current?.focus()), []);
   const results = searchPeople(index, q);
   // No match: offer names one letter away ("Lisy" finds Lissy), as the duplicate check does.
   const near = q.trim() && results.length === 0 ? findDuplicates(index, { calledName: q.trim() }).slice(0, 5) : [];

@@ -75,6 +75,18 @@ test('Search: the cursor is in the field on arrival, from the tab and from a lin
   await u.vis(page.getByLabel('Search for a person', { exact: true })).waitFor();
   await page.waitForTimeout(300);
   assert.deepEqual(await searchFocus(), { label: 'Search for a person', standIns: 0 }, 'opening /search directly');
+  // Back from a result: no focus (the person is browsing the results).
+  await page.keyboard.type('Lis');
+  await u.vis(page.getByRole('button', { name: /^Lissy[,.]/ })).click();
+  await u.personPage('Lissy');
+  await page.goBack();
+  await u.vis(page.getByRole('button', { name: /^Lissy[,.]/ })).waitFor();
+  await page.waitForTimeout(300);
+  assert.notEqual((await searchFocus()).label, 'Search for a person', 'back from a result leaves the field alone');
+  // Search tapped again on Search: the cursor goes back into the field.
+  await u.tap('Search', 'tab');
+  await page.waitForTimeout(300);
+  assert.deepEqual(await searchFocus(), { label: 'Search for a person', standIns: 0 }, 'tapping Search again on Search');
 }));
 
 test('Search finds people by called name (part of it, any case)', T, h.guard(() => page, 'search-called', async () => {

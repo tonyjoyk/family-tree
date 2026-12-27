@@ -58,3 +58,22 @@ export function takeKeyboard(field: { focus(): void } | null | undefined): strin
   drop();
   return typed;
 }
+
+/**
+ * Tapping the Search tab while on Search puts the cursor back in the field (QA, live run of 0560aa5),
+ * inside the tap so the keyboard opens. The newest Search screen on the stack answers. Coming back to
+ * Search from a result does not focus it: the person is browsing the results.
+ */
+const againHandlers: (() => void)[] = [];
+
+export function onSearchTabAgain(fn: () => void): () => void {
+  againHandlers.push(fn);
+  return () => {
+    const i = againHandlers.lastIndexOf(fn);
+    if (i >= 0) againHandlers.splice(i, 1);
+  };
+}
+
+export function searchTabAgain(): void {
+  againHandlers[againHandlers.length - 1]?.();
+}
