@@ -184,7 +184,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
 
       {/* Who: plain text, no links (DESIGN.md, Person heading). At 150% text and up the avatar sits above the name (8.3). */}
       <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 12 : 16, marginTop: 12 }}>
-        <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} />
+        <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} placeholder={p.isPlaceholder || !p.calledName.trim()} />
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
           {/* "Joy, man" once, on the name (DESIGN.md "Avatar"); the avatar itself is hidden. */}
           <Txt variant="display" accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>

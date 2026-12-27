@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { keepPhrases, phraseRuns, plainText, softHyphens } from '@/beta/model/labels';
+import { keepPhrases, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens } from '@/beta/model/labels';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { avatarMark, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
@@ -365,13 +365,16 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender
   );
 }
 
+/** Space above a row's extra line: 4, and 8 at 150% text and over (in-app or the phone's own size; UX audit m4). */
+export const extraLineGap = (textScale: number, fontScale = 1) => (textScale * (fontScale > 0 ? fontScale : 1) >= 1.5 ? 8 : 4);
+
 /**
  * A person row: avatar, name (with NEW or In memory), the relation line, a
  * chevron. `thread` draws the 2px teal line joining a married-in partner to
  * their spouse above. The whole row is one target.
  */
 export function PersonRow({
-  name,
+  name: given,
   line,
   tintIndex,
   onPress,
@@ -413,7 +416,7 @@ export function PersonRow({
   noChevron?: boolean;
   /**
    * The one extra `meta` line under line 2 that only says something (RULES 5.3, 5.5): the husband or
-   * wife of a couple both born in the family ("Annie's husband"). No dot, 4 above at every text size.
+   * wife of a couple both born in the family ("Annie's husband"). No dot, 4 above; 8 at 150% text and over.
    */
   extraLine?: string | null;
   /** Draws the man or woman figure (DESIGN.md "Avatar"); none: the letter. */
@@ -422,15 +425,19 @@ export function PersonRow({
   lineNamesRelation?: boolean;
 }) {
   const t = useVeedu();
+  const { fontScale } = useWindowDimensions();
+  // One rule (UX audit m2): no name, "Name not added" with the dashed ring.
+  const name = given.trim() ? given : NAME_NOT_ADDED;
+  const dashed = !!placeholder || (!square && name === NAME_NOT_ADDED);
   const label = accessibilityLabel ?? rowLabel({ name, gender, lineNamesRelation, inMemory, line: typeof line === 'string' ? line : null, extraLine });
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23, backgroundColor: t.color.accent }]} /> : null}
-      <Avatar name={name} tintIndex={tintIndex} placeholder={placeholder} square={square} gender={square ? null : gender} />
+      <Avatar name={name} tintIndex={tintIndex} placeholder={dashed} square={square} gender={square ? null : gender} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
-          <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>
+          <Txt variant="name" color={dashed ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>
             <Breakable always={hyphenate}>{name}</Breakable>
           </Txt>
           {inMemory ? <Tag kind="memory" /> : null}
@@ -445,7 +452,8 @@ export function PersonRow({
           line
         )}
         {extraLine ? (
-          <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 4 }, styles.wrapAnywhere]}>
+          // 4 above; 8 at 150% text and over, where 4 is lost beside the taller lines (UX audit m4).
+          <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: extraLineGap(t.textScale, fontScale) }, styles.wrapAnywhere]}>
             <Phrases line={extraLine} always={hyphenate} />
           </Txt>
         ) : null}
@@ -509,7 +517,7 @@ export function QuietAddRow({ label, accessibilityLabel, onPress, indent = 0, di
  * family page (RULES.md 5.3), for children who belong to another family. Lined up with the row
  * text, the whole row is one 48 px target that opens a sheet (wireframe 05b).
  */
-export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent = 0 }: { names: string; family: string; onPress: () => void; accessibilityLabel: string; indent?: number }) {
+export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent = 0, hyphenate }: { names: string; family: string; onPress: () => void; accessibilityLabel: string; indent?: number; hyphenate?: boolean }) {
   const t = useVeedu();
   return (
     <Pressable
@@ -522,10 +530,11 @@ export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent
           <Txt variant="meta" color={t.color.inkMuted}>
             {'Children: '}
           </Txt>
-          {names}
+          {/* Long names and family names break between syllables, as in the person rows (UX audit M2). */}
+          <Breakable always={hyphenate}>{names}</Breakable>
         </Txt>
         <Txt variant="meta" color={t.color.inkMuted}>
-          {family}
+          <Breakable always={hyphenate}>{family}</Breakable>
         </Txt>
       </View>
       <Icon name="chev" color={t.color.border} size={20} />

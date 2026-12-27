@@ -73,7 +73,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
     if (row.kind === 'children') {
       const names = row.children.map((c) => c.calledName).join(', ');
       const fams = childrenFamilies(index, row);
-      return <ChildrenRow names={names} family={fams} indent={indent} accessibilityLabel={`Children: ${names}. ${fams}. Opens ${row.parent.calledName}'s children.`} onPress={() => setKids(row)} />;
+      return <ChildrenRow names={names} family={fams} indent={indent} hyphenate={hyphenate} accessibilityLabel={`Children: ${names}. ${fams}. Opens ${row.parent.calledName}'s children.`} onPress={() => setKids(row)} />;
     }
     if (row.kind === 'unnamed') {
       // Brothers and sisters added without their parent's name: the row heads their line and opens "Add the name".

@@ -326,7 +326,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   assert.equal(b.gap, 4, '4 above the extra line');
   assert.ok(b.button, 'the extra line is part of Thomas\'s row, not a target of its own');
   await u.shot('03-couple-case-b');
-  // 200% and 320: the extra line keeps its 4 above and the line breaks only between phrases.
+  // 200% and 320: 8 above the extra line (UX audit m4) and the line breaks only between phrases.
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=2`);
   await u.expectText('Eldest first');
@@ -341,7 +341,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
       cut: phrases.some((s) => s.scrollWidth > s.clientWidth + 1),
     };
   });
-  assert.equal(big.gap, 4, '4 above the extra line at 200%');
+  assert.equal(big.gap, 8, '8 above the extra line at 200%');
   assert.deepEqual(big.phrases, ["Ouseph's son\u00a0·", `age\u00a0${age(1967, 6, 1)}`], 'the line breaks only between phrases, the dot ends the first');
   assert.equal(big.cut, false, 'no phrase runs past the line');
   assert.deepEqual(await h.sideways(page), []);
@@ -349,6 +349,33 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=1`);
   await u.expectText('Eldest first');
+}));
+
+test('UX audit M2: at 200% text a "Children:" row breaks a long family name between syllables, never mid-word with no hyphen', T, h.guard(() => page, 'children-200', async () => {
+  const t4 = await h.createTree('Kokkad', '03-family-order');
+  const K = t4.familyId;
+  const put = h.uid();
+  const P = (id, f) => h.put(h.person({ id, ...f }));
+  await h.seed(t4.key, [
+    { op: 'putFamily', family: { id: put, name: 'Puthenpurakkal' } },
+    P('ouseph', { calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1938-02-02' }),
+    P('tina', { calledName: 'Tina', gender: 'f', familyId: K, birthDate: '1966-03-03', fatherId: 'ouseph' }),
+    P('bibin', { calledName: 'Bibin', gender: 'm', familyId: put, birthDate: '1992-04-04', motherId: 'tina' }),
+  ]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${h.BASE}/t/${t4.key}/family/${K}?textScale=2`);
+  await u.expectText('Eldest first');
+  const kids = page.getByRole('button', { name: "Children: Bibin. Puthenpurakkal family. Opens Tina's children." });
+  assert.equal(await kids.count(), 1);
+  const fam = await kids.evaluate((el) => {
+    const shown = [...el.querySelectorAll('[aria-hidden=true]')].map((e) => e.textContent).find((x) => /Puthen/.test(x)) ?? '';
+    return { shown, plain: el.textContent.includes('Puthenpurakkal family') };
+  });
+  assert.match(fam.shown, /\u00ad/, 'the family name carries soft hyphens at 200%');
+  assert.equal(fam.plain, true, 'screen readers keep the plain name');
+  assert.deepEqual(await h.sideways(page), []);
+  await u.shot('03-children-row-200-320');
+  await page.setViewportSize({ width: 375, height: 812 });
 }));
 
 test('no page or console errors', T, () => {
