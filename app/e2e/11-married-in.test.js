@@ -91,8 +91,8 @@ test("Tony's case: empty Kokkad, add Mini of Chempakamattom, she is someone's wi
   await u.waitStatus(/Added Joy as Mini's husband\./);
   await u.expectText('2 people');
   const r = await rows();
-  assert.ok(r.some((x) => x.p === "Joy. New. Kokkad family"), JSON.stringify(r));
-  assert.ok(r.some((x) => x.p === "Mini. New. Joy's wife · from the Chempakamattom family"), JSON.stringify(r));
+  assert.ok(r.some((x) => x.p === "Joy. Kokkad family"), JSON.stringify(r));
+  assert.ok(r.some((x) => x.p === "Mini. Joy's wife · from the Chempakamattom family"), JSON.stringify(r));
   await u.shot('11-s2-joy-mini');
   snap = await h.getTree(tree.key, (s) => !!byName(s, 'Joy'));
   const mini = byName(snap, 'Mini');
@@ -122,7 +122,7 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
   const r = await rows();
   const at = r.findIndex((x) => x.h === 'Not linked yet');
   assert.ok(at >= 0, JSON.stringify(r));
-  assert.equal(r[at + 1].p, 'Rosa. New. from the Chempakamattom family');
+  assert.equal(r[at + 1].p, 'Rosa. from the Chempakamattom family');
   assert.equal(await page.getByRole('button', { name: /^Link Rosa/ }).count(), 0, 'no button on the row (RULES.md 5.2)');
   await u.shot('11-s2-not-linked');
 
@@ -175,7 +175,7 @@ test('S4c for a mother: pick her son; she shows one generation up as "Thomas\'s 
   await u.waitStatus(/Linked Leela as Thomas's mother\./);
   await u.expectText('4 people');
   const r = await rows();
-  assert.ok(r.some((x) => x.p === "Leela. New. Thomas's mother · from the Chempakamattom family"), JSON.stringify(r));
+  assert.ok(r.some((x) => x.p === "Leela. Thomas's mother · from the Chempakamattom family"), JSON.stringify(r));
 }));
 
 test('S5: changing the birth family away from Kokkad asks first; "Yes, keep" opens S4b', T, h.guard(() => page, 'married-in-s5', async () => {

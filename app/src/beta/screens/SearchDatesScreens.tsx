@@ -52,7 +52,6 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
             line={searchLine(index, p)}
             tintIndex={tintIndexOf(index, p.familyId)}
             inMemory={p.inMemory}
-            isNew={state.newIds.has(p.id)}
             divider={i > 0}
             onPress={() => router.push(personHref(key, p.id))}
           />

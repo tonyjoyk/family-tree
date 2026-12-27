@@ -141,7 +141,6 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
                         name={p.calledName}
                         line={memberLine(index, row, familyId, today, sort === 'age')}
                         tintIndex={tintIndexOf(index, p.familyId) >= 0 ? tintIndexOf(index, p.familyId) : pageTint}
-                        isNew={state.newIds.has(p.id)}
                         inMemory={p.inMemory}
                         thread={!!row.under && sort === 'seniority'}
                         divider={i > 0}

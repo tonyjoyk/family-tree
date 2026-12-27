@@ -84,7 +84,6 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         name={displayName(r)}
         line={roleLine(index, p, r, kind, today)}
         tintIndex={tintIndexOf(index, r.familyId)}
-        isNew={state.newIds.has(r.id)}
         inMemory={r.inMemory}
         placeholder={ph}
         divider={i > 0}

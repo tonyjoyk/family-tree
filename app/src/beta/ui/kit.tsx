@@ -176,7 +176,7 @@ export function TextLink({
 }
 
 /** Tags: BETA (ink), NEW (yellow), In memory (slate pill with the lamp). */
-export function Tag({ kind }: { kind: 'beta' | 'new' | 'memory' }) {
+export function Tag({ kind }: { kind: 'beta' | 'memory' }) {
   const t = useVeedu();
   if (kind === 'memory') {
     return (
@@ -189,9 +189,9 @@ export function Tag({ kind }: { kind: 'beta' | 'new' | 'memory' }) {
     );
   }
   return (
-    <View style={[styles.tag, { backgroundColor: kind === 'new' ? t.color.yellow : t.color.ink, minHeight: Math.round(24 * t.textScale), borderRadius: t.radius.xs }]}>
-      <Txt variant="overline" color={kind === 'new' ? t.color.ink : t.color.inkInverse} style={{ fontSize: Math.round(13 * t.textScale), lineHeight: Math.round(18 * t.textScale) }}>
-        {kind === 'new' ? 'NEW' : 'BETA'}
+    <View style={[styles.tag, { backgroundColor: t.color.ink, minHeight: Math.round(24 * t.textScale), borderRadius: t.radius.xs }]}>
+      <Txt variant="overline" color={t.color.inkInverse} style={{ fontSize: Math.round(13 * t.textScale), lineHeight: Math.round(18 * t.textScale) }}>
+        BETA
       </Txt>
     </View>
   );
@@ -273,7 +273,6 @@ export function PersonRow({
   line,
   tintIndex,
   onPress,
-  isNew,
   inMemory,
   thread,
   divider,
@@ -286,7 +285,6 @@ export function PersonRow({
   line: ReactNode;
   tintIndex: number;
   onPress?: () => void;
-  isNew?: boolean;
   inMemory?: boolean;
   thread?: boolean;
   divider?: boolean;
@@ -297,7 +295,7 @@ export function PersonRow({
   icon?: 'plus';
 }) {
   const t = useVeedu();
-  const label = accessibilityLabel ?? [name, isNew ? 'New' : null, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
+  const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
@@ -314,7 +312,6 @@ export function PersonRow({
           <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={{ flexShrink: 1 }}>
             {name}
           </Txt>
-          {isNew ? <Tag kind="new" /> : null}
           {inMemory ? <Tag kind="memory" /> : null}
         </View>
         {typeof line === 'string' ? (

@@ -287,7 +287,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const r = addPersonEdits(state.view!, fields, anchor!.id, rel);
       leaving.current = true;
       store.apply([...r.edits, ...unjoinAnchor(r.edits)]);
-      store.markNew(r.personId);
       if (r.linked) store.showFlash(addedMessage(fields.calledName, anchorName, rel));
       else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
       return linkBack();
@@ -296,7 +295,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const r = addPersonEdits(state.view!, { ...fields, joinedFamilyId: pageFamily });
       leaving.current = true;
       store.apply(r.edits);
-      store.markNew(r.personId);
       store.showFlash(addedMessage(fields.calledName, null, null));
       return router.replace(howHref(key, r.personId, pageFamily!, 'add'));
     } else {
@@ -304,7 +302,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const r = addPersonEdits(state.view!, fields, anchor?.id, rel);
       leaving.current = true;
       store.apply(r.edits);
-      store.markNew(r.personId);
       if (r.linked || !rel) store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null));
       else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
     }

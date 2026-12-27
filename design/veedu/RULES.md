@@ -117,6 +117,7 @@ Do: on Joy's page, "Father"; on the family page, "Ouseph's son".
 
 **6.3 Results show in the status line under the top bar. Never a toast, never a pop-up.**
 Why: toasts vanish before a slow reader finishes.
+Don't: mark the saved person with a badge as well (the old yellow "NEW" tag). The status line already says it, and a badge that lasts one visit only adds noise.
 
 **6.4 A status line belongs to the screen where the action ended. It clears when the person leaves.**
 Don't: "Removed Kunjamma from the tree." still showing on Search and Dates.

@@ -54,7 +54,6 @@ export interface TreeState {
   overwritten: Id[];
   overwrittenAt: number | null;
   /** People added in this visit (the NEW tag). */
-  newIds: ReadonlySet<Id>;
   flash: { text: string; at: number; kind?: 'ok' | 'warn' } | null;
 }
 
@@ -142,7 +141,6 @@ export class RemoteTreeStore {
       online: browserOnline(),
       overwritten: [],
       overwrittenAt: null,
-      newIds: new Set(),
       flash: null,
     };
   }
@@ -461,12 +459,6 @@ export class RemoteTreeStore {
   }
 
   // ---- visit-only UI state ----
-
-  markNew(id: Id) {
-    const next = new Set(this.state.newIds);
-    next.add(id);
-    this.set({ newIds: next });
-  }
 
   showFlash(text: string, kind: 'ok' | 'warn' = 'ok') {
     this.set({ flash: { text, at: this.opts.now(), kind } });

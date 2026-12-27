@@ -118,7 +118,7 @@ Buttons and fields 8. Cards and panels 12. Sheets 20 on the top corners. Tags 4.
 
 **Mark.** A black roof line with a teal dot under it: one person at home. Files in `assets/`. Keep clear space of half its width. The app icon reverses it: white roof on black.
 
-**Person row.** Min height 76, padding 12 × 20. Avatar 48 with the first letter (19/700 ink) on the family tint. Line 1 `name`, with the yellow NEW tag or the slate "In memory" tag and lamp icon beside it. Line 2 `meta` in `inkMuted`. Chevron 20 in `border`. Rows are divided by a hairline that starts at the text, not the avatar. **Married in:** the row sits under the partner, no divider, and a 2px teal thread joins the two avatars.
+**Person row.** Min height 76, padding 12 × 20. Avatar 48 with the first letter (19/700 ink) on the family tint. Line 1 `name`, with the slate "In memory" tag and lamp icon beside it when it applies. There is no "New" tag: the status line ("Added Mini.") confirms a save (removed 27 Dec 2026 at Tony's request: it was distracting and lasted one visit). Line 2 `meta` in `inkMuted`. Chevron 20 in `border`. Rows are divided by a hairline that starts at the text, not the avatar. **Married in:** the row sits under the partner, no divider, and a 2px teal thread joins the two avatars.
 
 **Choice row** (live `SheetRow`, the add-relative sheet). Full width, no border, no fill. Title in `body` 500, an optional second line in `meta` `inkMuted`, a hairline above each row. Min height 56 (64 with two lines), 12 top and bottom. The whole row is one target. Used in sheets and on question screens such as "How is Mini part of the Kokkad family?". Pressed: `surface`.
 

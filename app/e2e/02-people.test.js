@@ -70,7 +70,7 @@ test('Add the first person saves with only a called name and Man or Woman', T, h
   await u.tap('Man', 'radio');
   await u.tap('Save');
   await u.expectText('Added Joy.');
-  await expectRow('Joy. New. Kokkad family');
+  await expectRow('Joy. Kokkad family');
   const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Joy'));
   const joy = byName(snap, 'Joy');
   assert.equal(joy.gender, 'm');
@@ -95,7 +95,7 @@ test('Father: the sheet offers it, gender is implied, the family defaults to Joy
   await u.fill('Rough age in years', '88');
   await u.tap('Save');
   await u.expectText("Added Ouseph as Joy's father.");
-  await expectRow('Ouseph. New. Father · about 88');
+  await expectRow('Ouseph. Father · about 88');
   assert.equal(await sectionOf('Ouseph.'), 'Parents');
   await u.tapPerson('Ouseph');
   await expectRow('Joy. Son');
@@ -113,7 +113,7 @@ test('Mother: in memory with an ormma day; family defaults to "Not sure yet"', T
   await u.expectText('2 March 2015');
   await u.tap('Save');
   await u.expectText("Added Mariakutty as Joy's mother.");
-  await expectRow('Mariakutty. New. In memory. Mother');
+  await expectRow('Mariakutty. In memory. Mother');
   assert.equal(await sectionOf('Mariakutty.'), 'Parents');
   await u.tapPerson('Mariakutty');
   await u.expectText('Ormma: 2 March 2015');
@@ -134,7 +134,7 @@ test('Wife: from a family added in the form; "Wife · from the Chiramel family" 
   assert.ok(await u.shown(page.getByRole('button', { name: 'Her family before she married: Chiramel family. Change' })));
   await u.tap('Save');
   await u.expectText("Added Mini as Joy's wife.");
-  await expectRow('Mini. New. Wife · from the Chiramel family');
+  await expectRow('Mini. Wife · from the Chiramel family');
   assert.equal(await sectionOf('Mini.'), 'Wife');
   await u.tapPerson('Mini');
   await expectRow('Joy. Husband · from the Kokkad family');
@@ -188,7 +188,7 @@ test('Brother gets the same parents and shows under Brothers and sisters on both
   await u.birthday(null, null, '1970');
   await u.tap('Save');
   await u.expectText("Added Baby as Joy's brother.");
-  await expectRow('Baby. New. Brother · age 56'); // Joy's age is unknown, so not "Younger"
+  await expectRow('Baby. Brother · age 56'); // Joy's age is unknown, so not "Younger"
   assert.equal(await sectionOf('Baby.'), 'Brothers and sisters');
   await u.tapPerson('Baby');
   await expectRow('Ouseph. Father · about 88');
@@ -204,7 +204,7 @@ test('Sister from a child: shares both parents', T, h.guard(() => page, 'sister'
   await u.tap('Save');
   await u.expectText("Added Anu as Tony's sister.");
   assert.equal(await sectionOf('Anu.'), 'Brothers and sisters');
-  await expectRow('Anu. New. Sister'); // no age: plain "Sister"
+  await expectRow('Anu. Sister'); // no age: plain "Sister"
   const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Anu'));
   const anu = byName(snap, 'Anu');
   assert.equal(anu.fatherId, byName(snap, 'Joy').id);
