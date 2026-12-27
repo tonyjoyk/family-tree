@@ -74,17 +74,16 @@ export function Breakable({ children, always }: { children: string; always?: boo
 /**
  * A second line built from phrases (DESIGN.md "Person row"), for use inside a Txt. Web and native
  * follow one rule (labels.phraseRuns): a phrase of three words or fewer is kept whole and ends with
- * its dot (on the web an inline block, so one longer than the line wraps at its own spaces, never
- * cut mid-word); a phrase of four words or more flows with the line, its first two and last two
- * words kept together. Native gets the same text with no-break spaces. Screen readers get the plain line.
+ * its dot; a phrase of four words or more flows with the line, its first two and last two words kept
+ * together. On the web each kept piece is an inline block (PhraseRun.blocks), so it moves down whole
+ * and wraps at its own spaces only when wider than the line, never cut mid-word; native gets the
+ * same text with no-break spaces. Screen readers get the plain line.
  */
 export function Phrases({ line, always }: { line: string; always?: boolean }) {
   const br = useBreakable(always);
   if (Platform.OS !== 'web') return <Breakable always={always}>{keepPhrases(line)}</Breakable>;
-  const spans = phraseRuns(line).flatMap((run, i) => [
-    ...(i > 0 ? [' '] : []),
-    run.keep ? createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, br(run.text)) : br(run.text),
-  ]);
+  const blocks = phraseRuns(line).flatMap((run) => run.blocks);
+  const spans = blocks.flatMap((b, i) => [...(i > 0 ? [' '] : []), createElement('span', { key: i, style: { display: 'inline-block', maxWidth: '100%' } }, br(b))]);
   // Plain text reads as it is; with soft hyphens (large text) screen readers get a plain copy, as in Breakable.
   if (br(line) === line) return <>{spans}</>;
   return (

@@ -39,23 +39,29 @@ describe('phraseRuns (the web Phrases output)', () => {
   const NB = '\u00A0';
   it('a short phrase is one inline block ending with its dot (plain spaces inside, so a block wider than the line still wraps at them); the last has no dot', () => {
     expect(phraseRuns("Jojy's son · age 34")).toEqual([
-      { text: `Jojy's son${NB}·`, keep: true },
-      { text: 'age 34', keep: true },
+      { text: `Jojy's son${NB}·`, keep: true, blocks: [`Jojy's son${NB}·`] },
+      { text: 'age 34', keep: true, blocks: ['age 34'] },
     ]);
   });
   it('M1: "Wife · from the Chempakamattom family" puts "from the" on the first line, not "Wife ·" alone', () => {
     expect(phraseRuns('Wife · from the Chempakamattom family')).toEqual([
-      { text: `Wife${NB}·`, keep: true },
-      { text: `from${NB}the Chempakamattom${NB}family`, keep: false },
+      { text: `Wife${NB}·`, keep: true, blocks: [`Wife${NB}·`] },
+      { text: `from${NB}the Chempakamattom${NB}family`, keep: false, blocks: ['from the', 'Chempakamattom family'] },
     ]);
     expect(phraseRuns("Tony's mother · from the Chempakamattom family")).toEqual([
-      { text: `Tony's mother${NB}·`, keep: true },
-      { text: `from${NB}the Chempakamattom${NB}family`, keep: false },
+      { text: `Tony's mother${NB}·`, keep: true, blocks: [`Tony's mother${NB}·`] },
+      { text: `from${NB}the Chempakamattom${NB}family`, keep: false, blocks: ['from the', 'Chempakamattom family'] },
     ]);
+    // A long phrase that is not last: the dot ends its last block; middle words are blocks of their own.
+    expect(phraseRuns('one of the Kokkad family · age 40')[0].blocks).toEqual(['one of', 'the', `Kokkad family${NB}·`]);
   });
   it('web and native follow one rule: a kept block on the web is a no-break run on native; long phrases are the same text', () => {
     for (const line of ["Jojy's son · age 34", 'Wife · from the Chempakamattom family', "Ouseph's son · age 59 · Kokkad family", 'from the Chempakamattom family · about 84', '']) {
       expect(phraseRuns(line).map((r) => (r.keep ? r.text.replace(/ /g, NB) : r.text)).join(' ')).toBe(keepPhrases(line));
+      // The web blocks hold the same words in the same order, and break only where native may.
+      const runs = phraseRuns(line);
+      expect(runs.map((r) => r.blocks.map((b) => b.replace(/ /g, NB)).join(' ')).join(' ')).toBe(keepPhrases(line));
+      expect(runs.flatMap((r) => r.blocks).join(' ').replace(/\u00A0/g, ' ')).toBe(line.replace(/ · /g, ' · '));
     }
     expect(phraseRuns('')).toEqual([]);
   });

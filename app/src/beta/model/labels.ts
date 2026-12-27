@@ -130,8 +130,15 @@ const LONG_PHRASE_WORDS = 4;
 
 /** One phrase of a row's second line as shown: `keep` when it is short enough to keep whole. */
 export interface PhraseRun {
+  /** The phrase as native shows it (keepPhrases joins kept phrases' words by no-break spaces). */
   text: string;
   keep: boolean;
+  /**
+   * The web's inline blocks, plain spaces inside: the whole phrase when kept; else its first two
+   * words, each middle word, and its last two words (with the dot). A block moves to the next line
+   * whole and wraps at its own spaces only when it is wider than the line.
+   */
+  blocks: string[];
 }
 
 /**
@@ -152,8 +159,10 @@ export function phraseRuns(line: string): PhraseRun[] {
   return parts.map((phrase, i) => {
     const words = phrase.split(' ');
     const keep = words.length < LONG_PHRASE_WORDS;
+    const dot = i < parts.length - 1 ? '\u00A0·' : '';
     const text = keep ? phrase : [words.slice(0, 2).join('\u00A0'), ...words.slice(2, -2), words.slice(-2).join('\u00A0')].join(' ');
-    return { text: i < parts.length - 1 ? `${text}\u00A0·` : text, keep };
+    const blocks = keep ? [phrase + dot] : [words.slice(0, 2).join(' '), ...words.slice(2, -2), words.slice(-2).join(' ') + dot];
+    return { text: text + dot, keep, blocks };
   });
 }
 
