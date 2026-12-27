@@ -107,7 +107,7 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   await page.keyboard.press('Tab');
   await u.expectText('Already in the tree?');
   await u.tap("Yes, it's the same Jojy");
-  await u.waitStatus(/^Jojy was not linked: Jojy's father is already in the tree, and is not Thomas's father\.$/);
+  await u.waitStatus(/^Jojy and Thomas have different fathers in the tree, so they weren't linked as brothers\.$/);
   let snap = await h.getTree(tree.key);
   assert.equal(snap.people.find((p) => p.id === 'jojy').fatherId, 'ouseph', "Jojy's father is still Ouseph");
   assert.equal(snap.people.find((p) => p.id === 'thomas').fatherId, 'mathew');
@@ -121,6 +121,20 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   snap = await h.getTree(tree.key, (s) => s.people.find((p) => p.id === 'babu')?.fatherId === 'mathew');
   assert.equal(snap.people.find((p) => p.id === 'babu').fatherId, 'mathew');
   assert.equal(snap.people.filter((p) => p.isPlaceholder).length, 0);
+  // Neither has a father or mother: linked through a "Name not added" father, and the line says so.
+  await h.seed(tree.key, [
+    h.put(h.person({ id: 'kuttan', calledName: 'Kuttan', gender: 'm', familyId: K })),
+    h.put(h.person({ id: 'tony', calledName: 'Tony', gender: 'm', familyId: K })),
+  ]);
+  await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=kuttan&relation=brother`);
+  await u.fill('Name the family uses', 'Tony');
+  await page.keyboard.press('Tab');
+  await u.tap("Yes, it's the same Tony");
+  await u.expectText("Linked Tony as Kuttan's brother. Their father's name isn't added yet.");
+  snap = await h.getTree(tree.key, (s) => !!s.people.find((p) => p.id === 'tony')?.fatherId);
+  const ph = snap.people.find((p) => p.id === 'tony').fatherId;
+  assert.equal(snap.people.find((p) => p.id === 'kuttan').fatherId, ph);
+  assert.equal(snap.people.find((p) => p.id === ph).isPlaceholder, true);
 }));
 
 test('no page or console errors', T, () => {

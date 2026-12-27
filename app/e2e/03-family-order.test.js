@@ -20,7 +20,7 @@ function age(y, m, d) {
 }
 
 before(async () => {
-  tree = await h.createTree('Kokkad', '03-seniority');
+  tree = await h.createTree('Kokkad', '03-family-order');
   chiramel = h.uid();
   const K = tree.familyId;
   const P = (id, f) => h.put(h.person({ id, ...f }));
@@ -78,12 +78,39 @@ async function lefts() {
   });
 }
 
-/** Thread lines on screen: aria-hidden 2px-wide bars. */
+/** Thread lines on screen: aria-hidden 2px-wide bars in the `border` grey (#868A93, code review M2). */
 async function lineCount() {
   return page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => {
     const r = e.getBoundingClientRect();
-    return r.width === 2 && r.height > 10 && getComputedStyle(e).backgroundColor === 'rgb(201, 204, 210)';
+    return r.width === 2 && r.height > 10 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
   }).length);
+}
+
+/**
+ * The line that runs at a parent's avatar centre: its pieces merged, with any gap between them, and
+ * where it starts and ends against the parent's avatar and the last child's row.
+ */
+async function lineUnder(parent, lastChild) {
+  return page.evaluate(([parentName, childName]) => {
+    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0] === n);
+    const pr = rowOf(parentName);
+    const av = pr.querySelector('[aria-hidden=true]').getBoundingClientRect();
+    const cx = av.left + av.width / 2;
+    const pieces = [...document.querySelectorAll('[aria-hidden=true]')]
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width === 2 && Math.abs(r.left + 1 - cx) < 1.5 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
+      })
+      .map((e) => {
+        const r = e.getBoundingClientRect();
+        return [r.top, r.bottom, getComputedStyle(e).borderTopLeftRadius];
+      })
+      .sort((a, b) => a[0] - b[0]);
+    let gap = 0;
+    for (let i = 1; i < pieces.length; i++) gap = Math.max(gap, pieces[i][0] - pieces[i - 1][1]);
+    const cr = rowOf(childName).getBoundingClientRect();
+    return { n: pieces.length, top: pieces[0]?.[0] - av.bottom, end: pieces[pieces.length - 1]?.[1] - (cr.top + cr.height / 2), gap, round: pieces.some((p) => p[2] !== '0px') };
+  }, [parent, lastChild]);
 }
 
 test('S1 counts born-in people plus married-in husbands and wives (Chiramel: Mini and her husband Joy); most people first; "No family yet" last', T, h.guard(() => page, 's1-counts', async () => {
@@ -121,6 +148,24 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.equal(x.Lissy, x.Joy);
   assert.equal(x.Kunjamma, x.Mathew, 'Not linked yet starts at the left');
   assert.ok((await lineCount()) >= 3, 'thin grey lines are drawn');
+  // Code review M2: Mathew's line starts 8 below his avatar and runs, one stroke, to the middle of Lissy's row.
+  const m = await lineUnder('Mathew', 'Lissy');
+  assert.ok(Math.abs(m.top - 8) <= 1, `starts 8 below Mathew's avatar (${m.top})`);
+  assert.ok(Math.abs(m.end) <= 2, `ends level with Lissy's avatar (${m.end})`);
+  assert.ok(m.gap <= 0, `no gap where rows join (${m.gap})`);
+  assert.equal(m.round, false, 'square ends, no notches');
+  // Joy has his wife under him: his line starts 8 below Mini's avatar, and reaches Appu, his only child.
+  const j = await page.evaluate(() => {
+    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0] === n);
+    return rowOf('Mini').querySelector('[aria-hidden=true]').getBoundingClientRect().bottom;
+  });
+  const jl = await lineUnder('Joy', 'Appu');
+  const joyAvatarBottom = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').startsWith('Joy.')).querySelector('[aria-hidden=true]').getBoundingClientRect().bottom);
+  assert.ok(Math.abs(jl.top + joyAvatarBottom - j - 8) <= 1, 'Joy\'s line starts 8 below his wife\'s avatar');
+  assert.ok(Math.abs(jl.end) <= 2, 'a one-child line reaches the child');
+  // A hairline divides separate lines: one above Kunjamma's line, none inside Mathew's.
+  const rules = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => [...e.children].some((c) => { const r = c.getBoundingClientRect(); return r.height === 1 && getComputedStyle(c).position === 'absolute'; })).map((e) => e.getAttribute('aria-label').split('.')[0]));
+  assert.deepEqual(rules, [], 'no hairline inside a line, and the first row of a section has none');
   const hidden = await page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => e.getBoundingClientRect().width === 2).every((e) => !e.textContent));
   assert.ok(hidden, 'lines are empty and hidden from screen readers');
 }));

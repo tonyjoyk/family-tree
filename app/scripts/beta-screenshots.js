@@ -130,33 +130,33 @@ const check = (ok, what) => {
     if (y) await fill(`${field}: year`, y);
   };
   /**
-   * Opens the add form for a relative (RULES.md 5.6): on a page with no relatives through
-   * "Add a relative" and its sheet; otherwise through the group's own add row.
+   * Opens the add form for a relative (RULES.md 5.6): through the group's own add row when there is
+   * one, else through "Add a relative" (on every page) and its sheet.
    */
   const openRelative = async (person, rel) => {
     const r = rel.toLowerCase();
     const row = (label) => vis(page.getByRole('button', { name: new RegExp(`^${label}(\\.|$)`) }));
-    if (await vis(page.getByRole('button', { name: `Add a relative to ${person}`, exact: true })).isVisible().catch(() => false)) {
-      await tap(`Add a relative to ${person}`);
-      return tap(`${rel}. ${person}'s ${r}`);
-    }
+    await vis(page.getByRole('button', { name: `Add a relative to ${person}`, exact: true })).waitFor({ state: 'visible', timeout: 10000 });
     const direct = { wife: `Add ${person}'s wife`, husband: `Add ${person}'s husband`, father: `Add ${person}'s father`, mother: `Add ${person}'s mother` }[r];
     if (direct && (await row(direct).isVisible().catch(() => false))) {
       await row(direct).click();
       return page.waitForTimeout(250);
     }
     const generic = r === 'son' || r === 'daughter' ? `Add a son or daughter of ${person}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${person}` : `Add ${person}'s father or mother`;
-    await row(generic).waitFor({ state: 'visible', timeout: 10000 });
-    await row(generic).click();
-    await page.waitForTimeout(250);
-    await tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
+    if (await row(generic).isVisible().catch(() => false)) {
+      await row(generic).click();
+      await page.waitForTimeout(250);
+      return tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
+    }
+    await tap(`Add a relative to ${person}`);
+    return tap(`${rel}. ${person}'s ${r}`);
   };
   /** The thread lines on a family page: thin 2px bars in the line grey (RULES.md 5.5). */
   const threadLines = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('div')].filter((d) => {
         const r = d.getBoundingClientRect();
-        return r.width === 2 && r.height > 0 && getComputedStyle(d).backgroundColor === 'rgb(201, 204, 210)';
+        return r.width === 2 && r.height > 0 && getComputedStyle(d).backgroundColor === 'rgb(134, 138, 147)';
       }).length,
     );
   /** Person rows on the page, by name, in reading order. */
@@ -295,7 +295,7 @@ const check = (ok, what) => {
   const order = (await rowNames()).filter((x) => ['Ouseph', 'Mariakutty', 'Joy', 'Mini', 'Tony', 'Tina'].includes(x));
   check(JSON.stringify(order) === JSON.stringify(['Ouseph', 'Mariakutty', 'Joy', 'Mini', 'Tony', 'Tina']), `eldest generation at the top, eldest first under each parent ${JSON.stringify(order)}`);
   check((await threadLines()) >= 2, 'thin lines join each parent to their children');
-  check(await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(201, 204, 210)' && d.getBoundingClientRect().width === 2).every((d) => d.closest('[aria-hidden=true]'))), 'the lines are hidden from screen readers');
+  check(await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(134, 138, 147)' && d.getBoundingClientRect().width === 2).every((d) => d.closest('[aria-hidden=true]'))), 'the lines are hidden from screen readers');
   await shot('s2-thread-lines', true);
   await page.setViewportSize({ width: 320, height: 720 });
   await page.waitForTimeout(300);

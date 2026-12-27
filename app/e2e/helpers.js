@@ -227,32 +227,30 @@ function ui(page) {
       await h.tap(`Remove ${name} from the tree`);
     },
     /**
-     * Open the add form for `personName`'s `rel` ("Son", "Wife"…) from their page. With no relatives
-     * the page has "Add a relative" and its sheet; otherwise each group has its own add row
-     * (RULES.md 5.6), and the son-or-daughter, brother-or-sister and father-or-mother rows let
-     * Man or Woman decide.
+     * Open the add form for `personName`'s `rel` ("Son", "Wife"…) from their page: through the
+     * group's own add row when there is one (RULES.md 5.6; the son-or-daughter, brother-or-sister
+     * and father-or-mother rows let Man or Woman decide), else through "Add a relative" and its
+     * sheet, which every page has (a second wife, or a relation an empty page has no row for).
      */
     async openRelative(personName, rel) {
       const r = rel.toLowerCase();
       const row = (label) => vis(page.getByRole('button', { name: new RegExp(`^${escape(label)}(\\.|$)`) }));
       const general = vis(page.getByRole('button', { name: `Add a relative to ${personName}`, exact: true }));
-      // Wait for the page's add rows first: any of them, so the check below is not a race.
-      const anyAdd = new RegExp(`^Add (a relative to |a son or daughter of |a brother or sister of )?${escape(personName)}\\b`);
-      await vis(page.getByRole('button', { name: anyAdd })).waitFor({ state: 'visible', timeout: T });
-      if (await general.isVisible().catch(() => false)) {
-        await general.click();
-        return h.tap(`${rel}. ${personName}'s ${r}`);
-      }
+      // "Add a relative" closes the relatives on every page: once it shows, the add rows have too.
+      await general.waitFor({ state: 'visible', timeout: T });
       const direct = { wife: `Add ${personName}'s wife`, husband: `Add ${personName}'s husband`, father: `Add ${personName}'s father`, mother: `Add ${personName}'s mother` }[r];
-      if (direct && (await h.shown(row(direct), 3000))) return row(direct).click();
-      if (r === 'wife' || r === 'husband') {
+      if (direct && (await row(direct).isVisible().catch(() => false))) return row(direct).click();
+      if ((r === 'wife' || r === 'husband') && (await row(`Add ${personName}'s husband or wife`).isVisible().catch(() => false))) {
         await row(`Add ${personName}'s husband or wife`).click();
         return h.tap(`${rel}. ${personName}'s ${r}`);
       }
       const generic = r === 'son' || r === 'daughter' ? `Add a son or daughter of ${personName}` : r === 'brother' || r === 'sister' ? `Add a brother or sister of ${personName}` : `Add ${personName}'s father or mother`;
-      await row(generic).waitFor({ state: 'visible', timeout: T });
-      await row(generic).click();
-      await h.tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
+      if (await row(generic).isVisible().catch(() => false)) {
+        await row(generic).click();
+        return h.tap(['son', 'brother', 'father'].includes(r) ? 'Man' : 'Woman', 'radio');
+      }
+      await general.click();
+      return h.tap(`${rel}. ${personName}'s ${r}`);
     },
     /** Visible headings and person rows, in page order. */
     async outline() {
