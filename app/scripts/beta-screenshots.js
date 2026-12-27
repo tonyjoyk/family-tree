@@ -507,7 +507,7 @@ const check = (ok, what) => {
   await tap('Save');
   check(await see('Added Kuttan.'), '"Added Kuttan."');
   await tapPerson('Kuttan');
-  check(await see("Add Kuttan's wife"), 'a page with no relatives shows one likely place');
+  check(await see("Add Kuttan's father or mother"), 'a page with no relatives shows one likely place (no age added: father or mother)');
   check(await see('Add a relative'), 'and "Add a relative" for the rest');
   check(!(await page.getByRole('heading', { name: 'Brothers and sisters', exact: true }).count()), 'no empty groups on a page with no relatives');
   await shot('s3-person-empty', true);
@@ -515,6 +515,7 @@ const check = (ok, what) => {
   await tapPerson('Tony');
   check(await see('Add a son or daughter'), 'Children ends with its add row');
   check(await see('Add a brother or sister'), 'Brothers and sisters ends with its add row');
+  check(await see('Add a relative'), '"Add a relative" closes a page with every group too (review M3)');
   await shot('s3-person-slots', true);
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
