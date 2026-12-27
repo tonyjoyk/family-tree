@@ -549,7 +549,7 @@ const check = (ok, what) => {
   check(await see("Add to Tony's family"), 'find screen: overline "Add to Tony\'s family"');
   check(await see("Tony's brother or sister"), 'find screen: title names the place');
   check(await see('Is it one of these?'), 'find screen: guesses first');
-  check(await page.getByRole('button', { name: "Kuttan, Kokkad family, not linked yet. Links Kuttan as Tony's brother.", exact: true }).count() > 0, 'Kuttan is guessed, with his reason');
+  check(await page.getByRole('button', { name: "Kuttan, man, Kokkad family, not linked yet. Links Kuttan as Tony's brother.", exact: true }).count() > 0, 'Kuttan is guessed, with his reason');
   check((await smallTargets()).length === 0, `find screen: targets 48px or taller ${JSON.stringify(await smallTargets())}`);
   await shot('s8-find-guesses');
   await fill("Tony's brother or sister. Type a name", 'Kutan');
@@ -702,6 +702,17 @@ const check = (ok, what) => {
   check(after.indexOf('Ouseph') >= 0 && after.indexOf('Ouseph') < after.indexOf('Mini'), `the family's eldest stays on top (${JSON.stringify(after)})`);
   check(await see('Mini, Tony and 2 more'), 'Mini, Tony, Tina and Saji are a household under "Not linked yet"');
   await shot('b1-after-remove-joy', true);
+  // "Name not added" (UX audit m1): a brother of Ouseph added with no father's name; the unnamed
+  // father heads their line with the dashed ring and the faint figure.
+  await tapPerson('Ouseph');
+  await openRelative('Ouseph', 'Brother');
+  await nameNew('Varghese');
+  await tap('Save');
+  await page.waitForTimeout(3000); // the result line stays on its own page for a moment
+  await toFamily();
+  const unnamed = await label(/^Name not added\./);
+  check(/^Name not added\. Father of (Ouseph and Varghese|Varghese and Ouseph)\. Add his name\.$/.test(unnamed ?? ''), `the unnamed father heads the brothers' line (${unnamed})`);
+  await shot('b1-name-not-added');
 
   check(errors.length === 0, `no page errors ${errors.length ? JSON.stringify(errors.slice(0, 5)) : ''}`);
   await browser.close();
