@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { findDuplicates } from '@/beta/model/duplicates';
-import { searchLine } from '@/beta/model/labels';
+import { plainText, searchLine } from '@/beta/model/labels';
 import { searchPeople } from '@/beta/model/search';
 import { groupDates, upcomingDates } from '@/beta/model/upcoming';
 import { useVeedu } from '@/theme/veedu';
@@ -42,7 +42,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
         <View style={{ position: 'absolute', left: 16, top: 8, bottom: 0, justifyContent: 'center', zIndex: 1 }} pointerEvents="none">
           <Icon name="search" size={22} />
         </View>
-        <Input label="Search for a person" value={q} onChangeText={setQ} autoFocus placeholder="Search for a person" style={{ paddingLeft: 50 }} returnKeyType="search" />
+        <Input label="Search for a person" value={q} onChangeText={(v) => setQ(plainText(v))} autoFocus placeholder="Search for a person" style={{ paddingLeft: 50 }} returnKeyType="search" />
       </View>
       <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }} accessibilityLiveRegion="polite">
         {results.map((p, i) => (

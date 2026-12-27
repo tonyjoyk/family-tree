@@ -15,6 +15,21 @@ export function displayName(p: Person): string {
   return p.isPlaceholder || !p.calledName.trim() ? NAME_NOT_ADDED : p.calledName;
 }
 
+/**
+ * The name inside an action label or a sentence: "Edit Joy's details", "Remove Joy from the tree".
+ * Without a name it is "this person" ("Edit this person's details"), never "Name not added's" or
+ * "Remove  from the tree". Start a sentence with `cap()`.
+ */
+export function nameInLabel(p: Pick<Person, 'calledName' | 'isPlaceholder'> | undefined): string {
+  const n = p && !p.isPlaceholder ? (p.calledName ?? '').trim() : '';
+  return n || 'this person';
+}
+
+/** Text without soft hyphens (U+00AD): what was copied from a page shown at large text, typed into search or a name field. */
+export function plainText(text: string): string {
+  return text.replace(/\u00AD/g, '');
+}
+
 export function childWord(p: Pick<Person, 'gender'>): string {
   return p.gender === 'm' ? 'son' : p.gender === 'f' ? 'daughter' : 'child';
 }
@@ -37,7 +52,7 @@ export function familyLabel(name: string): string {
 
 /** Strip a trailing "family" so "Kokkad family" is stored as "Kokkad". */
 export function cleanFamilyName(name: string): string {
-  return name.trim().replace(/\s+family$/i, '').replace(/\s+/g, ' ');
+  return plainText(name).trim().replace(/\s+family$/i, '').replace(/\s+/g, ' ');
 }
 
 /** The family a person was born in, if it still exists. */

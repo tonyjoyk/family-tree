@@ -1,5 +1,5 @@
 import type { TreeIndex } from './graph';
-import { birthFamilyId, otherFamilies } from './labels';
+import { birthFamilyId, otherFamilies, plainText } from './labels';
 import type { Person } from './types';
 
 /**
@@ -7,7 +7,8 @@ import type { Person } from './types';
  * A family name also finds the people who married in or were added from that family.
  */
 export function searchPeople(index: TreeIndex, query: string): Person[] {
-  const q = query.trim().toLowerCase();
+  // Pasted from a page at large text, a name can carry invisible soft hyphens.
+  const q = plainText(query).trim().toLowerCase();
   if (!q) return [];
   const words = q.split(/\s+/);
   const scored: { p: Person; score: number }[] = [];

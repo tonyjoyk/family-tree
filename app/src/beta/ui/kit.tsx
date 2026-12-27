@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { softHyphens } from '@/beta/model/labels';
+import { plainText, softHyphens } from '@/beta/model/labels';
 import { familyTint, textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
@@ -28,6 +28,44 @@ export function Txt({
 export function useBreakable(): (text: string) => string {
   const t = useVeedu();
   return t.textScale >= 1.5 ? softHyphens : (x: string) => x;
+}
+
+/**
+ * Web: text copied from the page never carries the soft hyphens shown at large text
+ * (Breakable). Installed once by the root layout; returns the remover.
+ */
+export function stripSoftHyphensOnCopy(): () => void {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return () => undefined;
+  const onCopy = (e: ClipboardEvent) => {
+    const text = String(document.getSelection() ?? '');
+    if (!text.includes('\u00AD') || !e.clipboardData) return;
+    e.clipboardData.setData('text/plain', plainText(text));
+    e.preventDefault();
+  };
+  document.addEventListener('copy', onCopy);
+  return () => document.removeEventListener('copy', onCopy);
+}
+
+/** Visually hidden but read by screen readers (the plain copy of a hyphenated name). */
+const srOnly = { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', clipPath: 'inset(50%)', whiteSpace: 'nowrap', border: 0, userSelect: 'none' } as const;
+
+/**
+ * Text that may break between syllables at large text (useBreakable), for use inside a Txt.
+ * Screen readers never meet the soft hyphens (U+00AD): on the web the hyphenated copy is
+ * aria-hidden and a visually hidden plain copy is read; elsewhere the plain text is its label.
+ * Copying it is handled by stripSoftHyphensOnCopy; search and the name fields strip them too.
+ */
+export function Breakable({ children }: { children: string }) {
+  const br = useBreakable();
+  const shown = br(children);
+  if (shown === children) return <>{children}</>;
+  if (Platform.OS !== 'web') return <Text accessibilityLabel={children}>{shown}</Text>;
+  return (
+    <>
+      {createElement('span', { 'aria-hidden': true }, shown)}
+      {createElement('span', { style: srOnly }, children)}
+    </>
+  );
 }
 
 const svgUri = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -306,7 +344,6 @@ export function PersonRow({
   square?: boolean;
 }) {
   const t = useVeedu();
-  const br = useBreakable();
   const label = accessibilityLabel ?? [name, inMemory ? 'In memory' : null, typeof line === 'string' ? line : null].filter(Boolean).join('. ');
   const body = (
     <>
@@ -322,13 +359,13 @@ export function PersonRow({
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
           <Txt variant="name" color={placeholder ? t.color.inkMuted : t.color.ink} style={[{ flexShrink: 1 }, styles.wrapAnywhere]}>
-            {br(name)}
+            <Breakable>{name}</Breakable>
           </Txt>
           {inMemory ? <Tag kind="memory" /> : null}
         </View>
         {typeof line === 'string' ? (
           <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
-            {br(line)}
+            <Breakable>{line}</Breakable>
           </Txt>
         ) : (
           line
@@ -409,7 +446,6 @@ export function FamilyCard({ name, count, tintIndex, onPress }: { name: string; 
  */
 export function Detail({ icon, label, value, children }: { icon: IconName; label?: string; value?: string; children?: ReactNode }) {
   const t = useVeedu();
-  const br = useBreakable();
   const body = textStyle(t, 'body');
   const iconTop = Math.max(0, Math.round(((body.lineHeight ?? 26) - 20) / 2));
   return (
@@ -423,7 +459,7 @@ export function Detail({ icon, label, value, children }: { icon: IconName; label
             </Txt>
           ) : null}
           <Txt variant="body" weight="medium">
-            {br(value ?? '')}
+            <Breakable>{value ?? ''}</Breakable>
           </Txt>
         </Txt>
       )}

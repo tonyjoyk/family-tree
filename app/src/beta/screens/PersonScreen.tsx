@@ -3,14 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { relationsFor } from '@/beta/model/edits';
-import { addRelativeLine, birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, NO_FAMILY_YET, otherFamilies, personDetails, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
+import { addRelativeLine, birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, nameInLabel, NO_FAMILY_YET, otherFamilies, personDetails, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
 import type { Person } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
 import { addHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
 import { getToday } from '../today';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
-import { Avatar, Button, Detail, GroupHeader, Muted, PersonRow, Tag, TextLink, Txt, useBreakable } from '../ui/kit';
+import { Avatar, Breakable, Button, Detail, GroupHeader, Muted, PersonRow, Tag, TextLink, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
 
@@ -37,7 +37,6 @@ const REL_LABEL: Record<string, string> = {
 
 function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   const t = useVeedu();
-  const br = useBreakable();
   const large = t.textScale >= 1.5;
   const id = useParam('id') ?? '';
   const trail = parseTrail(useParam('trail'));
@@ -62,6 +61,8 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
   if (p.isPlaceholder) return <BadLink text="This person is no longer in the tree." />;
 
   const name = displayName(p);
+  /** In action labels and sentences: "Edit Joy's details"; "Edit this person's details" when no name was added. */
+  const who = nameInLabel(p);
   const famId = birthFamilyId(index, p);
   const fam = index.family(famId);
   const tint = tintIndexOf(index, famId);
@@ -97,7 +98,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
         onPress={ph ? undefined : () => nav.openPerson(r.id)}
         action={
           ph ? (
-            <TextLink label={p.fatherId === r.id ? 'Add his name' : 'Add the name'} accessibilityLabel={`Add the name of ${name}'s ${p.fatherId === r.id ? 'father' : 'parent'}`} onPress={() => router.push(editHref(key, r.id))} />
+            <TextLink label={p.fatherId === r.id ? 'Add his name' : 'Add the name'} accessibilityLabel={`Add the name of ${who}'s ${p.fatherId === r.id ? 'father' : 'parent'}`} onPress={() => router.push(editHref(key, r.id))} />
           ) : undefined
         }
       />
@@ -124,7 +125,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           onLeft={() => goBack(trail.length ? familyHref(key, famId) : treeHref(key))}
           right="edit"
           rightText="Edit"
-          rightLabel={`Edit ${name}'s details`}
+          rightLabel={`Edit ${who}'s details`}
           onRight={() => router.push(editHref(key, p.id))}
         />
       }
@@ -133,7 +134,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
       <Trail onFamilies={() => goFamilies(key)} items={items} current={name} onMore={() => setHowOpen(true)} />
       {overwritten ? (
         <View style={{ backgroundColor: t.color.warnTint, borderRadius: t.radius.card, padding: 14, marginTop: 4 }} accessibilityLiveRegion="polite">
-          <Txt variant="meta">{`Someone else also changed ${name} while you were editing. Both changes were kept; where you both changed the same detail, yours was saved.`}</Txt>
+          <Txt variant="meta">{`Someone else also changed ${who} while you were editing. Both changes were kept; where you both changed the same detail, yours was saved.`}</Txt>
         </View>
       ) : null}
 
@@ -142,7 +143,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
         <Avatar name={name} tintIndex={tint} size={72} />
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
           <Txt variant="display" accessibilityRole="header" aria-level={1} style={{ overflowWrap: 'anywhere' } as object}>
-            {br(name)}
+            <Breakable>{name}</Breakable>
           </Txt>
           {p.inMemory ? (
             <View style={{ flexDirection: 'row', marginTop: 4 }}>
@@ -151,11 +152,11 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           ) : null}
           {relationLine ? (
             <Txt variant="body" weight="medium" style={{ marginTop: 2, overflowWrap: 'anywhere' } as object}>
-              {br(relationLine)}
+              <Breakable>{relationLine}</Breakable>
             </Txt>
           ) : null}
           <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 2, overflowWrap: 'anywhere' } as object}>
-            {br(fam ? familyLabel(fam.name) : NO_FAMILY_YET)}
+            <Breakable>{fam ? familyLabel(fam.name) : NO_FAMILY_YET}</Breakable>
           </Txt>
         </View>
       </View>
@@ -168,7 +169,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           ))}
           {!fam ? (
             <Detail icon="home">
-              <TextLink label="Add family" accessibilityLabel={`Add ${name}'s family`} variant="body" onPress={() => router.push(editHref(key, p.id))} />
+              <TextLink label="Add family" accessibilityLabel={`Add ${who}'s family`} variant="body" onPress={() => router.push(editHref(key, p.id))} />
             </Detail>
           ) : null}
         </View>
@@ -177,9 +178,9 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
       {notLinkedFamily ? (
         // A status they may act on later: grey panel; its outlined button is the only button on the page (RULES.md 1.2, 3.1, 3.3).
         <View style={{ backgroundColor: t.color.surface, borderRadius: t.radius.card, padding: 16, marginTop: 24 }}>
-          <Txt variant="body">{`${name} is not linked to anyone in the ${familyLabel(notLinkedFamily.name)} yet.`}</Txt>
+          <Txt variant="body">{`${cap(who)} is not linked to anyone in the ${familyLabel(notLinkedFamily.name)} yet.`}</Txt>
           <View style={{ marginTop: 12 }}>
-            <Button kind="secondary" icon="link" label={`Link ${name} to the ${familyLabel(notLinkedFamily.name)}`} onPress={() => router.push(howHref(key, p.id, notLinkedFamily.id, 'person'))} />
+            <Button kind="secondary" icon="link" label={`Link ${who} to the ${familyLabel(notLinkedFamily.name)}`} onPress={() => router.push(howHref(key, p.id, notLinkedFamily.id, 'person'))} />
           </View>
         </View>
       ) : null}
@@ -203,7 +204,7 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
           name="Add a relative"
           line={addRelativeLine(relations)}
           tintIndex={-1}
-          accessibilityLabel={`Add a relative to ${name}`}
+          accessibilityLabel={`Add a relative to ${who}`}
           onPress={() => setRelOpen(true)}
         />
       </View>
@@ -220,12 +221,12 @@ function PersonPage({ treeKey: key, state, index, status }: TreeCtx) {
         </View>
       ) : null}
 
-      <Sheet visible={relOpen} title={`Add to ${name}'s family`} onClose={() => setRelOpen(false)}>
+      <Sheet visible={relOpen} title={`Add to ${who}'s family`} onClose={() => setRelOpen(false)}>
         {relations.map((rel) => (
           <SheetRow
             key={rel}
             title={REL_LABEL[rel]}
-            sub={`${name}'s ${rel}`}
+            sub={`${cap(who)}'s ${rel}`}
             onPress={() => {
               setRelOpen(false);
               router.push(addHref(key, { anchor: p.id, relation: rel }));

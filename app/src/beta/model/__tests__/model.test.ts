@@ -6,7 +6,7 @@ import { addPersonEdits, applyEdits, linkExistingEdits, relationsFor, removalImp
 import { ageView, familyCards, familyCount, seniorityView, type PageMember, type PageRow } from '../familyPage';
 import { generationsFor } from '../generations';
 import { TreeIndex } from '../graph';
-import { addRelativeLine, cleanFamilyName, familyCardLine, familyLabel, familyRows, personDetails, roleLine, searchLine, softHyphens } from '../labels';
+import { addRelativeLine, cleanFamilyName, familyCardLine, familyLabel, familyRows, nameInLabel, personDetails, plainText, roleLine, searchLine, softHyphens } from '../labels';
 import { searchPeople } from '../search';
 import type { Person, Snapshot } from '../types';
 import { groupDates, upcomingDates } from '../upcoming';
@@ -395,6 +395,30 @@ describe('person page (S3, approved 27 Dec 2026)', () => {
     expect(personDetails(person('appu'), today)).toEqual([]);
     expect(personDetails(person('appu', { inMemory: true }), today)).toEqual([]);
     expect(personDetails(person('appu', { inMemory: true, ageRecorded: 80, ageRecordedOn: '2020-01-01' }), today)).toEqual([]);
+  });
+  it('no rough age for someone in memory: an age would keep counting after they passed', () => {
+    const grandma = person('ammachi', { gender: 'f', inMemory: true, ageRecorded: 88, ageRecordedOn: '2010-06-01', deathDate: '2012-02-14' });
+    expect(personDetails(grandma, today)).toEqual([{ key: 'ormma', icon: 'lamp', label: 'Ormma', value: '14 February 2012' }]);
+    expect(personDetails(grandma, today).some((d) => d.label === 'Age' || /years old/.test(d.value))).toBe(false);
+    // The same rough age while with us does show.
+    expect(personDetails({ ...grandma, inMemory: false, deathDate: null }, today)).toEqual([{ key: 'birth', icon: 'cake', label: 'Age', value: 'About 104 years old' }]);
+  });
+  it('labels name the person, or "this person" when no name was added', () => {
+    expect(nameInLabel(person('joy'))).toBe('Joy');
+    expect(nameInLabel(person('joy', { calledName: '  Joy ' }))).toBe('Joy');
+    expect(nameInLabel(person('x', { calledName: '' }))).toBe('this person');
+    expect(nameInLabel(person('x', { calledName: '   ' }))).toBe('this person');
+    expect(nameInLabel(person('x', { isPlaceholder: true }))).toBe('this person');
+    expect(nameInLabel(undefined)).toBe('this person');
+  });
+  it('soft hyphens are stripped from copied text, search queries and family names', () => {
+    expect(plainText('Chem\u00ADpa\u00ADka\u00ADmattom family')).toBe('Chempakamattom family');
+    expect(plainText(softHyphens('Wife · from the Puthenpurackal family'))).toBe('Wife · from the Puthenpurackal family');
+    expect(plainText('Joy')).toBe('Joy');
+    expect(cleanFamilyName('Chem\u00ADpa\u00ADka\u00ADmattom family')).toBe('Chempakamattom');
+    const index = new TreeIndex(kokkad());
+    expect(searchPeople(index, 'Chem\u00ADpak').map((p) => p.id)).toEqual(['joy', 'mini']);
+    expect(searchPeople(index, '\u00AD')).toEqual([]);
   });
   it('families rows: born in first, then also in, then not linked yet', () => {
     const idx = new TreeIndex(kokkad());

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { AppErrorBoundary } from '@/beta/screens/common';
+import { stripSoftHyphensOnCopy } from '@/beta/ui/kit';
 import { initialTextScale, makeTheme, saveTextScale, TextScaleProvider, VeeduThemeProvider } from '@/theme/veedu';
 
 export { AppErrorBoundary as ErrorBoundary };
@@ -40,6 +41,8 @@ export default function RootLayout() {
     const id = setTimeout(() => setWaited(true), 2500);
     return () => clearTimeout(id);
   }, []);
+  // Copying a name shown at large text leaves out its soft hyphens.
+  useEffect(() => stripSoftHyphensOnCopy(), []);
   const ready = loaded || !!error || waited;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
