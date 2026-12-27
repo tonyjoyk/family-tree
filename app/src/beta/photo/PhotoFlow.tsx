@@ -76,7 +76,9 @@ export function PhotoCropModal({ file, title, who, onDone, onCancel }: { file: B
           </Txt>
           {failed ? (
             <View style={{ gap: 20, marginTop: 16 }}>
-              <Txt variant="body">{"The photo tool couldn't load. Check your connection and try again."}</Txt>
+              <Txt variant="body" accessibilityRole="alert">
+                {"The photo couldn't be opened. Check your connection and try again."}
+              </Txt>
               <Button label="Close" kind="secondary" onPress={onCancel} />
             </View>
           ) : Cropper && file ? (

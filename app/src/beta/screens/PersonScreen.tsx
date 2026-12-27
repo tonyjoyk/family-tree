@@ -1,6 +1,6 @@
 import { router, useRoute } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { addSlots, likelySlot, relationsFor, type AddSlot, type SlotGroup } from '@/beta/model/edits';
 import { birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, nameInLabel, NO_FAMILY_YET, otherFamilies, personDetails, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
@@ -11,7 +11,7 @@ import { addRelativeHref, editHref, familyHref, goBack, goFamilies, howHref, par
 import { getToday } from '../today';
 import { nameWithGender } from '../ui/avatar';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
-import { Avatar, Breakable, Button, Detail, GroupHeader, PersonRow, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
+import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import type { PreparedPhoto } from '../photo/encode';
 import { canAddPhotos, PhotoCropModal, pickPhoto } from '../photo/PhotoFlow';
@@ -63,6 +63,7 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   /** The photo chosen and being cropped; the Remove photo confirmation. */
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [removingPhoto, setRemovingPhoto] = useState(false);
+  const [photoSheet, setPhotoSheet] = useState(false);
   const page = useRoute().key;
   const today = getToday();
   const p = index.get(id);
@@ -163,8 +164,12 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 
   const overwritten = state.overwritten.includes(p.id) && state.overwrittenAt && Date.now() - state.overwrittenAt < 60000;
 
-  // Photo actions: links, never the black button (RULES.md 1.1, 2.3); Remove is red, last, and asks first (2.4).
+  // Photo actions: links, never the black button (RULES.md 1.1, 2.3). Remove sits in the "Joy's photo"
+  // sheet, red and last, and asks first (2.4, 4.5; photos UX audit 4). No photo actions where the photo
+  // would be dropped: photos off, a read-only month, or "Name not added" (photos UX audit 8).
   const hasPhoto = !!p.photo;
+  const placeholder = p.isPlaceholder || !p.calledName.trim();
+  const photosOn = canAddPhotos && !!state.view?.photoBase && state.sync !== 'readonly' && !placeholder;
   const choosePhoto = async () => {
     const file = await pickPhoto();
     if (file) setCropFile(file);
@@ -176,8 +181,10 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const removePhoto = () => {
     setRemovingPhoto(false);
     store.removePhoto(p.id);
-    store.showFlash('Photo removed.');
+    store.showFlash(`Removed ${who}'s photo.`);
   };
+  /** The heading avatar and "Change photo" open the same thing: the picker, or the photo's sheet. */
+  const photoAction = () => (hasPhoto ? setPhotoSheet(true) : choosePhoto());
   const uploading = store.photoWaiting(p.id) && state.online && state.sync !== 'offline';
 
   const relations = relationsFor(index, p);
@@ -207,7 +214,9 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 
       {/* Who: plain text, no links (DESIGN.md, Person heading). At 150% text and up the avatar sits above the name (8.3). */}
       <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 12 : 16, marginTop: 12 }}>
-        <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} placeholder={p.isPlaceholder || !p.calledName.trim()} photo={p.photo} busy={uploading} />
+        <HeadingAvatar onPress={photosOn ? photoAction : undefined} badge={photosOn && !hasPhoto}>
+          <Avatar name={name} tintIndex={tint} size={72} gender={p.isPlaceholder ? null : p.gender} placeholder={placeholder} photo={p.photo} busy={uploading} />
+        </HeadingAvatar>
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
           {/* "Joy, man" once, on the name (DESIGN.md "Avatar"); the avatar itself is hidden. */}
           <Txt variant="display" accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>
@@ -229,17 +238,13 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         </View>
       </View>
 
-      {canAddPhotos ? (
-        // Under the heading, at the gutter: the photo belongs to who they are (RULES.md 4.5).
-        // One row, Remove last; at large text the two wrap onto their own lines, 48 px targets each.
-        <View style={{ marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
+      {photosOn ? (
+        // Under the heading, at the gutter: the photo belongs to who they are (RULES.md 4.5). One link.
+        <View style={{ marginTop: 4 }}>
           {hasPhoto ? (
-            <>
-              <TextLink label="Change photo" accessibilityLabel={`Change ${who}'s photo`} variant="body" onPress={choosePhoto} />
-              <TextLink label="Remove photo" accessibilityLabel={`Remove ${who}'s photo`} variant="body" danger onPress={() => setRemovingPhoto(true)} />
-            </>
+            <TextLink label="Change photo" accessibilityLabel={`Change ${who}'s photo`} variant="body" onPress={photoAction} />
           ) : (
-            <TextLink label="Add photo" accessibilityLabel={`Add a photo of ${who}`} variant="body" onPress={choosePhoto} />
+            <TextLink label="Add photo" accessibilityLabel={`Add a photo of ${who}`} variant="body" icon="camera" onPress={choosePhoto} />
           )}
         </View>
       ) : null}
@@ -317,6 +322,26 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         ))}
       </Sheet>
 
+      <Sheet visible={photoSheet} instant title={`${cap(who)}'s photo`} onClose={() => setPhotoSheet(false)}>
+        <SheetRow
+          title="Choose another photo"
+          icon="camera"
+          onPress={() => {
+            setPhotoSheet(false);
+            choosePhoto();
+          }}
+        />
+        <View style={{ marginTop: 32 }}>
+          <Button
+            label={`Remove ${who}'s photo`}
+            kind="danger"
+            onPress={() => {
+              setPhotoSheet(false);
+              setRemovingPhoto(true);
+            }}
+          />
+        </View>
+      </Sheet>
       <PhotoCropModal file={cropFile} title={`${cap(who)}'s photo`} who={who} onDone={usePhoto} onCancel={() => setCropFile(null)} />
       <Confirm
         visible={removingPhoto}
@@ -349,5 +374,33 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         <SheetRow title={name} current onPress={() => setHowOpen(false)} />
       </Sheet>
     </Screen>
+  );
+}
+
+/**
+ * The 72 px heading avatar as a second way in (photos UX audit 2): a tap does what the photo link
+ * does. Hidden from screen readers and out of the tab order, so the link stays the one named control
+ * (RULES.md 8.6). With no photo yet, a camera badge at its lower right says it can be tapped.
+ */
+function HeadingAvatar({ onPress, badge, children }: { onPress?: () => void; badge: boolean; children: ReactNode }) {
+  const t = useVeedu();
+  if (!onPress) return <>{children}</>;
+  return (
+    <Pressable onPress={onPress} focusable={false} accessible={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="heading-avatar" style={{ alignSelf: 'flex-start' }}>
+      {({ pressed }) => (
+        <View>
+          {children}
+          {pressed ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 36, backgroundColor: t.color.scrim, opacity: 0.5, zIndex: 2 }} /> : null}
+          {badge ? (
+            <View
+              pointerEvents="none"
+              testID="avatar-camera-badge"
+              style={{ position: 'absolute', right: -4, bottom: -4, width: 28, height: 28, borderRadius: 14, backgroundColor: t.color.bg, borderWidth: 1, borderColor: t.color.hairline, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
+              <Icon name="camera" size={20} color={t.color.ink} />
+            </View>
+          ) : null}
+        </View>
+      )}
+    </Pressable>
   );
 }

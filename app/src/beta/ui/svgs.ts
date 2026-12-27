@@ -18,6 +18,8 @@ export const ICON_PATHS = {
   "people": "<circle cx=\"9\" cy=\"8.5\" r=\"3.5\"/><path d=\"M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 5.2a3.5 3.5 0 0 1 0 6.600M18.5 14.8c1.8.8 2.8 2.600 3 5.2\"/>",
   "link": "<path d=\"M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1\"/><path d=\"M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1\"/>",
   "next": "<path d=\"M4 12h15M13 6l6 6-6 6\"/>",
+  "camera": "<path d=\"M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.5-2.2h5.4L16.2 7h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z\"/><circle cx=\"12\" cy=\"12.8\" r=\"3.4\"/>",
+  "minus": "<path d=\"M5 12h14\"/>",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

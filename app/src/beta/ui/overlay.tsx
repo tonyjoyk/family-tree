@@ -6,6 +6,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { MAX_WIDTH } from './chrome';
 import { Button, Icon, Txt } from './kit';
+import type { IconName } from './svgs';
 
 /**
  * Bottom sheet: the only surface with a shadow. Title, Close, then content.
@@ -77,7 +78,7 @@ export function Sheet({
 }
 
 /** A row in a sheet: one line, an optional sub-line, a tick when chosen. `accessibilityLabel` when the spoken name says more than the row. */
-export function SheetRow({ title, sub, current, onPress, icon, accessibilityLabel }: { title: string; sub?: string; current?: boolean; onPress: () => void; icon?: 'plus'; accessibilityLabel?: string }) {
+export function SheetRow({ title, sub, current, onPress, icon, accessibilityLabel }: { title: string; sub?: string; current?: boolean; onPress: () => void; icon?: IconName; accessibilityLabel?: string }) {
   const t = useVeedu();
   return (
     <Pressable

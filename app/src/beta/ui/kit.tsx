@@ -324,6 +324,7 @@ export function TextLink({
   inline,
   style,
   danger,
+  icon,
 }: {
   label: string;
   onPress: () => void;
@@ -332,6 +333,8 @@ export function TextLink({
   inline?: boolean;
   /** The red link of an action that removes something (RULES.md 2.4). */
   danger?: boolean;
+  /** A 20 px icon before the label, in the link's colour; it stays beside the label at large text (RULES.md 8.3). */
+  icon?: IconName;
   /** Standalone only: e.g. stacked links whose 48 px tap areas grow away from each other (RULES.md 4.4). */
   style?: StyleProp<ViewStyle>;
 }) {
@@ -350,7 +353,14 @@ export function TextLink({
   }
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} {...enterPresses(onPress)} style={[{ minHeight: t.size.target, justifyContent: 'center', alignSelf: 'flex-start', maxWidth: '100%', flexShrink: 1 }, style]}>
-      {text}
+      {icon ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
+          <Icon name={icon} size={20} color={danger ? t.color.danger : t.color.link} />
+          <View style={{ flexShrink: 1 }}>{text}</View>
+        </View>
+      ) : (
+        text
+      )}
     </Pressable>
   );
 }
@@ -485,6 +495,7 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender
 
 /** The photo layer of an avatar: blur preview, then the picture fading in; nothing once it fails. */
 function AvatarPhoto({ uri, hash }: { uri: string; hash?: string }) {
+  const t = useVeedu();
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   if (state === 'failed') return null;
   const blur = state === 'loading' ? blurUri(hash) : null;
@@ -499,6 +510,8 @@ function AvatarPhoto({ uri, hash }: { uri: string; hash?: string }) {
         onLoad={() => setState('loaded')}
         onError={() => setState('failed')}
       />
+      {/* A 1 px edge, so a pale photo keeps its circle on the white page (photos UX audit 10). */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 9999, borderWidth: 1, borderColor: t.color.hairline }]} />
     </>
   );
 }

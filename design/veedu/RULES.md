@@ -21,6 +21,7 @@ Why: an elder learns once where "the main thing" is.
 | Pickers ("Who is Mini's husband?", "Add to Joy's family") | None. Tapping a row chooses |
 | Find or add a relative ("Joy's brother or sister") | None. Tapping a person links them at once. When a typed name finds nobody, one outlined "Add Jojy as a new person" |
 | "Father or mother?", "Thomas can't be Joy's brother" | None. Choice rows, or outlined buttons |
+| Photo crop ("Joy's photo") | Use this photo |
 | Confirmation sheet | The choice that loses nothing ("Keep Joy", "Keep editing") |
 | Other sheets | None, or one "Done" |
 
