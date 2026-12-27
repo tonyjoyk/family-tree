@@ -11,7 +11,7 @@ Why: an elder learns once where "the main thing" is.
 |---|---|
 | Start | Start a family tree |
 | Home | None. "Add a family" is outlined |
-| Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person" |
+| Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet") |
 | Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
 | Add or Edit form | Save |
 | Search | None. "Add a person" is a link |
@@ -46,7 +46,7 @@ Do: "Link Mini to the Kokkad family".
 Don't: fill a button with yellow, grey, teal or red.
 
 **2.3 Low-emphasis actions are underlined links.**
-Do: "Rename", "Don't know the birthday? Type a rough age."
+Do: "Change photo", "Don't know the birthday? Type a rough age."
 
 **2.4 The action that removes or loses something is a red underlined link, placed last.**
 Why: the hardest action to undo should be the hardest to hit by mistake.

@@ -2,7 +2,7 @@ import { router, useRoute } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, memberInfo, pagePeople, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, familyRemoval, memberInfo, pagePeople, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
@@ -10,8 +10,8 @@ import { addHref, addRelativeHref, editHref, goBack, NO_FAMILY, parseTrail, tree
 import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
-import { Breakable, Button, ChildrenRow, GroupHeader, Muted, PersonRow, QuietAddRow, SvgPicture, TextLink, Txt } from '../ui/kit';
-import { Sheet } from '../ui/overlay';
+import { Breakable, Button, ChildrenRow, GroupHeader, Muted, PersonRow, QuietAddRow, SvgPicture, Txt } from '../ui/kit';
+import { Confirm, Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 
@@ -29,8 +29,8 @@ function useThreadLayout() {
 }
 
 /**
- * S2 Family page. Add rows (search-first round-2 audit, "A only"; RULES.md 5.5): the hint under
- * `ELDEST FIRST`, "Add Ouseph's father or mother" above a head, "Add a child of Ouseph" closing
+ * S2 Family page. "Edit" in the top bar opens one sheet to rename or remove the family (R2).
+ * Add rows (search-first round-2 audit, "A only"; RULES.md 5.5): "Add Ouseph's father or mother" above a head, "Add a child of Ouseph" closing
  * each top line (familyAddRows decides which), and the quiet foot row "Add someone to this family".
  * No black button but "Add the first person" on an empty family (1.1). People outrank add rows.
  */
@@ -46,7 +46,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const family = index.family(familyId);
   const nav = useTrail(key, trail, { kind: 'f', id: idParam });
   const layout = useThreadLayout();
-  const [renaming, setRenaming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [kids, setKids] = useState<ChildrenRowData | null>(null);
   const page = useRoute().key;
   const today = getToday();
@@ -127,27 +128,21 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const back = () => goBack(treeHref(key));
   const removeFamily = () => {
     if (!family) return;
+    setRemoving(false);
     store.apply([{ op: 'deleteFamily', id: family.id }]);
     store.showFlash(`Removed the ${title}.`);
     router.dismissTo(treeHref(key));
   };
 
   return (
-    <Screen top={<TopBar left="back" onLeft={back} />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
-      <Title
-        sub={
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, marginVertical: family ? -Math.max(0, (t.size.target - t.font.scale.meta.lineHeight) / 2) : 0 }}>
-            <Muted>{countText(count)}</Muted>
-            {family ? (
-              <>
-                <Muted>·</Muted>
-                <TextLink label="Rename" accessibilityLabel={`Rename the ${title}`} onPress={() => setRenaming(true)} />
-              </>
-            ) : null}
-          </View>
-        }>
-        {title}
-      </Title>
+    <Screen
+      top={
+        // "Edit" as on a person's page (R2): one sheet to rename the family, or remove it when it is empty.
+        family ? <TopBar left="back" onLeft={back} right="edit" rightText="Edit" rightLabel={`Edit the ${title}`} onRight={() => setEditing(true)} /> : <TopBar left="back" onLeft={back} />
+      }
+      status={status}
+      tabs={<TabBar treeKey={key} active="families" />}>
+      <Title sub={<Muted>{countText(count)}</Muted>}>{title}</Title>
 
       {count === 0 ? (
         <View style={{ alignItems: 'center', paddingTop: 40, gap: 16 }}>
@@ -156,9 +151,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
             {family ? `No one has been added to the ${title} yet.` : 'Everyone has a family.'}
           </Txt>
           {family ? (
-            <View style={{ alignSelf: 'stretch', gap: 8 }}>
+            <View style={{ alignSelf: 'stretch' }}>
               <Button label="Add the first person" onPress={() => router.push(addHref(key, { family: family.id }))} />
-              {index.families.length > 1 ? <Button kind="danger" label={`Remove the ${title}`} onPress={removeFamily} /> : null}
             </View>
           ) : null}
         </View>
@@ -245,17 +239,32 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       </Sheet>
 
       {family ? (
-        <RenameSheet
-          visible={renaming}
+        <EditFamilySheet
+          visible={editing}
           current={family.name}
-          onClose={() => setRenaming(false)}
+          title={title}
+          removal={familyRemoval(count, index.families.length)}
+          onClose={() => setEditing(false)}
           onSave={(name) => {
             store.apply([{ op: 'putFamily', family: { ...family, name } }]);
             store.showFlash(`Renamed to ${familyLabel(name)}.`);
-            setRenaming(false);
+            setEditing(false);
+          }}
+          onRemove={() => {
+            setEditing(false);
+            setRemoving(true);
           }}
         />
       ) : null}
+      <Confirm
+        visible={removing}
+        title={`Remove the ${title}?`}
+        body="No one is in it. Removing it can't be undone."
+        cancelLabel={`Keep the ${title}`}
+        confirmLabel={`Remove the ${title}`}
+        onCancel={() => setRemoving(false)}
+        onConfirm={removeFamily}
+      />
     </Screen>
   );
 }
@@ -342,7 +351,29 @@ function ThreadLine({ tr, layout, children }: { tr: ThreadRow; layout: ReturnTyp
   );
 }
 
-function RenameSheet({ visible, current, onClose, onSave }: { visible: boolean; current: string; onClose: () => void; onSave: (name: string) => void }) {
+/**
+ * "Edit the Kokkad family" (R2; design/wireframes/rename-options/png/r2-edit-sheet.png): the name,
+ * prefilled, and Save; then, 32 below, the red "Remove the Kokkad family" last when it can be done,
+ * or a plain grey line saying when it can (not a control); the only family shows neither. The field
+ * is not focused on opening, so the keyboard does not cover what is under Save.
+ */
+function EditFamilySheet({
+  visible,
+  current,
+  title,
+  removal,
+  onClose,
+  onSave,
+  onRemove,
+}: {
+  visible: boolean;
+  current: string;
+  title: string;
+  removal: 'remove' | 'has-people' | 'only';
+  onClose: () => void;
+  onSave: (name: string) => void;
+  onRemove: () => void;
+}) {
   const [name, setName] = useState(current);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -355,13 +386,20 @@ function RenameSheet({ visible, current, onClose, onSave }: { visible: boolean; 
     onSave(clean);
   };
   return (
-    <Sheet visible={visible} title="Rename the family" onClose={onClose}>
+    <Sheet visible={visible} instant title={`Edit the ${title}`} onClose={onClose}>
       <FieldBlock label="What is this family called?" error={error} first>
-        <Input label="What is this family called?" value={name} onChangeText={setName} autoFocus autoCapitalize="words" onSubmitEditing={save} invalid={!!error} />
+        <Input label="What is this family called?" value={name} onChangeText={setName} autoCapitalize="words" onSubmitEditing={save} invalid={!!error} />
       </FieldBlock>
       <View style={{ marginTop: 20 }}>
         <Button label="Save" onPress={save} />
       </View>
+      {removal === 'remove' ? (
+        <View style={{ marginTop: 32 }}>
+          <Button kind="danger" label={`Remove the ${title}`} onPress={onRemove} />
+        </View>
+      ) : removal === 'has-people' ? (
+        <Muted style={{ marginTop: 32, textAlign: 'center' }}>{`You can remove the ${title} once no one is in it.`}</Muted>
+      ) : null}
     </Sheet>
   );
 }

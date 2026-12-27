@@ -62,7 +62,7 @@ async function sections() {
       if (x.h === 'Veedu' || x.h === 'Kokkad family' || x.h === 'Chiramel family' || x.h === 'No family yet') continue;
       cur = { h: x.h, rows: [] };
       out.push(cur);
-    } else if (cur && /\. /.test(x.p) && !/^(Add |Rename)/.test(x.p)) cur.rows.push(x.p);
+    } else if (cur && /\. /.test(x.p) && !/^(Add |Edit the )/.test(x.p)) cur.rows.push(x.p);
   }
   return out;
 }

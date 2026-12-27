@@ -42,7 +42,7 @@ async function kokkad(people = []) {
 
 /** Headings and row labels of the family page, after the top bar. */
 async function rows() {
-  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Rename|Add )/.test(x.p)));
+  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Edit the |Add )/.test(x.p)));
 }
 
 /** The background colour of the visible button with this label. */

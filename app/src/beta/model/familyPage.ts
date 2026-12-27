@@ -148,6 +148,16 @@ export function familyCount(index: TreeIndex, familyId: Id | null): number {
   return pagePeople(index, familyId).ids.length;
 }
 
+/**
+ * What the family's Edit sheet offers under Save (R2, Tony 27 Dec 2026): the red "Remove the Kokkad
+ * family" when no one is in it and it is not the last family; while people are in it, a plain line
+ * saying when it can be removed; the only family offers neither.
+ */
+export function familyRemoval(count: number, families: number): 'remove' | 'has-people' | 'only' {
+  if (families <= 1) return 'only';
+  return count === 0 ? 'remove' : 'has-people';
+}
+
 export function countText(n: number): string {
   if (n === 0) return 'No one added yet';
   return n === 1 ? '1 person' : `${n} people`;

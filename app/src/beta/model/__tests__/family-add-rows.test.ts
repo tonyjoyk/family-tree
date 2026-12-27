@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { familyAddRows, threadView } from '../familyPage';
+import { countText, familyAddRows, familyRemoval, threadView } from '../familyPage';
 import { TreeIndex } from '../graph';
 import type { Person, Snapshot } from '../types';
 
@@ -93,5 +93,24 @@ describe('family page add rows (round 2: A only)', () => {
   it('no rows for a "Name not added" head', () => {
     const people = [person('ph', { isPlaceholder: true, calledName: '', gender: 'm' }), person('joy', { gender: 'm', fatherId: 'ph' }), person('jojy', { gender: 'm', fatherId: 'ph' })];
     expect(quietRows(people)).toEqual([]);
+  });
+});
+
+describe("The family's Edit sheet (R2): what sits under Save", () => {
+  it('an empty family that is not the last one: the red Remove link', () => {
+    expect(familyRemoval(0, 2)).toBe('remove');
+  });
+  it('a family with people: the grey line, not a control', () => {
+    expect(familyRemoval(1, 2)).toBe('has-people');
+    expect(familyRemoval(12, 3)).toBe('has-people');
+  });
+  it('the only family: neither, empty or not', () => {
+    expect(familyRemoval(0, 1)).toBe('only');
+    expect(familyRemoval(5, 1)).toBe('only');
+  });
+  it('the count line under the name is just the count', () => {
+    expect(countText(12)).toBe('12 people');
+    expect(countText(1)).toBe('1 person');
+    expect(countText(0)).toBe('No one added yet');
   });
 });

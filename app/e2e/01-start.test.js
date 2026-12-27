@@ -108,23 +108,56 @@ test('Add a family from S1: the name is needed, then the new card shows', T, h.g
   assert.deepEqual(snap.families.map((f) => f.name).sort(), ['Chiramel', 'Kokkad']);
 }));
 
-test('Rename a family from its page; an empty family can be removed, a family with people cannot', T, h.guard(() => page, 'rename-remove-family', async () => {
+/** The open sheet's title, its buttons and links in order, and the focused element's label (R2). */
+const sheetState = () =>
+  page.evaluate(() => {
+    const d = [...document.querySelectorAll('[role=dialog]')].filter((e) => e.getBoundingClientRect().height > 0).pop();
+    if (!d) return null;
+    const controls = [...d.querySelectorAll('[role=button],[role=link],input')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getAttribute('aria-label') || e.textContent).filter((l) => l && l !== 'Close');
+    return { title: d.getAttribute('aria-label'), controls, text: d.textContent, focused: document.activeElement?.getAttribute('aria-label') ?? null };
+  });
+
+test('"Edit" on the family page opens one sheet: rename, then remove an empty family (safe-first); the only family offers neither (R2)', T, h.guard(() => page, 'edit-family', async () => {
   await u.tap('Families', 'tab');
   await u.tapPerson('Chiramel family');
   await u.expectText('No one has been added to the Chiramel family yet.');
-  await u.tap('Rename the Chiramel family', 'link');
+  // The page: "Edit" in the top bar, the count alone under the name, no Rename link, no red Remove button.
+  await u.expectText('No one added yet');
+  await u.expectNoText('Rename');
+  assert.equal(await page.getByRole('button', { name: 'Remove the Chiramel family', exact: true }).filter({ visible: true }).count(), 0, 'the empty page has no Remove button of its own');
+  await u.tap('Edit the Chiramel family');
+  let sheet = await sheetState();
+  assert.equal(sheet.title, 'Edit the Chiramel family');
+  assert.deepEqual(sheet.controls, ['What is this family called?', 'Save', 'Remove the Chiramel family'], 'name, Save, then Remove last');
+  assert.notEqual(sheet.focused, 'What is this family called?', 'the field is not focused on opening');
+  assert.equal(await page.getByLabel('What is this family called?', { exact: true }).filter({ visible: true }).inputValue(), 'Chiramel', 'the name is filled in');
   await u.fill('What is this family called?', 'Chiramel House');
   await u.tap('Save');
   await u.expectText('Renamed to Chiramel House family.');
+  await u.tap('Edit the Chiramel House family');
+  await u.tap('Remove the Chiramel House family');
+  sheet = await sheetState();
+  assert.equal(sheet.title, 'Remove the Chiramel House family?');
+  assert.deepEqual(sheet.controls, ['Keep the Chiramel House family', 'Remove the Chiramel House family'], 'Keep first, Remove last');
+  assert.ok(sheet.text.includes("No one is in it. Removing it can't be undone."), sheet.text);
+  await u.tap('Keep the Chiramel House family');
+  await page.waitForTimeout(800); // the sheet fades out
+  assert.equal(await sheetState(), null, 'Keep closes the sheet');
+  await u.tap('Edit the Chiramel House family');
+  await u.tap('Remove the Chiramel House family');
   await u.tap('Remove the Chiramel House family');
   await u.expectText('Removed the Chiramel House family.');
   await u.expectText('Kokkad family tree');
   const snap = await h.getTree(key, (s) => s.families.length === 1);
   assert.deepEqual(snap.families.map((f) => f.name), ['Kokkad']);
-  // The last family has no remove button, and neither does a family with people.
+  // The only family: no Remove link and no line, empty or not.
   await u.tapPerson('Kokkad family');
   await u.expectText('No one has been added to the Kokkad family yet.');
-  await u.expectNoText('Remove the Kokkad family');
+  await u.tap('Edit the Kokkad family');
+  sheet = await sheetState();
+  assert.deepEqual(sheet.controls, ['What is this family called?', 'Save'], 'the only family: name and Save only');
+  assert.ok(!/remove/i.test(sheet.text), 'no remove line either');
+  await u.tap('Close');
 }));
 
 test('Search and Dates on a new, empty tree', T, h.guard(() => page, 'empty-tabs', async () => {
@@ -132,6 +165,19 @@ test('Search and Dates on a new, empty tree', T, h.guard(() => page, 'empty-tabs
   await u.expectText("No dates yet. Add a birthday on a person's page.");
   await u.tap('Search', 'tab');
   await u.expectText('Type a name or a family name.');
+}));
+
+test('A family with people: a plain grey line says when it can be removed; it is not a control (R2)', T, h.guard(() => page, 'edit-family-people', async () => {
+  const snap = await h.getTree(key);
+  const kokkad = snap.families.find((f) => f.name === 'Kokkad').id;
+  await h.seed(key, [{ op: 'putFamily', family: { id: h.uid(), name: 'Chiramel' } }, h.put(h.person({ id: h.uid(), calledName: 'Joy', gender: 'm', familyId: kokkad }))]);
+  await page.goto(`${h.BASE}/t/${key}/family/${kokkad}`);
+  await u.expectText('1 person');
+  await u.tap('Edit the Kokkad family');
+  const sheet = await sheetState();
+  assert.deepEqual(sheet.controls, ['What is this family called?', 'Save'], 'no Remove control while people are in it');
+  assert.ok(sheet.text.includes('You can remove the Kokkad family once no one is in it.'), sheet.text);
+  await u.tap('Close');
 }));
 
 test('no page or console errors', T, () => {
