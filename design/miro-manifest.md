@@ -128,10 +128,23 @@ All 42 screens and the kit are on the board as of 26 Dec.
 | Route C circles | 3458764694331058988 | 700 wide |
 | Route D Canopy | 3458764694331059002 | 700 wide |
 
-Next (tomorrow's quota): frames below y = 29000 for "R3 First run (O1 to O10)", "R3 Updated screens" and "R3 App v1", then a Start here link to Round 3.
+| R3 First run frame (explored, replaced by the beta) | 3458764694337863052 | board 0, 29000, 6460 × 1854 |
+| R3 Updated screens frame | 3458764694337863053 | board 6660, 29000, 3262 × 2786 |
+| R3 App v1 frame | 3458764694337863054 | board 0, 31986, 6128 × 4099 |
+| Beta: Veedu shared tree frame | 3458764694337863055 | board 0, 36245, 6368 × 6970 |
+| O1 to O5 | 3458764694337911376, …911388, …911423, …911454, …911466, …911500, …911537 | O1, O2, O3, O3b, O4, O4b, O5; 443 wide |
+| O6 to O10 | 3458764694337911599, …934282, …934295, …934305, …934320 | O6, O7, O8, O9, O10 |
+| Updated A2, A9, A10, D2, D4, G4 | 3458764694337934334, …934341, …934344, …934347, …934351, …934402 | 443 wide |
+| App v1 strips | 3458764694337934479, …934483, …934498 | first run, large text, example family |
+| Veedu design system | 3458764694337934501 | 2400 wide |
+| Beta screen strips 01–10, 11–20, 21–30 | 3458764694337934504, …934510, …934521 | 5440 wide each |
+| Route B Veedu board (renamed) | 3458764694337934533 | 700 wide; the older "Hearth" image 3458764694331058981 is still in Brand routes, awaiting Tony's OK to delete |
+| Start here: Round 3 links | 3458764694337934698 | box at the bottom of Start here |
+
+Images placed 27 Dec from raw GitHub URLs; the combined strips are in `design/miro/round3/`.
 Uploaded images are 1600-wide JPEG copies of `design/moodboards/png/*.png` (Miro max is 6 MB per image).
 
-## Round 3 (pending upload)
+## Round 3 (uploaded 27 Dec; source list)
 First run and first family (O1 to O10), from `_bmad-output/planning-artifacts/onboarding-first-family.md`. Built 26 Dec 2026, not yet on the board. Sizes are the framed PNGs in `design/wireframes/round2/png/` (width x height in pixels, @2x). Display size on the board is half: width 443, height = pixel height ÷ 2.
 
 **New screens (12).** Proposed frame "R3 First run", one row in this order, laid out with the rule above (index 0 to 11).
