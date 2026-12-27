@@ -297,7 +297,7 @@ test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Cl
   await page.goto(tree.url);
   await u.tapPerson('Joy');
   await u.openRemove('Joy');
-  await u.expectText('Mini stays in the Kokkad family, not linked.');
+  await u.expectText("Mini stays in the Kokkad family, not linked yet. Removing Joy can't be undone.");
   assert.equal(await bg('Keep Joy'), BLACK, 'Keep is the black button');
   const order = await page.evaluate(() => {
     const dialog = [...document.querySelectorAll('[role=dialog]')].pop();

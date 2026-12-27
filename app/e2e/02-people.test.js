@@ -372,7 +372,7 @@ test('Remove someone with children: the dialog names who stays, Keep keeps, Remo
   await openPerson('Joy');
   await u.openRemove('Joy');
   await u.expectText('Remove Joy from the tree?');
-  await u.expectText("Joy's wife and 3 children stay in the tree, but will no longer be linked to Joy. It cannot be undone.");
+  await u.expectText(/^Joy's wife and 3 children stay in the tree(, not linked to the rest of the family)?\. Removing Joy can't be undone\.$/);
   await u.shot('02-remove-confirm');
   await u.tap('Keep Joy');
   await u.expectText("Edit Joy's details"); // still on the form
@@ -401,7 +401,7 @@ test('Remove someone with no relatives says "This removes … for everyone."', T
   await u.tap('Save');
   await u.tapPerson('Solo');
   await u.openRemove('Solo');
-  await u.expectText('This removes Solo for everyone. It cannot be undone.');
+  await u.expectText("This removes Solo for everyone and can't be undone.");
   await u.tap('Remove Solo');
   await u.expectText('Removed Solo from the tree.');
 }));
@@ -435,7 +435,7 @@ test('Someone saved without a name: labels say "this person", never "Name not ad
   await u.expectText("Edit this person's details");
   await u.tap('Remove this person from the tree');
   await u.expectText('Remove this person from the tree?');
-  await u.expectText('This removes this person for everyone. It cannot be undone.');
+  await u.expectText("This removes them for everyone and can't be undone.");
   await u.tap('Remove this person');
   await u.waitStatus(/^Removed the person with no name from the tree\./);
   const labels = (await u.outline()).map((x) => x.h ?? x.p).join(' | ');

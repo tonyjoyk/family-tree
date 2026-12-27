@@ -13,18 +13,17 @@ import {
   defaultFamilyFor,
   linkExisting,
   openParentSlots,
-  removalImpact,
   removePersonEdits,
   setJoinedFamilyEdits,
   siblingLinkProblem,
-  strandedByRemoval,
   updatePersonEdits,
   type PersonFields,
 } from '@/beta/model/edits';
 import { pagePeople } from '@/beta/model/familyPage';
+import { removeSheetText } from '@/beta/model/removeSheet';
 import { cantLink } from '@/beta/model/suggest';
 import { TreeIndex } from '@/beta/model/graph';
-import { addedMessage, birthFamilyId, cap, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
+import { addedMessage, birthFamilyId, cleanFamilyName, familyCardLine, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
 import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -420,26 +419,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const removable = mode === 'edit' && !!editing && !editing.isPlaceholder;
   // "this person" when they have no name: never "Remove  from the tree" (nameInLabel).
   const removeName = nameInLabel(editing);
-  const removeBody = (() => {
-    if (!removable || !removing) return '';
-    const impact = removalImpact(state.view!, editing!.id);
-    const stays = [
-      impact.spouses.length ? `${removeName}'s ${impact.spouses.length === 1 ? spouseWord(impact.spouses[0]) : 'husband or wife'}` : null,
-      impact.children.length ? `${impact.children.length} ${impact.children.length === 1 ? 'child' : 'children'}` : null,
-    ].filter(Boolean) as string[];
-    // Rebuilds the tree without this person, so only while the sheet is open.
-    const stranded = strandedByRemoval(state.view!, editing!.id)
-      .map((x) => `${x.person.calledName} stays in the ${familyLabel(index.family(x.familyId)?.name ?? '')}, not linked.`)
-      .join(' ');
-    return [
-      stays.length
-        ? `${cap(stays.join(' and '))} ${stays.length > 1 || impact.spouses.length > 1 || impact.children.length > 1 ? 'stay' : 'stays'} in the tree, but will no longer be linked to ${removeName}. It cannot be undone.`
-        : `This removes ${removeName} for everyone. It cannot be undone.`,
-      stranded,
-    ]
-      .filter(Boolean)
-      .join(' ');
-  })();
+  // Rebuilds the tree without this person, so only while the sheet is open (spec section 3).
+  const removeBody = removable && removing ? removeSheetText(state.view!, editing!.id) : '';
   const remove = () => {
     const id = editing!.id;
     const fam = birthFamilyId(index, editing!);

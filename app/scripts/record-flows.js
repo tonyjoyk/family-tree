@@ -340,7 +340,7 @@ const FLOWS = {
     await k.person('Joy');
     await k.step("Tap 'Edit', then 'Remove Joy from the tree' at the foot of the form");
     await u.openRemove('Joy');
-    await k.screen('Mini stays in the Kokkad family, not linked.');
+    await k.screen("Mini stays in the Kokkad family, not linked yet. Removing Joy can't be undone.");
     await k.step('Keep is black, Remove is a red link, last');
     assert.deepEqual(await buttons(), ['Close', 'Keep Joy', 'Remove Joy']);
     await k.look(2000);

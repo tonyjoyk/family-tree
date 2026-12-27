@@ -349,7 +349,7 @@ const check = (ok, what) => {
   console.log('Remove');
   await tap("Edit Joy's details");
   await tap('Remove Joy from the tree');
-  check(await see("Joy's wife and 2 children stay in the tree, but will no longer be linked to Joy. It cannot be undone."), 'remove names the wife and children that stay (acceptance 12)');
+  check(await see("Mini, Tony and Tina stay in the tree, not linked to the rest of the family. Removing Joy can't be undone."), 'remove names the wife and children that stay, once each, and says the family page splits (batch 1, item 3)');
   await shot('s5-remove-confirm');
   await tap('Keep Joy');
   await tap('Back');
