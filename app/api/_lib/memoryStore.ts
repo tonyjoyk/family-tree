@@ -65,6 +65,7 @@ export class MemoryTreeStore implements TreeStore, FileStore {
 
   async list(prefix: string): Promise<string[]> {
     this.fileCounters.lists++;
-    return [...this.blobs.keys()].filter((p) => p.startsWith(prefix));
+    // Photo files and small JSON files (search entries, wrong-try counts) alike.
+    return [...this.blobs.keys(), ...this.files.keys()].filter((p) => p.startsWith(prefix));
   }
 }

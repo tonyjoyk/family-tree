@@ -37,4 +37,26 @@ export const LIMITS = {
   photoHashMaxLength: 40,
   /** Photo files are never rewritten; this bounds how long a removed one stays reachable (Tony, 27 Dec 2026). */
   photoCacheSeconds: 30 * 24 * 60 * 60,
+  /** Photos a tree can hold at once (multi-tree-mvp-plan.md section 5): 50 trees × 200 × ~70 KB fits the 1 GB free space. */
+  maxPhotosPerTree: 200,
+
+  /** Many family trees (multi-tree-mvp-plan.md sections 3 to 5). Findable trees for the beta; MAX_TREES overrides it. */
+  maxTrees: 50,
+  /** Search: a query this long (normalised) matches from the start of names; shorter ones only match a whole name. */
+  findPrefixLetters: 4,
+  /** Search: below this, refused before any storage call. */
+  findMinLetters: 2,
+  findResults: 5,
+  /** The search folder's listing is kept this long on a warm instance. */
+  findCacheMs: 60_000,
+  /** Characters of the tree name kept in its search entry. */
+  findNameLength: 60,
+  /** Per address, in-function, best effort. */
+  findPerAddress: { max: 30, windowMs: 10 * 60_000 },
+  createPerAddress: { max: 3, windowMs: 24 * 60 * 60_000 },
+  /** Wrong family codes per address, then a wait. Right codes never count. */
+  joinWrongPerAddress: { max: 5, windowMs: 15 * 60_000, blockMs: 15 * 60_000 },
+  /** Wrong family codes per tree in an hour, from anyone; then joining that tree by code pauses for an hour. */
+  joinWrongPerTree: { max: 20, windowMs: 60 * 60_000, pauseMs: 60 * 60_000 },
+  joinBodyBytes: 1024,
 } as const;

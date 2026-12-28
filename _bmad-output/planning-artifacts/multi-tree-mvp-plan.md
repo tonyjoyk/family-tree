@@ -124,6 +124,13 @@ Search is one `list` of the secret folder (`FileStore.list` exists), filtered on
 
 **Turning create on:** `ALLOW_TREE_CREATE=1` only in the release with the cap and limits. It stays the kill switch: back to `0` and no new trees start; links, search and codes keep working.
 
+**As built (28 Dec 2026), where it differs from the above:**
+- Wrong-try counts per tree are one create-only file per wrong try, counted with one list, not a compare-and-swap counter: the Supabase store has no compare-and-swap for plain files.
+- A search entry's file name holds the tree's display name (base64) and month started, so one list answers search with no reads; the normalised name is worked out on the server.
+- Queries of 2 or 3 letters are allowed but match only a whole name (a short name must be findable "typed in full"); under 2 letters is 400 with no storage call.
+- Search ignores a leading "the" and a trailing "family" ("The Kokkad family" is found by "kokk").
+- The cap and the create limit: the cap counts and applies to trees made with a code; trees made without one (the old Start screen) only get the 3-a-day limit.
+
 **Tests** (pattern of `service.test.ts` and the fake Supabase server): create stores the code; weak codes refused; the same code on two trees works for each; join right, wrong, malformed, spaced; a malformed code and a short query make zero storage calls; the 6th wrong try from one address gets 429 and a right code never counts; the per-tree pause trips at 20 and clears; find respects 4 letters and 5 rows and never returns a key or code; delete cleans up; tree 51 refused; old trees have no code and are not found.
 
 ## 6. Risks and what we do not do

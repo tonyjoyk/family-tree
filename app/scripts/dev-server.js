@@ -109,7 +109,7 @@ function route(pathname) {
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/photos\/?$/))) return { file: 'photos', key: m[1] };
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/?$/))) return { file: 'tree', key: m[1] };
   if (/^\/api\/trees\/?$/.test(pathname)) return { file: 'create' };
-  if ((m = pathname.match(/^\/api\/(create|tree|edits|photos)\/?$/))) return { file: m[1] };
+  if ((m = pathname.match(/^\/api\/(create|tree|edits|photos|find|join)\/?$/))) return { file: m[1] };
   return null;
 }
 

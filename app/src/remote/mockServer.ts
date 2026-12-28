@@ -1,6 +1,8 @@
 import type { Edit, Family, Snapshot } from '@/beta/model/types';
 
 import { applyEdits as serverApplyEdits, setPhoto } from '../../api/_lib/applyEdits';
+import { cleanCode, matchEntries, normaliseName, weakCode } from '../../api/_lib/familyCode';
+import { LIMITS } from '../../api/_lib/limits';
 import type { TreeDoc } from '../../api/_lib/types';
 import { checkEditsRequest, checkPhotoFields } from '../../api/_lib/validate';
 import { personFromWire } from './api';
@@ -15,6 +17,8 @@ import { personFromWire } from './api';
 
 interface StoredTree extends Snapshot {
   deleted: Record<string, string>;
+  /** Set when the tree was made with a family code: then it can be found by name. */
+  findId?: string;
 }
 
 export interface MockDb {
@@ -36,7 +40,15 @@ function randomKey(): string {
   return s;
 }
 
-const publicSnapshot = (t: StoredTree, photoBase?: string | null): Snapshot => ({ tree: t.tree, version: t.version, families: t.families, people: t.people, ...(photoBase ? { photoBase } : {}) });
+const publicSnapshot = (t: StoredTree, photoBase?: string | null): Snapshot => ({
+  tree: t.tree,
+  version: t.version,
+  families: t.families,
+  people: t.people,
+  ...(photoBase ? { photoBase } : {}),
+  findable: !!t.findId,
+  ...(t.code ? { code: t.code } : {}),
+});
 /** The same ETag form as the real server. */
 const etagOf = (t: StoredTree) => `"s${t.version}"`;
 
@@ -57,12 +69,18 @@ export class MockServer {
   loseReplies = 0;
   /** Every request, as "METHOD /path", in order (tests check that edits go before photos). */
   readonly requests: string[] = [];
+  /** Findable trees allowed, as MAX_TREES on the server. */
+  maxTrees: number = LIMITS.maxTrees;
+  /** Tests and screenshots: the next joins answer this refusal instead (429 too-many-tries, 503 join-paused). */
+  joinRefusal: { status: number; error: string } | null = null;
 
   handle(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): MockResponse {
     const path = url.split('?')[0];
     this.requests.push(`${method} ${path}`);
     let m: RegExpExecArray | null;
-    if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string });
+    if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string; code?: unknown });
+    if (method === 'GET' && path === '/api/find') return this.find(new URL(url, 'http://local').searchParams.get('q') ?? '');
+    if (method === 'POST' && path === '/api/join') return this.join(body as { id?: unknown; code?: unknown });
     if (method === 'GET' && (m = /^\/api\/trees\/([^/]+)$/.exec(path))) return this.get(decodeURIComponent(m[1]), headers['if-none-match'] ?? headers['If-None-Match']);
     if (method === 'POST' && (m = /^\/api\/trees\/([^/]+)\/edits$/.exec(path))) return this.edits(decodeURIComponent(m[1]), body as { baseVersion: number; edits: Edit[] });
     if (method === 'POST' && (m = /^\/api\/trees\/([^/]+)\/photos$/.exec(path))) return this.photo(decodeURIComponent(m[1]), body as FormData);
@@ -88,10 +106,40 @@ export class MockServer {
     return { status: 200, body: { snapshot: publicSnapshot(t, this.photoBase), overwritten: [], rejected: [] }, headers: { ETag: etagOf(t) } };
   }
 
-  private create(body: { name?: string; familyName?: string }): MockResponse {
+  /** The same rules as GET /api/find: 4 letters from the start of the name, or a shorter whole name; never a key or code. */
+  private find(q: string): MockResponse {
+    const norm = normaliseName(q);
+    if (norm.length < LIMITS.findMinLetters) return { status: 400, body: { error: 'too-short', message: 'Type the first 4 letters of the family name.' } };
+    const entries = Object.values(this.db.trees)
+      .filter((t) => t.findId)
+      .map((t) => ({ findId: t.findId!, name: t.tree.name, month: t.tree.createdAt.slice(0, 7) }));
+    return { status: 200, body: matchEntries(entries, norm) };
+  }
+
+  private join(body: { id?: unknown; code?: unknown }): MockResponse {
+    if (typeof body?.id !== 'string' || !body.id) return { status: 400, body: { error: 'bad-request', message: 'Choose a family tree first.' } };
+    const code = cleanCode(body.code);
+    if (!code) return { status: 400, body: { error: 'bad-code', message: 'Type all 5 numbers.' } };
+    if (this.joinRefusal) return { status: this.joinRefusal.status, body: { error: this.joinRefusal.error } };
+    const t = Object.values(this.db.trees).find((x) => x.findId === body.id);
+    if (!t || !t.code) return { status: 404, body: { error: 'not-found' } };
+    if (t.code !== code) return { status: 403, body: { error: 'wrong-code', message: "That code doesn't match. Check the numbers and try again." } };
+    return { status: 200, body: { key: t.tree.key } };
+  }
+
+  private create(body: { name?: string; familyName?: string; code?: unknown }): MockResponse {
     if (!this.allowCreate) return { status: 403, body: { error: 'Tree creation is off' } };
     const familyName = String(body?.familyName ?? body?.name ?? '').trim();
     if (!familyName) return { status: 400, body: { error: 'name is needed' } };
+    let code: string | null = null;
+    if (body?.code !== undefined && body.code !== null) {
+      code = cleanCode(body.code);
+      if (!code) return { status: 400, body: { error: 'bad-code', message: 'The family code must be 5 numbers.' } };
+      if (weakCode(code)) return { status: 400, body: { error: 'weak-code', message: 'Pick numbers that are harder to guess.' } };
+      if (Object.values(this.db.trees).filter((t) => t.findId).length >= this.maxTrees) {
+        return { status: 403, body: { error: 'tree-cap', message: "Veedu can't take new family trees right now. Try again later." } };
+      }
+    }
     const key = randomKey();
     const family: Family = { id: `fam-${key.slice(0, 8)}`, name: familyName, updatedAt: iso() };
     const tree: StoredTree = {
@@ -100,6 +148,7 @@ export class MockServer {
       families: [family],
       people: [],
       deleted: {},
+      ...(code ? { code, findId: randomKey().slice(0, 16) } : {}),
     };
     this.db.trees[key] = tree;
     this.onChange(this.db);
@@ -156,7 +205,7 @@ export class MockServer {
       const headers: Record<string, string> = {};
       new Headers(init?.headers).forEach((v, k) => (headers[k.toLowerCase()] = v));
       const body = typeof FormData !== 'undefined' && init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
-      const r = self.handle((init?.method ?? 'GET').toUpperCase(), u.pathname, body, headers);
+      const r = self.handle((init?.method ?? 'GET').toUpperCase(), u.pathname + u.search, body, headers);
       if (self.loseReplies > 0) {
         self.loseReplies--;
         throw new TypeError('Failed to fetch');

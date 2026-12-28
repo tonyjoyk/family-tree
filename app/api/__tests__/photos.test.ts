@@ -242,6 +242,21 @@ describe('POST /api/trees/:key/photos', () => {
     expect(stored(key).stats).toEqual({ month: '2027-01', writes: 3, photos: 1 });
   });
 
+  it('429 photo-total-limit when the tree holds 200 photos; replacing a photo is still allowed', async () => {
+    const { key } = await create();
+    const doc = stored(key);
+    const familyId = doc.families[0].id;
+    for (let i = 0; i < LIMITS.maxPhotosPerTree; i++) {
+      doc.people.push({ id: `p${i}`, familyId, calledName: `P${i}`, inMemory: false, spouseIds: [], updatedAt: FIXED.toISOString(), photo: { id: `photo${String(i).padStart(17, '0')}`, hash: HASH, w: 512 } });
+    }
+    store.files.set(treePath(key), { body: JSON.stringify(doc), etag: '"x1"' });
+    const res = await upload(key);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'photo-total-limit', message: "This family tree can't hold more photos." });
+    expect(store.blobs.size).toBe(0);
+    expect((await upload(key, { person: 'p0' })).status).toBe(200);
+  });
+
   it('a retry with the same id saves nothing and puts nothing', async () => {
     const { key } = await create();
     expect((await upload(key)).status).toBe(200);

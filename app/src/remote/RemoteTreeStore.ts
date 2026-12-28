@@ -697,6 +697,7 @@ export class RemoteTreeStore {
       else if (api && api.status === 409 && api.code === 'person-removed') drop(warn(`${cap(who)} was removed, so the photo was not saved.`));
       else if (api && api.status === 423) drop({ sync: 'readonly' });
       else if (api && api.status === 429 && api.code === 'photo-limit') drop(warn(`${whose} was not saved. This month's photo limit is reached.`));
+      else if (api && api.status === 429 && api.code === 'photo-total-limit') drop(warn(`${whose} was not saved. This family tree can't hold more photos.`));
       else if (api && api.status === 503 && api.code === 'photos-off') drop(warn(`${whose} was not saved. Photos can't be added right now.`));
       else {
         // Offline, busy, or a platform page: keep the photo and try again later, waiting longer each time.

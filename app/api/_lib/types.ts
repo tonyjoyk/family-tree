@@ -94,6 +94,10 @@ export interface TreeDoc {
   stats: TreeStats;
   /** 'YYYY-MM' -> kinds of change that month (the last 24 months). Missing in older trees. */
   counts?: Record<string, ChangeCounts>;
+  /** The 5-number family code chosen at create (multi-tree-mvp-plan.md section 3). Missing: not joinable by code. */
+  code?: string;
+  /** The opaque id search shows for this tree. Missing: not findable (every tree made before codes). */
+  findId?: string;
 }
 
 /** What the API sends to the browser. */
@@ -106,6 +110,10 @@ export interface Snapshot {
   readOnly: boolean;
   /** Where this tree's photo files are served, ending in '/'. Missing when photos are not set up. */
   photoBase?: string;
+  /** True when the tree can be found by name and joined with its family code. */
+  findable: boolean;
+  /** The family code, for people already in the tree (they hold the key). Never in search results. */
+  code?: string;
 }
 
 export type Edit =

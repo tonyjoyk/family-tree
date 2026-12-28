@@ -1,6 +1,7 @@
 import { BlobTreeStore } from './blobStore';
 import { supabaseBlobApi, supabaseConfigFromEnv } from './supabaseStore';
 import { FileTreeStore } from './fileStore';
+import { LIMITS } from './limits';
 import { MemoryTreeStore } from './memoryStore';
 import type { Deps } from './service';
 import type { FileStore, TreeStore } from './store';
@@ -13,6 +14,7 @@ import type { FileStore, TreeStore } from './store';
  * TREE_BLOB_ACCESS = public (default, versioned files) | private (one file, needs a private store).
  * BLOB_PUBLIC_BASE = the public store's address (https://<store>.public.blob.vercel-storage.com), for
  * photo links. Unset on Blob: photos are off (upload answers 503) and nothing else changes.
+ * MAX_TREES = findable family trees allowed (default 50, multi-tree-mvp-plan.md section 5).
  */
 type Stores = TreeStore & FileStore;
 let cached: { store: Stores; kind: string } | null = null;
@@ -32,6 +34,11 @@ function storeFromEnv(): Stores {
   return store;
 }
 
+export function maxTreesFromEnv(v: string | undefined): number {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 ? n : LIMITS.maxTrees;
+}
+
 const log = (msg: string, extra?: Record<string, unknown>) => console.log(JSON.stringify({ msg, ...extra }));
 
 export function depsFromEnv(): Deps {
@@ -40,6 +47,7 @@ export function depsFromEnv(): Deps {
     files: storeFromEnv(),
     secret: process.env.TREE_KEY_SECRET ?? '',
     allowCreate: process.env.ALLOW_TREE_CREATE === '1',
+    maxTrees: maxTreesFromEnv(process.env.MAX_TREES),
     log,
   };
 }

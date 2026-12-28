@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BlobTreeStore } from '../_lib/blobStore';
-import { type Deps, createTree, getTree, postEdits } from '../_lib/service';
+import { newLimiters } from '../_lib/directory';
+import { findTrees, joinTree } from '../_lib/findJoin';
+import { type Deps, createTree, deleteTree, getTree, postEdits } from '../_lib/service';
 import { AlreadyExistsError } from '../_lib/store';
 import { supabaseBlobApi, supabaseConfigFromEnv } from '../_lib/supabaseStore';
 
@@ -139,5 +141,30 @@ describe('the tree store on Supabase', () => {
     const tree = await (await getTree(new Request(`${BASE}/api/trees/${key}`), deps)).json();
     expect(tree.people.map((p: { id: string }) => p.id).sort()).toEqual(['joy', 'mini']);
     expect(tree.version).toBe(3);
+  });
+});
+
+describe('many family trees on Supabase', () => {
+  const SECRET = 'test-secret-0123456789abcdef';
+  const BASE = 'https://veedu.test';
+  const post = (path: string, body: unknown) => new Request(BASE + path, { method: 'POST', body: JSON.stringify(body) });
+
+  it('create with a code, find by name, join with the code, wrong code, delete: all on plain create-only files and list()', async () => {
+    const sb = fakeSupabase({ oldDuplicate: true });
+    const store = new BlobTreeStore(supabaseBlobApi(cfg(sb.fetchFn)), 'public');
+    const deps: Deps = { store, secret: SECRET, allowCreate: true, sleep: async () => {}, findCache: new Map(), limiters: newLimiters() };
+    const created = await createTree(post('/api/trees', { name: 'The Kokkad family', familyName: 'Kokkad', code: '48291' }), deps);
+    expect(created.status).toBe(201);
+    const { key, adminToken } = await created.json();
+    const found = await (await findTrees(new Request(`${BASE}/api/find?q=kokk`), deps)).json();
+    expect(found.results).toHaveLength(1);
+    expect(JSON.stringify(found)).not.toContain(key);
+    const id = found.results[0].id;
+    expect(await (await joinTree(post('/api/join', { id, code: '48291' }), deps)).json()).toEqual({ key });
+    expect((await joinTree(post('/api/join', { id, code: '48290' }), deps)).status).toBe(403);
+    const del = await deleteTree(new Request(`${BASE}/api/trees/${key}`, { method: 'DELETE', headers: { authorization: `Bearer ${adminToken}` } }), deps);
+    expect(del.status).toBe(200);
+    expect([...sb.files.keys()]).toEqual([]);
+    expect((await joinTree(post('/api/join', { id, code: '48291' }), deps)).status).toBe(404);
   });
 });

@@ -44,6 +44,8 @@ export function snapshotFromWire(raw: unknown): Snapshot {
     people: Array.isArray(r.people) ? r.people.map(personFromWire) : [],
     ...((raw as { readOnly?: boolean }).readOnly ? { readOnly: true } : {}),
     ...(typeof (raw as { photoBase?: unknown }).photoBase === 'string' ? { photoBase: (raw as { photoBase: string }).photoBase } : {}),
+    ...((raw as { findable?: boolean }).findable ? { findable: true } : {}),
+    ...(typeof (raw as { code?: unknown }).code === 'string' ? { code: (raw as { code: string }).code } : {}),
   };
 }
 
@@ -94,8 +96,17 @@ export interface PhotoUpload {
   thumb: Blob;
 }
 
+/** One search result: an opaque id (not the tree key), the tree's name, and the month started when two share a name. */
+export interface FoundTree {
+  id: string;
+  name: string;
+  /** 'YYYY-MM'. */
+  started?: string;
+}
+
 export interface Api {
-  createTree(familyName: string): Promise<{ key: string; snapshot: Snapshot }>;
+  /** With `code` (5 numbers) the tree can be found by name and joined with the code; without, as before. */
+  createTree(familyName: string, code?: string): Promise<{ key: string; snapshot: Snapshot }>;
   /** `version` is the version this phone already has: a hint so the server finds the latest cheaply. */
   getTree(key: string, etag?: string | null, version?: number | null): Promise<{ notModified: true } | { notModified: false; snapshot: Snapshot; etag: string | null }>;
   postEdits(key: string, baseVersion: number, edits: Edit[], counts?: Record<'newPerson' | 'link' | 'undo', number> | null): Promise<{ snapshot: Snapshot; etag: string | null; overwritten: string[]; rejected: Rejected[] }>;
@@ -103,13 +114,42 @@ export interface Api {
   postPhoto?(key: string, upload: PhotoUpload): Promise<{ snapshot: Snapshot; etag: string | null }>;
 }
 
-export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api {
+/**
+ * Many family trees (multi-tree-mvp-plan.md). Errors are ApiError with `code`:
+ * findTrees: 400 too-short, 429 find-limit. joinTree: 400 bad-code, 403 wrong-code, 404 not-found,
+ * 429 too-many-tries, 503 join-paused. createTree with a code: 400 bad-code | weak-code, 403 tree-cap.
+ */
+export interface FamilyApi {
+  /** GET /api/find?q=: at most 5 trees; `more` when the name needs more letters. */
+  findTrees(q: string): Promise<{ results: FoundTree[]; more: boolean }>;
+  /** POST /api/join: the tree key for the right family code. */
+  joinTree(id: string, code: string): Promise<{ key: string }>;
+}
+
+export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api & FamilyApi {
   return {
-    async createTree(familyName) {
-      const res = await call(f, '/api/trees', { method: 'POST', body: JSON.stringify({ name: familyName, familyName }) });
+    async createTree(familyName, code) {
+      const res = await call(f, '/api/trees', { method: 'POST', body: JSON.stringify({ name: familyName, familyName, ...(code !== undefined ? { code } : {}) }) });
       if (!res.ok) throw await readError(res);
       const j = await res.json();
       return { key: String(j.key), snapshot: snapshotFromWire(j.snapshot) };
+    },
+    async findTrees(q) {
+      const res = await call(f, `/api/find?q=${encodeURIComponent(q)}`, { method: 'GET', cache: 'no-store' });
+      if (!res.ok) throw await readError(res);
+      const j = await res.json();
+      const results: FoundTree[] = Array.isArray(j?.results)
+        ? j.results
+            .filter((r: unknown) => r && typeof (r as FoundTree).id === 'string' && typeof (r as FoundTree).name === 'string')
+            .map((r: FoundTree) => ({ id: r.id, name: r.name, ...(typeof r.started === 'string' ? { started: r.started } : {}) }))
+        : [];
+      return { results, more: !!j?.more };
+    },
+    async joinTree(id, code) {
+      const res = await call(f, '/api/join', { method: 'POST', body: JSON.stringify({ id, code }) });
+      if (!res.ok) throw await readError(res);
+      const j = await res.json();
+      return { key: String(j.key) };
     },
     async getTree(key, etag, version) {
       const q = version ? `?v=${version}` : '';

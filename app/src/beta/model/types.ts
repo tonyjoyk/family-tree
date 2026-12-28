@@ -87,6 +87,10 @@ export interface Snapshot {
   readOnly?: boolean;
   /** Where this tree's photo files are served, ending in '/'. Missing when photos are not set up. */
   photoBase?: string;
+  /** True when the tree can be found by name and joined with its family code (trees made before codes: no). */
+  findable?: boolean;
+  /** The 5-number family code, shown on Share to people in the tree. Missing for trees made before codes. */
+  code?: string;
 }
 
 export type Edit =

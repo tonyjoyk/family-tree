@@ -40,6 +40,12 @@ The record of where Veedu runs, why, and what to revisit before production. Plai
 
 **This session's network allowlist** (Claude Code environment, not the app): `vkwktiswokiudigrxhzz.supabase.co` and the old Vercel store host were added so tests can load photos.
 
+**Many family trees (28 Dec 2026, built, not live; `multi-tree-mvp-plan.md`):**
+- New files in the same bucket, all under folders named from `TREE_KEY_SECRET`: `find/<secret>/` (one tiny file per findable tree; its name holds the tree name, base64), `find-ids/` (search id to tree key) and `guard/<secret per tree>/` (wrong family codes, at most 20 per tree per hour, cleared after an hour). An unauthenticated list of the bucket answered 400 on 28 Dec 2026 (status only checked); keep it that way (no public "list" policy on `storage.objects`).
+- New setting `MAX_TREES` (default 50): findable trees allowed. Two new functions, `api/find.ts` and `api/join.ts` (6 of the free plan's 12).
+- **Trees made without a code are still accepted** (exactly as before, not findable, not counted in `MAX_TREES`; only the 3-a-day per address limit applies). That is only reachable while the old Start screen, which sends no code, is live. Once the new Start screen ships, consider refusing code-less creates.
+- Rate limits are in-function and per instance (best effort); the per-tree pause is the one that holds across instances. Vercel's Hobby plan allows one WAF rate-limit rule per project (fixed window, 10 s to 10 min, by IP): use it on `/api/join`.
+
 ## Before production (decide then)
 - **Private storage:** move trees and photos to a private bucket and serve them only through our server after checking access.
 - **Plan:** Supabase Pro (no pausing, daily backups) or stay free with a weekly "keep awake" visit; or Cloudflare R2 (never pauses, needs a card).

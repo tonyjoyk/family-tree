@@ -8,6 +8,8 @@ import type { ApplyResult, ChangeCounts, PersonPhoto, Snapshot, TreeDoc } from '
 import type { CountsReport } from './validate';
 import { checkCreateRequest, checkEditsRequest, checkPhotoFields } from './validate';
 import { readWebp } from './webp';
+import { clientAddress, entryPath, type FindCache, findFolder, findIdPath, guardFolder, instanceFindCache, instanceLimiters, type Limiters, listFiles, mintFindId, parseEntry } from './directory';
+import { cleanCode, weakCode } from './familyCode';
 
 /**
  * The three endpoints, written against injected dependencies so tests can run them on
@@ -27,6 +29,12 @@ export interface Deps {
   defer?: (p: Promise<unknown>) => void;
   /** Uploads in flight on this instance, by tree. Defaults to one map per instance; tests pass their own to act as another instance. */
   uploads?: Map<string, Promise<unknown>>;
+  /** Findable trees allowed (MAX_TREES); default LIMITS.maxTrees. */
+  maxTrees?: number;
+  /** Per-address counters. Default: one set per instance; tests pass their own. */
+  limiters?: Limiters;
+  /** The search folder's listing, kept for LIMITS.findCacheMs. Default: one per instance. */
+  findCache?: FindCache;
 }
 
 const CACHE_MAX_AGE = 60;
@@ -42,6 +50,8 @@ export function toSnapshot(doc: TreeDoc, now: Date, deps?: Pick<Deps, 'files' | 
     people: doc.people,
     readOnly: isReadOnly(doc, now),
     ...(photoBase ? { photoBase } : {}),
+    findable: !!doc.findId,
+    ...(doc.code ? { code: doc.code } : {}),
   };
 }
 
@@ -56,7 +66,7 @@ function isReadOnly(doc: TreeDoc, now: Date): boolean {
   return doc.stats.month === monthOf(now) && doc.stats.writes >= LIMITS.monthlyWriteCap;
 }
 
-function parseDoc(body: string): TreeDoc | null {
+export function parseDoc(body: string): TreeDoc | null {
   try {
     const doc = JSON.parse(body) as TreeDoc;
     if (doc?.schemaVersion !== 1 || !Array.isArray(doc.people) || !Array.isArray(doc.families) || typeof doc.version !== 'number') return null;
@@ -82,15 +92,43 @@ export function addCounts(doc: TreeDoc, month: string, report: CountsReport | nu
   doc.counts = Object.fromEntries(keep.map((m) => [m, all[m]]));
 }
 
-const notFound = () => error(404, 'not-found', "We couldn't find this family tree.");
-const unreadable = () => error(500, 'unreadable', 'This family tree could not be read. Nothing was changed.');
-const unavailable = () => error(503, 'busy', 'Storage is busy. Try again in a moment.', { 'Retry-After': '2' });
+export const notFound = () => error(404, 'not-found', "We couldn't find this family tree.");
+export const unreadable = () => error(500, 'unreadable', 'This family tree could not be read. Nothing was changed.');
+export const unavailable = () => error(503, 'busy', 'Storage is busy. Try again in a moment.', { 'Retry-After': '2' });
 
-function configured(deps: Deps): Response | null {
+export function configured(deps: Deps): Response | null {
   return deps.secret && deps.secret.length >= 16 ? null : error(500, 'not-configured', 'TREE_KEY_SECRET is not set on the server.');
 }
 
-/** POST /api/trees {name, familyName} -> 201 {key, snapshot, adminToken} */
+/**
+ * The search folder's entries: from this instance's cache when younger than LIMITS.findCacheMs, unless
+ * `fresh`. Throws when the store cannot be listed.
+ */
+export async function findEntries(deps: Deps, fresh = false): Promise<string[]> {
+  const cache = deps.findCache ?? instanceFindCache;
+  const folder = findFolder(deps.secret);
+  const t = (deps.now ?? (() => new Date()))().getTime();
+  const hit = cache.get(folder);
+  if (!fresh && hit && t - hit.at < LIMITS.findCacheMs) return hit.paths;
+  const paths = await listFiles(deps, folder);
+  cache.set(folder, { at: t, paths });
+  return paths;
+}
+
+const dropFindCache = (deps: Deps) => (deps.findCache ?? instanceFindCache).delete(findFolder(deps.secret));
+
+/** Findable trees now: distinct search ids in the search folder. */
+const countTrees = (paths: string[]) => new Set(paths.map((p) => parseEntry(p)?.findId).filter(Boolean)).size;
+
+const tooMany = (code: string, message: string, seconds: number) => error(429, code, message, { 'Retry-After': String(seconds) });
+
+/**
+ * POST /api/trees {name, familyName, code?} -> 201 {key, snapshot, adminToken}
+ * With `code` (5 numbers, multi-tree-mvp-plan.md section 3) the tree is findable by name: the code
+ * and a search id go in the tree file, plus a search entry and the search id -> key file. Without
+ * one the tree is made exactly as before (no code, not findable).
+ * 400 bad-request | bad-code | weak-code; 403 create-disabled | tree-cap; 429 create-limit; 503 busy.
+ */
 export async function createTree(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return methodNotAllowed('POST');
   const bad = configured(deps);
@@ -100,8 +138,36 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
   if (!body.ok) return body.response;
   const checked = checkCreateRequest(body.value);
   if (!checked.ok) return error(400, 'bad-request', checked.reason);
+  const rawCode = (body.value as { code?: unknown }).code;
+  let code: string | null = null;
+  if (rawCode !== undefined && rawCode !== null) {
+    code = cleanCode(rawCode);
+    if (!code) return error(400, 'bad-code', 'The family code must be 5 numbers.');
+    if (weakCode(code)) return error(400, 'weak-code', 'Pick numbers that are harder to guess.');
+  }
 
   const now = (deps.now ?? (() => new Date()))();
+  const limiters = deps.limiters ?? instanceLimiters;
+  const addr = clientAddress(req);
+  const wait = addr ? limiters.create.wait(addr, now.getTime()) : 0;
+  if (wait) return tooMany('create-limit', 'Too many new family trees from here today. Try again tomorrow.', wait);
+
+  const findId = code ? mintFindId() : null;
+  if (code) {
+    let paths: string[];
+    try {
+      paths = await findEntries(deps, true);
+    } catch (err) {
+      deps.log?.('find list failed', { err: String(err) });
+      return unavailable();
+    }
+    const cap = deps.maxTrees ?? LIMITS.maxTrees;
+    if (countTrees(paths) >= cap) {
+      deps.log?.('tree cap reached', { cap });
+      return error(403, 'tree-cap', "Veedu can't take new family trees right now. Try again later.");
+    }
+  }
+
   const ts = now.toISOString();
   const key = mintKey(deps.secret);
   const doc: TreeDoc = {
@@ -112,15 +178,31 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
     people: [],
     deleted: {},
     stats: { month: monthOf(now), writes: 1 },
+    ...(code && findId ? { code, findId } : {}),
   };
+  let etag: string;
   try {
-    const { etag } = await deps.store.write(treePath(key), JSON.stringify(doc), { createOnly: true, cacheMaxAge: CACHE_MAX_AGE });
-    return json(201, { key, snapshot: toSnapshot(doc, now, deps), adminToken: adminToken(deps.secret, key) }, { ETag: etag, 'Cache-Control': 'no-store' });
+    ({ etag } = await deps.store.write(treePath(key), JSON.stringify(doc), { createOnly: true, cacheMaxAge: CACHE_MAX_AGE }));
   } catch (err) {
-    if (err instanceof AlreadyExistsError) return unavailable();
-    deps.log?.('create failed', { err: String(err) });
+    if (!(err instanceof AlreadyExistsError)) deps.log?.('create failed', { err: String(err) });
     return unavailable();
   }
+  if (findId) {
+    const extra = [findIdPath(deps.secret, findId), entryPath(deps.secret, { findId, name: doc.tree.name, month: ts.slice(0, 7) })];
+    try {
+      await deps.store.write(extra[0], JSON.stringify({ key }), { createOnly: true });
+      await deps.store.write(extra[1], '{}', { createOnly: true });
+    } catch (err) {
+      // Never leave a tree that says it is findable but is not: take it back; the phone may try again.
+      deps.log?.('find entry failed', { err: String(err) });
+      await deps.store.delete([treePath(key), ...extra]).catch((e) => deps.log?.('create undo failed', { err: String(e) }));
+      return unavailable();
+    } finally {
+      dropFindCache(deps);
+    }
+  }
+  if (addr) limiters.create.hit(addr, now.getTime());
+  return json(201, { key, snapshot: toSnapshot(doc, now, deps), adminToken: adminToken(deps.secret, key) }, { ETag: etag, 'Cache-Control': 'no-store' });
 }
 
 /** GET /api/trees/:key (If-None-Match) -> 304 | 200 snapshot + ETag | 404 */
@@ -233,6 +315,7 @@ async function casSave(deps: Deps, key: string, versionHint: number | undefined,
           .catch((err) => deps.log?.('backup failed', { version: next.version, err: String(err) }));
       }
       dropUnusedPhotos(deps, key, doc, next);
+      if (next.findId && next.tree.name !== doc.tree.name) reindex(deps, next.findId, doc, next);
       if (todo.respond) return todo.respond(next, now, etag);
       return json(200, { snapshot: toSnapshot(next, now, deps), overwritten: todo.result.overwritten, rejected: todo.result.rejected }, { ETag: etag, 'Cache-Control': 'no-store' });
     } catch (err) {
@@ -247,6 +330,23 @@ async function casSave(deps: Deps, key: string, versionHint: number | undefined,
     }
   }
   return unavailable();
+}
+
+/** After a rename: the search entry follows the tree's new name. Best effort, after the response, logged. */
+function reindex(deps: Deps, findId: string, before: TreeDoc, after: TreeDoc) {
+  const month = after.tree.createdAt.slice(0, 7);
+  const old = entryPath(deps.secret, { findId, name: before.tree.name, month });
+  const neu = entryPath(deps.secret, { findId, name: after.tree.name, month });
+  if (old === neu) return;
+  const work = (async () => {
+    await deps.store.write(neu, '{}', { createOnly: true }).catch((err) => {
+      if (!(err instanceof AlreadyExistsError)) throw err;
+    });
+    await deps.store.delete([old]);
+  })()
+    .catch((err) => deps.log?.('find entry rename failed', { err: String(err) }))
+    .finally(() => dropFindCache(deps));
+  (deps.defer ?? afterResponse)(work);
 }
 
 /** Delete the files of photo ids that were in `before` and are in no one's record in `after`. Best effort, logged. */
@@ -352,6 +452,9 @@ export async function postPhoto(req: Request, deps: Deps): Promise<Response> {
       return json(423, { error: 'read-only', message: 'This family tree is read-only until next month.', snapshot: toSnapshot(doc, now, deps) });
     }
     if ((doc.stats.photos ?? 0) >= LIMITS.monthlyPhotoCap) return error(429, 'photo-limit', "This month's photo limit is reached. Add more next month.");
+    // A new photo for someone with none adds a file pair; replacing a photo does not.
+    const has = !!(doc.people.find((x) => x.id === person)?.photo as PersonPhoto | undefined);
+    if (!has && photoIds(doc).size >= LIMITS.maxPhotosPerTree) return error(429, 'photo-total-limit', "This family tree can't hold more photos.");
     return null;
   };
   const already = (doc: TreeDoc) => (doc.people.find((x) => x.id === person)?.photo as PersonPhoto | undefined)?.id === photo.id;
@@ -492,6 +595,21 @@ export async function deleteTree(req: Request, deps: Deps): Promise<Response> {
     } catch (err) {
       deps.log?.('photo folder delete failed', { err: String(err) });
       return error(503, 'photos-not-deleted', "The photos couldn't be deleted, so the tree was kept. Try again.", { 'Retry-After': '2' });
+    }
+  }
+  // Then search: the entry (whatever name it was filed under), the search id file and the wrong-try
+  // counts. Also before the tree, for the same reason: their names come from the tree.
+  if (doc?.findId) {
+    const findId = doc.findId;
+    try {
+      const entries = (await findEntries(deps, true)).filter((p) => parseEntry(p)?.findId === findId);
+      const guard = await listFiles(deps, guardFolder(deps.secret, key));
+      await deps.store.delete([...entries, findIdPath(deps.secret, findId), ...guard]);
+    } catch (err) {
+      deps.log?.('find entry delete failed', { err: String(err) });
+      return error(503, 'search-not-deleted', "The search entry couldn't be deleted, so the tree was kept. Try again.", { 'Retry-After': '2' });
+    } finally {
+      dropFindCache(deps);
     }
   }
   const paths = [treePath(key)];
