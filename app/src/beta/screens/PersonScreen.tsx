@@ -3,7 +3,7 @@ import { forwardRef, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { addSlots, likelySlot, relationsFor, type AddSlot, type SlotGroup } from '@/beta/model/edits';
-import { birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, nameInLabel, NO_FAMILY_YET, otherFamilies, personDetails, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
+import { birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, nameInLabel, NO_FAMILY_YET, otherFamilies, personDetails, realName, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
 import type { Person, Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -11,7 +11,7 @@ import { addRelativeHref, editHref, familyHref, goBack, goFamilies, howHref, par
 import { getToday } from '../today';
 import { nameWithGender } from '../ui/avatar';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
-import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
+import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, Phrases, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import type { PreparedPhoto } from '../photo/encode';
 import { canAddPhotos, PhotoCropModal, pickPhoto } from '../photo/PhotoFlow';
@@ -101,7 +101,9 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const crumbLabel = (c: Crumb) => (c.kind === 'f' ? (c.id === 'none' ? 'No family yet' : familyLabel(index.family(c.id)?.name ?? 'Family')) : index.get(c.id)?.calledName ?? '…');
   const items: TrailItem[] = trail.map((c, i) => ({ key: `${c.kind}${c.id}`, label: crumbLabel(c), onPress: () => nav.openCrumb(i) }));
 
-  const headingLabel = p.isPlaceholder || !p.calledName.trim() ? undefined : nameWithGender(name, p.gender, false);
+  const headingLabel = p.isPlaceholder || !p.calledName.trim() ? undefined : nameWithGender(name, p.gender, false) + (p.inMemory ? ', in memory' : '');
+  const familyText = fam ? familyLabel(fam.name) : NO_FAMILY_YET;
+  const ormma = details.find((d) => d.key === 'ormma');
 
   // Relatives, in the spec's order.
   const parents = index.parents(p);
@@ -115,6 +117,7 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
       key={r.id}
       name={displayName(r)}
       line={roleLine(index, p, r, kind, today)}
+      realName={realName(r)}
       // "Father", "Wife", "Elder brother": the line names the relation, so the label adds no "man" or "woman".
       gender={r.gender}
       photo={r.photo}
@@ -221,53 +224,57 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         </View>
       ) : null}
 
-      {/* Who: plain text, no links (DESIGN.md, Person heading). At 150% text and up the avatar sits above the name (8.3). */}
-      <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 12 : 16, marginTop: 12 }}>
+      {/*
+        Who (H1, Tony 28 Dec 2026; design/wireframes/person-header): the name, then "Memma Antony's husband ·
+        Kokkad family", 4 apart. The one photo control is the camera badge on the avatar (Tony: "no need to say
+        Add photo again"). At 150% text and up the avatar sits above the name (8.3).
+      */}
+      <View style={{ flexDirection: large ? 'column' : 'row', alignItems: 'flex-start', gap: large ? 12 : 16, marginTop: 12, position: 'relative' }}>
         <HeadingAvatar
           ref={avatarRef}
           onPress={hasPhoto && p.photo && (state.view?.photoBase || p.photo.local) ? () => setViewing(true) : photosOn ? () => setPhotoSheet(true) : undefined}
-          label={hasPhoto ? `Enlarge ${who}'s photo` : undefined}
-          badge={photosOn && !hasPhoto}>
+          label={hasPhoto ? `Enlarge ${who}'s photo` : undefined}>
           <Avatar name={name} size={72} gender={p.gender} placeholder={placeholder} photo={p.photo} busy={uploading} />
         </HeadingAvatar>
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
-          {/* "Joy, man" once, on the name (DESIGN.md "Avatar"); the avatar itself is hidden. */}
+          {/* "Joy, man" once, on the name (DESIGN.md "Avatar"), and "in memory": the chip below is hidden from screen readers. */}
           <Txt variant="display" accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>
             <Breakable>{name}</Breakable>
           </Txt>
-          {p.inMemory ? (
-            <View style={{ flexDirection: 'row', marginTop: 4 }}>
-              <Tag kind="memory" />
-            </View>
-          ) : null}
-          {relationLine ? (
-            <Txt variant="body" weight="medium" style={{ marginTop: 2, overflowWrap: 'anywhere' } as object}>
-              <Breakable>{relationLine}</Breakable>
-            </Txt>
-          ) : null}
-          <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 2, overflowWrap: 'anywhere' } as object}>
-            <Breakable>{fam ? familyLabel(fam.name) : NO_FAMILY_YET}</Breakable>
+          {/* One line through the phrase rule: it breaks after the dot, never inside "Kokkad family" (audit F5). */}
+          <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 4, overflowWrap: 'anywhere' } as object}>
+            {relationLine ? <Phrases lead={relationLine} line={familyText} /> : <Phrases line={familyText} />}
           </Txt>
         </View>
+        {photosOn ? (
+          // After the name in reading order, drawn on the avatar's lower right (RULES.md 4.5, 8.6).
+          <CameraBadge label={hasPhoto ? `Edit ${who}'s photo` : `Add a photo of ${who}`} onPress={() => setPhotoSheet(true)} />
+        ) : null}
       </View>
 
-      {photosOn ? (
-        // Under the heading, at the gutter: the photo belongs to who they are (RULES.md 4.5). One link.
-        <View style={{ marginTop: 4 }}>
-          {hasPhoto ? (
-            <TextLink label="Edit photo" accessibilityLabel={`Edit ${who}'s photo`} variant="body" icon="camera" onPress={() => setPhotoSheet(true)} />
-          ) : (
-            <TextLink label="Add photo" accessibilityLabel={`Add a photo of ${who}`} variant="body" icon="camera" onPress={() => setPhotoSheet(true)} />
-          )}
-        </View>
-      ) : null}
-
-      {/* Their own details, part of the heading: one line each, 16 below, 4 apart. Not added yet: left out. */}
-      {details.length || !fam ? (
+      {/* Their own details, 16 below, one line each, 4 apart: Full name, Birthday or Age, then "In memory · Ormma 1 October 2001" (audit F5). Not added yet: left out. */}
+      {details.length || p.inMemory || !fam ? (
         <View style={{ marginTop: 16, gap: 4 }}>
-          {details.map((d) => (
-            <Detail key={d.key} icon={d.icon} label={d.label} value={d.value} />
-          ))}
+          {details
+            .filter((d) => d.key !== 'ormma')
+            .map((d) => (
+              <Detail key={d.key} icon={d.icon} label={d.label} value={d.value} />
+            ))}
+          {p.inMemory ? (
+            <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 4 : 12 }}>
+              <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Tag kind="memory" />
+              </View>
+              {ormma ? (
+                <Txt variant="body" style={[{ flexShrink: 1, minWidth: 0 }, { overflowWrap: 'anywhere' } as object]}>
+                  <Txt variant="body" color={t.color.inkMuted}>{`${ormma.label} `}</Txt>
+                  <Txt variant="body" weight="medium">
+                    <Breakable>{ormma.value}</Breakable>
+                  </Txt>
+                </Txt>
+              ) : null}
+            </View>
+          ) : null}
           {!fam ? (
             <Detail icon="home">
               <TextLink label="Add family" accessibilityLabel={`Add ${who}'s family`} variant="body" onPress={() => router.push(editHref(key, p.id))} />
@@ -394,11 +401,11 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 
 /**
  * The 72 px heading avatar. With a photo, a tap enlarges it (a named button, "Enlarge Joy's photo",
- * in the tab order). With no photo, a tap opens the photo sheet, as the link does: then it is hidden
- * from screen readers and out of the tab order, so the link stays the one named control (RULES.md
- * 8.6), and a camera badge at its lower right says it can be tapped.
+ * in the tab order). With no photo, a tap opens the photo sheet, as the camera badge does: then it is
+ * hidden from screen readers and out of the tab order, so the badge (CameraBadge) stays the one named
+ * photo control (RULES.md 8.6).
  */
-const HeadingAvatar = forwardRef<unknown, { onPress?: () => void; label?: string; badge: boolean; children: ReactNode }>(function HeadingAvatar({ onPress, label, badge, children }, ref) {
+const HeadingAvatar = forwardRef<unknown, { onPress?: () => void; label?: string; children: ReactNode }>(function HeadingAvatar({ onPress, label, children }, ref) {
   const t = useVeedu();
   if (!onPress) return <>{children}</>;
   const named = !!label;
@@ -413,16 +420,38 @@ const HeadingAvatar = forwardRef<unknown, { onPress?: () => void; label?: string
         <View>
           {children}
           {pressed ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 36, backgroundColor: t.color.scrim, opacity: 0.5, zIndex: 2 }} /> : null}
-          {badge ? (
-            <View
-              pointerEvents="none"
-              testID="avatar-camera-badge"
-              style={{ position: 'absolute', right: -4, bottom: -4, width: 28, height: 28, borderRadius: 14, backgroundColor: t.color.bg, borderWidth: 1, borderColor: t.color.hairline, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-              <Icon name="camera" size={20} color={t.color.ink} />
-            </View>
-          ) : null}
         </View>
       )}
     </Pressable>
   );
 });
+
+/**
+ * The camera badge on the heading avatar (Tony 28 Dec 2026): the page's one photo control, "Add a
+ * photo of Joy" or "Edit Joy's photo", opening the photo sheet. Drawn as a 28 px white circle with a
+ * 1 px hairline ring at the avatar's lower right; its own 48 px target, centred on the drawing, so it
+ * never fights the tap that enlarges the photo. Placed in the heading row after the text, so screen
+ * readers hear the name first.
+ */
+function CameraBadge({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useVeedu();
+  const size = t.size.target;
+  // The drawn badge sits 4 past the 72 avatar's edge: its centre is 62 in from the avatar's top left.
+  const at = 62 - size / 2;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID="avatar-camera-badge"
+      style={{ position: 'absolute', left: at, top: at, width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: size / 2, zIndex: 3 }}>
+      {({ pressed }) => (
+        <View
+          pointerEvents="none"
+          style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: pressed ? t.color.surfacePressed : t.color.bg, borderWidth: 1, borderColor: t.color.hairline, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="camera" size={20} color={t.color.ink} />
+        </View>
+      )}
+    </Pressable>
+  );
+}
