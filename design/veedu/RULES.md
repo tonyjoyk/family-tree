@@ -48,7 +48,7 @@ Do: "Link Mini to the Kokkad family".
 Don't: fill a button with yellow, grey, teal or red.
 
 **2.3 Low-emphasis actions are underlined links.**
-Do: "Edit photo", "Don't know the birthday? Type a rough age."
+Do: "Add family", "Don't know the birthday? Type a rough age." (A photo is added or changed with the camera badge on the person's avatar, an icon control named "Add a photo of Joy" or "Edit Joy's photo", not words; Tony, 28 Dec 2026.)
 
 **2.4 The action that removes or loses something is a red underlined link, placed last.**
 Why: the hardest action to undo should be the hardest to hit by mistake.
@@ -109,6 +109,7 @@ Why: the details that are about this one person belong with their name (Tony, 27
 **5.1 Every row in a list of people has the same shape: avatar, name and tags, one second line, chevron.** Choice rows in sheets and on question screens have no avatar (DESIGN.md, Choice row).
 Why: 15 people stay scannable.
 Don't: a new card or dashed border for one list.
+The real given name, when it differs from the pet name, is the first phrase of that second line, in the same quiet style ("Monamma · Achachen's wife · age 80"), on rows that say who the person is: family page, person page relatives, Search, the find screen; not Dates (Tony, 28 Dec 2026, option 3: the least busy; DESIGN.md "Person row").
 
 **5.2 No buttons on rows. The whole row is one target and opens the detail page; actions live there.**
 Why: one button per person doubles the list.
@@ -222,7 +223,8 @@ Do: sheets close with a visible button.
 **8.5 Every focusable thing shows the 3px blue focus ring.**
 
 **8.6 Screen readers hear a name and a state.**
-Do: "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are headings. The status line is announced.
+A person row is one label: the name, then the real name, "man" or "woman" and "in memory" when they apply, then the second line with its dots as pauses (real names, 28 Dec 2026).
+Do: "Peramachi, Monamma. Achachen's wife, age 80.", "Ammachi, Annamma, in memory. Achachen's mother.", "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are headings. The status line is announced.
 
 ## 9. Process
 

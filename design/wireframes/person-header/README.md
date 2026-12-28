@@ -31,6 +31,6 @@ Each one is drawn for an in-memory person without a photo, a living person with 
 - The fixed words stay as they are: "In memory", "Ormma".
 - For each frame, the overview shows how far "Add a relative" is below the top bar.
 
-## Next
+## Chosen: H1 (Tony, 28 Dec 2026)
 
-Tony chooses, then the UX audit.
+Built as audited (`_bmad-output/planning-artifacts/real-names-header-audit.md`), with one change from Tony after the drawing: the camera badge stays on the avatar and is the one photo control; the "Add photo" / "Edit photo" words go ("no need to say Add photo again"). With a photo the badge stays, opens the photo sheet, and a tap on the photo still enlarges it. Also: the labelled "Full name" fact stays the first facts line, then Birthday or Age, then "In memory · Ormma 1 October 2001". The relation line goes through the phrase rule, so at 200% it reads "Memma Antony's / husband · / Kokkad family". DESIGN.md "Person heading" has the details.

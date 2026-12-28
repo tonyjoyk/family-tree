@@ -18,12 +18,11 @@ Each option shows the family page, long names at 375 px, 320 px and 200% text, t
 - Screen readers hear "Peramachi, Monamma".
 - A long pair moves the real name to its own line. It is never cut.
 
-## For the build (option 1)
+## Chosen: option 3 (Tony, 28 Dec 2026)
 
-- Take the real name from `legalName`: its first word, compared with `calledName` ignoring case.
-- Use the same span in the person heading, at display size, regular weight, inkMuted.
-- Search already matches `legalName`.
+"Option 3 is the least busy; option 1 increases cognitive load." Built as audited (`_bmad-output/planning-artifacts/real-names-header-audit.md`), with one change: the real name keeps the quiet grey regular style of the rest of the line (no extra weight).
 
-## Next
-
-Tony chooses, then the UX audit.
+- The given name: the first word of `legalName` with two or more letters, skipping leading initials ("C T Varkey" gives "Varkey"). Left out when it matches any word of the pet name (case and accents ignored), and when there is no full name. Never shortened.
+- It is line 2's first phrase and wraps by the row rule (`labels.lineBreaks`), not as drawn: "Sebastian ·" / "Baby's husband · age 54" at 320.
+- Shown on family page rows, person page relation rows, Search and the find screen. Not on Dates, and not in the person heading (the "Full name" fact shows it).
+- Screen readers: "Peramachi, Monamma. Achachen's wife, age 80."
