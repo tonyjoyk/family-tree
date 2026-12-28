@@ -221,3 +221,20 @@ test('Header H1 with a photo: the badge stays and opens the sheet, a tap on the 
   await page.setViewportSize({ width: 375, height: 812 });
   assert.deepEqual(errors, []);
 }));
+
+test('The father-or-mother form asks Man or woman before the family; Man fills in the family (Tony, 28 Dec 2026)', T, h.guard(() => page, 'form-order', async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(familyUrl('?textScale=1'));
+  await u.tap("Add Ammachi's father or mother");
+  await u.throughFind();
+  const [gender, family] = await Promise.all([
+    u.vis(page.getByText('Man or woman', { exact: true })).boundingBox(),
+    u.vis(page.getByText('Family they were born in', { exact: true })).boundingBox(),
+  ]);
+  assert.ok(gender.y < family.y, `Man or woman comes first (${gender.y} < ${family.y})`);
+  await u.tap('Man', 'radio');
+  await u.vis(page.getByRole('button', { name: /^Family they were born in: Kokkad family/ })).waitFor();
+  await page.waitForTimeout(300);
+  await u.shot('form-order');
+  assert.deepEqual(errors, []);
+}));

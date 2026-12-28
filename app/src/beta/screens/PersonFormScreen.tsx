@@ -607,22 +607,7 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
         </View>
       ) : null}
 
-      {mode === 'add' ? familyBlock : null}
-
-      <FieldBlock label="Full name (if you know it)">
-        <Input
-          label="Full name (if you know it)"
-          value={legalName}
-          onChangeText={(raw) => {
-            const v = plainText(raw);
-            setLegalName(v);
-            suggestFamily(v);
-          }}
-          autoCapitalize="words"
-          placeholder="Full name"
-        />
-      </FieldBlock>
-
+      {/* Man or woman right after the name, before the family: choosing Man fills the father's family in view (Tony, 28 Dec 2026). */}
       {impliedGender ? null : (
         <FieldBlock label="Man or woman" error={errors.gender}>
           <ChoicePair
@@ -641,6 +626,23 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
           />
         </FieldBlock>
       )}
+
+      {mode === 'add' ? familyBlock : null}
+
+      <FieldBlock label="Full name (if you know it)">
+        <Input
+          label="Full name (if you know it)"
+          value={legalName}
+          onChangeText={(raw) => {
+            const v = plainText(raw);
+            setLegalName(v);
+            suggestFamily(v);
+          }}
+          autoCapitalize="words"
+          placeholder="Full name"
+        />
+      </FieldBlock>
+
 
       {rough ? (
         <FieldBlock label="Rough age" hint="A rough age is fine. For a new baby, type 0." error={errors.birth}>
