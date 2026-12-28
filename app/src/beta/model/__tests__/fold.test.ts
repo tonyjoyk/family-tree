@@ -66,17 +66,19 @@ describe('lineFolded and childNames', () => {
 });
 
 describe('threadView with folding', () => {
-  it('13 people: Achachen\'s line open, Memachan\'s folded into one row; Joy\'s one childless child never folds', () => {
+  it('13 people: Achachen\'s line open; Memachan\'s and Joy\'s (one child with no children, Tony 28 Dec 2026) folded into one row each', () => {
     const rows = view(kokkad())[0].rows;
-    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'memachan', 'kunju', 'folded:memachan', 'baby', 'thankachan', 'joy', 'mini', 'rosy']);
+    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'memachan', 'kunju', 'folded:memachan', 'baby', 'thankachan', 'joy', 'mini', 'folded:joy']);
     // The round button sits on the row the line starts from: Peramachi under Achachen, Kunju under Memachan.
     const at = (id: string) => rows.find((r) => isMember(r.row) && r.row.person.id === id)!;
     expect(at('peramachi').toggle).toMatchObject({ key: 'achachen', open: true, level: 0 });
     expect(at('kunju').toggle).toMatchObject({ key: 'memachan', open: false, level: 1 });
-    expect(at('mini').toggle).toBeUndefined();
+    expect(at('mini').toggle).toMatchObject({ key: 'joy', open: false, level: 1 });
+    const joy = rows.find((r) => r.row.kind === 'fold' && r.row.key === 'joy')!;
+    expect(joy.row.kind === 'fold' && joy.row.children.map((c) => c.id)).toEqual(['rosy']);
     expect(at('thankachan').toggle).toBeUndefined();
     // The summary row steps in with the children; a folded line draws no line below the parent.
-    const sum = rows.find((r) => r.row.kind === 'fold')!;
+    const sum = rows.find((r) => r.row.kind === 'fold' && r.row.key === 'memachan')!;
     expect(sum.depth).toBe(2);
     expect(sum.row.kind === 'fold' && sum.row.children.map((c) => c.id)).toEqual(['tony', 'tina', 'anu']);
     expect(at('kunju').lines.map((l) => l.level)).toEqual([0]);
@@ -106,7 +108,7 @@ describe('threadView with folding', () => {
 
   it('150% text and over (no steps): the summary row when folded, "Hide" as a row when open; no round buttons', () => {
     const rows = view(kokkad(), { flat: true })[0].rows;
-    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'open:achachen', 'memachan', 'kunju', 'folded:memachan', 'baby', 'thankachan', 'joy', 'mini', 'rosy']);
+    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'open:achachen', 'memachan', 'kunju', 'folded:memachan', 'baby', 'thankachan', 'joy', 'mini', 'folded:joy']);
     expect(rows.every((r) => !r.toggle)).toBe(true);
   });
 

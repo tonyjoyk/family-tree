@@ -4,7 +4,7 @@
  * _bmad-output/planning-artifacts/fold-lines-check.md). On a page of more than 12 people the third
  * generation starts folded: a summary row "Children: Tony, Tina and Anu" with a down chevron, and a
  * round button on the line. The choice is kept on this phone; opening someone from Search, or adding
- * a child, opens their line; a line with one child who has no children gets no button. At 150% text
+ * a child, opens their line; a single child with no children folds too (Tony, 28 Dec 2026). At 150% text
  * and over the button is a full-width row. Seeded through the API; sample names only.
  */
 const { test, before, after } = require('node:test');
@@ -60,14 +60,19 @@ test('13 people: the third generation starts folded; one summary row and a round
   await page.goto(familyUrl('?textScale=1'));
   await u.expectText('13 people');
   await summary().waitFor({ state: 'visible' });
-  for (const name of ['Achachen', 'Peramachi', 'Memachan', 'Kunju', 'Baby', 'Joy', 'Rosy']) assert.ok(await visibleRow(name), `${name} shows`);
-  for (const name of ['Tony', 'Tina', 'Anu']) assert.equal(await visibleRow(name), false, `${name} is folded away`);
+  for (const name of ['Achachen', 'Peramachi', 'Memachan', 'Kunju', 'Baby', 'Joy']) assert.ok(await visibleRow(name), `${name} shows`);
+  for (const name of ['Tony', 'Tina', 'Anu', 'Rosy']) assert.equal(await visibleRow(name), false, `${name} is folded away`);
   // Achachen's line is open: its button is named; Memachan's folded button is a picture (the summary row is the one stop).
   assert.equal(await hide().count(), 0);
   assert.equal(await page.getByRole('button', { name: "Hide Achachen's children", exact: true }).filter({ visible: true }).count(), 1);
-  assert.equal(await page.getByTestId('fold-button').filter({ visible: true }).count(), 2, 'one button per line that can fold');
-  // Joy has one child with no children: no button, Rosy shows.
-  assert.equal(await page.getByRole('button', { name: /Joy's children/ }).count(), 0, 'no fold for one child with no children');
+  assert.equal(await page.getByTestId('fold-button').filter({ visible: true }).count(), 3, 'one button per line: Achachen, Memachan and Joy');
+  // Joy has one child with no children: folded all the same, "Children: Rosy" (Tony, 28 Dec 2026).
+  const rosy = page.getByRole('button', { name: "Joy's children: Rosy. Show Rosy.", exact: true }).filter({ visible: true });
+  assert.match(await rosy.textContent(), /^Children: Rosy$/);
+  await rosy.click();
+  await u.personRow('Rosy').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: "Hide Joy's children", exact: true }).filter({ visible: true }).click();
+  await rosy.waitFor({ state: 'visible' });
   // The summary row: "Children: " then the names, never a plus.
   assert.match(await summary().textContent(), /^Children: Tony, Tina and Anu$/);
   assert.equal(await page.getByText('−', { exact: true }).count(), 0);

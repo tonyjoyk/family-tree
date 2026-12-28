@@ -496,8 +496,8 @@ export function threadView(
 
   /**
    * Rows in page order; `steps` is how far a line may go in (0: none, and so no lines). `fold`: lines
-   * may fold (never under "Not linked yet"). A line folds only with two or more children, or one who
-   * has children of their own (fold-lines-check M4).
+   * may fold (never under "Not linked yet"). Any line with a child folds, one child with no children of
+   * their own too (Tony, 28 Dec 2026, after seeing it live).
    */
   const flatten = (nodes: Node[], steps: number, fold: boolean): ThreadRow[] => {
     const rows: ThreadRow[] = [];
@@ -511,7 +511,8 @@ export function threadView(
       if (off) rows.push({ row: off, depth, lines: [] });
       const kidDepth = Math.min(depth + 1, steps);
       const kidPeople = n.kids.map((k) => k.head.person);
-      const canFold = fold && !!opts.folded && (n.kids.length > 1 || n.kids.some((k) => k.kids.length > 0));
+      // Every line with a child can fold, a single child with no children too (Tony, 28 Dec 2026).
+      const canFold = fold && !!opts.folded && n.kids.length > 0;
       const folded = canFold && opts.folded!(n.key, treeDepth);
       // The round button needs a line to sit on; with none (flat list, last step) a full-width row does its job.
       const onLine = kidDepth > depth;
