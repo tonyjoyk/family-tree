@@ -6,6 +6,14 @@ How Veedu work is split between models and agents, and how to keep token use low
 - **Build tier:** building, drawing wireframes, code review, fixes.
 - **Fast tier:** mechanical edits, QA walkthroughs, log checks.
 
+## 0. Simple protocol for Tony (read this first)
+
+1. **One main chat, one model.** Pick the main chat's model once (the build tier works well as the coordinator) and don't switch it mid-chat. Switching makes the new model re-read the whole conversation at full price.
+2. **Ask for other models as helpers, not by switching.** Say "have the strategy model design this" or "use a cheaper model to test this". The main chat starts a helper that reads only the files it needs, does the job and reports back. The main chat stays small and on one model.
+3. **Decisions live in files, not in chat.** Every choice gets written to a file in the repo (plan, audit, backlog, rules). Any chat or helper can pick up from the files alone.
+4. **Start a fresh main chat at milestones,** or when the chat feels slow or long. First ask for a short handoff note ("write where we are and what's next"), then open a new chat and point it at that note and `CLAUDE.md`.
+5. **Separate chats only for separate projects.** Don't run one chat per model on the same project: you'd be copying context between them by hand, and they'd drift apart.
+
 ## 1. What switching really costs
 
 A model or agent knows only what is in its context window. Switching costs tokens in three ways:
