@@ -226,7 +226,7 @@ test('A daughter who married out: one "Children" row under the couple opens a sh
   ]);
   await page.goto(tree.url);
   await u.expectText('2 people');
-  const label = "Children: Bibin, Binu. Puthenpurakkal family. Opens Annu's children.";
+  const label = "Children: Bibin and Binu. Puthenpurakkal family. Opens Annu's children.";
   const r = (await rows()).map((x) => x.p ?? `#${x.h}`);
   assert.ok(r.indexOf(label) === r.findIndex((x) => x.startsWith('Saji.')) + 1, `Children row under the couple: ${JSON.stringify(r)}`);
   await u.shot('11-s2-children');
