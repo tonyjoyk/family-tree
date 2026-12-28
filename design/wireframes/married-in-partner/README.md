@@ -106,3 +106,86 @@ If elders miss the partners in testing, fall back to 1a (a quiet row, nothing hi
 - Every PNG looked at. The build checks for anything wider than the frame, targets under 48, a fold button covering an avatar or text, and a line crossing an avatar or text: no warnings.
 - 200% text: the flat list (no steps, no lines, no buttons); folded rows keep their down chevron; "age 59" never splits; "Wife: Elsa ·" / "Children: Jose and Mary" wrap between phrases.
 - Copy against `UX-COPY.md`: fixed words ("In memory", "Son", "Wife", "Children:"), names first, sample names only. No black button on the family or person page (RULES 1.1).
+
+## Round 2
+
+Tony, 28 Dec 2026: option 2 is the right direction. Improve it (line 1), and draw a version much closer to the person page, which his mother found easy to navigate (line 2). Build: `node design/wireframes/married-in-partner/round2/build.js`.
+
+- Overview: [`round2/png/round2-overview.png`](round2/png/round2-overview.png)
+- Frames, 375 wide at 2x: `round2/png/2a-*`, `2b-*`, `2c-*` (line 1), `pa-*`, `pb-*`, `pc-*` (line 2), `z*` (200% text, one per variant)
+
+Every variant starts with each married child's line folded. Taps are counted from the family page: to the partner's page / to a grandchild's page.
+
+### Line 1 · Option 2, improved
+
+Every variant makes the same fixes to round 1:
+- **Alignment.** The fold control is now a full-width row right under the child, at the child's step. The circle sits in the child's avatar column, and the words sit in the child's name column, so the two line up as one row. Before, the circle sat under the avatar and the words started a step further in.
+- **One line.** At 375 the words fit on one line.
+- **One target.** The whole row is one 48 target (the blue ring in `2a-folded`), so 5.2 still holds: it is a row of its own, not a button on the child's row.
+- **State.** The words change with the chevron ("Children: …" becomes "Hide wife and children"). The state is not carried by the arrow alone.
+
+**2A · Names** (`2a-folded`, `2a-open`, `z2a`). Thomas's row adds "Married to Elsa" as its one extra meta line (5.3). The fold row reads "Children: Jose and Mary". Open, it reads "Hide wife and children", followed by Elsa (with the thread) and then Jose and Mary.
+- **Strengths.** Names first, everywhere: the partner on the child's row, the children in the fold. Closest to what is live (the circle and the Children row both exist). Opening shows today's rows unchanged.
+- **Weaknesses for elders.** Married children get one more line of text. The circle is still a small mark to learn, but the row's words now explain it.
+- **Taps.** 2 / 2.
+- **Build effort.** Small: the toggle moves into a row under the head, the "Married to …" line is added, and lines of married children start folded.
+
+**2B · Counts** (`2b-folded`, `2b-open`, `z2b`). Thomas's row has no extra line. The fold row reads "His wife Elsa and 2 children", or "Her husband George and 1 child". Open, it reads "Hide Elsa and the children".
+- **Strengths.** The shortest rows. Reads as plain speech, and the partner is named.
+- **Weaknesses for elders.** The children's names are hidden until the tap, so "is Mary on here?" needs a tap. "His" and "her" need a gender; without one the row falls back to "Elsa and 2 children".
+- **Taps.** 2 / 2.
+- **Build effort.** Small.
+
+**2C · Words** (`2c-folded`, `2c-open`, `z2c`). There is no circle. The fold row reads "Show wife and 2 children" in the name column, with the chevron at the right like every other row's. Open, it reads "Hide wife and 2 children". "Married to Elsa" is on Thomas's row.
+- **Strengths.** The most explicit: a verb says what a tap will do. Looks like the rest of the rows.
+- **Weaknesses for elders.** A sentence under every married child makes the page busier and longer. Two right-hand chevrons now mean different things (open a page, or open in place); the down or up direction is the only difference.
+- **Taps.** 2 / 2.
+- **Build effort.** Small.
+
+### Line 2 · The person-page look
+
+These variants use section headings with a rule (as on the person page: `PARENTS`, `WIFE`, `CHILDREN`), plain full-width rows with a name, one line and a chevron, hairlines between rows, and no thread lines.
+
+**PA · Couple and children** (`pa-page`, `zpa`). The sections are "Paul and Lucy" and "Their children". Thomas's row reads "Son · age 62" / "Married to Elsa · 2 children". The partner and the grandchildren are on the child's page, as on any profile.
+- **Strengths.** The simplest page, and it looks exactly like the person page.
+- **Weaknesses for elders.** Grandchildren leave their own family's page. This is round 1's option 3 in a new look, with the same problem: "11 people" above 6 rows.
+- **Taps.** 2 / 2.
+- **Build effort.** Medium: a new page shape, plus a count, Search and fold rules for people who are never shown.
+
+**PB · By generation** (`pb-folded`, `pb-open`, `zpb`). The sections are:
+- "Paul and Lucy"
+- "Their children", where each married child's row reads "Married to Elsa"
+- "Grandchildren 3": folded, one row reads "Show Jose, Mary and Rosy". Open, each family sits under a small heading such as "Thomas's children", and a "Hide grandchildren" row ends the section.
+- last, "Married into the family" (Elsa, "Thomas's wife · from the Gomez family"; George, "Annie's husband · age 61")
+- **Strengths.** Everyone is on the page, with no lines to read. Married-in people get a place of their own that plainly comes after the family's children, which answers the feedback directly. George, who has no family of his own, still has a family page to appear on. Headings are real headings, so a screen reader can jump between generations.
+- **Weaknesses for elders.** A grandchild is far from their parent on the page (Jose sits two sections below Thomas), and the small headings carry the link the lines used to show. A big family has long sections, and more than one top couple (Paul's brother's line on the same page) does not fit "Paul and Lucy" without more rules.
+- **Taps.** 1 / 1 (2 while folded).
+- **Build effort.** Medium to large: sections by generation, small headings per parent, and rules for several heads, the "Not linked yet" group and a fourth generation.
+
+**PC · Opens in place** (`pc-folded`, `pc-open`, `zpc`). The sections are "Paul and Lucy" and "Their children". Under each married child sits a "Show wife and 2 children" row. Open, a small profile appears in place, one step in, with mini-headings `WIFE` (Elsa) and `CHILDREN` (Jose, Mary), in the person-page look.
+- **Strengths.** Exactly what the elder found easy (the person page's `WIFE` and `CHILDREN`), on the family page, opened only on request. The child's own row still opens their page.
+- **Weaknesses for elders.** Small headings inside a section are a new level, and a grandchild's own children would need a profile inside a profile. At 150% text and over the step goes, so only the headings keep it apart.
+- **Taps.** 2 / 2.
+- **Build effort.** Medium: an in-place profile block, and fold state per child.
+
+### Round 2 compared
+
+| | 2A · Names | 2B · Counts | 2C · Words | PA · Couple and children | PB · By generation | PC · Opens in place |
+|---|---|---|---|---|---|---|
+| On arrival | Children; partner named on their row | Children; partner named in the fold | Children; partner named on their row | Parents and children only | Everyone; grandchildren folded on big pages | Children; partner named on their row |
+| Taps to the partner / a grandchild | 2 / 2 | 2 / 2 | 2 / 2 | 2 / 2 | 1 / 1 (2 folded) | 2 / 2 |
+| Open or closed, for an elder | Chevron and words | Chevron and words | Words and chevron | Nothing folds | Words and chevron | Words and chevron |
+| Same look as the person page | No (lines) | No (lines) | No (lines) | Yes | Yes | Yes |
+| Grandchildren on the family page | Yes | Yes | Yes | No | Yes | Yes |
+| Build effort | Small | Small | Small | Medium | Medium to large | Medium |
+
+### Round 2 recommendation
+
+**Build 2A now.** It is a small change to the live fold: one full-width row with the circle under the child's photo, "Children: Jose and Mary" beside it, "Married to Elsa" on the child's row, and "Hide …" when open.
+**Test PB against it with the elder who found the person page easy.** PB is the person-page look for the whole family: everyone on one page, married-in people last under their own heading, and no lines to read. It is the bigger change, so test it before building.
+Skip PA, because grandchildren leave the page (as in round 1's option 3), and skip 2C, because it puts a long sentence under every married child.
+
+### Round 2 checked
+
+- Every PNG was looked at. The build checks for anything wider than the frame, targets under 48, overlapping targets (8.2), and lines or circles crossing an avatar or text: no warnings.
+- At 200% text, line 1 is the flat list with the circle kept in the avatar column. Line 2's headings and rows wrap in one column, and the small profile loses its step. "age 59" never splits.
