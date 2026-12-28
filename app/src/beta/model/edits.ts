@@ -788,11 +788,21 @@ export function strandedByRemoval(snapshot: Pick<Snapshot, 'people' | 'families'
   const index = new TreeIndex(snapshot);
   const p = index.get(id);
   if (!p) return [];
-  const after = new TreeIndex(applyEdits(asSnapshot(snapshot), [{ op: 'deletePerson', id }]));
+  return strandedBy(snapshot, [{ op: 'deletePerson', id }], [...index.spouses(p), ...index.parents(p)]);
+}
+
+/**
+ * Of `candidates`, the people who would drop off a family page they have no other tie to once
+ * `edits` are applied (a removed person, or a removed link: Mini, married in, is no longer Joy's
+ * wife). The callers keep them there as "Not linked yet" by setting `joinedFamilyId`.
+ */
+export function strandedBy(snapshot: Pick<Snapshot, 'people' | 'families'>, edits: Edit[], candidates: Person[]): { person: Person; familyId: Id }[] {
+  const index = new TreeIndex(snapshot);
+  const after = new TreeIndex(applyEdits(asSnapshot(snapshot), edits));
   const out: { person: Person; familyId: Id }[] = [];
   const seen = new Set<Id>();
-  for (const q of [...index.spouses(p), ...index.parents(p)]) {
-    if (q.isPlaceholder || seen.has(q.id)) continue;
+  for (const q of candidates) {
+    if (q.isPlaceholder || seen.has(q.id) || !after.get(q.id)) continue;
     seen.add(q.id);
     const before = otherFamilies(index, q);
     const now = otherFamilies(after, after.get(q.id)!);

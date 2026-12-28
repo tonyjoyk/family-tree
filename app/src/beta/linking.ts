@@ -61,8 +61,9 @@ export function linkWithUndo({ store, view, anchor, target, relation, word, page
  * - never sent (offline): withdrawn, and nothing reaches the server;
  * - sent, or maybe sent (a lost reply): reverse edits, conditional on the server (rule 13), so a
  *   change another phone made meanwhile is never cleared: "Couldn't undo. Jojy's family was changed."
+ * Also the Undo of a removed link (model/removeLink.ts): the same steps, the same lines.
  */
-async function undoLink(store: RemoteTreeStore, batch: string | null, before: Snapshot, after: Snapshot, anchor: Person, done: string): Promise<void> {
+export async function undoLink(store: RemoteTreeStore, batch: string | null, before: Snapshot, after: Snapshot, anchor: Person, done: string): Promise<void> {
   const state = batch ? await store.whenSent(batch) : 'saved';
   if (state === 'refused') return;
   if (batch && state === 'waiting' && store.withdraw(batch)) return store.showFlash(done);
