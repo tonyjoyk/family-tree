@@ -230,19 +230,27 @@ test('Edit form reading order is fields, Save, remove (RULES.md 4.5): Tab and sc
     await u.expectText("Edit Appu's details");
     const save = u.vis(page.getByRole('button', { name: 'Save', exact: true }));
     const remove = u.vis(page.getByRole('button', { name: 'Remove Appu from the tree', exact: true }));
-    // Document (and so accessibility-tree) order: the last field, then Save, then Remove.
+    // Document (and so accessibility-tree) order: the last field, then Save, then the "Linked to"
+    // rows' Remove link (remove-link, option A: between Save and Remove), then Remove.
     const order = await page.evaluate(() =>
       [...document.querySelectorAll('[role=button],[role=radio],input')]
         .filter((e) => e.getBoundingClientRect().height > 0)
-        .map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim())
-        .slice(-3),
+        .map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/:.*/, '')),
     );
-    assert.deepEqual(order.map((n) => n.replace(/:.*/, '')), ['Family they were born in', 'Save', 'Remove Appu from the tree']);
-    // Keyboard: from the last field, Tab goes to Save, then to Remove.
+    const at = order.indexOf('Save');
+    assert.equal(order[at - 1], 'Family they were born in', JSON.stringify(order));
+    assert.equal(order[order.length - 1], 'Remove Appu from the tree', JSON.stringify(order));
+    const between = order.slice(at + 1, -1);
+    assert.ok(between.length > 0 && between.every((n) => /^Remove .+ as /.test(n)), JSON.stringify(between));
+    // Keyboard: from the last field, Tab goes to Save, then through the rows' Remove link, then to Remove.
     await u.vis(page.getByRole('button', { name: /^Family they were born in/ })).focus();
     const focused = async () => page.evaluate(() => (document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '').trim());
     await page.keyboard.press('Tab');
     assert.equal(await focused(), 'Save');
+    for (const name of between) {
+      await page.keyboard.press('Tab');
+      assert.equal(await focused(), name);
+    }
     await page.keyboard.press('Tab');
     assert.equal(await focused(), 'Remove Appu from the tree');
     // On screen: Save is docked at the foot when the form opens; Remove is under it, at the end of the scroll.
