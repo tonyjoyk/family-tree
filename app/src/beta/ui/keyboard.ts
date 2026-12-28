@@ -1,4 +1,7 @@
-import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform } from 'react-native';
+
+export { KeyboardAvoidingView };
 
 /**
  * The keyboard on arrival at Search (Tony, 27 Dec 2026). iPhone Safari opens the keyboard only for a
@@ -76,4 +79,30 @@ export function onSearchTabAgain(fn: () => void): () => void {
 
 export function searchTabAgain(): void {
   againHandlers[againHandlers.length - 1]?.();
+}
+
+/**
+ * How much of the screen the on-screen keyboard covers, on the web (0 with none). Android Chrome
+ * resizes the page for the keyboard (the viewport meta's `interactive-widget=resizes-content`), so
+ * there it is 0; iPhone Safari only shrinks the visual viewport, so sheets lift themselves by this
+ * much (DESIGN.md: sheets and docks stay above the keyboard). Native uses KeyboardAvoidingView.
+ */
+export function useKeyboardInset(): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const read = () => {
+      const covered = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      setInset(covered > 80 ? covered : 0);
+    };
+    read();
+    vv.addEventListener('resize', read);
+    vv.addEventListener('scroll', read);
+    return () => {
+      vv.removeEventListener('resize', read);
+      vv.removeEventListener('scroll', read);
+    };
+  }, []);
+  return inset;
 }

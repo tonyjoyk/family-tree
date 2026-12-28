@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useVeedu } from '@/theme/veedu';
 
 import { MAX_WIDTH } from './chrome';
+import { useKeyboardInset } from './keyboard';
 import { Button, Icon, Txt } from './kit';
 import type { IconName } from './svgs';
 
@@ -36,9 +37,11 @@ export function Sheet({
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
+  // The sheet sits on top of the keyboard, so its button is in view while typing (DESIGN.md "Sheet").
+  const kb = useKeyboardInset();
   return (
     <Modal visible={visible} transparent animationType={instant ? 'none' : 'fade'} onRequestClose={onClose}>
-      <View style={[styles.backdrop, { backgroundColor: t.color.scrim }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS !== 'web'} style={[styles.backdrop, { backgroundColor: t.color.scrim, paddingBottom: kb }]}>
         <Pressable accessibilityLabel={noClose ? undefined : 'Close'} accessible={!noClose} style={StyleSheet.absoluteFill} onPress={noClose ? undefined : onClose} />
         <View
           accessibilityViewIsModal
@@ -77,7 +80,7 @@ export function Sheet({
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
