@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanFamilyName } from '@/beta/model/labels';
-import { type FindCache, findFolder, findIdPath, guardFolder, newLimiters, parseEntry } from '../_lib/directory';
+import { type FindCache, findFolder, findIdPath, guardFolder, newLimiters, parseEntry, treeMarkFolder, treeMarkPath } from '../_lib/directory';
 import { maxTreesFromEnv } from '../_lib/env';
 import { cleanCode, coreFamilyName, normaliseName, weakCode } from '../_lib/familyCode';
 import { FileTreeStore } from '../_lib/fileStore';
@@ -88,8 +88,11 @@ describe('family code rules', () => {
     expect(cleanCode(48291)).toBeNull();
     expect(cleanCode('')).toBeNull();
   });
-  it('MAX_TREES: a whole number, else 50', () => {
+  it('MAX_TREES: a whole number, else 50 (blank too)', () => {
     expect(maxTreesFromEnv(undefined)).toBe(50);
+    expect(maxTreesFromEnv('')).toBe(50);
+    expect(maxTreesFromEnv(' ')).toBe(50);
+    expect(maxTreesFromEnv('0')).toBe(0);
     expect(maxTreesFromEnv('7')).toBe(7);
     expect(maxTreesFromEnv('x')).toBe(50);
     expect(maxTreesFromEnv('-1')).toBe(50);
@@ -116,7 +119,7 @@ describe('name normalising for search', () => {
 });
 
 describe('create', () => {
-  it('without a code: exactly as before, no code, not findable, no search files, no list call', async () => {
+  it('without a code: no code, not findable, no search files; only the count mark is added', async () => {
     const { res, body } = await make('Kokkad');
     expect(res.status).toBe(201);
     expect(body.snapshot.findable).toBe(false);
@@ -124,10 +127,46 @@ describe('create', () => {
     const doc = stored(body.key);
     expect(doc.code).toBeUndefined();
     expect(doc.findId).toBeUndefined();
-    expect([...store.files.keys()]).toEqual([treePath(body.key)]);
-    expect(store.fileCounters.lists).toBe(0);
-    expect(store.counters.writes).toBe(1);
+    expect([...store.files.keys()].sort()).toEqual([treeMarkPath(SECRET, body.key), treePath(body.key)].sort());
+    expect(JSON.parse(store.files.get(treeMarkPath(SECRET, body.key))!.body)).toEqual({});
+    expect(store.counters.writes).toBe(2);
     expect((await found('kokkad')).results).toEqual([]);
+  });
+
+  it('MAX_TREES counts every tree, with a code or not: a curl loop without codes is capped too', async () => {
+    const capped = { ...deps, maxTrees: 2 };
+    expect((await make('Aaaa', undefined, null, capped)).res.status).toBe(201);
+    expect((await make('Bbbb', undefined, null, capped)).res.status).toBe(201);
+    expect((await make('Cccc', undefined, null, capped)).body.error).toBe('tree-cap');
+    expect((await make('Dddd', '48291', null, capped)).body.error).toBe('tree-cap');
+  });
+
+  it('a name with fewer than 2 letters or numbers is made, but not findable and with no code', async () => {
+    for (const n of ['王', '!!']) {
+      const { res, body } = await make(n, '48291');
+      expect(res.status).toBe(201);
+      expect(body.snapshot.findable).toBe(false);
+      expect(body.snapshot.code).toBeUndefined();
+    }
+    expect([...store.files.keys()].some((p) => p.startsWith(findFolder(SECRET)))).toBe(false);
+  });
+
+  it('20 creates at once from one address: at most 3 (the address limit)', async () => {
+    const all = await Promise.all(Array.from({ length: 20 }, (_, i) => make(`Para${i}xx`, '48291', '198.51.100.20')));
+    expect(all.filter((r) => r.res.status === 201).length).toBeLessThanOrEqual(3);
+    expect(all.filter((r) => r.res.status === 429).length).toBeGreaterThanOrEqual(17);
+  });
+
+  it('20 creates at once from 20 addresses against a cap of 5: never more than 5 trees stay', async () => {
+    store.readDelayMs = 1;
+    const capped = { ...deps, maxTrees: 5 };
+    const all = await Promise.all(Array.from({ length: 20 }, (_, i) => make(`Para${i}xx`, i % 2 ? '48291' : undefined, `198.51.101.${i}`, capped)));
+    const made = all.filter((r) => r.res.status === 201);
+    expect(made.length).toBeLessThanOrEqual(5);
+    expect(all.every((r) => r.res.status === 201 || r.body.error === 'tree-cap')).toBe(true);
+    expect((await store.list(treeMarkFolder(SECRET))).length).toBe(made.length);
+    const trees = [...store.files.keys()].filter((p) => p.startsWith('trees/'));
+    expect(trees.length).toBe(made.length);
   });
 
   it('with a code: stores the code and a search id, writes the search entry and the id file', async () => {
@@ -202,7 +241,12 @@ describe('create', () => {
     expect((await (await check({ ...deps, maxTrees: 1 })).json()).error).toBe('tree-cap');
     for (let i = 0; i < 3; i++) await make(`T${i}aaa`, '48291', '198.51.100.3');
     expect((await check(deps, '198.51.100.3')).status).toBe(429);
-    expect(store.counters.writes).toBe(4 * 3);
+    expect(store.counters.writes).toBe(4 * 4);
+    // Counted with the searches per address, and answered from the cached count.
+    const lists = store.fileCounters.lists;
+    await check(deps, '198.51.100.4');
+    await check(deps, '198.51.100.4');
+    expect(store.fileCounters.lists).toBe(lists);
   });
 
   it('if the search files cannot be written, the tree is taken back (503)', async () => {
@@ -285,6 +329,13 @@ describe('GET /api/find', () => {
     expect(Object.keys(JSON.parse(text).results[0]).sort()).toEqual(['id', 'name']);
   });
 
+  it('a tree just started on another instance is found at once: a cached no-match lists again', async () => {
+    const other: Deps = { ...deps, findCache: new Map() };
+    expect((await found('kokkad')).results).toEqual([]); // this instance caches an empty folder
+    await make('Kokkad', '48291', null, other);
+    expect((await found('kokkad')).results.map((r) => r.name)).toEqual(['Kokkad']);
+  });
+
   it('trees made without a code are not found', async () => {
     await made('Kokkad');
     expect((await found('kokkad')).results).toEqual([]);
@@ -359,8 +410,44 @@ describe('POST /api/join', () => {
     expect(storageCalls()).toBe(before);
   });
 
-  it('an unknown id: 404', async () => {
-    expect((await joinWith('AAAAAAAAAAAAAAAA', '48291')).status).toBe(404);
+  it('an unknown id: 404, and it counts toward the address limit', async () => {
+    for (let i = 0; i < 5; i++) expect((await joinWith('AAAAAAAAAAAAAAAA', '48291')).status).toBe(404);
+    expect((await joinWith('AAAAAAAAAAAAAAAA', '48291')).status).toBe(429);
+  });
+
+  it('200 tries at once from one address: at most 5 codes are compared, the rest 429', async () => {
+    await made('Kokkad', '48291');
+    const id = await idOf('Kokkad');
+    const all = await Promise.all(Array.from({ length: 200 }, (_, i) => joinWith(id, String(48200 + i))));
+    const compared = all.filter((r) => r.status === 200 || r.status === 403).length;
+    expect(compared).toBeLessThanOrEqual(5);
+    expect(all.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(195);
+  });
+
+  it('30 wrong codes at once from 30 addresses: at most 20 compared, the tree pauses, and the right code then gets 503', async () => {
+    store.readDelayMs = 1;
+    await made('Kokkad', '48291');
+    const id = await idOf('Kokkad');
+    const all = await Promise.all(Array.from({ length: 30 }, (_, i) => joinWith(id, '10000', `198.18.9.${i}`)));
+    expect(all.filter((r) => r.status === 403).length).toBeLessThanOrEqual(20);
+    expect(all.filter((r) => r.status === 503).length).toBeGreaterThanOrEqual(10);
+    const next = await joinWith(id, '48291', '198.18.10.1');
+    expect(next.status).toBe(503);
+    expect((await next.json()).error).toBe('join-paused');
+  });
+
+  it('if the try cannot be written down, nothing is compared (503)', async () => {
+    await made('Kokkad', '48291');
+    const id = await idOf('Kokkad');
+    const write = store.write.bind(store);
+    store.write = async (path, body, opts) => {
+      if (path.startsWith('guard/')) throw new Error('down');
+      return write(path, body, opts);
+    };
+    const reads = store.counters.reads;
+    const res = await joinWith(id, '48291');
+    expect(res.status).toBe(503);
+    expect(store.counters.reads).toBe(reads + 1); // the search id file only, never the tree
   });
 
   it('two trees with the same code: each joins its own tree', async () => {
@@ -443,6 +530,16 @@ describe('a findable tree in use', () => {
     expect((await found('kokkattu')).results).toEqual([{ id, name: 'Kokkattu' }]);
     expect((await found('kokkad')).results).toEqual([]);
     expect((await (await joinWith(id, '48291')).json()).key).toBe(t.key);
+  });
+
+  it('deleting a tree that cannot be read still takes it out of search (its mark holds the search id)', async () => {
+    const t = await made('Kokkad', '48291');
+    const id = await idOf('Kokkad');
+    store.files.set(treePath(t.key), { body: 'not json', etag: '"bad"' });
+    const del = await deleteTree(new Request(`${BASE}/api/trees/${t.key}`, { method: 'DELETE', headers: { authorization: `Bearer ${t.adminToken}` } }), deps);
+    expect(del.status).toBe(200);
+    expect([...store.files.keys()]).toEqual([]);
+    expect((await joinWith(id, '48291', '203.0.113.77')).status).toBe(404);
   });
 
   it('delete removes the search entry, the id file and the wrong-try counts', async () => {

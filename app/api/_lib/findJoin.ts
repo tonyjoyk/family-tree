@@ -33,15 +33,17 @@ export async function findTrees(req: Request, deps: Deps): Promise<Response> {
   const wait = addr ? limiters.find.wait(addr, now) : 0;
   if (wait) return tooMany('find-limit', 'Too many searches. Wait a few minutes and try again.', wait);
   if (addr) limiters.find.hit(addr, now);
-  let paths: string[];
+  const answer = (paths: string[]) => matchEntries(paths.map(parseEntry).filter((e): e is FindEntry => !!e), q);
   try {
-    paths = await findEntries(deps);
+    const out = { listed: false };
+    let found = answer(await findEntries(deps, false, out));
+    // Nothing found in a cached listing: list once more, so a tree just started on another instance shows at once.
+    if (!found.results.length && !out.listed) found = answer(await findEntries(deps, true));
+    return json(200, found, { 'Cache-Control': 'no-store' });
   } catch (err) {
     deps.log?.('find list failed', { err: String(err) });
     return unavailable();
   }
-  const entries = paths.map(parseEntry).filter((e): e is FindEntry => !!e);
-  return json(200, matchEntries(entries, q), { 'Cache-Control': 'no-store' });
 }
 
 /**
@@ -65,8 +67,13 @@ export async function joinTree(req: Request, deps: Deps): Promise<Response> {
   const now = nowOf(deps).getTime();
   const limiters = deps.limiters ?? instanceLimiters;
   const addr = clientAddress(req);
-  const wait = addr ? limiters.joinWrong.wait(addr, now) : 0;
-  if (wait) return tooMany('too-many-tries', 'Too many tries. Wait 15 minutes and try again.', wait);
+  if (addr) {
+    const wait = limiters.joinWrong.wait(addr, now);
+    if (wait) return tooMany('too-many-tries', 'Too many tries. Wait 15 minutes and try again.', wait);
+    // Counted before any storage call, so parallel tries from one address cannot all get through;
+    // given back only for a right code (an unknown id still counts).
+    limiters.joinWrong.hit(addr, now);
+  }
 
   try {
     const link = await deps.store.read(findIdPath(deps.secret, id), { fresh: true });
@@ -80,11 +87,30 @@ export async function joinTree(req: Request, deps: Deps): Promise<Response> {
     }
     if (!verifyKey(deps.secret, key)) return notFound();
 
+    // This try is written down before the code is compared, then the folder is read: of tries that
+    // run at once, only those that see 20 or fewer in the hour are compared (the last of them sees
+    // every other). If it cannot be written, nothing is compared.
     const folder = guardFolder(deps.secret, key);
+    const mine = wrongTryPath(folder, now);
+    try {
+      await deps.store.write(mine, '{}', { createOnly: true });
+    } catch (err) {
+      deps.log?.('join guard write failed', { err: String(err) });
+      return unavailable();
+    }
     const guard = guardState(await listFiles(deps, folder), now);
     if (guard.stale.length) (deps.defer ?? afterResponse)(deps.store.delete(guard.stale).catch(() => undefined));
-    if (guard.pausedMs) {
-      return error(503, 'join-paused', 'Joining by code is paused for an hour. Ask your family for the link.', { 'Retry-After': String(Math.ceil(guard.pausedMs / 1000)) });
+    // A try refused here was not compared: its mark goes (the pause file now holds the tree).
+    const paused = () => {
+      (deps.defer ?? afterResponse)(deps.store.delete([mine]).catch(() => undefined));
+      return pausedReply();
+    };
+    const pausedReply = () => error(503, 'join-paused', 'Joining by code is paused for an hour. Ask your family for the link.', { 'Retry-After': String(Math.ceil((guard.pausedMs || LIMITS.joinWrongPerTree.pauseMs) / 1000)) });
+    if (guard.pausedMs) return paused();
+    if (guard.recentWrong > LIMITS.joinWrongPerTree.max) {
+      await deps.store.write(pausePath(folder, now), '{}', { createOnly: true }).catch(() => undefined);
+      deps.log?.('join paused', { tree: id, triesThisHour: guard.recentWrong, from: addressTag(deps.secret, addr) });
+      return paused();
     }
 
     const res = await deps.store.read(treePath(key), { fresh: false });
@@ -94,15 +120,15 @@ export async function joinTree(req: Request, deps: Deps): Promise<Response> {
     if (!doc) return unreadable();
     if (doc.findId !== id || !doc.code) return notFound();
 
-    if (codesMatch(code, doc.code)) return json(200, { key }, { 'Cache-Control': 'no-store' });
+    if (codesMatch(code, doc.code)) {
+      if (addr) limiters.joinWrong.undo(addr);
+      (deps.defer ?? afterResponse)(deps.store.delete([mine]).catch(() => undefined));
+      return json(200, { key }, { 'Cache-Control': 'no-store' });
+    }
 
-    // A wrong code: counted for this address (in memory) and for this tree (in storage).
-    if (addr) limiters.joinWrong.hit(addr, now);
-    const wrong = guard.recentWrong + 1;
-    const pause = wrong >= LIMITS.joinWrongPerTree.max;
-    await deps.store.write(wrongTryPath(folder, now), '{}', { createOnly: true });
+    const pause = guard.recentWrong >= LIMITS.joinWrongPerTree.max;
     if (pause) await deps.store.write(pausePath(folder, now), '{}', { createOnly: true }).catch(() => undefined);
-    deps.log?.('join wrong code', { tree: id, wrongThisHour: wrong, paused: pause, from: addressTag(deps.secret, addr) });
+    deps.log?.('join wrong code', { tree: id, wrongThisHour: guard.recentWrong, paused: pause, from: addressTag(deps.secret, addr) });
     return error(403, 'wrong-code', "That code doesn't match. Check the numbers and try again.");
   } catch (err) {
     deps.log?.('join failed', { err: String(err) });

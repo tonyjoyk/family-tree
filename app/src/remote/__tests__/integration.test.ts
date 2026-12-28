@@ -37,6 +37,10 @@ class FakeBlob implements BlobApi {
   async del(paths: string[]) {
     for (const p of paths) this.files.delete(p);
   }
+  /** Create counts the trees with one list (MAX_TREES), as every real store can. */
+  async list(prefix: string) {
+    return [...this.files.keys()].filter((p) => p.startsWith(prefix));
+  }
 }
 
 function memoryStorage(): KeyValue {

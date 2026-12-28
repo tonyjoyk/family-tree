@@ -23,6 +23,13 @@ export const mintFindId = () => randomBytes(12).toString('base64url');
 export const findFolder = (secret: string) => `find/${tag(secret, 'find-folder', 22)}/`;
 export const findIdPath = (secret: string, findId: string) => `find-ids/${tag(secret, `find-id:${findId}`, 32)}.json`;
 export const guardFolder = (secret: string, key: string) => `guard/${tag(secret, `guard:${key}`, 22)}/`;
+/**
+ * One small file per tree made since many family trees (with a code or not), so one list counts the
+ * trees for MAX_TREES. Its body is {findId?}, so a tree that can no longer be read can still be taken
+ * out of search when it is deleted.
+ */
+export const treeMarkFolder = (secret: string) => `tree-marks/${tag(secret, 'tree-marks', 22)}/`;
+export const treeMarkPath = (secret: string, key: string) => `${treeMarkFolder(secret)}${tag(secret, `tree-mark:${key}`, 22)}`;
 
 /** The search entry of a tree. The name is base64url so any script is a safe storage path. */
 export function entryPath(secret: string, e: FindEntry): string {
@@ -60,6 +67,8 @@ export function listFiles(deps: { store: TreeStore; files?: FileStore }, prefix:
 export class Limiter {
   private hits = new Map<string, number[]>();
   private blocked = new Map<string, number>();
+  /** The hits before the one that set a block, so `undo` can lift it. */
+  private beforeBlock = new Map<string, number[]>();
   readonly max: number;
   readonly windowMs: number;
   readonly blockMs: number;
@@ -80,10 +89,27 @@ export class Limiter {
     if (until !== undefined) {
       if (until > now) return Math.ceil((until - now) / 1000);
       this.blocked.delete(key);
+      this.beforeBlock.delete(key);
     }
     if (this.blockMs) return 0;
     const h = this.recent(key, now);
     return h.length >= this.max ? Math.max(1, Math.ceil((h[0] + this.windowMs - now) / 1000)) : 0;
+  }
+
+  /**
+   * Gives back the latest hit: an attempt is counted before any storage call (so parallel requests
+   * cannot all pass the check), then given back when it should not count (a right code, a refused create).
+   */
+  undo(key: string): void {
+    const before = this.beforeBlock.get(key);
+    if (this.blocked.has(key) && before) {
+      this.blocked.delete(key);
+      this.beforeBlock.delete(key);
+      this.hits.set(key, before);
+      return;
+    }
+    const h = this.hits.get(key);
+    if (h?.length) h.pop();
   }
 
   hit(key: string, now: number): void {
@@ -91,6 +117,7 @@ export class Limiter {
     h.push(now);
     if (this.blockMs && h.length >= this.max) {
       this.blocked.set(key, now + this.blockMs);
+      this.beforeBlock.set(key, h.slice(0, -1));
       this.hits.delete(key);
     } else this.hits.set(key, h);
     if (this.hits.size > 10_000) {

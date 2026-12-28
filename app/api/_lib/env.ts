@@ -35,6 +35,7 @@ function storeFromEnv(): Stores {
 }
 
 export function maxTreesFromEnv(v: string | undefined): number {
+  if (!v?.trim()) return LIMITS.maxTrees;
   const n = Number(v);
   return Number.isInteger(n) && n >= 0 ? n : LIMITS.maxTrees;
 }

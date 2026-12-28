@@ -161,7 +161,8 @@ describe('BlobTreeStore, public versioned layout', () => {
     const key = await create();
     await edits(key, [{ op: 'renameTree', name: 'x' }]);
     await store.delete([treePath(key), `trees/${key}/backup/50.json`]);
-    expect(blob.files.size).toBe(0);
+    // Only the tree's count mark is left (deleteTree removes it; this test deletes the tree files alone).
+    expect([...blob.files.keys()].filter((p) => !p.startsWith('tree-marks/'))).toEqual([]);
     expect((await read(key)).status).toBe(404);
   });
 

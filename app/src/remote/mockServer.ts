@@ -69,7 +69,7 @@ export class MockServer {
   loseReplies = 0;
   /** Every request, as "METHOD /path", in order (tests check that edits go before photos). */
   readonly requests: string[] = [];
-  /** Findable trees allowed, as MAX_TREES on the server. */
+  /** Trees allowed, as MAX_TREES on the server. */
   maxTrees: number = LIMITS.maxTrees;
   /** Tests and screenshots: the next joins answer this refusal instead (429 too-many-tries, 503 join-paused). */
   joinRefusal: { status: number; error: string } | null = null;
@@ -131,7 +131,7 @@ export class MockServer {
   /** As POST /api/trees?check=1: could a tree with a code be started now? */
   private check(): MockResponse {
     if (!this.allowCreate) return { status: 403, body: { error: 'create-disabled' } };
-    if (Object.values(this.db.trees).filter((t) => t.findId).length >= this.maxTrees) return { status: 403, body: { error: 'tree-cap' } };
+    if (Object.keys(this.db.trees).length >= this.maxTrees) return { status: 403, body: { error: 'tree-cap' } };
     return { status: 200, body: { ok: true } };
   }
 
@@ -144,10 +144,12 @@ export class MockServer {
       code = cleanCode(body.code);
       if (!code) return { status: 400, body: { error: 'bad-code', message: 'The family code must be 5 numbers.' } };
       if (weakCode(code)) return { status: 400, body: { error: 'weak-code', message: 'Pick numbers that are harder to guess.' } };
-      if (Object.values(this.db.trees).filter((t) => t.findId).length >= this.maxTrees) {
-        return { status: 403, body: { error: 'tree-cap', message: "Veedu can't take new family trees right now. Try again later." } };
-      }
     }
+    // As the server: every tree counts toward the cap; a name with under 2 letters cannot be searched.
+    if (Object.keys(this.db.trees).length >= this.maxTrees) {
+      return { status: 403, body: { error: 'tree-cap', message: "Veedu can't take new family trees right now. Try again later." } };
+    }
+    if (code && normaliseName(String(body?.name ?? familyName)).length < LIMITS.findMinLetters) code = null;
     const key = randomKey();
     const family: Family = { id: `fam-${key.slice(0, 8)}`, name: familyName, updatedAt: iso() };
     const tree: StoredTree = {

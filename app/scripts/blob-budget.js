@@ -22,6 +22,8 @@ const maxTrees = Number.isInteger(Number(process.env.MAX_TREES)) && Number(proce
 
 /** Must match findFolder() in api/_lib/directory.ts. */
 const findFolder = (s) => `find/${createHmac('sha256', s).update('find-folder').digest('base64url').slice(0, 22)}`;
+/** Must match treeMarkFolder() in api/_lib/directory.ts: one mark per tree, what MAX_TREES counts. */
+const markFolder = (s) => `tree-marks/${createHmac('sha256', s).update('tree-marks').digest('base64url').slice(0, 22)}`;
 const findIdOf = (name) => name.match(/\.(\d{6})\.([A-Za-z0-9_-]{16})$/)?.[2] ?? null;
 
 /** Every file under `prefix` as {path, size}, from local files. */
@@ -75,14 +77,22 @@ async function main() {
     process.exit(2);
   }
   const walk = sb ? sb.walk : async (prefix) => walkLocal(path.resolve(dataArg), prefix);
-  const [trees, photos, find, other] = await Promise.all([walk('trees'), walk('photos'), secret ? walk(findFolder(secret)) : Promise.resolve(null), Promise.all(['find-ids', 'guard'].map(walk))]);
+  const [trees, photos, find, marks, other] = await Promise.all([
+    walk('trees'),
+    walk('photos'),
+    secret ? walk(findFolder(secret)) : Promise.resolve(null),
+    secret ? walk(markFolder(secret)) : Promise.resolve(null),
+    Promise.all(['find-ids', 'guard'].map(walk)),
+  ]);
   const treeCount = new Set(trees.map((f) => f.path.split('/')[1])).size;
   const findable = find ? new Set(find.map((f) => findIdOf(f.path)).filter(Boolean)).size : null;
-  const bytes = [...trees, ...photos, ...(find ?? []), ...other.flat()].reduce((n, f) => n + f.size, 0);
+  const counted = marks ? marks.length : null;
+  const bytes = [...trees, ...photos, ...(find ?? []), ...(marks ?? []), ...other.flat()].reduce((n, f) => n + f.size, 0);
   const lines = [
     `Storage: ${sb ? 'Supabase' : `local files (${dataArg})`}`,
     `Family trees: ${treeCount}`,
-    findable === null ? 'Findable trees: unknown (TREE_KEY_SECRET not set)' : `Findable trees: ${findable} of ${maxTrees}${findable >= maxTrees ? '  FULL: new trees with a code are refused' : findable >= maxTrees * 0.8 ? '  nearly full' : ''}`,
+    counted === null ? 'Trees counted for MAX_TREES: unknown (TREE_KEY_SECRET not set)' : `Trees counted for MAX_TREES: ${counted} of ${maxTrees}${counted >= maxTrees ? '  FULL: new trees are refused' : counted >= maxTrees * 0.8 ? '  nearly full' : ''}`,
+    findable === null ? 'Findable trees: unknown' : `Findable trees: ${findable}`,
     `Photo files: ${photos.length}`,
     `Space used: ${mb(bytes)} of ${mb(FREE_BYTES)} (${((bytes / FREE_BYTES) * 100).toFixed(1)}%)${bytes > FREE_BYTES * 0.8 ? '  STOP: over 80%, no live test runs' : ''}`,
   ];

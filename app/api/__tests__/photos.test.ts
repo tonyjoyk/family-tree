@@ -346,10 +346,11 @@ describe('deleting files no one uses', () => {
     store.blobs.set(orphan, { bytes: new Uint8Array(1), contentType: 'image/webp', cacheMaxAge: 1 });
     const other = await create();
     expect((await upload(other.key)).status).toBe(200);
+    const lists = store.fileCounters.lists; // creates list the tree count marks
     const res = await deleteTree(new Request(`${BASE}/api/trees/${key}`, { method: 'DELETE', headers: { authorization: `Bearer ${adminToken}` } }), deps);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ photos: 3 });
-    expect(store.fileCounters.lists).toBe(1);
+    expect(store.fileCounters.lists).toBe(lists + 1);
     expect([...store.blobs.keys()].every((p) => p.includes(photoDir(SECRET, other.key)))).toBe(true);
     expect(store.blobs.size).toBe(2);
   });
