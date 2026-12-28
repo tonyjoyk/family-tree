@@ -2,7 +2,7 @@
 /**
  * Suite 13: profile photos (photos-architecture.md; photos UX audit). Add a photo from the person page
  * (the link or the heading avatar; pick, circle crop, "Use this photo"), see it in the heading and in
- * rows, Change and Remove through the "Joy's photo" sheet (safe-first confirmation), reload, offline
+ * rows, Take, Choose and Delete in the "Joy's photo" sheet (safe-first confirmation), the enlarged photo, reload, offline
  * upload, uploading and failure states, a broken image falling back to the figure, no photo actions
  * on "Name not added", and the 320 px / 200% text floor for the page and the cropper.
  * The fixture is a synthetic drawing (e2e/fixtures/synthetic-portrait.jpg), not a photo of anyone.
@@ -60,16 +60,27 @@ async function waitPhotos(pred, timeout = 15_000, p = page) {
   throw new assert.AssertionError({ message: `avatar photos never matched; last ${JSON.stringify(last)}` });
 }
 
-/** Opens the picker: the "Add photo" link, or "Change photo" and then "Choose another photo" in the sheet. */
+/**
+ * The photo sheet (WhatsApp's pattern): opened by the "Add photo" or "Edit photo" link, or by the
+ * heading avatar while there is no photo; "Take photo" or "Choose photo" then opens the picker.
+ * Returns the file chooser and the picker input's `capture` attribute.
+ */
+async function sheetPicker(p, opener, row = 'Choose photo') {
+  const ux = h.ui(p);
+  if (opener === 'avatar') await ux.vis(p.getByTestId('heading-avatar')).click();
+  else await ux.tap(opener, 'link');
+  const sheet = p.getByRole('dialog', { name: /'s photo$/ }).filter({ has: p.getByRole('button', { name: /^Choose a photo of/ }) });
+  await sheet.waitFor({ state: 'visible' });
+  await p.waitForTimeout(300);
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), sheet.getByRole('button', { name: new RegExp(`^${row.split(' ')[0]} a photo of`) }).click()]);
+  const capture = await p.evaluate(() => [...document.querySelectorAll('[data-testid="photo-input"]')].pop()?.getAttribute('capture') ?? null);
+  return { chooser, capture };
+}
+
+/** Opens the picker for Joy: 'add' (the link), 'edit' (the link, with a photo), 'avatar' (no photo yet). */
 async function openPicker(how) {
-  if (how === 'change') {
-    await u.tap("Change Joy's photo", 'link');
-    await u.expectText('Choose another photo');
-    await page.waitForTimeout(400);
-    return (await Promise.all([page.waitForEvent('filechooser'), u.tap('Choose another photo')]))[0];
-  }
-  if (how === 'avatar') return (await Promise.all([page.waitForEvent('filechooser'), u.vis(page.getByTestId('heading-avatar')).click()]))[0];
-  return (await Promise.all([page.waitForEvent('filechooser'), u.tap('Add a photo of Joy', 'link')]))[0];
+  const opener = how === 'edit' ? "Edit Joy's photo" : how === 'avatar' ? 'avatar' : 'Add a photo of Joy';
+  return (await sheetPicker(page, opener)).chooser;
 }
 
 /** Pick the fixture through the photo picker, then "Use this photo". */
@@ -117,7 +128,8 @@ test('Add photo: pick, crop to a circle, "Use this photo"; the heading and the r
   const shown = await waitPhotos((l) => l.length === 1 && l[0].loaded);
   assert.equal(shown[0].size, 72, 'the heading avatar');
   assert.equal(await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count(), 0, 'no badge once there is a photo');
-  assert.equal(await page.getByRole('link', { name: "Remove Joy's photo" }).count(), 0, 'Remove is not on the page');
+  assert.equal(await page.getByRole('link', { name: /Delete|Remove/ }).count(), 0, 'Delete is not on the page');
+  assert.equal(await page.getByRole('link', { name: "Edit Joy's photo" }).count(), 1, 'the link reads "Edit photo" now');
 
   const snap = await h.getTree(tree.key, (s) => !!joy(s).photo);
   firstPhoto = joy(snap).photo;
@@ -195,38 +207,53 @@ test('One person, one avatar: Joy\'s photo on the family page, his father\'s and
   await joyRowHasPhoto('Dates');
 }));
 
-test('Change photo: the new one shows and the old files are deleted', T, h.guard(() => page, 'photo-change', async () => {
+test('Edit photo, Choose photo: the new one shows and the old files are deleted', T, h.guard(() => page, 'photo-change', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
-  await choosePhoto('change');
+  await choosePhoto('edit');
   await u.waitStatus(/^Saved Joy's photo\.$/, 30_000);
   const snap = await h.getTree(tree.key, (s) => joy(s).photo && joy(s).photo.id !== firstPhoto.id);
   assert.equal((await untilGone(`${snap.photoBase}${firstPhoto.id}.webp`)).status, 404, 'the old profile file is gone');
   assert.equal((await untilGone(`${snap.photoBase}${firstPhoto.id}.t.webp`)).status, 404, 'the old list file is gone');
 }));
 
-test('Remove photo asks first ("Keep Joy\'s photo" first), then the figure comes back, also after a reload', T, h.guard(() => page, 'photo-remove', async () => {
+test('The photo sheet: Take photo opens the camera, Choose photo the library; Delete photo is last and asks first', T, h.guard(() => page, 'photo-remove', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
   const current = joy(await h.getTree(tree.key)).photo;
-  // The heading avatar opens the same sheet as "Change photo".
-  await u.vis(page.getByTestId('heading-avatar')).click();
+  await u.tap("Edit Joy's photo", 'link');
   const photoSheet = page.getByRole('dialog', { name: "Joy's photo" });
   await photoSheet.waitFor({ state: 'visible' });
   const order = await photoSheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim()).filter((l) => l && l !== 'Close'));
-  assert.deepEqual(order, ['Choose another photo', "Remove Joy's photo"], 'Remove is last in the sheet');
+  assert.deepEqual(order, ['Take a photo of Joy', 'Choose a photo of Joy', "Delete Joy's photo"], 'Take, Choose, then Delete last');
+  assert.equal(await photoSheet.locator('[data-testid="avatar-photo"] img').count(), 1, 'the header shows the small photo');
   await page.waitForTimeout(600);
   await u.shot('13-photo-sheet');
-  await photoSheet.getByRole('button', { name: "Remove Joy's photo", exact: true }).click();
-  await u.expectText("Remove Joy's photo?");
+  // Take photo: the picker input asks for the camera; Choose photo does not. Both closed unchosen.
+  await photoSheet.getByRole('button', { name: 'Close' }).last().click();
+  await page.waitForTimeout(300);
+  const take = await sheetPicker(page, "Edit Joy's photo", 'Take photo');
+  assert.equal(take.capture, 'environment', 'Take photo opens the camera');
+  await take.chooser.setFiles([]);
+  const choose = await sheetPicker(page, "Edit Joy's photo", 'Choose photo');
+  assert.equal(choose.capture, null, 'Choose photo opens the library');
+  await choose.chooser.setFiles([]);
+  await page.waitForTimeout(300);
+  assert.equal(joy(await h.getTree(tree.key)).photo.id, current.id, 'closing the picker changes nothing');
+  // Delete.
+  await u.tap("Edit Joy's photo", 'link');
+  await photoSheet.waitFor({ state: 'visible' });
+  await page.waitForTimeout(300);
+  await photoSheet.getByRole('button', { name: "Delete Joy's photo", exact: true }).click();
+  await u.expectText("Delete Joy's photo?");
   // The safe choice is the black button, first; the red one is last (RULES.md 2.4).
-  const sheet = page.getByRole('dialog', { name: "Remove Joy's photo?" });
+  const sheet = page.getByRole('dialog', { name: "Delete Joy's photo?" });
   const buttons = await sheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim()));
-  assert.deepEqual(buttons.filter((b) => /photo/.test(b)), ["Keep Joy's photo", "Remove Joy's photo"]);
+  assert.deepEqual(buttons.filter((b) => /photo/.test(b)), ["Keep Joy's photo", "Delete Joy's photo"]);
   await page.waitForTimeout(600); // the sheet's fade
   await u.shot('13-photo-remove-sheet');
-  await sheet.getByRole('button', { name: "Remove Joy's photo", exact: true }).click();
-  await u.waitStatus(/^(Removed Joy's photo\.|Saved)$/, 15_000);
+  await sheet.getByRole('button', { name: "Delete Joy's photo", exact: true }).click();
+  await u.waitStatus(/^(Deleted Joy's photo\.|Saved)$/, 15_000);
   await waitPhotos((l) => l.length === 0);
   await u.expectText('Add photo');
   const snap = await h.getTree(tree.key, (s) => !joy(s).photo);
@@ -270,7 +297,7 @@ test('Uploading: the heading avatar shows a spinner until the server answers', T
   };
   await page.route(/\/photos$/, hold);
   try {
-    await choosePhoto('change');
+    await choosePhoto('edit');
     await page.waitForSelector('[data-testid="heading-avatar"] [role="progressbar"]', { timeout: 10_000 });
     await page.waitForTimeout(300);
     await u.shot('13-photo-uploading');
@@ -298,7 +325,7 @@ test('Cropper failures: a file that is not a photo, a HEIC photo, and the croppe
     await p2.goto(`${h.BASE}/t/${tree.key}/person/ann`);
     await u2.personPage('Ann');
     await p2.route(/\/_expo\/static\/js\/.*\.js$/, (r) => r.abort());
-    const [c1] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    const { chooser: c1 } = await sheetPicker(p2, 'Add a photo of Ann');
     await c1.setFiles(FIXTURE);
     await u2.expectText("The photo couldn't be opened. Check your connection and try again.");
     await p2.waitForTimeout(400);
@@ -308,14 +335,14 @@ test('Cropper failures: a file that is not a photo, a HEIC photo, and the croppe
     await p2.reload();
     await u2.personPage('Ann');
     // Not a photo.
-    const [c2] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    const { chooser: c2 } = await sheetPicker(p2, 'Add a photo of Ann');
     await c2.setFiles({ name: 'notes.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('this is not a picture') });
     await u2.expectText("This photo couldn't be opened. Try another one.");
     await p2.waitForTimeout(400);
     await p2.screenshot({ path: h.shotPath('13-photo-cannot-open') });
     await u2.tap('Close');
     // A HEIC this browser can't open.
-    const [c3] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    const { chooser: c3 } = await sheetPicker(p2, 'Add a photo of Ann');
     await c3.setFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('ftypheic not really') });
     await u2.expectText("This photo couldn't be opened. Try a JPEG photo instead.");
     await u2.tap('Close');
@@ -332,7 +359,7 @@ test('The cropper at 320 × 568 with 200% text: the crop square leaves room to s
   try {
     await p2.goto(`${h.BASE}/t/${tree.key}/person/ann?textScale=2`);
     await u2.personPage('Ann');
-    const [chooser] = await Promise.all([p2.waitForEvent('filechooser'), u2.tap('Add a photo of Ann', 'link')]);
+    const { chooser } = await sheetPicker(p2, 'Add a photo of Ann');
     await chooser.setFiles(FIXTURE);
     const use = u2.vis(p2.getByRole('button', { name: 'Use this photo', exact: true }));
     await use.waitFor({ state: 'attached', timeout: 20_000 });
@@ -354,6 +381,67 @@ test('The cropper at 320 × 568 with 200% text: the crop square leaves room to s
     await u2.tap('Cancel');
   } finally {
     await small.close();
+  }
+}));
+
+test('Tapping the photo enlarges it: closed by ×, the backdrop and Escape; focus goes back to the photo', T, h.guard(() => page, 'photo-viewer', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
+  await u.personPage('Joy');
+  const snap = await h.getTree(tree.key, (s) => !!joy(s).photo);
+  const avatar = page.getByRole('button', { name: "Enlarge Joy's photo", exact: true });
+  const viewer = page.getByRole('dialog', { name: "Joy's photo, enlarged" });
+  const open = async () => {
+    await u.vis(avatar).click();
+    await viewer.waitFor({ state: 'visible' });
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="photo-viewer-image"] img');
+      return img && img.complete && img.naturalWidth > 0;
+    }, null, { timeout: 15_000 });
+  };
+  const closed = async (how) => {
+    await viewer.waitFor({ state: 'hidden', timeout: 5_000 });
+    await page.waitForTimeout(150);
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    assert.equal(focused, "Enlarge Joy's photo", `focus is back on the photo after ${how}`);
+  };
+  await open();
+  const src = await page.locator('[data-testid="photo-viewer-image"] img').getAttribute('src');
+  assert.equal(src, `${snap.photoBase}${joy(snap).photo.id}.webp`, 'the large file');
+  const close = viewer.getByRole('button', { name: 'Close', exact: true });
+  const box = await close.boundingBox();
+  assert.ok(box.width >= 47.5 && box.height >= 47.5, 'the × is a 48 px target');
+  await page.waitForTimeout(400);
+  await u.shot('13-photo-viewer');
+  await close.click();
+  await closed('×');
+  await open();
+  await page.waitForTimeout(500); // the fade in
+  await page.mouse.click(10, 700); // the backdrop, away from the photo and the ×
+  await closed('a tap on the backdrop');
+  await open();
+  await page.waitForTimeout(500); // the fade in
+  await page.keyboard.press('Escape');
+  await closed('Escape');
+}));
+
+test('A read-only month: no Add or Edit link, but a photo still enlarges', T, h.guard(() => page, 'photo-readonly', async () => {
+  const ro = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
+  const p2 = await ro.newPage();
+  try {
+    // The server says read-only on every tree read (as it does once the month's saves are used up).
+    await p2.route(new RegExp(`/api/trees/${tree.key}$`), async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      await route.fulfill({ response: res, json: { ...body, readOnly: true } });
+    });
+    await p2.goto(`${h.BASE}/t/${tree.key}/person/joy`);
+    await h.ui(p2).personPage('Joy');
+    await p2.waitForTimeout(800);
+    assert.equal(await p2.getByRole('link', { name: /photo/i }).count(), 0, 'no photo link');
+    await h.ui(p2).vis(p2.getByRole('button', { name: "Enlarge Joy's photo", exact: true })).click();
+    await p2.getByRole('dialog', { name: "Joy's photo, enlarged" }).waitFor({ state: 'visible' });
+  } finally {
+    await ro.close();
   }
 }));
 
@@ -382,12 +470,26 @@ test('320 px wide at 200% text: the photo link, nothing scrolls sideways, target
   try {
     await p2.goto(`${h.BASE}/t/${tree.key}/person/joy?textScale=2`);
     await h.ui(p2).personPage('Joy');
-    await h.ui(p2).expectText('Change photo');
+    await h.ui(p2).expectText('Edit photo');
     assert.deepEqual(await h.sideways(p2), []);
     assert.deepEqual(await h.smallTargets(p2), []);
     await waitPhotos((l) => l.length === 1 && l[0].loaded, 15_000, p2);
     await p2.waitForTimeout(400);
     await p2.screenshot({ path: h.shotPath('13-photo-320-200') });
+    // The photo sheet and the enlarged photo at the same size.
+    await h.ui(p2).tap("Edit Joy's photo", 'link');
+    await p2.getByRole('dialog', { name: "Joy's photo" }).waitFor({ state: 'visible' });
+    await p2.waitForTimeout(500);
+    assert.deepEqual(await h.sideways(p2), [], 'the sheet: nothing sideways');
+    assert.deepEqual(await h.smallTargets(p2), [], 'the sheet: 48 px targets');
+    await p2.screenshot({ path: h.shotPath('13-photo-sheet-320-200') });
+    await p2.getByRole('dialog', { name: "Joy's photo" }).getByRole('button', { name: 'Close', exact: true }).click();
+    await p2.waitForTimeout(400);
+    await h.ui(p2).vis(p2.getByRole('button', { name: "Enlarge Joy's photo", exact: true })).click();
+    await p2.getByRole('dialog', { name: "Joy's photo, enlarged" }).waitFor({ state: 'visible' });
+    await p2.waitForTimeout(800);
+    assert.deepEqual(await h.sideways(p2), [], 'the viewer: nothing sideways');
+    await p2.screenshot({ path: h.shotPath('13-photo-viewer-320-200') });
   } finally {
     await small.close();
   }
@@ -398,7 +500,7 @@ test('Two people with different photos show different pictures (avatar v2 built 
   const addPhoto = async (id, name, file) => {
     await page.goto(`${h.BASE}/t/${tree.key}/person/${id}`);
     await u.personPage(name);
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), u.tap(`Add a photo of ${name}`, 'link')]);
+    const { chooser } = await sheetPicker(page, `Add a photo of ${name}`);
     await chooser.setFiles(file);
     await u.vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'visible', timeout: 20_000 });
     await page.waitForTimeout(500);

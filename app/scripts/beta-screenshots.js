@@ -16,7 +16,7 @@
  *
  *   BASE_URL=http://127.0.0.1:8787 SHOTS_DIR=/tmp/shots node scripts/beta-screenshots.js
  *
- * The photo screens (beta-58 to beta-65) need a real server: the mock has no file host, so they
+ * The photo screens (the p0 to p11 shots) need a real server: the mock has no file host, so they
  * are skipped there and the committed ones come from a BASE_URL run.
  */
 const http = require('http');
@@ -282,7 +282,9 @@ const check = (ok, what) => {
   // screen (Joy's page, the family page, Search, Dates) shows the same avatar for him. No shot here.
   if (process.env.BASE_URL) {
     await tapPerson('Ouseph');
-    const [chooser0] = await Promise.all([page.waitForEvent('filechooser'), tap('Add a photo of Ouseph', 'link')]);
+    await tap('Add a photo of Ouseph', 'link');
+    await page.waitForTimeout(500);
+    const [chooser0] = await Promise.all([page.waitForEvent('filechooser'), tap('Choose a photo of Ouseph')]);
     await chooser0.setFiles(path.join(root, 'e2e', 'fixtures', 'synthetic-portrait.jpg')); // a drawing, not a person
     const use0 = vis(page.getByRole('button', { name: 'Use this photo', exact: true }));
     await use0.waitFor({ state: 'visible', timeout: 20000 });
@@ -741,17 +743,30 @@ const check = (ok, what) => {
   } else {
     // A second drawing (not a person) for Thomas, so he and Ouseph never look like one man twice.
     const fixture = path.join(root, 'e2e', 'fixtures', 'synthetic-portrait-2.jpg');
+    const sheetButtons = () => page.evaluate(() => [...document.querySelectorAll('[role=dialog] [role=button]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getAttribute('aria-label') || e.textContent).filter((l) => l && l !== 'Close'));
+    const pickFromSheet = async (opener, row) => {
+      await tap(opener, 'link');
+      await page.waitForTimeout(500);
+      const [c] = await Promise.all([page.waitForEvent('filechooser'), tap(row)]);
+      return c;
+    };
     await tapPerson('Thomas');
     check((await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count()) === 1, 'person page: a camera badge on the avatar with no photo');
     await shot('p0-person-no-photo');
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Add a photo of Thomas', 'link')]);
+    await tap('Add a photo of Thomas', 'link');
+    await page.waitForTimeout(500);
+    check(JSON.stringify(await sheetButtons()) === JSON.stringify(['Take a photo of Thomas', 'Choose a photo of Thomas']), `photo sheet with no photo: Take, Choose (${JSON.stringify(await sheetButtons())})`);
+    await shot('p1-photo-sheet-no-photo');
+    await tap('Close');
+    await page.waitForTimeout(300);
+    const chooser = await pickFromSheet('Add a photo of Thomas', 'Choose a photo of Thomas');
     await chooser.setFiles(fixture);
     const use = vis(page.getByRole('button', { name: 'Use this photo', exact: true }));
     await use.waitFor({ state: 'visible', timeout: 20000 });
     await page.waitForTimeout(800);
     check(await see("Thomas's photo"), 'photo crop: titled with the name');
     check(await see("Move the photo until Thomas's face is in the circle."), 'photo crop: the plain hint');
-    await shot('p1-photo-crop');
+    await shot('p2-photo-crop');
     await use.click();
     check(await see("Saved Thomas's photo."), `photo: "Saved Thomas's photo."`);
     await page.waitForTimeout(1500);
@@ -763,22 +778,28 @@ const check = (ok, what) => {
     });
     check(photoLayout.loaded, 'person page: the photo shows in the heading');
     check(photoLayout.black === 0, 'person page: photo actions are not the black button');
-    check((await see('Change photo')) && !(await see('Remove photo')), 'person page: one link, "Change photo"; Remove is in its sheet');
-    await shot('p2-person-photo');
-    await tap("Change Thomas's photo", 'link');
-    await page.waitForTimeout(500);
-    const photoSheet = await page.evaluate(() => [...document.querySelectorAll('[role=dialog] [role=button]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getAttribute('aria-label') || e.textContent).filter((l) => l && l !== 'Close'));
-    check(JSON.stringify(photoSheet) === JSON.stringify(['Choose another photo', "Remove Thomas's photo"]), `photo sheet: choose another, then remove last (${JSON.stringify(photoSheet)})`);
-    await shot('p3-photo-sheet');
-    await tap("Remove Thomas's photo");
+    check((await see('Edit photo')) && !(await see('Delete photo')), 'person page: one link, "Edit photo"; Delete is in its sheet');
+    await shot('p3-person-photo');
+    await tap("Edit Thomas's photo", 'link');
+    await page.waitForTimeout(600);
+    check(JSON.stringify(await sheetButtons()) === JSON.stringify(['Take a photo of Thomas', 'Choose a photo of Thomas', "Delete Thomas's photo"]), `photo sheet: Take, Choose, then Delete last (${JSON.stringify(await sheetButtons())})`);
+    await shot('p4-photo-sheet');
+    await tap("Delete Thomas's photo");
     await page.waitForTimeout(500);
     const sheet = await page.evaluate(() => [...document.querySelectorAll("[role=dialog] [role=button]")].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.textContent).filter(Boolean));
-    check(sheet.indexOf("Keep Thomas's photo") === 0, `remove photo: the safe choice comes first (${JSON.stringify(sheet)})`);
-    await shot('p4-remove-photo-sheet');
+    check(sheet.indexOf("Keep Thomas's photo") === 0, `delete photo: the safe choice comes first (${JSON.stringify(sheet)})`);
+    await shot('p5-delete-photo-sheet');
     await tap("Keep Thomas's photo");
+    await page.waitForTimeout(400);
+    await tap("Enlarge Thomas's photo");
+    await page.waitForTimeout(1200);
+    check((await page.getByRole('dialog', { name: "Thomas's photo, enlarged" }).count()) === 1, 'tapping the photo enlarges it');
+    await shot('p6-photo-viewer');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
     await toFamily();
     await page.waitForTimeout(1000);
-    await shot('p5-family-photo-row', true);
+    await shot('p7-family-photo-row', true);
     await page.setViewportSize({ width: 320, height: 720 });
     await tapPerson('Thomas');
     await page.goto(`${page.url().split('?')[0]}?textScale=2`);
@@ -786,17 +807,31 @@ const check = (ok, what) => {
     check(!(await wideOrSideways()), 'person page with a photo at 200% on 320px: nothing scrolls sideways');
     const smallP = await smallTargets();
     check(smallP.length === 0, `person page with a photo at 200% on 320px: targets 48px or taller ${JSON.stringify(smallP)}`);
-    await shot('p6-person-photo-200-320', true);
+    await shot('p8-person-photo-200-320', true);
+    await tap("Edit Thomas's photo", 'link');
+    await page.waitForTimeout(600);
+    check(!(await wideOrSideways()), 'photo sheet at 200% on 320px: nothing scrolls sideways');
+    const smallS = await smallTargets();
+    check(smallS.length === 0, `photo sheet at 200% on 320px: targets 48px or taller ${JSON.stringify(smallS)}`);
+    await shot('p9-photo-sheet-200-320');
+    await tap('Close');
+    await page.waitForTimeout(300);
+    await tap("Enlarge Thomas's photo");
+    await page.waitForTimeout(1200);
+    check(!(await wideOrSideways()), 'enlarged photo at 200% on 320px: nothing scrolls sideways');
+    await shot('p10-photo-viewer-200-320');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
     // The cropper at 320 with 200% text.
     await page.setViewportSize({ width: 320, height: 568 });
-    const [chooser2] = await Promise.all([page.waitForEvent('filechooser'), tap("Change Thomas's photo", 'link').then(() => page.waitForTimeout(500)).then(() => tap('Choose another photo'))]);
+    const chooser2 = await pickFromSheet("Edit Thomas's photo", 'Choose a photo of Thomas');
     await chooser2.setFiles(fixture);
     await vis(page.getByRole('button', { name: 'Use this photo', exact: true })).waitFor({ state: 'attached', timeout: 20000 });
     await page.waitForTimeout(800);
     check(!(await wideOrSideways()), 'cropper at 200% on 320px: nothing scrolls sideways');
     const smallC = await smallTargets();
     check(smallC.length === 0, `cropper at 200% on 320px: targets 48px or taller ${JSON.stringify(smallC)}`);
-    await shot('p7-photo-crop-200-320');
+    await shot('p11-photo-crop-200-320');
     await tap('Cancel');
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`${page.url().split('?')[0]}?textScale=1`);
