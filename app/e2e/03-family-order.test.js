@@ -50,7 +50,7 @@ after(async () => {
 });
 
 /** The name a row's label starts with ("Mathew, man. Kokkad family" is Mathew's row). */
-const rowName = (label) => label.split('.')[0].replace(/, (man|woman)$/, '');
+const rowName = (label) => label.split(/[.,]/)[0];
 
 /** Group the outline into {heading: [row labels]}. */
 async function sections() {
@@ -75,7 +75,7 @@ async function lefts() {
       const r = el.getBoundingClientRect();
       if (!r.width) continue;
       const av = el.querySelector('[aria-hidden=true]');
-      out[el.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '')] = Math.round((av ?? el).getBoundingClientRect().left);
+      out[el.getAttribute('aria-label').split(/[.,]/)[0]] = Math.round((av ?? el).getBoundingClientRect().left);
     }
     return out;
   });
@@ -95,7 +95,7 @@ async function lineCount() {
  */
 async function lineUnder(parent, lastChild) {
   return page.evaluate(([parentName, childName]) => {
-    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '') === n);
+    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split(/[.,]/)[0] === n);
     const pr = rowOf(parentName);
     const av = pr.querySelector('[aria-hidden=true]').getBoundingClientRect();
     const cx = av.left + av.width / 2;
@@ -134,16 +134,16 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.deepEqual(s.map((x) => x.h), ['Eldest first', 'Not linked yet']);
   const [main, loose] = s.map((x) => x.rows);
   assert.deepEqual(main, [
-    `Mathew, man. Kokkad family · age ${age(1935, 3, 10)}`,
-    `Joy. Mathew's son · age ${age(1964, 8, 14)}`,
-    "Mini. Joy's wife",
+    `Mathew, man. Kokkad family, age ${age(1935, 3, 10)}.`,
+    `Joy. Mathew's son, age ${age(1964, 8, 14)}.`,
+    "Mini. Joy's wife.",
     // Appu and Leela are both born here and both have a father on the page: each keeps their line and adds the other (batch 1, case B).
-    `Appu. Joy's son · age ${age(1990, 6, 26)}. Leela's husband`,
-    "Baby. Mathew's son · about 58",
-    `Leela. Mathew's daughter · age ${age(1970)}. Appu's wife`,
-    "Lissy. Mathew's daughter",
+    `Appu. Joy's son, age ${age(1990, 6, 26)}. Leela's husband.`,
+    "Baby. Mathew's son, about 58.",
+    `Leela. Mathew's daughter, age ${age(1970)}. Appu's wife.`,
+    "Lissy. Mathew's daughter.",
   ], 'eldest first under Mathew; rough age after exact years; no age last; Appu on his father\'s line');
-  assert.deepEqual(loose, ['Kunjamma, woman. Kokkad family']);
+  assert.deepEqual(loose, ['Kunjamma, woman. Kokkad family.']);
   await u.expectText('Tap a person to link them.');
   const x = await lefts();
   assert.equal(x.Joy - x.Mathew, 32, 'children one step (32) in');
@@ -160,7 +160,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.equal(m.round, false, 'square ends, no notches');
   // Joy has his wife under him: his line starts 8 below Mini's avatar, and reaches Appu, his only child.
   const j = await page.evaluate(() => {
-    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '') === n);
+    const rowOf = (n) => [...document.querySelectorAll('[role=button][aria-label]')].find((e) => e.getAttribute('aria-label').split(/[.,]/)[0] === n);
     return rowOf('Mini').querySelector('[aria-hidden=true]').getBoundingClientRect().bottom;
   });
   const jl = await lineUnder('Joy', 'Appu');
@@ -168,7 +168,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.ok(Math.abs(jl.top + joyAvatarBottom - j - 8) <= 1, 'Joy\'s line starts 8 below his wife\'s avatar');
   assert.ok(Math.abs(jl.end) <= 2, 'a one-child line reaches the child');
   // A hairline divides separate lines: one above Kunjamma's line, none inside Mathew's.
-  const rules = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => [...e.children].some((c) => { const r = c.getBoundingClientRect(); return r.height === 1 && getComputedStyle(c).position === 'absolute'; })).map((e) => e.getAttribute('aria-label').split('.')[0].replace(/, (man|woman)$/, '')));
+  const rules = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => [...e.children].some((c) => { const r = c.getBoundingClientRect(); return r.height === 1 && getComputedStyle(c).position === 'absolute'; })).map((e) => e.getAttribute('aria-label').split(/[.,]/)[0]));
   assert.deepEqual(rules, [], 'no hairline inside a line, and the first row of a section has none');
   const hidden = await page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => e.getBoundingClientRect().width === 2).every((e) => !e.textContent));
   assert.ok(hidden, 'lines are empty and hidden from screen readers');
@@ -211,14 +211,14 @@ test('A married-in wife also shows on her own family page with her husband under
   await u.expectText('Eldest first');
   const rows = (await sections()).flatMap((x) => x.rows);
   // Appu is Kokkad by birth: one "Children" row under Mini, not counted (wireframe 05b).
-  assert.deepEqual(rows, [`Mini, woman. Chiramel family · age ${age(1967, 1, 5)}`, "Joy. Mini's husband", "Children: Appu. Kokkad family. Opens Mini's children."]);
+  assert.deepEqual(rows, [`Mini, woman. Chiramel family, age ${age(1967, 1, 5)}.`, "Joy. Mini's husband.", "Children: Appu. Kokkad family. Opens Mini's children."]);
 }));
 
 test('The "No family yet" page lists people with no family', T, h.guard(() => page, 'no-family', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/none`);
   await u.expectText('No family yet');
   const rows = (await sections()).flatMap((x) => x.rows);
-  assert.deepEqual(rows, ['Stranger, man. No family yet']);
+  assert.deepEqual(rows, ['Stranger, man. No family yet.']);
 }));
 
 test('Batch 1, item 2: each household under "Not linked yet" has its label in ink, a full-width hairline, and is one group for screen readers', T, h.guard(() => page, 'households', async () => {
@@ -296,7 +296,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   await u.expectText('4 people');
   let main = (await sections())[0].rows;
   const thomasA = main.find((r) => r.startsWith('Thomas'));
-  assert.equal(main[main.indexOf(thomasA) + 1], "Annie. Thomas's wife", 'case A: Annie straight under Thomas, the link alone');
+  assert.equal(main[main.indexOf(thomasA) + 1], "Annie. Thomas's wife.", 'case A: Annie straight under Thomas, the link alone');
   const thread = await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 2).length);
   assert.equal(thread, 1, 'case A: the teal couple thread joins them');
   await u.shot('03-couple-case-a');
@@ -313,8 +313,8 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}`);
   await u.expectText('Eldest first');
   main = (await sections())[0].rows;
-  assert.ok(main.includes(`Thomas. Ouseph's son · age ${age(1967, 6, 1)}. Annie's husband`), JSON.stringify(main));
-  assert.ok(main.includes(`Annie. Mathew's daughter · age ${age(1971, 5, 1)}. Thomas's wife`), JSON.stringify(main));
+  assert.ok(main.includes(`Thomas. Ouseph's son, age ${age(1967, 6, 1)}. Annie's husband.`), JSON.stringify(main));
+  assert.ok(main.includes(`Annie. Mathew's daughter, age ${age(1971, 5, 1)}. Thomas's wife.`), JSON.stringify(main));
   assert.ok(main.indexOf(main.find((r) => r.startsWith('Annie'))) === main.indexOf(main.find((r) => r.startsWith('Mathew'))) + 1, 'Annie is in her father\'s line');
   const b = await page.evaluate(() => {
     const thread = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 2).length;

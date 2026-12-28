@@ -347,9 +347,9 @@ test('Batch 1, item 1: rows say "man" or "woman" only when line 2 names no relat
     await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
     await u.expectText('Eldest first');
     const names = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].map((e) => e.getAttribute('aria-label').replace(/\u00a0/g, ' ')));
-    assert.ok(names.some((n) => /^Mathew, man\. Chempakamattom family · age \d+$/.test(n)), `the eldest's row adds "man": ${JSON.stringify(names)}`);
-    assert.ok(names.some((n) => /^Appu\. Joy's son · age \d+$/.test(n)), `"Joy's son" adds nothing: ${JSON.stringify(names)}`);
-    assert.ok(names.includes("Mariakutty. In memory. Mathew's wife"), 'a wife adds nothing');
+    assert.ok(names.some((n) => /^Mathew, man\. Chempakamattom family, age \d+\.$/.test(n)), `the eldest's row adds "man": ${JSON.stringify(names)}`);
+    assert.ok(names.some((n) => /^Appu\. Joy's son, age \d+\.$/.test(n)), `"Joy's son" adds nothing: ${JSON.stringify(names)}`);
+    assert.ok(names.includes("Mariakutty, in memory. Mathew's wife."), 'a wife adds nothing');
     // Avatar v2 (B2): figures keyed on data-figure; a man is blue on the blue tint, a woman pink on
     // the pink tint, and no person circle takes a family tint.
     const figures = await page.evaluate(() => {

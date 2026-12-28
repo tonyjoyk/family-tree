@@ -94,26 +94,26 @@ test('Search finds people by called name (part of it, any case)', T, h.guard(() 
   await u.expectText('Type a name or a family name.');
   await u.fill('Search for a person', 'TON');
   await u.vis(page.getByRole('button', { name: /^Tony\./ })).waitFor();
-  assert.deepEqual(await results(), ["Tony. Joy's son · Kokkad family"]);
+  assert.deepEqual(await results(), ["Tony. Joy's son, Kokkad family."]);
   await u.shot('05-search');
 }));
 
 test('Search finds people by full name', T, h.guard(() => page, 'search-full', async () => {
   await u.fill('Search for a person', 'joseph');
   await u.vis(page.getByRole('button', { name: /^Tony\./ })).waitFor();
-  assert.deepEqual(await results(), ["Tony. Joy's son · Kokkad family"]);
+  assert.deepEqual(await results(), ["Tony. Joy's son, Kokkad family."]);
 }));
 
 test('Search finds people by family name, and people in memory say so', T, h.guard(() => page, 'search-family', async () => {
   await u.fill('Search for a person', 'chiramel');
   await u.vis(page.getByRole('button', { name: /^Mini\./ })).waitFor();
   // A family name also finds who married in, with "from the … family" (married-in flow).
-  assert.deepEqual(await results(), ["Joy. Mini's husband · from the Kokkad family", "Mini. Joy's wife · from the Chiramel family"]);
+  assert.deepEqual(await results(), ["Joy. Mini's husband, from the Kokkad family.", "Mini. Joy's wife, from the Chiramel family."]);
   await u.fill('Search for a person', 'kokkad family');
-  await u.vis(page.getByRole('button', { name: /^Appachan(, man)?\./ })).waitFor();
+  await u.vis(page.getByRole('button', { name: /^Appachan[,.]/ })).waitFor();
   const r = await results();
-  assert.deepEqual(r.map((x) => x.split('.')[0].replace(/, (man|woman)$/, '')).sort(), ['Ammachi', 'Appachan', 'Babu', 'Joy', 'Lissy', 'Mini', 'Tony']);
-  assert.ok(r.includes('Appachan, man. In memory. Kokkad family'), JSON.stringify(r));
+  assert.deepEqual(r.map((x) => x.split(/[.,]/)[0]).sort(), ['Ammachi', 'Appachan', 'Babu', 'Joy', 'Lissy', 'Mini', 'Tony']);
+  assert.ok(r.includes('Appachan, man, in memory. Kokkad family.'), JSON.stringify(r));
 }));
 
 test('No match says so; "Can\'t find them? Add a person" opens the form', T, h.guard(() => page, 'search-none', async () => {

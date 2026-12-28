@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Suite 13: profile photos (photos-architecture.md; photos UX audit). Add a photo from the person page
- * (the link or the heading avatar; pick, circle crop, "Use this photo"), see it in the heading and in
+ * (the camera badge or the heading avatar; pick, circle crop, "Use this photo"), see it in the heading and in
  * rows, Take, Choose and Delete in the "Joy's photo" sheet (safe-first confirmation), the enlarged photo, reload, offline
  * upload, uploading and failure states, a broken image falling back to the figure, no photo actions
  * on "Name not added", and the 320 px / 200% text floor for the page and the cropper.
@@ -61,14 +61,14 @@ async function waitPhotos(pred, timeout = 15_000, p = page) {
 }
 
 /**
- * The photo sheet (WhatsApp's pattern): opened by the "Add photo" or "Edit photo" link, or by the
+ * The photo sheet (WhatsApp's pattern): opened by the camera badge ("Add a photo of Joy", "Edit Joy's photo"), or by the
  * heading avatar while there is no photo; "Take photo" or "Choose photo" then opens the picker.
  * Returns the file chooser and the picker input's `capture` attribute.
  */
 async function sheetPicker(p, opener, row = 'Choose photo') {
   const ux = h.ui(p);
   if (opener === 'avatar') await ux.vis(p.getByTestId('heading-avatar')).click();
-  else await ux.tap(opener, 'link');
+  else await ux.tap(opener);
   const sheet = p.getByRole('dialog', { name: /'s photo$/ }).filter({ has: p.getByRole('button', { name: /^Choose a photo of/ }) });
   await sheet.waitFor({ state: 'visible' });
   await p.waitForTimeout(300);
@@ -77,7 +77,7 @@ async function sheetPicker(p, opener, row = 'Choose photo') {
   return { chooser, capture };
 }
 
-/** Opens the picker for Joy: 'add' (the link), 'edit' (the link, with a photo), 'avatar' (no photo yet). */
+/** Opens the picker for Joy: 'add' (the badge), 'edit' (the badge, with a photo), 'avatar' (no photo yet). */
 async function openPicker(how) {
   const opener = how === 'edit' ? "Edit Joy's photo" : how === 'avatar' ? 'avatar' : 'Add a photo of Joy';
   return (await sheetPicker(page, opener)).chooser;
@@ -120,16 +120,19 @@ test('Add photo: pick, crop to a circle, "Use this photo"; the heading and the r
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
   assert.deepEqual(await avatarPhotos(), [], 'no photo yet');
+  // H1 (Tony 28 Dec 2026): the camera badge is the one photo control; no "Add photo" words.
   assert.equal(await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count(), 1, 'the camera badge on the avatar');
+  assert.equal(await page.getByRole('link', { name: /photo/i }).count(), 0, 'no photo link');
+  const badge = await page.getByRole('button', { name: 'Add a photo of Joy', exact: true }).boundingBox();
+  assert.ok(badge.width >= 48 && badge.height >= 48, `the badge is a 48 target (${JSON.stringify(badge)})`);
   await choosePhoto('add');
   await u.waitStatus(/^Saved Joy's photo\.$/, 30_000);
   await page.waitForTimeout(600);
   await u.shot('13-photo-saved');
   const shown = await waitPhotos((l) => l.length === 1 && l[0].loaded);
   assert.equal(shown[0].size, 72, 'the heading avatar');
-  assert.equal(await page.getByTestId('avatar-camera-badge').filter({ visible: true }).count(), 0, 'no badge once there is a photo');
   assert.equal(await page.getByRole('link', { name: /Delete|Remove/ }).count(), 0, 'Delete is not on the page');
-  assert.equal(await page.getByRole('link', { name: "Edit Joy's photo" }).count(), 1, 'the link reads "Edit photo" now');
+  assert.equal(await page.getByRole('button', { name: "Edit Joy's photo", exact: true }).count(), 1, 'the badge stays on the photo and reads "Edit Joy\'s photo" now');
 
   const snap = await h.getTree(tree.key, (s) => !!joy(s).photo);
   firstPhoto = joy(snap).photo;
@@ -221,7 +224,7 @@ test('The photo sheet: Take photo opens the camera, Choose photo the library; De
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
   const current = joy(await h.getTree(tree.key)).photo;
-  await u.tap("Edit Joy's photo", 'link');
+  await u.tap("Edit Joy's photo");
   const photoSheet = page.getByRole('dialog', { name: "Joy's photo" });
   await photoSheet.waitFor({ state: 'visible' });
   const order = await photoSheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim()).filter((l) => l && l !== 'Close'));
@@ -241,7 +244,7 @@ test('The photo sheet: Take photo opens the camera, Choose photo the library; De
   await page.waitForTimeout(300);
   assert.equal(joy(await h.getTree(tree.key)).photo.id, current.id, 'closing the picker changes nothing');
   // Delete.
-  await u.tap("Edit Joy's photo", 'link');
+  await u.tap("Edit Joy's photo");
   await photoSheet.waitFor({ state: 'visible' });
   await page.waitForTimeout(300);
   await photoSheet.getByRole('button', { name: "Delete Joy's photo", exact: true }).click();
@@ -255,13 +258,13 @@ test('The photo sheet: Take photo opens the camera, Choose photo the library; De
   await sheet.getByRole('button', { name: "Delete Joy's photo", exact: true }).click();
   await u.waitStatus(/^(Deleted Joy's photo\.|Saved)$/, 15_000);
   await waitPhotos((l) => l.length === 0);
-  await u.expectText('Add photo');
+  await u.vis(page.getByRole('button', { name: 'Add a photo of Joy', exact: true })).waitFor();
   const snap = await h.getTree(tree.key, (s) => !joy(s).photo);
   assert.equal(joy(snap).photo, undefined);
   assert.equal((await untilGone(`${snap.photoBase}${current.id}.webp`)).status, 404, 'the files are deleted');
   await page.reload();
   await u.personPage('Joy');
-  await u.expectText('Add photo');
+  await u.vis(page.getByRole('button', { name: 'Add a photo of Joy', exact: true })).waitFor();
   assert.deepEqual(await avatarPhotos(), []);
 }));
 
@@ -308,7 +311,7 @@ test('Uploading: the heading avatar shows a spinner until the server answers', T
   await page.unroute(/\/photos$/, hold);
 }));
 
-test('"Name not added" has no photo link and no camera badge', T, h.guard(() => page, 'photo-placeholder', async () => {
+test('"Name not added" has no camera badge', T, h.guard(() => page, 'photo-placeholder', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/person/ph`);
   await page.getByRole('heading', { level: 1 }).first().waitFor({ state: 'visible', timeout: 15_000 });
   await page.waitForTimeout(500);
@@ -429,7 +432,7 @@ test('Tapping the photo enlarges it: closed by ×, the backdrop and Escape; focu
   await closed('Escape');
 }));
 
-test('A read-only month: no Add or Edit link, but a photo still enlarges', T, h.guard(() => page, 'photo-readonly', async () => {
+test('A read-only month: no camera badge, but a photo still enlarges', T, h.guard(() => page, 'photo-readonly', async () => {
   const ro = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
   const p2 = await ro.newPage();
   try {
@@ -442,7 +445,7 @@ test('A read-only month: no Add or Edit link, but a photo still enlarges', T, h.
     await p2.goto(`${h.BASE}/t/${tree.key}/person/joy`);
     await h.ui(p2).personPage('Joy');
     await p2.waitForTimeout(800);
-    assert.equal(await p2.getByRole('link', { name: /photo/i }).count(), 0, 'no photo link');
+    assert.equal(await p2.getByTestId('avatar-camera-badge').count(), 0, 'no camera badge');
     await h.ui(p2).vis(p2.getByRole('button', { name: "Enlarge Joy's photo", exact: true })).click();
     await p2.getByRole('dialog', { name: "Joy's photo, enlarged" }).waitFor({ state: 'visible' });
   } finally {
@@ -469,20 +472,20 @@ test('A photo that fails to load shows the figure instead', T, h.guard(() => pag
   }
 }));
 
-test('320 px wide at 200% text: the photo link, nothing scrolls sideways, targets are 48', T, h.guard(() => page, 'photo-200', async () => {
+test('320 px wide at 200% text: the camera badge, nothing scrolls sideways, targets are 48', T, h.guard(() => page, 'photo-200', async () => {
   const small = await browser.newContext({ viewport: { width: 320, height: 700 }, deviceScaleFactor: 2 });
   const p2 = await small.newPage();
   try {
     await p2.goto(`${h.BASE}/t/${tree.key}/person/joy?textScale=2`);
     await h.ui(p2).personPage('Joy');
-    await h.ui(p2).expectText('Edit photo');
+    await h.ui(p2).vis(p2.getByRole('button', { name: "Edit Joy's photo", exact: true })).waitFor();
     assert.deepEqual(await h.sideways(p2), []);
     assert.deepEqual(await h.smallTargets(p2), []);
     await waitPhotos((l) => l.length === 1 && l[0].loaded, 15_000, p2);
     await p2.waitForTimeout(400);
     await p2.screenshot({ path: h.shotPath('13-photo-320-200') });
     // The photo sheet and the enlarged photo at the same size.
-    await h.ui(p2).tap("Edit Joy's photo", 'link');
+    await h.ui(p2).tap("Edit Joy's photo");
     await p2.getByRole('dialog', { name: "Joy's photo" }).waitFor({ state: 'visible' });
     await p2.waitForTimeout(500);
     assert.deepEqual(await h.sideways(p2), [], 'the sheet: nothing sideways');
@@ -501,7 +504,7 @@ test('320 px wide at 200% text: the photo link, nothing scrolls sideways, target
 }));
 
 test('Two people with different photos show different pictures (avatar v2 built audit fix 1)', T, h.guard(() => page, 'photo-two-people', async () => {
-  /** Adds a photo from a person's page through the link, with the given fixture. */
+  /** Adds a photo from a person's page through the camera badge, with the given fixture. */
   const addPhoto = async (id, name, file) => {
     await page.goto(`${h.BASE}/t/${tree.key}/person/${id}`);
     await u.personPage(name);
