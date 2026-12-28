@@ -184,6 +184,7 @@ A status line after a link names the two people and how they're now related. Not
 One pattern for every link (search-first audit, section 5): **"Linked [person] as [person]'s [relation]."**
 Do: "Linked Jojy as Joy's brother." "Linked Ouseph as Thomas's father." "Added Tony as Joy's son."
 Don't: add the links that came with it ("Mariakutty is his mother; Joy and Jojy are his brothers"), or what is still missing ("Their father's name isn't added yet"). Those links are still made (see the search-first plan); the pages show them.
+After a link is removed (Edit form, "Linked to"; remove-link audit S3, 28 Dec 2026): **"[Person] is no longer [person]'s [relation]."** ("Joy is no longer Tony's father.", "Rosamma is no longer Tony's wife."), and for more than one: **"[Person] is no longer [relation] to [person] and [n] others."** ("Joy is no longer father to Tony and 4 others."; two are both named: "…to Tony and Tina."). After Undo: "Undone. Joy is Tony's father again." / "Undone. Joy is father to Tony and 4 others again." Refused: "Couldn't undo. Tony's family was changed." These may wrap to two lines beside Undo (6.7).
 
 **6.9 Name one person when one is enough.**
 A row that could name both parents names one: the father, or the one who is added.
@@ -235,7 +236,10 @@ Do: "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are 
 
 ## Exceptions
 
-None.
+| Date | Screen | Rule | Why (Tony's sign-off) |
+|---|---|---|---|
+| 28 Dec 2026 | Edit form, "Linked to" | 5.2 (no buttons on rows) | Each row has a quiet "Remove link" (48 target). These are form rows, not a list of people to open; the person page itself gets no new controls. Option A, Tony 28 Dec 2026 (`design/wireframes/remove-link/`). |
+| 28 Dec 2026 | Edit form, "Linked to" | 2.4 (removal is red) | "Remove link" is grey (`inkMuted`, 8.6:1), not red: four red links above "Remove Joy from the tree" would frighten, and it removes no one. It opens the safe-first sheet, whose last choice is red ("Remove as father"). Same sign-off. |
 
 ## Open deviations (live app, not yet fixed)
 
