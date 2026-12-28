@@ -70,14 +70,16 @@ a:hover { text-decoration-thickness: 2px; }
 
 .topbar { border-bottom: 1px solid var(--hairline); }
 .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
-.brand { display: inline-flex; align-items: center; min-height: 48px; border-radius: 6px; }
-.brand img { height: 2rem; width: auto; }
-.toplink { font-weight: 600; display: inline-flex; align-items: center; min-height: 48px; padding: 0 0.25rem; }
+.brand { display: inline-flex; align-items: center; min-height: 48px; border-radius: 6px; flex: none; }
+/* px: the logo keeps its size at large text; if the link no longer fits beside it, the link moves to its own line. */
+.brand img { height: 32px; width: auto; }
+.toplink { font-weight: 600; display: inline-flex; align-items: center; min-height: 48px; padding: 0 0.25rem; white-space: nowrap; }
+.topbar .wrap { gap: 0 0.5rem; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------- type */
 
 h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.01em; }
-h1 { font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem); line-height: 1.08; letter-spacing: -0.02em; }
+h1 { font-size: clamp(1.875rem, 1.2rem + 3.6vw, 4rem); line-height: 1.08; letter-spacing: -0.02em; }
 h2 { font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem); line-height: 1.15; }
 h3 { font-size: 1.375rem; line-height: 1.3; }
 p { margin: 0; }
@@ -87,7 +89,7 @@ p { margin: 0; }
   font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; color: var(--teal-deep);
 }
 /* The thread: the one teal line from the family page, used as the page's only accent. */
-.overline::before { content: ''; width: 2rem; height: 2px; background: var(--teal); border-radius: 1px; flex: none; }
+.overline::before { content: ''; width: 32px; height: 2px; background: var(--teal); border-radius: 1px; flex: none; }
 
 .lead { font-size: 1.375rem; line-height: 1.5; color: var(--ink-muted); }
 .muted { color: var(--ink-muted); }
@@ -114,6 +116,7 @@ p { margin: 0; }
 .hero .wrap { display: grid; gap: 2.5rem; align-items: center; }
 .hero-text { display: grid; gap: 1.25rem; justify-items: start; }
 .hero-text .actions { margin-top: 0.75rem; }
+.textlink { font-weight: 600; display: inline-flex; align-items: center; min-height: 48px; }
 
 @media (min-width: 56rem) {
   .hero { padding: 3.5rem 0 4.5rem; }
@@ -137,11 +140,17 @@ p { margin: 0; }
 .phone video, .phone img { width: 100%; height: 100%; object-fit: cover; border-radius: 2.1rem; background: #fff; }
 .shot figcaption { max-width: 26rem; text-align: center; color: var(--ink-muted); font-size: 1rem; line-height: 1.5; }
 
-/* Pause / play: a 48 px round button on the stage, so moving clips can always be stopped (WCAG 2.2.2). */
+/*
+ * Pause / play: a 48 px round button, so moving clips can always be stopped (WCAG 2.2.2). It sits
+ * under the phone, clear of its screen; on wide single stages it moves to the stage's corner.
+ */
 .playpause {
-  position: absolute; right: 0.75rem; bottom: 0.75rem;
+  margin-top: 0.875rem;
   width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--ink);
   background: #fff; color: var(--ink); display: none; place-items: center; cursor: pointer; padding: 0;
+}
+@media (min-width: 72rem) {
+  .hero .playpause, .feature:not(.wide) .playpause { position: absolute; right: 1rem; bottom: 1rem; margin: 0; }
 }
 .js .playpause { display: grid; }
 .playpause svg { width: 20px; height: 20px; }

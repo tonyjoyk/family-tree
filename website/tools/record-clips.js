@@ -106,12 +106,11 @@ function kit(page) {
 const CLIPS = {
   /** Find anyone by name: Search, type a full name, open the person. */
   async search(k, t) {
-    await k.page.goto(`${h.BASE}/t/${t.key}`);
-    await k.see('Families');
+    // Starts on Search itself (website audit M5): the clip never opens on the home page.
+    await k.page.goto(`${h.BASE}/t/${t.key}/search`);
+    await k.see('Type a name or a family name.');
     return async () => {
-      await k.wait(900);
-      await k.tap(k.tab('Search'));
-      await k.wait(700);
+      await k.wait(1200);
       await k.type('Joseph');
       await k.see(/^Josekutty$/);
       await k.wait(1300);
@@ -183,13 +182,10 @@ const CLIPS = {
 
   /** Dates: birthdays and ormmas in the next 12 months, soonest first. */
   async dates(k, t) {
-    await k.page.goto(`${h.BASE}/t/${t.key}`);
-    await k.see('Families');
+    // Starts on Dates itself (website audit M5).
+    await k.page.goto(`${h.BASE}/t/${t.key}/dates`);
+    await k.see('Birthdays and ormmas in the next 12 months.');
     return async () => {
-      await k.wait(900);
-      await k.tap(k.tab('Dates'));
-      await k.see('Birthdays and ormmas in the next 12 months.');
-      await k.wait(400);
       await k.takePoster();
       await k.wait(1400);
       await k.scroll(420, 24);
@@ -201,15 +197,16 @@ const CLIPS = {
 
   /** Share: the link and the family code. */
   async share(k, t) {
-    await k.page.goto(`${h.BASE}/t/${t.key}`);
-    await k.see('Families');
+    // Starts on Share itself and lasts over 7 s, so a slow reader can read the code (website audit M5).
+    await k.page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: h.BASE });
+    await k.page.goto(`${h.BASE}/t/${t.key}/share`);
+    await k.see('Share the family tree');
     return async () => {
-      await k.wait(900);
-      await k.tap(k.button('Share'));
-      await k.see('Share the family tree');
-      await k.wait(600);
       await k.takePoster();
       await k.wait(2600);
+      await k.tap(k.button('Copy link'));
+      await k.see('Link copied');
+      await k.wait(4200);
     };
   },
 
@@ -321,6 +318,16 @@ async function largeText(browser, tree) {
   await page.getByRole('button', { name: "Edit Thomas's details" }).filter({ visible: true }).waitFor();
   await page.evaluate(() => document.fonts?.ready).catch(() => undefined);
   await page.waitForTimeout(800);
+  // End the picture on a whole row (website audit, later item 10): scroll until Varghese's row sits just above the tab bar.
+  const row = page.getByRole('button', { name: /^Varghese, in memory\. Father/ }).filter({ visible: true }).first();
+  const tabs = page.getByRole('tablist').filter({ visible: true }).first();
+  const rb = await row.boundingBox();
+  const tb = await tabs.boundingBox();
+  if (rb && tb) {
+    await page.mouse.move(VIEW.width / 2, VIEW.height / 2);
+    await page.mouse.wheel(0, rb.y + rb.height - (tb.y - 12));
+    await page.waitForTimeout(600);
+  }
   const big = path.join(RAW, 'large-text.png');
   await page.screenshot({ path: big });
   ff(['-i', big, '-vf', `scale=${OUT_W}:-2:flags=lanczos`, path.join(MEDIA, 'large-text.png')]);

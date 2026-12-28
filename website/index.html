@@ -39,13 +39,13 @@
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="wrap">
         <div class="hero-text">
-          <p class="overline">Veedu · a free family tree app</p>
+          <p class="overline">A free family tree app</p>
           <h1 id="hero-title">Record everyone in your family and how they're related.</h1>
-          <p class="lead">Veedu keeps one family tree that your whole family can open and update on their phones. Nobody needs an account.</p>
+          <p class="lead">Veedu keeps one family tree that your whole family can open and update on their phones. Nobody needs an account: anyone with the tree's link can see and change it.</p>
           <div class="actions">
             <a class="button" href="https://veeduapp.vercel.app">Open Veedu</a>
-            <a class="button secondary" href="https://github.com/tonyjoyk/family-tree">See the code on GitHub</a>
           </div>
+          <a class="textlink" href="#ways-title">Or run your own copy</a>
         </div>
         <figure class="shot">
           <div class="stage">
@@ -87,7 +87,7 @@
         <div class="wrap">
           <div class="feature-text">
             <h2 id="f-person">See each person's close family</h2>
-            <p>Each person's page shows their parents, husband or wife, children, and brothers and sisters. Tap any of them to open their page.</p>
+            <p>Each person's page shows their parents, husband or wife, children, and brothers and sisters. Tap any of them to open their page. You can add a photo of each person.</p>
           </div>
           <figure class="shot">
             <div class="stage">
@@ -107,7 +107,7 @@
         <div class="wrap">
           <div class="feature-text">
             <h2 id="f-add">Add a relative in a few taps</h2>
-            <p>Tap “Add a child of Paul” or any other Add line, then type the name. Veedu first lists people already in the tree, so you can pick them instead of adding them again.</p>
+            <p>On a person's page, tap “Add a relative”, “Add a child” or “Add a brother or sister”, then type the name. Veedu shows people already in the tree first, so you can pick them instead of adding them twice.</p>
           </div>
           <figure class="shot">
             <div class="stage">
@@ -127,7 +127,7 @@
         <div class="wrap">
           <div class="feature-text">
             <h2 id="f-dates">Birthdays and ormmas, month by month</h2>
-            <p>Dates lists every birthday and ormma (the yearly day a family remembers someone who has died) for the next 12 months, soonest first.</p>
+            <p>Dates lists every birthday and ormma for the next 12 months, soonest first. An ormma is the yearly day a family remembers someone who has died.</p>
           </div>
           <figure class="shot">
             <div class="stage">
@@ -147,13 +147,13 @@
         <div class="wrap">
           <div class="feature-text">
             <h2 id="f-share">Share the tree with your family</h2>
-            <p>Send the tree's link on WhatsApp. Or tell your family its name and its 5-number family code, and they can find it in Veedu.</p>
+            <p>Send the tree's link on WhatsApp. Or tell your family its name and its family code (5 numbers), and they can find it in Veedu.</p>
           </div>
           <div class="pair">
             <figure class="shot">
               <div class="stage">
                 <div class="phone">
-                  <video data-clip muted loop playsinline controls preload="none" poster="media/share.png" aria-label="Tapping Share opens the tree's link and the family code 48213, with Copy link and Share on WhatsApp." width="540" height="1168">
+                  <video data-clip muted loop playsinline controls preload="none" poster="media/share.png" aria-label="The Share page shows the tree's link and the family code 48213. Tapping Copy link changes it to Link copied." width="540" height="1168">
                     <source src="media/share.webm" type="video/webm">
                     <source src="media/share.mp4" type="video/mp4">
                   </video>
@@ -176,16 +176,29 @@
         </div>
       </section>
 
-      <!-- 7. Large text -->
+    </div>
+
+    <!-- 7. Who can see your tree: straight after sharing (brand playbook p.7) -->
+    <section class="trust" aria-labelledby="trust-title">
+      <div class="wrap">
+        <div class="trust-panel">
+          <h2 id="trust-title">Who can see your tree</h2>
+          <p>Anyone who has your tree's link, or knows its name and family code, <strong>can see and change it</strong>. There are no passwords, so share the link and the code only with family.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="features after-trust">
+      <!-- 8. Large text (after who can see the tree, playbook p.7: explain access before anything else) -->
       <section class="feature flip" aria-labelledby="f-read">
         <div class="wrap">
           <div class="feature-text">
             <h2 id="f-read">Easy to read at any age</h2>
-            <p>Names and buttons are large, and every page is tested with text twice as big.</p>
+            <p>Names and buttons are large. Veedu follows the text size set on your phone, up to twice as big.</p>
             <ul class="feature-list">
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Names come first, in large type.</span></li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Each button says what it does.</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>After a change, one line says what changed. A new link can be undone.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>After a change, one line says what changed.</span></li>
             </ul>
           </div>
           <figure class="shot">
@@ -198,16 +211,6 @@
         </div>
       </section>
     </div>
-
-    <!-- 8. Who can see your tree (brand playbook p.7) -->
-    <section class="trust" aria-labelledby="trust-title">
-      <div class="wrap">
-        <div class="trust-panel">
-          <h2 id="trust-title">Who can see your tree</h2>
-          <p>Anyone who has your tree's link, or knows its name and family code, <strong>can see and change it</strong>. There are no passwords, so share the link and the code only with family.</p>
-        </div>
-      </div>
-    </section>
 
     <!-- 9. Two ways to use Veedu -->
     <section class="ways" aria-labelledby="ways-title">
@@ -238,7 +241,7 @@
         <div class="faq-list">
           <details>
             <summary>Who can see my family tree?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
-            <p>Anyone who has its link, or knows its name and family code. They can also change it. Share them only with family.</p>
+            <p>Anyone who has its link, or knows its name and family code. They can also change it. Share the link and the code only with family.</p>
           </details>
           <details>
             <summary>Do I need an account?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -250,7 +253,7 @@
           </details>
           <details>
             <summary>Can I start my own tree?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
-            <p>Yes. Open Veedu, tap “Start a family tree”, type your family's name and choose a 5-number family code.</p>
+            <p>Yes. Open Veedu, tap “Start a family tree”, type your family's name and choose a family code of 5 numbers. Veedu is in beta and has room for a limited number of family trees. If it is full, Veedu says so before you choose a code.</p>
           </details>
           <details>
             <summary>Do I need to install anything?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -258,7 +261,7 @@
           </details>
           <details>
             <summary>What if I make a mistake?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
-            <p>Open the person and tap Edit to change their details. After you link two people, Undo appears at the top of the page.</p>
+            <p>Open the person and tap Edit to change their details. If you add the wrong person as a relative, tap Undo, which shows right after.</p>
           </details>
         </div>
       </div>
