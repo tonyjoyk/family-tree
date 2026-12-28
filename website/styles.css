@@ -1,0 +1,228 @@
+/*
+ * Veedu website. White first, teal-led, Hanken Grotesk (brand playbook pp. 12-13; design/veedu/DESIGN.md).
+ * Sizes are in rem so the whole page grows with the reader's text size (tested at 200%).
+ * Contrast (computed with the WCAG formula, 28 Dec 2026): ink #111 on white 18.9:1; muted #4A4D55 on white 8.5:1,
+ * on #F5F6F8 7.8:1, on #E7F6F3 7.6:1; deep teal #005F59 on white 7.5:1; link #1746B0 on white 8.3:1.
+ */
+
+@font-face { font-family: 'Hanken Grotesk'; src: url('fonts/hanken-grotesk-400Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Hanken Grotesk'; src: url('fonts/hanken-grotesk-500Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Hanken Grotesk'; src: url('fonts/hanken-grotesk-600SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Hanken Grotesk'; src: url('fonts/hanken-grotesk-700Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  --bg: #ffffff;
+  --surface: #f5f6f8;
+  --ink: #111111;
+  --ink-muted: #4a4d55;
+  --hairline: #e4e6ea;
+  --border: #868a93;
+  --link: #1746b0;
+  --focus: #1f5ae0;
+  --teal-deep: #005f59;
+  --teal: #008d80;
+  --mint: #54c5b5;
+  --aqua: #e7f6f3;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --gutter: 1.25rem;
+  --max: 70rem;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Malayalam', sans-serif;
+  font-size: 1.1875rem; /* 19 px: body copy for readers of every age */
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+img, video, svg { display: block; max-width: 100%; }
+
+a { color: var(--link); text-decoration: underline; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+
+.wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
+
+.skip {
+  position: absolute; left: var(--gutter); top: -10rem; z-index: 10;
+  background: var(--ink); color: #fff; padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-weight: 600;
+}
+.skip:focus { top: 0.75rem; }
+
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+.topbar { border-bottom: 1px solid var(--hairline); }
+.topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
+.brand { display: inline-flex; align-items: center; min-height: 48px; border-radius: 6px; }
+.brand img { height: 2rem; width: auto; }
+.toplink { font-weight: 600; display: inline-flex; align-items: center; min-height: 48px; padding: 0 0.25rem; }
+
+/* ---------------------------------------------------------------- type */
+
+h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem); line-height: 1.08; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem); line-height: 1.15; }
+h3 { font-size: 1.375rem; line-height: 1.3; }
+p { margin: 0; }
+
+.overline {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; color: var(--teal-deep);
+}
+/* The thread: the one teal line from the family page, used as the page's only accent. */
+.overline::before { content: ''; width: 2rem; height: 2px; background: var(--teal); border-radius: 1px; flex: none; }
+
+.lead { font-size: 1.375rem; line-height: 1.5; color: var(--ink-muted); }
+.muted { color: var(--ink-muted); }
+
+/* ---------------------------------------------------------------- buttons */
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 3.5rem; padding: 0.75rem 1.5rem; border-radius: var(--radius-sm);
+  font: inherit; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; text-decoration: none; text-align: center;
+  background: var(--ink); color: #fff; border: 1.5px solid var(--ink);
+}
+.button:hover { background: #2b2b2b; text-decoration: none; }
+.button.secondary { background: var(--bg); color: var(--ink); }
+.button.secondary:hover { background: var(--surface); }
+.button svg { width: 1.25rem; height: 1.25rem; flex: none; }
+/* On narrow screens the buttons take the full width, one above the other. */
+@media (max-width: 30rem) { .actions { display: grid; width: 100%; } .actions .button, .card .button { width: 100%; } }
+
+/* ---------------------------------------------------------------- hero */
+
+.hero { padding: 2.5rem 0 3rem; }
+.hero .wrap { display: grid; gap: 2.5rem; align-items: center; }
+.hero-text { display: grid; gap: 1.25rem; justify-items: start; }
+.hero-text .actions { margin-top: 0.75rem; }
+
+@media (min-width: 56rem) {
+  .hero { padding: 3.5rem 0 4.5rem; }
+  .hero .phone { width: min(280px, calc((100svh - 14rem) * 0.4623)); min-width: 208px; }
+  .hero .wrap { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 4rem; }
+}
+
+/* ---------------------------------------------------------------- the phone */
+
+.shot { margin: 0; display: grid; justify-items: center; gap: 1rem; }
+.stage {
+  position: relative; width: 100%; display: grid; place-items: center;
+  padding: 2rem 1rem; border-radius: var(--radius-lg); background: var(--aqua);
+}
+.phone {
+  /* px, not rem: the screens are pictures, so they keep their size when the reader's text grows. */
+  position: relative; width: min(280px, 72vw); aspect-ratio: 540 / 1168;
+  border-radius: 2.6rem; padding: 0.55rem; background: var(--ink);
+  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04);
+}
+.phone video, .phone img { width: 100%; height: 100%; object-fit: cover; border-radius: 2.1rem; background: #fff; }
+.shot figcaption { max-width: 26rem; text-align: center; color: var(--ink-muted); font-size: 1rem; line-height: 1.5; }
+
+/* Pause / play: a 48 px round button on the stage, so moving clips can always be stopped (WCAG 2.2.2). */
+.playpause {
+  position: absolute; right: 0.75rem; bottom: 0.75rem;
+  width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--ink);
+  background: #fff; color: var(--ink); display: none; place-items: center; cursor: pointer; padding: 0;
+}
+.js .playpause { display: grid; }
+.playpause svg { width: 20px; height: 20px; }
+.playpause .icon-play { display: none; }
+.playpause[data-paused] .icon-play { display: block; }
+.playpause[data-paused] .icon-pause { display: none; }
+
+/* ---------------------------------------------------------------- features */
+
+.features { border-top: 1px solid var(--hairline); }
+.feature { padding: 3rem 0; border-bottom: 1px solid var(--hairline); }
+.feature .wrap { display: grid; gap: 2rem; align-items: center; }
+.feature-text { display: grid; gap: 1rem; max-width: 34rem; }
+.feature-text p { font-size: 1.25rem; }
+.feature-list { margin: 0.5rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+.feature-list li { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.75rem; align-items: start; }
+.feature-list svg { width: 1.5rem; height: 1.5rem; margin-top: 0.15em; color: var(--teal-deep); }
+
+.pair { display: grid; gap: 1.5rem; width: 100%; }
+.pair .stage { padding: 1.75rem 0.75rem; }
+.pair .phone { width: min(240px, 72vw); }
+
+@media (min-width: 56rem) {
+  .feature { padding: 4.5rem 0; }
+  .feature .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; }
+  .feature.flip .feature-text { order: 2; }
+  .feature.wide .wrap { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .pair { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------------------------------------------------------------- trust */
+
+.trust { padding: 3rem 0; }
+.trust-panel {
+  display: grid; gap: 1rem; padding: 2rem 1.5rem; border-radius: var(--radius-md); background: var(--surface);
+}
+.trust-panel p { font-size: 1.25rem; max-width: 46rem; }
+.trust-panel strong { font-weight: 700; }
+@media (min-width: 56rem) { .trust { padding: 4.5rem 0 2rem; } .trust-panel { padding: 3rem; } }
+
+/* ---------------------------------------------------------------- two ways */
+
+.ways { padding: 3rem 0; }
+.ways-head { display: grid; gap: 1.5rem; align-items: end; margin-bottom: 2rem; }
+.ways-head svg { width: 11rem; height: auto; }
+.cards { display: grid; gap: 1.25rem; }
+.card {
+  display: grid; gap: 1rem; align-content: start; padding: 1.75rem 1.5rem;
+  border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--bg); min-width: 0;
+}
+.card p { color: var(--ink-muted); }
+.card .button { justify-self: start; margin-top: 0.5rem; }
+.card .url { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+@media (min-width: 56rem) {
+  .ways { padding: 4rem 0 6rem; }
+  .ways-head { grid-template-columns: 1fr auto; }
+  .cards { grid-template-columns: 1fr 1fr; }
+  .card { padding: 2.25rem 2rem; }
+}
+
+/* ---------------------------------------------------------------- questions */
+
+.faq { padding: 4rem 0 5rem; border-top: 1px solid var(--hairline); }
+.faq h2 { margin-bottom: 1.5rem; }
+.faq-list { max-width: 46rem; border-top: 1px solid var(--hairline); }
+.faq details { border-bottom: 1px solid var(--hairline); }
+.faq summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  min-height: 3.75rem; padding: 0.75rem 0; font-size: 1.25rem; font-weight: 600; line-height: 1.35;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary svg { width: 1.5rem; height: 1.5rem; flex: none; transition: transform 0.2s ease; }
+.faq details[open] summary svg { transform: rotate(180deg); }
+.faq details p { padding: 0 0 1.25rem; max-width: 40rem; color: var(--ink-muted); }
+@media (prefers-reduced-motion: reduce) { .faq summary svg { transition: none; } }
+
+/* ---------------------------------------------------------------- footer */
+
+.footer { border-top: 1px solid var(--hairline); padding: 2.5rem 0 3rem; }
+.footer .wrap { display: grid; gap: 1.25rem; }
+.footer img { height: 1.75rem; width: auto; }
+.footer nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.footer nav a { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; }
+.footer p { font-size: 1rem; color: var(--ink-muted); }

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Veedu: one family tree for your whole family</title>
+  <meta name="description" content="Record everyone in your family and how they're related, in one family tree your whole family can open and update.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="fonts/hanken-grotesk-400Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/hanken-grotesk-700Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Link preview: the same generic Veedu card as the app (brand playbook p.21). No family names, photos or tree links. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Veedu">
+  <meta property="og:title" content="Veedu: one family tree for your whole family">
+  <meta property="og:description" content="Record everyone in your family and how they're related, in one family tree your whole family can open and update.">
+  <meta property="og:image" content="https://veeduapp.vercel.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Veedu logo on white.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the main content</a>
+
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="Veedu, home"><img src="assets/veedu-lockup.svg" alt="" width="104" height="32"></a>
+      <a class="toplink" href="https://veeduapp.vercel.app">Open Veedu</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. Hero: what it is, in one sentence, with the family page playing beside it. -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap">
+        <div class="hero-text">
+          <p class="overline">Veedu · a free family tree app</p>
+          <h1 id="hero-title">Record everyone in your family and how they're related.</h1>
+          <p class="lead">Veedu keeps one family tree that your whole family can open and update on their phones. Nobody needs an account.</p>
+          <div class="actions">
+            <a class="button" href="https://veeduapp.vercel.app">Open Veedu</a>
+            <a class="button secondary" href="https://github.com/tonyjoyk/family-tree">See the code on GitHub</a>
+          </div>
+        </div>
+        <figure class="shot">
+          <div class="stage">
+            <div class="phone">
+              <video data-clip muted loop playsinline controls preload="none" poster="media/family.png" aria-label="The Parambil family page. Tapping “Children: Anil, Divya and Rahul” shows Thomas's three children under him." width="540" height="1168">
+                <source src="media/family.webm" type="video/webm">
+                <source src="media/family.mp4" type="video/mp4">
+              </video>
+            </div>
+          </div>
+          <figcaption>The family page lists everyone eldest first, with lines from parents to their children. Sample family.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <div class="features">
+      <!-- 2. Search -->
+      <section class="feature" aria-labelledby="f-search">
+        <div class="wrap">
+          <div class="feature-text">
+            <h2 id="f-search">Find anyone by name</h2>
+            <p>Type a first name, a full name or a family name in Search, then tap the person to open their page.</p>
+          </div>
+          <figure class="shot">
+            <div class="stage">
+              <div class="phone">
+                <video data-clip muted loop playsinline controls preload="none" poster="media/search.png" aria-label="Typing “Joseph” in Search finds Josekutty, whose full name is Joseph Varghese. Tapping him opens his page." width="540" height="1168">
+                  <source src="media/search.webm" type="video/webm">
+                  <source src="media/search.mp4" type="video/mp4">
+                </video>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 3. A person's page -->
+      <section class="feature flip" aria-labelledby="f-person">
+        <div class="wrap">
+          <div class="feature-text">
+            <h2 id="f-person">See each person's close family</h2>
+            <p>Each person's page shows their parents, husband or wife, children, and brothers and sisters. Tap any of them to open their page.</p>
+          </div>
+          <figure class="shot">
+            <div class="stage">
+              <div class="phone">
+                <video data-clip muted loop playsinline controls preload="none" poster="media/person.png" aria-label="Thomas's page shows his birthday, his parents Varghese and Rosa, his wife Elsa and his children. Tapping his son Anil opens Anil's page." width="540" height="1168">
+                  <source src="media/person.webm" type="video/webm">
+                  <source src="media/person.mp4" type="video/mp4">
+                </video>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 4. Add a relative -->
+      <section class="feature" aria-labelledby="f-add">
+        <div class="wrap">
+          <div class="feature-text">
+            <h2 id="f-add">Add a relative in a few taps</h2>
+            <p>Tap “Add a child of Paul” or any other Add line, then type the name. Veedu first lists people already in the tree, so you can pick them instead of adding them again.</p>
+          </div>
+          <figure class="shot">
+            <div class="stage">
+              <div class="phone">
+                <video data-clip muted loop playsinline controls preload="none" poster="media/add.png" aria-label="On Paul's page, “Add a child of Paul” opens a search. Nobody is called Maya yet, so Maya is added as a new person, Paul's daughter." width="540" height="1168">
+                  <source src="media/add.webm" type="video/webm">
+                  <source src="media/add.mp4" type="video/mp4">
+                </video>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 5. Dates -->
+      <section class="feature flip" aria-labelledby="f-dates">
+        <div class="wrap">
+          <div class="feature-text">
+            <h2 id="f-dates">Birthdays and ormmas, month by month</h2>
+            <p>Dates lists every birthday and ormma (the yearly day a family remembers someone who has died) for the next 12 months, soonest first.</p>
+          </div>
+          <figure class="shot">
+            <div class="stage">
+              <div class="phone">
+                <video data-clip muted loop playsinline controls preload="none" poster="media/dates.png" aria-label="The Dates tab lists January's birthdays with each person's new age, and Varghese's ormma." width="540" height="1168">
+                  <source src="media/dates.webm" type="video/webm">
+                  <source src="media/dates.mp4" type="video/mp4">
+                </video>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 6. Share and join -->
+      <section class="feature wide" aria-labelledby="f-share">
+        <div class="wrap">
+          <div class="feature-text">
+            <h2 id="f-share">Share the tree with your family</h2>
+            <p>Send the tree's link on WhatsApp. Or tell your family its name and its 5-number family code, and they can find it in Veedu.</p>
+          </div>
+          <div class="pair">
+            <figure class="shot">
+              <div class="stage">
+                <div class="phone">
+                  <video data-clip muted loop playsinline controls preload="none" poster="media/share.png" aria-label="Tapping Share opens the tree's link and the family code 48213, with Copy link and Share on WhatsApp." width="540" height="1168">
+                    <source src="media/share.webm" type="video/webm">
+                    <source src="media/share.mp4" type="video/mp4">
+                  </video>
+                </div>
+              </div>
+              <figcaption>Share shows the link and the family code.</figcaption>
+            </figure>
+            <figure class="shot">
+              <div class="stage">
+                <div class="phone">
+                  <video data-clip muted loop playsinline controls preload="none" poster="media/join.png" aria-label="On a new phone: Join a family tree, type Parambil, tap the Parambil family, type 48213, and the Parambil family tree opens." width="540" height="1168">
+                    <source src="media/join.webm" type="video/webm">
+                    <source src="media/join.mp4" type="video/mp4">
+                  </video>
+                </div>
+              </div>
+              <figcaption>On another phone, find “Parambil”, type the code, and the tree opens.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Large text -->
+      <section class="feature flip" aria-labelledby="f-read">
+        <div class="wrap">
+          <div class="feature-text">
+            <h2 id="f-read">Easy to read at any age</h2>
+            <p>Names and buttons are large, and every page is tested with text twice as big.</p>
+            <ul class="feature-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Names come first, in large type.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Each button says what it does.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>After a change, one line says what changed. A new link can be undone.</span></li>
+            </ul>
+          </div>
+          <figure class="shot">
+            <div class="stage">
+              <div class="phone">
+                <img src="media/large-text.png" alt="Thomas's page with text twice as big. His name, birthday and “Add a relative” fill the screen." width="540" height="1168" loading="lazy">
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+    </div>
+
+    <!-- 8. Who can see your tree (brand playbook p.7) -->
+    <section class="trust" aria-labelledby="trust-title">
+      <div class="wrap">
+        <div class="trust-panel">
+          <h2 id="trust-title">Who can see your tree</h2>
+          <p>Anyone who has your tree's link, or knows its name and family code, <strong>can see and change it</strong>. There are no passwords, so share the link and the code only with family.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. Two ways to use Veedu -->
+    <section class="ways" aria-labelledby="ways-title">
+      <div class="wrap">
+        <div class="ways-head">
+          <h2 id="ways-title">Two ways to use Veedu</h2>
+          <svg class="illo" xmlns="http://www.w3.org/2000/svg" width="176" height="114" aria-hidden="true" focusable="false" viewBox="0 0 260 168" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M70 62C92 20 120 14 130 30M130 30C150 12 182 24 196 68" stroke="#111" stroke-width="1.5" stroke-dasharray="1 6"/><rect x="46" y="104" width="40" height="38" fill="#005F59" stroke="#111" stroke-width="1.5"/><path d="M52 118c4-4 8 4 12 0s8 4 12 0 4-2 6-2M52 128c4-4 8 4 12 0s8 4 12 0 4-2 6-2" stroke="#fff" stroke-width="1.5"/><path d="M40 106 66 86l26 20" stroke="#111" stroke-width="2.5"/><rect x="176" y="110" width="38" height="32" fill="#54C5B5" stroke="#111" stroke-width="1.5"/><path d="M170 112l25-19 25 19" stroke="#111" stroke-width="2.5"/><rect x="96" y="82" width="68" height="60" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M118 142v-26a12 12 0 0 1 24 0v26" fill="#008D80" stroke="#111" stroke-width="1.5"/><path d="M86 86l44-34 44 34" stroke="#111" stroke-width="3"/><circle cx="130" cy="30" r="11" fill="#E7F6F3" stroke="#111" stroke-width="1.5"/><circle cx="130" cy="30" r="3.5" fill="#008D80"/><circle cx="66" cy="66" r="8" fill="#54C5B5" stroke="#111" stroke-width="1.5"/><circle cx="196" cy="74" r="8" fill="#fff" stroke="#111" stroke-width="1.5"/><circle cx="196" cy="74" r="2.5" fill="#111"/><path d="M22 142h216" stroke="#111" stroke-width="1.5"/><path d="M26 84h8M30 80v8" stroke="#111" stroke-width="1.5"/><path d="M220 40h8M224 36v8" stroke="#111" stroke-width="1.5"/><circle cx="96" cy="40" r="2.5" stroke="#111" stroke-width="1.5"/><circle cx="232" cy="98" r="2.5" stroke="#111" stroke-width="1.5"/><path d="M168 96h7" stroke="#111" stroke-width="1.5"/></svg>
+        </div>
+        <div class="cards">
+          <div class="card">
+            <h3>Use the free app</h3>
+            <p>Open <span class="url">veeduapp.vercel.app</span> on any phone or computer. Start a family tree in two steps, or join your family's tree with its name and code.</p>
+            <a class="button" href="https://veeduapp.vercel.app">Open Veedu</a>
+          </div>
+          <div class="card">
+            <h3>Run your own copy</h3>
+            <p>Veedu's code is open source on GitHub. If you can run a website, you can copy it and host your own Veedu. It runs on Vercel and keeps trees in Supabase, and both have free plans.</p>
+            <a class="button secondary" href="https://github.com/tonyjoyk/family-tree">See the code on GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. Questions -->
+    <section class="faq" aria-labelledby="faq-title">
+      <div class="wrap">
+        <h2 id="faq-title">Questions</h2>
+        <div class="faq-list">
+          <details>
+            <summary>Who can see my family tree?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p>Anyone who has its link, or knows its name and family code. They can also change it. Share them only with family.</p>
+          </details>
+          <details>
+            <summary>Do I need an account?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p>No. Open the link, or find your family by name and type its code. Nobody signs up or logs in.</p>
+          </details>
+          <details>
+            <summary>What does it cost?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p>Nothing. Veedu is free while it is in beta.</p>
+          </details>
+          <details>
+            <summary>Can I start my own tree?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p>Yes. Open Veedu, tap “Start a family tree”, type your family's name and choose a 5-number family code.</p>
+          </details>
+          <details>
+            <summary>Do I need to install anything?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p>No. Veedu opens in the web browser on any phone or computer.</p>
+          </details>
+          <details>
+            <summary>What if I make a mistake?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <p>Open the person and tap Edit to change their details. After you link two people, Undo appears at the top of the page.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <img src="assets/veedu-lockup.svg" alt="Veedu" width="91" height="28">
+      <nav aria-label="Veedu links">
+        <ul>
+          <li><a href="https://veeduapp.vercel.app">Open Veedu</a></li>
+          <li><a href="https://github.com/tonyjoyk/family-tree">Code on GitHub</a></li>
+        </ul>
+      </nav>
+      <p>Veedu is in beta. The screens on this page show a sample family.</p>
+    </div>
+  </footer>
+
+  <script src="clips.js" defer></script>
+</body>
+</html>
