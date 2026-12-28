@@ -91,6 +91,8 @@ context:
 
 ## Plan Change Log
 
+- 28 Dec 2026 (Tony): WhatsApp's pattern. "Edit photo" (was "Change photo") and "Add photo" open one sheet: Take photo (camera), Choose photo, and Delete photo in red, last, with the safe-first confirm. Tapping the heading photo enlarges it (the 512 file on a dark backdrop; ×, backdrop or Escape closes; focus returns). UI only: no new storage reads beyond the 512 file the heading already loads.
+
 ## Review Triage Log
 
 Round 1 (27 Dec 2026): code review (no criticals) and the built-screens UX audit (`photos-built-ux-audit.md`, pass with fixes). All fixed in one round:
