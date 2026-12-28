@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { chosenCodeProblem, createErrorText, sayName } from '@/beta/model/manyTrees';
@@ -13,10 +13,10 @@ import { Screen, Title, TopBar } from '../ui/chrome';
 import { CodeInput, FieldBlock, Input } from '../ui/form';
 import { Button, FamilyCard, Icon, Muted, SvgPicture, Txt } from '../ui/kit';
 import { ILLO_HERO } from '../ui/svgs';
-import { useParam } from './common';
+import { useParam, useRevealOnError } from './common';
 
 /** The spec's example family name for the S0b hint. */
-const FAMILY_EXAMPLE = 'For example, Kokkad. You can add more families later.';
+const FAMILY_EXAMPLE = 'For example, Parambil. You can add more families later.';
 
 /**
  * Start (multi-tree-directions-audit.md section 3, screens 1 to 4). With a remembered tree, `/` reopens
@@ -54,6 +54,7 @@ export function StartScreen() {
 
 function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => void; onBack?: () => void }) {
   const t = useVeedu();
+  const narrow = useWindowDimensions().width < 360;
   // Both doors stay in the dock while the content scrolls above them, so both are reachable at 200% text.
   const dock = (
     <View style={{ gap: 8 }}>
@@ -64,7 +65,7 @@ function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => v
   const top = <TopBar left={onBack ? 'back' : undefined} onLeft={onBack} />;
   if (trees.length) {
     return (
-      <Screen top={top} dock={dock}>
+      <Screen top={top} dock={dock} dockEdge>
         <Title>Your family trees</Title>
         <View style={{ gap: 8, marginTop: 16 }}>
           {trees.map((tree, i) => (
@@ -84,17 +85,21 @@ function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => v
     </View>
   );
   return (
-    <Screen top={top} dock={dock}>
-      <View style={{ alignItems: 'center', paddingVertical: 20 }}>
-        <SvgPicture svg={ILLO_HERO} width={260} height={168} />
+    <Screen top={top} dock={dock} dockEdge>
+      {/* A smaller drawing on a narrow phone, so both points stay above the buttons at 320 × 640. */}
+      <View style={{ alignItems: 'center', marginVertical: narrow ? 16 : 24 }}>
+        <SvgPicture svg={ILLO_HERO} width={narrow ? 200 : 260} height={narrow ? 129 : 168} />
       </View>
-      <Txt variant="display" style={{ textAlign: 'center' }} accessibilityRole="header" aria-level={1}>
-        Veedu
-      </Txt>
-      <Txt variant="body" style={{ textAlign: 'center', marginTop: 8, color: t.color.ink }}>
+      {/* The lockup above already says "Veedu"; the sentence is the heading (built-screens audit 6, playbook p.21). */}
+      <Txt
+        variant="heading"
+        weight="semibold"
+        style={{ textAlign: 'center', fontSize: Math.round(22 * t.textScale), lineHeight: Math.round(28 * t.textScale), color: t.color.ink }}
+        accessibilityRole="header"
+        aria-level={1}>
         One family tree that your whole family builds together.
       </Txt>
-      <View style={{ marginTop: 28, gap: 18, paddingHorizontal: 4 }}>
+      <View style={{ marginTop: 24, gap: 18, paddingHorizontal: 4 }}>
         {point('One link for everyone', 'The whole family sees the same tree.')}
         {point('Nothing to sign up for', 'Open the link, or find your family and type its code.')}
       </View>
@@ -152,6 +157,8 @@ function ChooseCode({ name, onBack }: { name: string; onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useRevealOnError(error, 'choose-code-field');
+
   const start = async () => {
     if (busy) return;
     const problem = chosenCodeProblem(code);
@@ -174,11 +181,13 @@ function ChooseCode({ name, onBack }: { name: string; onBack: () => void }) {
   };
 
   return (
-    <Screen top={<TopBar left="back" onLeft={onBack} />} dock={<Button label={busy ? 'Starting…' : 'Start the tree'} onPress={start} disabled={busy} />}>
+    <Screen top={<TopBar left="back" onLeft={onBack} />} dockEdge dock={<Button label={busy ? 'Starting…' : 'Start the tree'} onPress={start} disabled={busy} />}>
       <Title overline="Step 2 of 2">Choose a family code</Title>
-      <FieldBlock label="Family code" hint="5 numbers your family will remember." error={error}>
-        <CodeInput label="Family code" value={code} onChange={setCode} onSubmit={start} invalid={!!error} />
-      </FieldBlock>
+      <View nativeID="choose-code-field">
+        <FieldBlock label="Family code" hint="5 numbers your family will remember." error={error}>
+          <CodeInput label="Family code" value={code} onChange={setCode} onSubmit={start} invalid={!!error} />
+        </FieldBlock>
+      </View>
       <Txt variant="body" style={{ marginTop: 16, color: t.color.ink }}>
         {`Anyone who finds ${sayName(name)} and types this code can open and change the tree.`}
       </Txt>

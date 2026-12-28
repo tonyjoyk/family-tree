@@ -124,13 +124,16 @@ export function ShareScreen() {
             ) : null}
             {code ? (
               // Plain numerals, not boxes (nothing to type here); screen readers hear one number at a time.
-              <View style={{ marginTop: 24 }} accessible accessibilityLabel={`Family code: ${spokenCode(code)}`}>
-                <Txt variant="label">Family code</Txt>
+              // Centred like the rest of the screen; paddingLeft balances the letter spacing after the last number.
+              <View style={{ marginTop: 24, alignItems: 'center' }} accessible accessibilityLabel={`Family code: ${spokenCode(code)}`}>
+                <Txt variant="label" style={{ textAlign: 'center' }}>
+                  Family code
+                </Txt>
                 <Txt
                   selectable
                   variant="title"
                   weight="bold"
-                  style={{ marginTop: 4, fontSize: Math.round(36 * t.textScale), lineHeight: Math.round(44 * t.textScale), letterSpacing: 8, fontVariant: ['tabular-nums'] }}>
+                  style={{ marginTop: 4, paddingLeft: 8, textAlign: 'center', fontSize: Math.round(36 * t.textScale), lineHeight: Math.round(44 * t.textScale), letterSpacing: 8, fontVariant: ['tabular-nums'] }}>
                   {code}
                 </Txt>
               </View>

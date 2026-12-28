@@ -29,6 +29,7 @@ export function Screen({
   tabs,
   scroll = true,
   onUserScroll,
+  dockEdge,
 }: {
   top?: ReactNode;
   status?: ReactNode;
@@ -49,11 +50,19 @@ export function Screen({
    * brought into view or a layout change (code review minor 9).
    */
   onUserScroll?: () => void;
+  /** A hairline on top of the dock, so text scrolling under it reads as passing under an edge, not cut (built-screens audit 6). */
+  dockEdge?: boolean;
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
   const [dockHeight, setDockHeight] = useState(0);
-  const dockStyle = { paddingHorizontal: t.space.gutter, paddingTop: 12, paddingBottom: tabs ? 8 : Math.max(insets.bottom, 16), backgroundColor: t.color.bg };
+  const dockStyle = {
+    paddingHorizontal: t.space.gutter,
+    paddingTop: 12,
+    paddingBottom: tabs ? 8 : Math.max(insets.bottom, 16),
+    backgroundColor: t.color.bg,
+    ...(dockEdge ? { borderTopWidth: 1, borderTopColor: t.color.border } : {}),
+  };
   const sticky = !!dock && !!afterDock && scroll && Platform.OS === 'web';
   return (
     <View style={{ flex: 1, backgroundColor: t.color.bg, alignItems: 'center' }}>

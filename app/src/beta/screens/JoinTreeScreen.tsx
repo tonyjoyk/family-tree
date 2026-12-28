@@ -12,6 +12,7 @@ import { goBack, treeHref } from '../nav';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { CodeInput, ErrorText, FieldBlock, Input } from '../ui/form';
 import { Avatar, Button, Icon, Muted, TextLink, Txt } from '../ui/kit';
+import { useRevealOnError } from './common';
 
 /** Typing pauses this long before a search is sent. */
 const DEBOUNCE_MS = 400;
@@ -158,6 +159,7 @@ function JoinCode({ tree, among, onBack }: { tree: FoundTree; among: number; onB
   const [busy, setBusy] = useState(false);
   const name = familyLabel(tree.name);
   const started = rowSecondLine(tree);
+  useRevealOnError(error, 'join-code-field');
 
   const open = async () => {
     if (busy) return;
@@ -182,17 +184,20 @@ function JoinCode({ tree, among, onBack }: { tree: FoundTree; among: number; onB
   };
 
   return (
-    <Screen top={<TopBar left="back" onLeft={onBack} />} dock={<Button label={busy ? 'Opening…' : 'Open the tree'} onPress={open} disabled={busy} />}>
-      <Title sub={started ? <Muted>{started}</Muted> : undefined}>{`Join the ${name} tree`}</Title>
-      <FieldBlock label="Family code" hint="5 numbers. Ask someone in the family.">
-        <CodeInput label="Family code" value={code} onChange={setCode} onSubmit={open} invalid={!!error} />
-      </FieldBlock>
-      {error ? <ErrorText text={error} /> : null}
-      {error && wrong && among > 1 ? (
-        <View style={{ marginTop: 4 }}>
-          <TextLink label="Pick another family" variant="body" onPress={onBack} />
-        </View>
-      ) : null}
+    <Screen top={<TopBar left="back" onLeft={onBack} />} dockEdge dock={<Button label={busy ? 'Opening…' : 'Open the tree'} onPress={open} disabled={busy} />}>
+      {/* "family tree" never splits, so "tree" is never alone on the second line (built-screens audit 5). */}
+      <Title sub={started ? <Muted>{started}</Muted> : undefined}>{`Join the ${name}\u00A0tree`}</Title>
+      <View nativeID="join-code-field">
+        <FieldBlock label="Family code" hint="5 numbers. Ask someone in the family.">
+          <CodeInput label="Family code" value={code} onChange={setCode} onSubmit={open} invalid={!!error} />
+        </FieldBlock>
+        {error ? <ErrorText text={error} /> : null}
+        {error && wrong && among > 1 ? (
+          <View style={{ marginTop: 4 }}>
+            <TextLink label="Pick another family" variant="body" onPress={onBack} />
+          </View>
+        ) : null}
+      </View>
     </Screen>
   );
 }

@@ -35,10 +35,14 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
   };
   return (
     <Screen top={<TopBar right="share" onRight={() => router.push(shareHref(key))} rightLabel="Share" rightText="Share" />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
-      <Title>{`${familyLabel(state.view!.tree.name)} tree`}</Title>
+      <Title>{`${familyLabel(state.view!.tree.name)}\u00A0tree`}</Title>
       {bannerOpen ? (
         <View style={{ marginTop: 16 }}>
-          <Banner onClose={closeBanner}>Anyone with the link can see and change this tree. Please share it only with family.</Banner>
+          <Banner onClose={closeBanner}>
+            {state.view!.code
+              ? 'Anyone with the link, or the name and code, can see and change this tree. Please share it only with family.'
+              : 'Anyone with the link can see and change this tree. Please share it only with family.'}
+          </Banner>
         </View>
       ) : null}
       <View style={{ marginTop: 16 }}>

@@ -27,7 +27,7 @@ test('a new visitor on / starts a tree: name, then a family code, and reaches "Y
   await u.expectText('One family tree that your whole family builds together.');
   await u.tap('Start a family tree'); // tap 1
   await u.expectText('What is your family called?');
-  await u.expectText('For example, Kokkad. You can add more families later.');
+  await u.expectText('For example, Parambil. You can add more families later.');
   await u.expectText('Step 1 of 2');
   await u.tap('Choose a code'); // empty
   await u.expectText('Please type the family name.');
@@ -91,7 +91,7 @@ test('Open the tree goes to the new, empty family page', T, h.guard(() => page, 
 test('S1 shows the title, Share, the beta banner, search, the family card with its count and Add a family', T, h.guard(() => page, 's1', async () => {
   await u.tap('Families', 'tab');
   await u.expectText('Kokkad family tree');
-  await u.expectText('Anyone with the link can see and change this tree. Please share it only with family.');
+  await u.expectText('Anyone with the link, or the name and code, can see and change this tree. Please share it only with family.');
   assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. No one added yet' })), 'family card with "No one added yet"');
   assert.ok(await u.shown(page.getByRole('button', { name: 'Add a family' })), 'Add a family');
   assert.ok(await u.shown(page.getByLabel('Search for a person', { exact: true })), 'Search button');
@@ -104,7 +104,7 @@ test('S1 shows the title, Share, the beta banner, search, the family card with i
 }));
 
 test('The beta notice closes with its ×, stays closed while moving around, and comes back on every reload', T, h.guard(() => page, 's1-banner', async () => {
-  const notice = 'Anyone with the link can see and change this tree. Please share it only with family.';
+  const notice = 'Anyone with the link, or the name and code, can see and change this tree. Please share it only with family.';
   await u.tap('Families', 'tab');
   await u.expectText(notice);
   const close = u.vis(page.getByRole('button', { name: 'Close this notice', exact: true }));

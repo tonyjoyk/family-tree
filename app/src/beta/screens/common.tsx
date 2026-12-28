@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { type ReactNode, useEffect } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
 
 import type { TreeIndex } from '@/beta/model/graph';
 import type { RemoteTreeStore, TreeState } from '@/remote/RemoteTreeStore';
@@ -12,6 +12,26 @@ import { firstParam } from '../nav';
 import { Screen, StatusLine, TopBar } from '../ui/chrome';
 import { Button, Muted, SvgPicture, Txt } from '../ui/kit';
 import { ILLO_EMPTY } from '../ui/svgs';
+
+/**
+ * When an error appears, brings the block with the field, its message and any link under it into
+ * view: with the keypad open on a small phone it could sit under the keypad (built-screens audit 7).
+ * Web only; `id` is the block's nativeID.
+ */
+export function useRevealOnError(error: string | null, id: string) {
+  useEffect(() => {
+    if (!error || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const visible = window.visualViewport?.height ?? window.innerHeight;
+    // The dock (one or two buttons) sits under the scroll area: keep the block's foot well above it.
+    if (r.top >= 0 && r.bottom <= visible - 160) return;
+    // The field goes to the top of the scroll area, so the numbers typed and the message under them show first.
+    const field = el.querySelector('input') ?? el;
+    field.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }, [error, id]);
+}
 
 export function useParam(name: string): string | undefined {
   const params = useLocalSearchParams();

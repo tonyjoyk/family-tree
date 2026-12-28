@@ -28,8 +28,10 @@ export function FieldBlock({ label, hint, error, children, first }: { label: str
 export function ErrorText({ text }: { text: string }) {
   const t = useVeedu();
   return (
-    <View accessibilityLiveRegion="assertive" aria-live="assertive" style={styles.error}>
-      <Txt variant="meta" weight="semibold" color={t.color.danger}>
+    // The message starts with the alert icon, so the error never rests on colour alone (DESIGN.md Text field, RULES 7.2).
+    <View accessibilityLiveRegion="assertive" aria-live="assertive" style={[styles.error, { flexDirection: 'row', alignItems: 'flex-start', gap: 8 }]}>
+      <Icon name="alert" size={20} color={t.color.danger} style={{ marginTop: 1 }} />
+      <Txt variant="meta" weight="semibold" color={t.color.danger} style={{ flex: 1 }}>
         {text}
       </Txt>
     </View>
