@@ -53,3 +53,11 @@ The record of where Veedu runs, why, and what to revisit before production. Plai
 - **The old Vercel store:** once its allowance resets, its trees can be read again. Copy or delete them, then remove `BLOB_READ_WRITE_TOKEN` and the old store.
 - **Rename the key** to the standard `SUPABASE_SERVICE_KEY` (optional; both work).
 - See also `production-readiness.md`.
+
+## Many family trees: live 28 Dec 2026
+- Live at https://veeduapp.vercel.app (commit b263485). veedu-family.vercel.app now redirects there (308, path kept).
+- `ALLOW_TREE_CREATE=1` in production (Tony approved). It stays the kill switch: set it to `0` and redeploy to stop new trees; links, search and codes keep working.
+- `MAX_TREES` not set, so the cap is 50.
+- Vercel Firewall: one rate-limit rule "Join by code: rate limit", `/api/join`, 10 per minute per IP (Hobby allows one rule).
+- Live smoke passed: create with code, find, wrong and right code, owner set-code, `DELETE /code` refused (405), delete with search cleanup (a deleted tree can show in search for up to a minute on a warm instance; joining it then says it is no longer here).
+- The owner's family tree has a family code set through the owner-only endpoint (value kept outside the repo).
