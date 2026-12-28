@@ -12,6 +12,8 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Remove a wrong link without removing the person.** (Tony, 28 Dec 2026) Today the only way to undo a wrong link (say a brother linked as someone's father) is the Undo on the status line, which goes away when you leave the page. After that the only option is removing the person, which deletes them. Needed: on the person page, a way to say "Joy is not Tony's father" that removes just that link, safe-first (a sheet, the keep choice first, the red remove last), with Undo. The model already has the edits (`unlinkParent`, `unlinkSpouse` in `app/src/beta/model/edits.ts`); only the screens are missing. Process: wireframes, then Tony sees them, UX audit, build, review, live smoke run.
+
 - [ ] **Photos: "Saving Joy's photo…" and a spinner in "Preparing the photo…"** (photos UX audit, Later 12 and 13, 27 Dec 2026). While only a photo is waiting, the status line says the generic "Saving…"; make it "Saving Joy's photo…". On a slow phone, "Preparing the photo…" gives no sign of progress; add the spinner inside the button.
 
 - [x] **Avatar figures, version 2: Tony's icon, blue for men, pink for women.** (Tony, 27 Dec 2026, after seeing batch 1 live. Pick up right before the demo tree is loaded.) **Built 27 Dec 2026**, option B2 (Tony's choice from `design/wireframes/avatar-v2/png/minimal-options.png`): man #5985E8 on #EEF3FF, woman #D6628F on #FFF0F5, figures from `svg/figure-man.svg` / `figure-woman.svg`; plan `plan-avatar-v2-b2.md`. Reviews and live tests next.
