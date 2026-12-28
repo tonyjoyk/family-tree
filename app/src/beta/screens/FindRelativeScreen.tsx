@@ -16,6 +16,7 @@ import { Input } from '../ui/form';
 import { Button, GroupHeader, Muted, PersonRow, QuietAddRow, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
+import { SamePerson } from './SamePersonScreen';
 
 /**
  * Find or add a relative (search first; RULES.md 1.1, 4.3, 5.4; DESIGN.md "Find screen").
@@ -25,7 +26,9 @@ import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
  * with the typed name.
  */
 export function FindRelativeScreen() {
-  return <TreeGate>{(ctx) => <Find {...ctx} />}</TreeGate>;
+  // "Same person as Rosa chechi" is this screen too, for a person's other copy (merge-person frame 3).
+  const same = useParam('relation') === 'same';
+  return <TreeGate>{(ctx) => (same ? <SamePerson {...ctx} /> : <Find {...ctx} />)}</TreeGate>;
 }
 
 const TARGETS: FindTarget[] = [...RELATIONS, 'parent', 'child', 'sibling'];

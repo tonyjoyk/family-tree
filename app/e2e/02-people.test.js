@@ -365,11 +365,12 @@ test('Edit changes every field in one form and says "Saved … details."', T, h.
   assert.ok(!byName(snap, 'Tina'), 'no second record');
 }));
 
-test('Remove someone with children: the dialog names who stays, Keep keeps, Remove clears the links and keeps the children', T, h.guard(() => page, 'remove', async () => {
+test('Remove someone with children: the dialog says what the children lose, Keep keeps, Remove clears the links and keeps the children', T, h.guard(() => page, 'remove', async () => {
   await openPerson('Joy');
   await u.openRemove('Joy');
   await u.expectText('Remove Joy from the tree?');
-  await u.expectText(/^Joy's wife and 3 children stay in the tree(, not linked to the rest of the family)?\. Removing Joy can't be undone\.$/);
+  // Audit L1 (28 Dec 2026): what his children lose, in place of who stays.
+  await u.expectText(/^\S+ and 2 others will have no father\. Removing Joy can't be undone\.$/);
   await u.shot('02-remove-confirm');
   await u.tap('Keep Joy');
   await u.expectText("Edit Joy's details"); // still on the form

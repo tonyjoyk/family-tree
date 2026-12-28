@@ -139,6 +139,8 @@ export function Confirm({
   cancelLabel,
   onConfirm,
   onCancel,
+  first,
+  instant,
 }: {
   visible: boolean;
   title: string;
@@ -147,13 +149,17 @@ export function Confirm({
   cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** The safe path, when there is one: one outlined button before the black (Remove sheet, merge-person M1). */
+  first?: { label: string; onPress: () => void; accessibilityLabel?: string } | null;
+  instant?: boolean;
 }) {
   return (
-    <Sheet visible={visible} title={title} onClose={onCancel}>
+    <Sheet visible={visible} instant={instant} title={title} onClose={onCancel}>
       <Txt variant="body" style={{ marginBottom: 20 }}>
         {body}
       </Txt>
       <View style={{ gap: 8 }}>
+        {first ? <Button kind="secondary" label={first.label} accessibilityLabel={first.accessibilityLabel} onPress={first.onPress} /> : null}
         <Button label={cancelLabel} onPress={onCancel} />
         <Button label={confirmLabel} onPress={onConfirm} kind="danger" />
       </View>

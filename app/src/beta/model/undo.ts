@@ -92,7 +92,12 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
       if (to) setPatch[slot] = to;
     }
     for (const k of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Person>) {
-      if (LINKS.has(k) || k === 'fatherId' || k === 'motherId' || k === 'photo') continue;
+      // A photo is only ever cleared by an edit: one a merge copied onto the kept person goes again (merge-person).
+      if (k === 'photo') {
+        if (!was.photo && is.photo) (setPatch as Record<string, unknown>).photo = null;
+        continue;
+      }
+      if (LINKS.has(k) || k === 'fatherId' || k === 'motherId') continue;
       // A "Not linked yet" place the change gave is left as it is: clearing it is not conditional, so it
       // could clear one another phone set meanwhile, and one left over only shows them on a page they
       // are already on (code review, remove-link). A place the change cleared is still put back.

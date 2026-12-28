@@ -767,6 +767,11 @@ export class RemoteTreeStore {
     run?.();
   }
 
+  /** A page opened after the change takes its Undo line (merge-person: landing on the kept person). */
+  claimUndo(claim: string, page: string) {
+    if (this.state.undo?.page === claim) this.set({ undo: { ...this.state.undo, page } });
+  }
+
   /** Leaving the page clears its Undo line (only that page's). */
   clearUndo(page?: string) {
     if (!this.state.undo || (page && this.state.undo.page !== page)) return;

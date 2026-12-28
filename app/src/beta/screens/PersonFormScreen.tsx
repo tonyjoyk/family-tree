@@ -23,6 +23,7 @@ import {
 import { pagePeople } from '@/beta/model/familyPage';
 import { hasNamedSiblings, linkRows, removalCopy, removalFor, removeLinkEdits, rowText, type LinkRow, type Removal } from '@/beta/model/removeLink';
 import { removeSheetText } from '@/beta/model/removeSheet';
+import { likelyNamed, mergeCopy, nowParentText, placeholderChildren, placeWord, removeOffer, whoLine } from '@/beta/model/merge';
 import { cantLink } from '@/beta/model/suggest';
 import { TreeIndex } from '@/beta/model/graph';
 import { addedMessage, birthFamilyId, cleanFamilyName, familyCardInfo, familyLabel, familyNameOf, headerRelationLine, nameInLabel, parentWord, plainText, spouseWord } from '@/beta/model/labels';
@@ -30,13 +31,15 @@ import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } fro
 import { useVeedu } from '@/theme/veedu';
 
 import { linkWithUndo, undoLink } from '../linking';
-import { familyHref, goBack, howHref, personHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
+import { mergeWithUndo } from '../merging';
+import { familyHref, goBack, howHref, personHref, sameHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { getToday } from '../today';
 import { Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
 import { Button, GroupHeader, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import { AddFamilySheet } from './HomeScreen';
+import { MergeConfirm } from './MergeSheets';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 
 /** S4 Add a person and S5 Edit a person: one form. */
@@ -112,6 +115,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const [confirmLeave, setConfirmLeave] = useState<null | (() => void)>(null);
   /** S5: "Remove Joy from the tree?" (moved here from the person page, 27 Dec 2026; RULES.md 2.4). */
   const [removing, setRemoving] = useState(false);
+  /** "Make Rosa chechi and Rosa one person?" opened from the Remove sheet (merge-person M1): the one kept. */
+  const [mergeKeep, setMergeKeep] = useState<Person | null>(null);
   /** S5 "Linked to": the link whose "Remove link" was tapped, while its sheet is open. */
   const [unlinking, setUnlinking] = useState<Removal | null>(null);
   /** S5: the birth family changed away from a family nothing else ties them to. */
@@ -192,6 +197,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const removeBody = useMemo(
     () => (removing && editing && !editing.isPlaceholder ? removeSheetText(state.view!, editing.id) : ''),
     [removing, state.view, editing?.id, editing?.isPlaceholder], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // The safe path the Remove sheet offers first, when a copy is likely (merge-person M1, frames 14 to 16).
+  const offer = useMemo(
+    () => (removing && editing && !editing.isPlaceholder && state.view ? removeOffer(state.view, index, editing.id) : null),
+    [removing, state.view, editing?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   if (mode === 'edit' && !editing) return <BadLink text="This person is no longer in the tree." />;
@@ -497,6 +507,38 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     });
   };
 
+  /** "In the tree twice?" (merge-person frame 1, M5): not for "Name not added", read only or offline. */
+  const canMerge = removable && state.sync !== 'readonly' && state.sync !== 'offline' && state.online;
+  /** Make `editing` (the copy) part of `keep` and land on the kept person's page, with Undo. */
+  const mergeInto = (keep: Person, text: { done: string; undoLabel: string; undone: string } = mergeCopy(index, keep, editing!)) => {
+    leaving.current = true;
+    setMergeKeep(null);
+    setRemoving(false);
+    mergeWithUndo({ store, view: state.view!, navigation, treeKey: key, keep, copy: editing!, text });
+  };
+  const offerButton = offer
+    ? {
+        label: offer.label,
+        onPress: () => {
+          if (offer.kind === 'one') {
+            setRemoving(false);
+            return setMergeKeep(offer.keep);
+          }
+          if (offer.kind === 'several') {
+            setRemoving(false);
+            return router.push(sameHref(key, editing!.id, true));
+          }
+          // An unnamed copy has nothing to lose: at once, with Undo ("Mary Joseph is now mother to Annie and 7 others.").
+          const kids = placeholderChildren(index, editing!.id);
+          const word = placeWord(index, editing!);
+          const text = kids.length
+            ? nowParentText(offer.keep.calledName, word, kids)
+            : mergeCopy(index, offer.keep, editing!);
+          mergeInto(offer.keep, text);
+        },
+      }
+    : null;
+
   const families = index.families;
   // "Add Joy's father or mother": once Woman is chosen she is asked about as a mother (married in).
   const asked = relation ?? (generic === 'parent' && gender ? relationFor(gender) : undefined);
@@ -535,6 +577,20 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       ) : null}
     </FieldBlock>
   );
+  /**
+   * "Add the name" with one likely named person (merge-person frame 8, RULES 3.2): "Already in the
+   * tree?", their card, and the outlined "Yes, she is Mary Joseph". It fills the place for all the
+   * children at once (setParent / mergePlaceholder), back on the page it came from, with one Undo.
+   */
+  const likely = mode === 'edit' && editing?.isPlaceholder ? likelyNamed(state.view!, index, editing.id) : null;
+  const fillWith = (who: Person) => {
+    if (!likely?.child || !likely.slot) return;
+    leaving.current = true;
+    const rel: Relation = likely.slot === 'fatherId' ? 'father' : 'mother';
+    const out = linkWithUndo({ store, view: state.view!, anchor: likely.child, target: who, relation: rel, word: rel, page: origin && router.canGoBack() ? origin : null });
+    if (out === 'refused') store.showFlash(`${who.calledName} was not linked: someone changed the family.`, 'warn');
+    goBack(fallback);
+  };
   const dupLine = (p: Person) => [p.calledName, headerRelationLine(index, p), familyNameOf(index, p)].filter(Boolean).join(', ');
 
   return (
@@ -549,9 +605,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             {linked.length ? (
               <LinkedTo rows={linked} person={editing!} hint={hasNamedSiblings(index, editing!)} onRemove={(row) => setUnlinking(removalFor(index, editing!, row))} />
             ) : null}
+            {canMerge ? <TwiceRow person={editing!} onPress={() => router.push(sameHref(key, editing!.id))} /> : null}
             {/* The action that loses the most: a red link, last, after the fields and Save in reading order
                 and on screen (RULES.md 2.4, 4.5). 32 below Save: the dock's 16 under the button, then 16. */}
-            <View style={{ marginTop: linked.length ? 24 : 16, alignItems: 'center' }}>
+            <View style={{ marginTop: linked.length || canMerge ? 24 : 16, alignItems: 'center' }}>
               <Button kind="danger" label={`Remove ${removeName} from the tree`} onPress={() => setRemoving(true)} />
             </View>
           </>
@@ -571,6 +628,22 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         <Txt variant="body" color={t.color.inkMuted} style={{ marginTop: 8 }}>
           {`${anchorName}'s ${parentOnly === 'm' ? 'mother' : 'father'} is already in the tree, so you are adding ${anchorHer} ${parentOnly === 'm' ? 'father' : 'mother'}.`}
         </Txt>
+      ) : null}
+
+      {likely?.child && likely.slot ? (
+        <View style={{ marginTop: 16, backgroundColor: t.color.yellowTint, borderRadius: t.radius.card, padding: 16 }}>
+          <Txt variant="heading" accessibilityRole="header">
+            Already in the tree?
+          </Txt>
+          <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginTop: 12, marginBottom: 8 }}>
+            <PersonRow name={likely.person.calledName} line={whoLine(index, likely.person)} gender={likely.person.gender} photo={likely.person.photo} lineNamesRelation inMemory={likely.person.inMemory} />
+          </View>
+          <Button
+            kind="secondary"
+            label={`Yes, ${likely.person.gender === 'm' ? 'he' : 'she'} is ${likely.person.calledName}`}
+            onPress={() => fillWith(likely.person)}
+          />
+        </View>
       ) : null}
 
       <FieldBlock label="Name the family uses" hint="The name everyone calls them, like Joy or Annu." error={errors.name}>
@@ -700,7 +773,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         cancelLabel={`Keep ${removeName}`}
         onCancel={() => setRemoving(false)}
         onConfirm={remove}
+        first={offerButton}
+        instant={!!offer && offer.kind === 'several'}
       />
+      <MergeConfirm index={index} keep={mergeKeep} copy={mergeKeep ? editing ?? null : null} onKeep={() => setMergeKeep(null)} onMerge={() => mergeKeep && mergeInto(mergeKeep)} />
       <Confirm
         visible={!!unlinking}
         title={unlinkCopy?.title ?? ''}
@@ -845,6 +921,40 @@ function LinkedTo({ rows, person, hint, onRemove }: { rows: LinkRow[]; person: P
           Wrong brother or sister? Remove the father or mother they share.
         </Txt>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * "In the tree twice?" (merge-person frame 1, audit M5; DESIGN.md): one full-width row in the
+ * "Linked to" row shape, hairlines above and below, 56 high, ink text not underlined, a chevron.
+ */
+function TwiceRow({ person, onPress }: { person: Person; onPress: () => void }) {
+  const t = useVeedu();
+  const name = nameInLabel(person);
+  return (
+    <View>
+      <GroupHeader title="In the tree twice?" />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name} is the same person as someone else in the tree. Choose who.`}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          minHeight: 56,
+          paddingVertical: 8,
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: t.color.hairline,
+          backgroundColor: pressed ? t.color.surface : 'transparent',
+        })}>
+        <Txt variant="body" style={{ flex: 1 }}>
+          {`${name} is the same person as…`}
+        </Txt>
+        <Icon name="chev" color={t.color.border} size={20} />
+      </Pressable>
     </View>
   );
 }

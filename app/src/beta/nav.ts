@@ -46,9 +46,10 @@ export function familyHref(key: string, id: Id | null, trail: Crumb[] = []): Hre
   return { pathname: '/t/[key]/family/[id]', params };
 }
 
-export function personHref(key: string, id: Id, trail: Crumb[] = []): Href {
+export function personHref(key: string, id: Id, trail: Crumb[] = [], claim?: string): Href {
   const params: Record<string, string> = { key, id };
   if (trail.length) params.trail = trailParam(trail);
+  if (claim) params.claim = claim;
   return { pathname: '/t/[key]/person/[id]', params };
 }
 
@@ -111,7 +112,52 @@ export const chooseHref = (key: string, id: Id, family: Id, role: JoinRole, from
   params: { key, id, family, role, from },
 });
 
-export const editHref = (key: string, id: Id): Href => ({ pathname: '/t/[key]/edit/[id]', params: { key, id } });
+/** The Edit form (or "Add the name"); `origin`: the page it was opened from, where a link made in it shows its Undo line. */
+export const editHref = (key: string, id: Id, origin?: string): Href => ({ pathname: '/t/[key]/edit/[id]', params: origin ? { key, id, origin } : { key, id } });
+
+/**
+ * The pick screen of "Same person as…" (merge-person frame 3): the find screen, for `id`'s other copy.
+ * `keepPicked`: opened from the Remove sheet, where `id` is the copy and the one picked is kept.
+ */
+export function sameHref(key: string, id: Id, keepPicked = false): Href {
+  return { pathname: '/t/[key]/find', params: keepPicked ? { key, anchor: id, relation: 'same', keep: 'picked' } : { key, anchor: id, relation: 'same' } };
+}
+
+/**
+ * After two copies are made one: land on the kept person's page (merge-person, README rule 4). Pops
+ * every screen above it that is about `gone` (the copy, removed), then back to the kept page when it
+ * is right below, else opens it. Returns the navigation key of the page when it was already there,
+ * else a claim the opened page takes the Undo line with (`claim` param, RemoteTreeStore.claimUndo).
+ */
+export function landOnKept(navigation: { getState?: () => unknown; reset?: (state: never) => void }, key: string, keepId: Id, gone: Id | null): { page: string } | { claim: string } {
+  const state = navigation.getState?.() as ({ routes?: (NavRoute & { key?: string })[]; index?: number } & Record<string, unknown>) | undefined;
+  const routes = state?.routes ?? [];
+  const top = state?.index ?? routes.length - 1;
+  const about = (r: NavRoute | undefined, id: Id) => {
+    const name = r?.name ?? '';
+    const p = r?.params ?? {};
+    return /^(person|edit|how|choose)\//.test(name) ? String(p.id) === id : (name === 'add' || name === 'find') && String(p.anchor) === id;
+  };
+  let below = top - 1;
+  // The pick screen and the Edit form of the kept one (or of the copy), and the copy's page, go.
+  while (below >= 0 && ((gone && about(routes[below], gone)) || (routes[below]?.name ?? '').startsWith('edit/') || (routes[below]?.name ?? '') === 'find')) below--;
+  const r = routes[below];
+  if (r && (r.name ?? '').startsWith('person/') && String(r.params?.id) === keepId && r.key) {
+    router.dismiss(top - below);
+    return { page: r.key };
+  }
+  const claim = `claim-${Date.now()}`;
+  if (below >= 0) {
+    if (below < top) router.dismiss(top - below);
+    router.push(personHref(key, keepId, [], claim));
+  } else if (state && navigation.reset) {
+    // Nothing below (the copy's page was opened by a link): the stack becomes the kept page alone, so
+    // Back never reaches the removed copy (as "Remove … from the tree" does; this Expo Router takes
+    // only a complete state for a reset).
+    navigation.reset({ ...state, stale: false, index: 0, routes: [{ name: 'person/[id]', params: { key, id: keepId, claim } }] } as never);
+  } else router.replace(personHref(key, keepId, [], claim));
+  return { claim };
+}
 
 export const crumbHref = (key: string, trail: Crumb[], index: number): Href => {
   const c = trail[index];

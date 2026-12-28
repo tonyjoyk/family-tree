@@ -1,6 +1,8 @@
 import type { RemoteTreeStore } from '@/remote/RemoteTreeStore';
 
 import { applyEdits, clearJoinIfShownEdits, linkExisting } from './model/edits';
+import { TreeIndex } from './model/graph';
+import { nowParentText, placeholderChildren } from './model/merge';
 import { undoEdits, undoOp } from './model/undo';
 import type { Edit, Person, Relation, Snapshot } from './model/types';
 
@@ -40,13 +42,20 @@ export function linkWithUndo({ store, view, anchor, target, relation, word, page
   const before = view;
   const after = applyEdits(view, edits);
   const batch = store.apply(edits, 'link');
-  const text = linkedText(target.calledName, anchor.calledName, word);
+  let text = linkedText(target.calledName, anchor.calledName, word);
+  let label = `Undo linking ${target.calledName} as ${anchor.calledName}'s ${word}`;
+  let done = `Undone. ${target.calledName} is not ${anchor.calledName}'s ${word} now.`;
+  // A "Name not added" father or mother filled for all their children (merge-person frames 9, 10):
+  // "Mary Joseph is now mother to Annie and 7 others."
+  const merged = edits.find((e) => e.op === 'mergePlaceholder' && e.into === target.id);
+  if (merged && merged.op === 'mergePlaceholder') {
+    const kids = placeholderChildren(new TreeIndex(view), merged.from, anchor.id);
+    if (kids.length) ({ done: text, undoLabel: label, undone: done } = nowParentText(target.calledName, merged.slot === 'fatherId' ? 'father' : 'mother', kids));
+  }
   if (!page) {
     store.showFlash(text, 'ok', { reveal: target.id });
     return 'linked';
   }
-  const label = `Undo linking ${target.calledName} as ${anchor.calledName}'s ${word}`;
-  const done = `Undone. ${target.calledName} is not ${anchor.calledName}'s ${word} now.`;
   store.showUndo({ text, label, page, reveal: target.id, ...(batch ? { batch } : {}) }, () => {
     void undoLink(store, batch, before, after, anchor, done);
   });

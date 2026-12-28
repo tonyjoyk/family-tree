@@ -3,7 +3,8 @@ import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { addSlots, likelySlot, relationsFor, type AddSlot, type SlotGroup } from '@/beta/model/edits';
-import { birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, nameInLabel, NO_FAMILY_YET, otherFamilies, personDetails, realName, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
+import { birthFamilyId, cap, displayName, familyLabel, familyRows, headerRelationLine, NAME_NOT_ADDED, nameInLabel, NO_FAMILY_YET, otherFamilies, personDetails, realName, roleLine, spouseWord, type RelativeKind } from '@/beta/model/labels';
+import { unnamedPartners } from '@/beta/model/merge';
 import type { Person, Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
@@ -75,6 +76,11 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   useEffect(() => {
     if (id) noteOpened(key, id);
   }, [key, id]);
+  // Landing here after two copies were made one: this page takes the result line with Undo (merge-person).
+  const claim = useParam('claim');
+  useEffect(() => {
+    if (claim) store.claimUndo(claim, page);
+  }, [claim, page, store]);
 
   if (!p) {
     return (
@@ -158,14 +164,32 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
               : p.gender === 'f'
                 ? 'Husband'
                 : 'Husband or wife';
+  // A "Name not added" wife (or husband) who is the mother of children on this page: a row in the
+  // wife group that opens "Add the name" (RULES 5.6 exception; merge-person frame 2). Not counted in the header.
+  const unnamed = unnamedPartners(index, p);
+  const unnamedRow = (u: (typeof unnamed)[number], i: number) => (
+    <PersonRow
+      key={u.person.id}
+      name={NAME_NOT_ADDED}
+      line={u.line}
+      placeholder
+      gender={u.person.gender}
+      divider={i > 0}
+      rowId={u.person.id}
+      accessibilityLabel={`${NAME_NOT_ADDED}. ${u.line}. Add ${u.person.gender === 'm' ? 'his' : 'her'} name.`}
+      onPress={() => router.push(editHref(key, u.person.id, page))}
+    />
+  );
   const group = (key: SlotGroup, title: string, list: Person[], kind: RelativeKind): ReactNode => {
     const adds = slots.filter((x) => x.group === key);
-    if (!list.length && !adds.length) return null;
+    const extra = key === 'spouse' ? unnamed : [];
+    if (!list.length && !adds.length && !extra.length) return null;
     return (
       <View key={key}>
         <GroupHeader title={title} />
         <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
           {list.map((r, i) => row(r, kind, i))}
+          {extra.map((u, i) => unnamedRow(u, list.length + i))}
           {adds.map((a) => slotRow(a))}
         </View>
       </View>

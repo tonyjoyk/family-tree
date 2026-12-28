@@ -29,6 +29,10 @@ Why: an elder learns once where "the main thing" is.
 | Photo sheet ("Joy's photo": Take photo, Choose photo, Delete photo) | None. Choice rows; "Delete photo" is the last row, red, with a trash icon (the 2.4 exception below) |
 | Enlarged photo | None. The × closes it; so do the backdrop and Escape |
 | Confirmation sheet | The choice that loses nothing ("Keep Joy", "Keep editing") |
+| "Same person as Rosa chechi" (pick the other copy) | None. Tapping a row chooses; there is no "Add a new person" |
+| "Make Rosa chechi and Rosa one person?" | "Keep both" |
+| "Lucy Paul and Rosa chechi can't be one person" | None. Two outlined buttons |
+| "Remove Rosa from the tree?" | "Keep Rosa", unchanged. When a copy is likely, one outlined button comes first ("Same person as Rosa chechi", "Same person as someone else", "She is Mary Joseph") |
 | Other sheets | None, or one "Done" |
 
 Pages you read (Home, Family page, Person page, Search, Dates) have no black button. Pages where you do one job (forms, Share, confirmations) have one. The Family page follows the other pages you read (search-first audit, 27 Dec 2026): its only black button is "Add the first person", on an empty family, where there is nothing to read.
@@ -78,6 +82,7 @@ Do: "Mini is not linked to anyone in the Kokkad family yet." with its outlined b
 **3.2 Yellow panel (`yellowTint`): a question to answer before going on, or a problem.**
 Why: yellow is our only "check this" colour.
 Do: "Already in the tree?", "You're offline."
+On "Add the name" (a "Name not added" father, mother, husband or wife) the panel "Already in the tree?" shows when there is exactly one likely named person who would not be refused: their card, then the outlined "Yes, she is Mary Joseph" ("Yes, he is …"). It acts at once, with Undo; no confirm, as an unnamed copy has nothing to lose (merge-person, M6).
 
 **3.3 A panel gets attention from its fill and position. Its buttons are outlined.**
 Why: rule 1.2.
@@ -105,7 +110,8 @@ Why: tall lines split things that belong together.
 Do: "Chempakamattom family" / "Also in the Kokkad family".
 
 **4.5 Reading order: who, status, main action, other actions, remove.**
-On a person page: who (name, how they are related, family, then their own details), status, relatives (each group: its people, then its add row), families. On a form: fields, Save, remove.
+On a person page: who (name, how they are related, family, then their own details), status, relatives (each group: its people, then its add row), families. On a form: fields, Save, remove. The Edit form in full: fields, Save, "Linked to", "In the tree twice?", "Remove … from the tree".
+The Remove sheet: title, body, then (when a copy is likely) one outlined button, the black "Keep …", the red link last. From there the person being removed is the copy, and the page lands on the one kept (merge-person, M1).
 Why: the details that are about this one person belong with their name (Tony, 27 Dec 2026).
 
 ## 5. Lists
@@ -154,6 +160,7 @@ Don't: indent so far that names wrap to one word; draw a line under an avatar.
 Concept 1 "Slots in place" (Tony, 27 Dec 2026), with the search-first audit round 2. Group order stays: `PARENTS`, wife or husband, `CHILDREN`, `BROTHERS AND SISTERS`. Every add row is a quiet row (5.4), one line, and opens the find screen ("Joy's brother or sister"), where a person already in the tree is linked with one tap.
 - **"Add a relative"** sits directly under the person's details, above the first group, once (it is gone from the foot). It is in view on arrival at 375 × 812 and at 200% text. It opens the full choice, which always offers every relation, a second father, mother, wife or husband included, with no warning (Tony, 27 Dec 2026, answer 8). Screen readers hear "Add a relative of Joy".
 - `PARENTS`: "Add Joy's father or mother" when both are missing; else "Add Joy's father" or "Add Joy's mother" for the one missing. An unnamed parent is an open place, not a person row: "Add Joy's father", with no second line. The family page still shows him as a "Name not added" row when he heads the line of two or more children (5.5: "Father of Appu and Ammu"), because there he holds them together. It is one place seen from two sides: naming him from the family page, or adding or linking a father from any child's page, fills it for all his children (checked after live QA, 27 Dec 2026).
+- A "Name not added" husband or wife shows as a row in the husband-or-wife group when they are the other parent of children on the page (merge-person, case a): "Name not added" / "Mother of Annie and 7 others" ("Annie's mother" for one child), with the dashed avatar. The row does not count toward the group header and opens "Add the name". An unnamed *parent* stays an open place.
 - Wife or husband: "Add Joy's wife" (a man), "Add Mini's husband" (a woman), "Add … husband or wife" (no gender, opens a two-row choice). Shown only while they have none; a second husband or wife is added from "Add a relative".
 - `CHILDREN`: "Add a child" (the same word as the family page's "Add a child of Joy"; the choice sheet keeps Son and Daughter). `BROTHERS AND SISTERS`: "Add a brother or sister". Screen readers hear the person: "Add a child of Joy".
 - A page with no relatives at all shows one `RELATIVES` group with only two rows: the one most likely place, then "Add a relative". The likely place is the wife or husband place for someone known to be 18 or older, else "Add Joy's father or mother" (also when no age is added). Why: four headers each with only an add row is a form, not a page.
@@ -195,6 +202,7 @@ A status line after a link names the two people and how they're now related. Not
 One pattern for every link (search-first audit, section 5): **"Linked [person] as [person]'s [relation]."**
 Do: "Linked Jojy as Joy's brother." "Linked Ouseph as Thomas's father." "Added Tony as Joy's son."
 Don't: add the links that came with it ("Mariakutty is his mother; Joy and Jojy are his brothers"), or what is still missing ("Their father's name isn't added yet"). Those links are still made (see the search-first plan); the pages show them.
+Two copies made one (merge-person): "[Kept] and [copy] are one person now." / "Undone. [Kept] and [copy] are two people again." A "Name not added" place filled for its children: "[Person] is now [mother] to [child] and [n] others." ("[Person] is now [child]'s [mother]." for one).
 After a link is removed (Edit form, "Linked to"; remove-link audit S3, 28 Dec 2026): **"[Person] is no longer [person]'s [relation]."** ("Joy is no longer Tony's father.", "Rosamma is no longer Tony's wife."), and for more than one: **"[Person] is no longer [relation] to [person] and [n] others."** ("Joy is no longer father to Tony and 4 others."; two are both named: "…to Tony and Tina."). After Undo: "Undone. Joy is Tony's father again." / "Undone. Joy is father to Tony and 4 others again." Refused: "Couldn't undo. Tony's family was changed." These may wrap to two lines beside Undo (6.7).
 
 **6.9 Name one person when one is enough.**

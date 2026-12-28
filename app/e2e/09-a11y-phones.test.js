@@ -231,7 +231,8 @@ test('Edit form reading order is fields, Save, remove (RULES.md 4.5): Tab and sc
     const save = u.vis(page.getByRole('button', { name: 'Save', exact: true }));
     const remove = u.vis(page.getByRole('button', { name: 'Remove Appu from the tree', exact: true }));
     // Document (and so accessibility-tree) order: the last field, then Save, then the "Linked to"
-    // rows' Remove link (remove-link, option A: between Save and Remove), then Remove.
+    // rows' Remove link (remove-link, option A: between Save and Remove), the "In the tree twice?"
+    // row (merge-person, RULES 4.5), then Remove.
     const order = await page.evaluate(() =>
       [...document.querySelectorAll('[role=button],[role=radio],input')]
         .filter((e) => e.getBoundingClientRect().height > 0)
@@ -241,7 +242,8 @@ test('Edit form reading order is fields, Save, remove (RULES.md 4.5): Tab and sc
     assert.equal(order[at - 1], 'Family they were born in', JSON.stringify(order));
     assert.equal(order[order.length - 1], 'Remove Appu from the tree', JSON.stringify(order));
     const between = order.slice(at + 1, -1);
-    assert.ok(between.length > 0 && between.every((n) => /^Remove .+ as /.test(n)), JSON.stringify(between));
+    assert.ok(between.length > 1 && between.slice(0, -1).every((n) => /^Remove .+ as /.test(n)), JSON.stringify(between));
+    assert.equal(between[between.length - 1], 'Appu is the same person as someone else in the tree. Choose who.');
     // Keyboard: from the last field, Tab goes to Save, then through the rows' Remove link, then to Remove.
     await u.vis(page.getByRole('button', { name: /^Family they were born in/ })).focus();
     const focused = async () => page.evaluate(() => (document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '').trim());
