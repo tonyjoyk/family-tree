@@ -61,6 +61,17 @@ Family members are adding people to the owner's tree through the app. What is ad
 - Fix problems in how people are added through the app; don't add people from the backend.
 - **Feedback notes** from Tony and the family live only in the private repo (`feedback-notes.md`), never in this public repo.
 
+## Unattended runs (overnight): token limits
+
+When Tony is away and the work runs on its own, keep quality but cap spend (Tony, 28 Dec 2026):
+- **One build agent per queue**, working through items in order: no handover between items. Resume it rather than starting a fresh agent, unless its context is past ~600k tokens; then start a fresh builder with a short brief.
+- **One review per batch, not per feature:** one code review and one built-screens UX audit for the whole batch, then one fix round. A second round only for must-fix findings.
+- **Tests:** vitest and type checks after each item; the full e2e suite once at the end of the batch, and once more only after fixes.
+- **Explorations:** one drawing pass and one audit; no further rounds until Tony has looked.
+- **No polling, no "status" agents:** wait for completion notices.
+- **Screenshots and images:** send only the frames needed to decide; small images in docs.
+- Each agent reports its token use; the morning summary gives the total.
+
 ## Free plan budget: read before any live test
 
 **Since 28 Dec 2026 trees and photos are stored in Supabase (free plan), not Vercel Blob; the website stays on Vercel (free). Full record: `_bmad-output/planning-artifacts/hosting-decisions.md`.** Supabase free has no cap on storage actions but limits space (1 GB) and downloads (5 GB a month) and pauses after 7 idle days, so the rules below still apply.
