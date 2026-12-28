@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Pet name or full name, the hybrid (Tony, 28 Dec 2026: "a mix of A and C"). Drawing only; no app code.
-// One "Name" box with A's tiles "Which name is this?" Called name / Full name. The app pre-selects the tile from what
-// is typed: one word, Called name; two or more words (initials count: "C T Mary"), Full name. No hint line. The second
-// box is named for the other one. Whatever is entered first is the main name, everywhere.
-// Rules drawn: the guess only runs until she taps a tile herself; the tiles stay in view under the box and change with
-// no animation; an existing person is never re-guessed; the same name twice is "Same as above. Saved once.".
+// One "Name" box with A's tiles "Which name is this?" Called name / Full name. The second box is named for the other one.
+// Whatever is entered first is the main name, everywhere. Tony's rule (28 Dec 2026): the tile never changes while she
+// types in the form. (1) Arriving from a search (Search, or the find screen's "Add Thomas Paul as a new person"), the app
+// guesses ONCE from the carried name (one word: Called name; two or more words, initials count: Full name) and the form
+// opens already set; nothing moves after arrival. (2) Opening the form directly: no guess; Called name is chosen; one
+// tap for Full name. (3) Editing: never guesses. The same name twice is "Same as above. Saved once.".
 // Same kit as ../build.js. Sample names only: Mary Paul, called Molly, Parambil family.
 // Usage: node design/wireframes/names/hybrid/build.js
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -78,29 +79,16 @@ const same = `<div class="same">${ic('info')}<span>Same as above. Saved once.</s
 // The add form: overline, title, the name block, then "Man or woman" (as live), then the age field top.
 const form = (nameBlock, o = {}) => `${status}${topbar('back')}
 <div class="body vs end24">
-  ${o.edit ? '<h1 class="title" style="padding-top:12px">Edit Mary’s details</h1>' : `<p class="meta" style="padding-top:12px;font-weight:500">Add to Paul Parambil’s family</p><h1 class="title" style="margin-top:4px">Paul Parambil’s daughter</h1>`}
+  ${o.edit ? '<h1 class="title" style="padding-top:12px">Edit Mary’s details</h1>' : `<p class="meta" style="padding-top:12px;font-weight:500">Add to Paul Parambil’s family</p><h1 class="title" style="margin-top:4px">${o.title || 'Paul Parambil’s daughter'}</h1>`}
   <div id="names">${nameBlock}</div>
-  <div id="g">${gender('f')}</div>${o.afterG || ''}
+  <div id="g">${gender(o.g || 'f')}</div>${o.afterG || ''}
   <div class="field"><div class="pair" style="display:grid;grid-template-columns:1fr auto 1fr;gap:0 10px;align-items:end"><div><label style="display:block;font-size:calc(16px*var(--k));font-weight:600">Age</label>${inp('', 'Years')}</div><div style="height:56px;display:flex;align-items:center;color:var(--muted);font-weight:600">or</div><div><label style="display:block;font-size:calc(16px*var(--k));font-weight:600">Date of birth</label><div class="input ph">Day, month${ic('cal')}</div></div></div></div>
   <div class="btn primary" style="margin-top:32px">Save</div><div style="height:200px"></div>
 </div>`;
 
-// Today: "Name the family uses" + "Full name (if you know it)".
-const today = (a) => fieldBox('Name the family uses', a, '', { hint: 'The name everyone calls them, like Joy or Annu.' });
-const todayFull = (b) => fieldBox('Full name (if you know it)', b, 'Full name');
 // A: "Name" + Which name is this? + the other field, named for what is missing.
 const A = (v, kind, other, o = {}) => `${fieldBox('Name', v, '', { focus: o.focus, after: tiles('Which name is this?', 'Called name', 'Full name', kind, { tap: o.tap }) })}
   ${fieldBox(kind === 1 ? 'Called name (if different)' : 'Full name (if you know it)', other, kind === 1 ? 'What the family calls her' : 'Full name', { after: o.dup ? same : '' })}`;
-// B: "Name" + "Other name (if any)".
-const B = (v, other, o = {}) => `${fieldBox('Name', v, '', { focus: o.focus, hint: 'The name you know her by.' })}
-  ${fieldBox('Other name (if any)', other, 'Pet name or full name', { after: o.dup ? same : '' })}`;
-// C: one field; two or more words is taken as a full name and the tiles appear with Full name chosen.
-const C = (v, guessFull, other, o = {}) => `${fieldBox('Name', v, '', { focus: o.focus, after: guessFull === null ? '' : `<div class="guess">${ic('info')}<span>${guessFull ? 'Looks like a full name.' : ''}</span></div>${tiles('', 'Called name', 'Full name', o.kind ?? (guessFull ? 1 : 0), { tap: o.tap })}` })}
-  ${fieldBox((o.kind ?? (guessFull ? 1 : 0)) === 1 ? 'Called name (if different)' : 'Full name (if you know it)', other, (o.kind ?? (guessFull ? 1 : 0)) === 1 ? 'What the family calls her' : 'Full name')}`;
-// D: two fields, either one is enough; once both are filled, "Show on pages as".
-const D = (called, full, show, o = {}) => `${fieldBox('Called name', called, 'What the family calls her')}${fieldBox('Full name', full, 'Full name', { after: o.dup ? same : '' })}
-  ${show === null ? '' : `<div class="field"><label>Show on pages as</label>${tiles('', called, full, show, { tap: o.tap })}</div>`}`;
-
 // ---------- read back ----------
 const cam = `<div class="camb">${ic('camera')}</div>`;
 const personPage = (main, factLabel, factVal) => `${status}${topbarEdit('Mary')}
@@ -145,27 +133,36 @@ const datesPage = (main) => `${status}${topbar()}
 const markMary = (h, main) => h.replace(`<div class="nm">${main}`, `<div class="nm">${hiName(main)}`);
 
 // ---------- frames ----------
-// H: the hybrid. kind: 0 Called name, 1 Full name (pre-selected by the words until she taps a tile).
 const H = (v, kind, other, o = {}) => A(v, kind, other, o);
+// The find screen, as live (FindRelativeScreen): nobody found, then the outlined "Add … as a new person".
+const findScreen = (title, typed) => `${status}${topbar('back')}
+<div class="body vs">
+  <p class="meta" style="padding-top:12px;font-weight:500">Add to Paul Parambil’s family</p><h1 class="title" style="margin-top:4px">${title}</h1>
+  <div class="search" style="margin-top:16px;border:2px solid var(--ink);color:var(--ink)">${ic('search')}<span>${typed}<i class="caret" style="display:inline-block;width:2px;height:24px;background:var(--focus);vertical-align:middle;margin-left:1px"></i></span></div>
+  <p style="margin-top:20px;font-size:17px;line-height:1.45">No one called “${typed}” yet.</p>
+  <div class="btn secondary" style="margin-top:16px" data-touch>Add ${typed} as a new person</div>
+</div>`;
+const SON = { title: 'Paul Parambil’s son', g: 'm' };
 const ROWS = [
-  { key: 'G', h: 'Typing: the tile follows the words', sub: 'one word, Called name; two or more words (initials count), Full name; no hint line, no animation', tag: 'rec', tagText: 'Hybrid', frames: [
-    { id: 'h1-one-word', lbl: 'One word', html: form(H('Molly', 0, '', { focus: true })), note: 'Called name is chosen; the second box asks for the full name. Exactly A’s default.' },
-    { id: 'h2-two-words', lbl: 'Two words', html: form(H('Mary Paul', 1, '', { focus: true })), note: 'At the space and the next letter, the tile moves to Full name and the second box becomes “Called name (if different)”. No message, no movement.' },
-    { id: 'h3-initials', lbl: 'Initials count as words', html: form(H('C T Mary', 1, '', { focus: true })), note: '“C T Mary” is three words, so Full name, as Kerala full names with initials should be.' },
+  { key: 'S', h: 'From a search: the form opens already set', sub: 'the carried name is read once, before the form opens; nothing changes after arrival', tag: 'rec', tagText: 'Hybrid', frames: [
+    { id: 'h1-find-one', lbl: 'Find screen, one word', html: findScreen('Paul Parambil’s daughter', 'Molly'), note: 'She searched for Molly; no one is in the tree. She taps “Add Molly as a new person”.' },
+    { id: 'h2-opens-called', lbl: 'Opens as Called name', html: form(H('Molly', 0, '')), note: 'One word: the form opens with Called name chosen and asks for the full name next. Exactly today’s order.' },
+    { id: 'h3-find-two', lbl: 'Find screen, two words', html: findScreen('Paul Parambil’s son', 'Thomas Paul'), note: 'She searched for Thomas Paul. Same screen, same button.' },
+    { id: 'h4-opens-full', lbl: 'Opens as Full name', html: form(H('Thomas Paul', 1, ''), SON).replace('What the family calls her', 'What the family calls him'), note: 'Two or more words (initials count, “C T Mary”): the form opens with Full name chosen and asks for the called name. It was set before she saw it.' },
   ] },
-  { key: 'X', h: 'A two-word pet name: one tap to correct', sub: 'once she taps a tile, it is hers; typing never changes it again', tag: 'rec', tagText: 'Hybrid', frames: [
-    { id: 'h4-pet-guess', lbl: '“Baby Mol” guessed wrong', html: form(H('Baby Mol', 1, '', { tap: 0 })), note: 'Two words, so Full name is chosen. The tiles are right under the box, so she sees it and taps Called name.' },
-    { id: 'h5-corrected', lbl: 'Corrected', html: form(H('Baby Mol', 0, 'Mary Paul')), note: 'Called name is hers now: editing the name further never flips it back. The second box asks for the full name again.' },
+  { key: 'D', h: 'Opening the form directly: no guessing', sub: 'Called name is chosen; typing never changes the tile; one visible tap for Full name', tag: 'rec', tagText: 'Hybrid', frames: [
+    { id: 'h5-typed-full', lbl: 'Types a full name', html: form(H('Mary Paul', 0, '', { focus: true, tap: 1 })), note: 'She types Mary Paul. Nothing moves: Called name stays chosen. The tiles are right under the box; she taps Full name.' },
+    { id: 'h6-tapped-full', lbl: 'After the tap', html: form(H('Mary Paul', 1, 'Molly')), note: 'Full name chosen by her; the second box is “Called name (if different)”. Mary Paul will be the main name.' },
   ] },
-  { key: 'F', h: 'Second box, the same name twice, and the edit form', sub: 'as A', tag: 'rec', tagText: 'Hybrid', frames: [
-    { id: 'h6-second', lbl: 'Second box filled', html: form(H('Mary Paul', 1, 'Molly')), note: 'Full name first, called name second. Mary Paul will be the main name.' },
-    { id: 'h7-same', lbl: 'Same name twice', html: form(H('Mary Paul', 1, 'Mary Paul', { dup: true })), note: '“Same as above. Saved once.” Grey, no warning colour; Save works.' },
-    { id: 'h8-edit', lbl: 'Edit an existing person', html: form(H('Mary Paul', 1, 'Molly'), { edit: true }), note: 'The tiles show what was saved and are never re-guessed: retyping “Mary” alone keeps Full name until she taps.' },
+  { key: 'C', h: 'The one-tap correction, the same name twice, and the edit form', sub: 'as A', tag: 'rec', tagText: 'Hybrid', frames: [
+    { id: 'h7-pet-correct', lbl: '“Baby Mol” from a search', html: form(H('Baby Mol', 1, '', { tap: 0 })), note: 'A two-word pet name opens as Full name. One tap on Called name puts it right; the second box asks for the full name.' },
+    { id: 'h8-same', lbl: 'Same name twice', html: form(H('Mary Paul', 1, 'Mary Paul', { dup: true })), note: '“Same as above. Saved once.” Grey, no warning colour; Save works.' },
+    { id: 'h9-edit', lbl: 'Edit an existing person', html: form(H('Mary Paul', 1, 'Molly'), { edit: true }), note: 'Shows what was saved. Never guesses: changing the name never changes the tile.' },
   ] },
-  { key: 'R', h: 'How it reads: the name entered first is the main name', sub: 'person page and family row; Search and Dates as in ../png/r3, r4', tag: 'rec', tagText: 'Hybrid', frames: [
-    { id: 'h9-person', lbl: 'Person page', html: personPage('Mary Paul', 'Called name', 'Molly'), tabbed: true, note: 'Mary Paul as the heading; “Called name Molly” under it.' },
-    { id: 'h10-family', lbl: 'Family page', html: markMary(famPage(), 'Mary Paul'), tabbed: true, lines: true, note: 'Mary Paul on the row; Molly leads the second line (the real-names rule).' },
-    { id: 'h11-form-200', tagText: 'Hybrid at 200%', lbl: 'Two words, 200%', html: form(H('Mary Paul', 1, 'Molly')), k: 2, scroll: { id: 'names', top: 0 }, note: 'The tiles stack, right under the box; Full name chosen; the second box follows.' },
+  { key: 'R', h: 'How it reads: the name entered first is the main name', sub: 'person page and family row; Search and Dates as in ../png/r3, r4; then 200% text', tag: 'rec', tagText: 'Hybrid', frames: [
+    { id: 'h10-person', lbl: 'Person page', html: personPage('Mary Paul', 'Called name', 'Molly'), tabbed: true, note: 'Mary Paul as the heading; “Called name Molly” under it.' },
+    { id: 'h11-family', lbl: 'Family page', html: markMary(famPage(), 'Mary Paul'), tabbed: true, lines: true, note: 'Mary Paul on the row; Molly leads the second line (the real-names rule).' },
+    { id: 'h12-opens-full-200', tagText: 'Hybrid at 200%', lbl: 'Opens as Full name, 200%', html: form(H('Thomas Paul', 1, ''), SON).replace('What the family calls her', 'What the family calls him'), k: 2, scroll: { id: 'names', top: 0 }, note: 'The tiles stack right under the box; Full name chosen; the second box follows.' },
   ] },
 ];
 const frames = ROWS.flatMap((r) => r.frames.map((f) => ({ ...f, row: r.key })));
@@ -210,12 +207,13 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <div class="shot"><img style="width:375px" src="file://${path.join(pngDir, f.id + '.png')}"></div></figure>`;
   const TABLE = [
     ['Rule', 'What happens'],
-    ['Guess', 'One word: Called name. Two or more words, initials included: Full name. Checked as she types; the tiles and the second box’s label change together.'],
-    ['Her choice wins', 'Once she taps a tile, the guess stops for this form. Typing never changes it again.'],
-    ['Calm', 'No hint line, no animation, nothing moves: only the tick moves between tiles and the label under it changes. Tiles stay in view right under the box.'],
-    ['Existing people', 'The edit form shows what was saved and never guesses.'],
+    ['From a search', 'Search, or the find screen’s “Add … as a new person”: the carried name is read once. One word: Called name. Two or more words, initials included: Full name. The form opens already set (tile + second box label).'],
+    ['In the form', 'No guessing, ever. Called name is chosen at the start; typing never changes the tile. One visible tap chooses Full name.'],
+    ['Editing', 'Shows what was saved; never guesses.'],
+    ['Calm', 'Nothing moves while she types. The only change after arrival is the one she makes by tapping a tile.'],
+    ['Two-word pet names', '“Baby Mol” from a search opens as Full name; one tap on Called name corrects it.'],
     ['Same name twice', '“Same as above. Saved once.” The second name is saved empty.'],
-    ['Main name', 'Whatever is entered first, called or full, is shown everywhere: heading, rows, Search, Dates.'],
+    ['Main name', 'Whatever is in the first box, called or full, is shown everywhere: heading, rows, Search, Dates.'],
     ['Data', 'A’s flag: mainIsFull (missing = false). calledName stays the name shown (its 160 uses don’t change); legalName holds the other name.'],
   ];
   const table = `<table class="cmp">${TABLE.map((r, i) => `<tr>${r.map((c, j) => (i === 0 || j === 0 ? `<th>${c}</th>` : `<td>${c}</td>`)).join('')}</tr>`).join('')}</table>`;
@@ -225,10 +223,10 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 .cmp th,.cmp td{border-bottom:1px solid #D9DBE0;padding:10px 18px 10px 0;text-align:left;vertical-align:top}
 .cmp th{font-weight:700} .cmp tr:first-child th{font-size:20px}</style></head><body>
 <header>${logo}<h1>Pet name or full name: the hybrid of A and C</h1></header>
-<p class="idea" style="max-width:2000px">${T('Tony’s pick: one “Name” box with A’s tiles, “Which name is this?”, and the tile pre-selected from what is typed, as in C but with no hint line. The name entered first is the main name. Mary Paul, called Molly, Parambil family. True size, 375 wide.')}</p>
+<p class="idea" style="max-width:2000px">${T('Tony’s pick: one “Name” box with A’s tiles, “Which name is this?”. The tile never changes while she types. Coming from a search, the app reads the carried name once and the form opens already set; opened directly, Called name is chosen and Full name is one tap. The name entered first is the main name. Parambil family. True size, 375 wide.')}</p>
 ${ROWS.map((r) => `<h2>${T(r.h)}<span>${T(r.sub)}</span></h2><div class="row">${r.frames.map((f) => figure(f, r)).join('')}</div>`).join('\n')}
 <h2>The rules</h2>${table}
-<p class="note" style="max-width:2000px;margin-top:28px">${T('<b>Why this works:</b> the usual one-word pet name is today’s form; a typed full name needs no tap at all; a two-word pet name costs one tap, which she can see because the tiles sit right under the box. Her tap always wins, and an existing person is never re-guessed.')}</p>
+<p class="note" style="max-width:2000px;margin-top:28px">${T('<b>Why this works:</b> the guess happens before the form is on screen, so nothing ever changes under her eyes. The usual one-word pet name is today’s form; a full name found in a search arrives already marked; typed straight into the form, a full name costs one visible tap. Her tap always wins, and an existing person is never guessed.')}</p>
 </body></html>`;
   const t = path.join(tmp, 'sheet.html'); fs.writeFileSync(t, html);
   const sp = await (await b.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 })).newPage();
