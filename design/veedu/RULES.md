@@ -9,7 +9,11 @@ Why: an elder learns once where "the main thing" is.
 
 | Screen type | The black button |
 |---|---|
-| Start | Start a family tree |
+| Start | Start a family tree. "Join a family tree" is outlined (many family trees, 28 Dec 2026) |
+| Start your family tree, step 1 | Choose a code |
+| Choose a family code | Start the tree |
+| Join a family tree (find by name) | None. Tapping a row chooses |
+| Join the Kokkad family tree | Open the tree |
 | Home | None. "Add a family" is outlined |
 | Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet") |
 | Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
