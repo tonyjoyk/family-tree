@@ -55,6 +55,7 @@ const HH = [
   { id: 'h7', a: 'Thomas', b: 'Lissy', of: "Mathew's son", kids: ['Jose', 'Mary'], adds: ['Add a child of Thomas'] },
 ];
 const count = (h) => (h.kids.length ? `${h.kids.length} ${h.kids.length === 1 ? 'child' : 'children'}` : 'No children added');
+const countS = (h) => (h.kids.length ? count(h) : 'No children');
 const topbarE = () => topbar('back').replace('<div class="slot"></div></div>', `<div class="tedit">${ic('edit')}<span>Edit</span></div></div>`);
 const pageHead = (extra = '') => `${status}${topbarE()}<div class="body vs end24"><h1 class="title" style="padding-top:12px">Kokkad family</h1><p class="meta" style="margin-top:4px">28 people</p>${extra}`;
 const foot = `<div class="addsep"></div><div class="rows">${Q('Add someone to this family')}</div></div>${tabs()}`;
@@ -85,6 +86,51 @@ const l1 = (folded = new Set(), o = {}) => `${pageHead()}
   ${HH.map((h) => l1Section(h, folded, o)).join('')}
   ${group('Not linked yet', '3 people')}<p class="meta nlh">Tap a person to link them.</p>
   ${l1Section({ id: 'n1', a: 'Varghese', b: 'Rosamma', top: true, kids: [], adds: [] }, folded, o).replaceAll('No children added', '2 people')}
+  <div class="rows">${row('Kuttan')}</div>
+  ${foot}`;
+
+// ---------- L1 with the family path (Tony, 28 Dec 2026: show grandfather → father → son) ----------
+// Each household header: line 1 the couple (the fold button, with the chevron); line 2 the line of descent,
+// "Appachan › Achachen › Joy · 2 children". Each earlier name is a link (48 target) that scrolls to and opens that
+// household, so the path is also the way up: no extra "↑" control. The eldest household has no path, only its count.
+// Wraps only after "›" (each name is kept whole). A 4-generation line is added: Tony and Neha, with Kevin.
+Object.assign(PEOPLE, { Neha: ["Tony's wife · age 29", 'f'], Kevin: ["Tony's son · age 2", 'm'] });
+G.Neha = 'f'; G.Kevin = 'm';
+const HHP = HH.map((h) => ({ ...h }));
+HHP.find((h) => h.id === 'h3').fam = { Tony: 'h3b' };
+HHP.splice(HHP.findIndex((h) => h.id === 'h3') + 1, 0, { id: 'h3b', a: 'Tony', b: 'Neha', kids: ['Kevin'], adds: ['Add a child of Tony'] });
+const LINE = { h1: [], h2: ['h1'], h3: ['h1', 'h2'], h3b: ['h1', 'h2', 'h3'], h4: ['h1', 'h2'], h5: ['h1', 'h2'], h6: ['h1'], h7: ['h1', 'h6'] };
+const headOf = (id) => HHP.find((h) => h.id === id).a;
+const pathLine = (h) => {
+  const up = LINE[h.id] || [];
+  if (!up.length) return '';
+  const seg = up.map((id) => `<span class="seg"><a class="pl" data-to="${id}" aria-label="${T(`${headOf(id)}'s family`)}">${headOf(id)}</a><i>›</i></span>`).join('');
+  return `<nav class="pp" aria-label="Family line">${seg}<span class="seg"><b>${h.a}</b></span></nav>`;
+};
+const sheadP = (h, open) => `<div class="shp" id="s-${h.id}"><div class="shb" role="button" aria-expanded="${open}" aria-label="${T(`${h.a} and ${h.b}, ${count(h)}`)}"><div class="sn">${h.a} and ${h.b}</div><span class="cnt">${countS(h)}</span>${ic('down', open ? 'up' : '')}</div>${pathLine(h)}</div>`;
+const l1pSection = (h, folded) => {
+  const open = !folded.has(h.id);
+  let rowsHtml = '';
+  if (open) {
+    const r = [];
+    if (h.top) r.push(row(h.a));
+    r.push(row(h.b));
+    for (const k of h.kids) {
+      const kr = row(k);
+      r.push(h.fam && h.fam[k] ? kr.replace('</div><svg class="ic chev"', `${famLine(k, h.fam[k])}</div><svg class="ic chev"`) : kr);
+      if (h.after && h.after[k] === 'baby') r.push(row('Thankachan'), kidsrow());
+    }
+    for (const a of h.adds) r.push(Q(T(a)));
+    rowsHtml = `<div class="rows">${r.join('')}</div>`;
+  }
+  return `<section class="hh">${sheadP(h, open)}${rowsHtml}</section>`;
+};
+const pageHeadP = () => `${status}${topbarE()}<div class="body vs end24"><h1 class="title" style="padding-top:12px">Kokkad family</h1><p class="meta" style="margin-top:4px">30 people</p>`;
+const l1p = (folded = new Set()) => `${pageHeadP()}
+  <div class="group first gwith">Eldest first<a class="all tgt" role="button">${folded.size ? 'Open all' : 'Fold all'}</a></div>
+  ${HHP.map((h) => l1pSection(h, folded)).join('')}
+  ${group('Not linked yet', '3 people')}<p class="meta nlh">Tap a person to link them.</p>
+  ${l1pSection({ id: 'n1', a: 'Varghese', b: 'Rosamma', top: true, kids: [], adds: [] }, folded).replaceAll('No children added', '2 people')}
   <div class="rows">${row('Kuttan')}</div>
   ${foot}`;
 
@@ -173,6 +219,22 @@ const LCSS = `<style>
 .bar .kidsrow{padding-left:74px}
 .kidsrow{padding-left:calc(var(--gutter) + 62px + var(--lv,0)*var(--step,32px))}
 .frame[style*="--k:2"] .sh{position:static}
+.shp{position:sticky;top:0;z-index:4;background:#fff;padding-bottom:4px}
+.shb{display:flex;align-items:center;gap:12px;min-height:48px}
+.shb .sn{flex:1;min-width:0;font-size:calc(17px*var(--k));line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+.shb .ic{width:22px;height:22px;flex:none}
+.shb .ic.up{transform:rotate(180deg)}
+.pp,.pp0{font-size:calc(16px*var(--k));line-height:1.4;color:var(--muted);margin-top:-6px}
+.pp{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+.pp .seg{white-space:nowrap;display:inline-flex;align-items:baseline;gap:6px}
+.pp .pl{position:relative;color:var(--muted);font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.pp .pl:after{content:"";position:absolute;left:-6px;right:-6px;top:calc(50% - 24px);height:48px}
+.pp i{font-style:normal;color:var(--border)}
+.pp b{color:var(--ink);font-weight:500}
+.shb .cnt{flex:none;font-size:calc(16px*var(--k));color:var(--muted);white-space:nowrap}
+.frame[style*="--k:2"] .shb{flex-wrap:wrap;row-gap:0}
+.frame[style*="--k:2"] .shb .sn{flex-basis:calc(100% - 34px)}
+.frame[style*="--k:2"] .shp{position:static}
 </style>`;
 
 // ---------- frames ----------
@@ -180,16 +242,26 @@ const FOLD_SOME = new Set(['h3', 'h4', 'h5', 'h7']);
 const ALL = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'n1']);
 const F = [
   { id: 'today', grp: 1, lbl: 'Today', tag: 'before', tagText: 'Live today', html: today(), long: true, note: 'Steps and lines: the name column shrinks with each step; scroll and a line loses its parent.' },
-  { id: 'l1', grp: 1, lbl: 'L1 · all open', tag: 'rec', tagText: 'Recommended', html: l1(), long: true, note: 'Households in eldest-first order; full-width rows; everyone once. “Thomas’s family ↓” scrolls to and opens his household.' },
-  { id: 'l1f', grp: 1, lbl: 'L1 · some folded', tag: 'rec', tagText: 'Recommended', html: l1(FOLD_SOME), note: 'Tap a header to fold it to one row; the count stays. Folds are kept on this phone.' },
-  { id: 'l1all', grp: 1, lbl: 'L1 · all folded', tag: 'rec', tagText: 'Recommended', html: l1(ALL), note: '“Fold all” gives a one-screen index of the households; “Open all” brings everyone back.' },
-  { id: 'l1s', grp: 1, lbl: 'L1 · sticky header', tag: 'rec', tagText: 'Recommended', html: l1(), scroll: 's-h3', at: -170, note: 'Scrolled into Memachan’s household: its header stays at the top, so you always know whose rows these are.' },
-  { id: 'l1n', grp: 1, lbl: 'L1 · 320 px', tag: 'rec', tagText: 'Recommended', html: l1(), w: 320, scroll: 's-h2', at: 0, note: 'Full width at every step; the same list as 375.' },
-  { id: 'l1b', grp: 1, lbl: 'L1 · 200% text', tag: 'rec', tagText: 'Recommended', html: l1(new Set(), { big: true }), k: 2, scroll: 's-h2', at: 0, note: 'The same list at every text size; headers don’t stick here (they’d cover too much).' },
+  { id: 'l1', grp: 1, lbl: 'L1 · all open', tag: 'before', tagText: 'L1 first draft', html: l1(), long: true, note: 'Households in eldest-first order; full-width rows; everyone once. “Thomas’s family ↓” scrolls to and opens his household.' },
+  { id: 'l1f', grp: 1, lbl: 'L1 · some folded', tag: 'before', tagText: 'L1 first draft', html: l1(FOLD_SOME), note: 'Tap a header to fold it to one row; the count stays. Folds are kept on this phone.' },
+  { id: 'l1all', grp: 1, lbl: 'L1 · all folded', tag: 'before', tagText: 'L1 first draft', html: l1(ALL), note: '“Fold all” gives a one-screen index of the households; “Open all” brings everyone back.' },
+  { id: 'l1s', grp: 1, lbl: 'L1 · sticky header', tag: 'before', tagText: 'L1 first draft', html: l1(), scroll: 's-h3', at: -170, note: 'Scrolled into Memachan’s household: its header stays at the top, so you always know whose rows these are.' },
+  { id: 'l1n', grp: 1, lbl: 'L1 · 320 px', tag: 'before', tagText: 'L1 first draft', html: l1(), w: 320, scroll: 's-h2', at: 0, note: 'Full width at every step; the same list as 375.' },
+  { id: 'l1b', grp: 1, lbl: 'L1 · 200% text', tag: 'before', tagText: 'L1 first draft', html: l1(new Set(), { big: true }), k: 2, scroll: 's-h2', at: 0, note: 'The same list at every text size; headers don’t stick here (they’d cover too much).' },
   { id: 'l2', grp: 2, lbl: 'L2 · generations', tag: 'prop', tagText: 'Option', html: l2(), note: 'Simple to scan by age, but brothers sit apart from their wives’ families and add rows have no place.' },
   { id: 'l2f', grp: 2, lbl: 'L2 · two folded', tag: 'prop', tagText: 'Option', html: l2(new Set([0, 1])), note: 'Folding works the same way; “whose child” rests on line 2 alone.' },
   { id: 'l3', grp: 2, lbl: 'L3 · children open in place', tag: 'prop', tagText: 'Option', html: l3(new Set(['h1'])), note: 'Closest to today: a couple, then “Children: …”, opening under them behind one bar.' },
   { id: 'l3n', grp: 2, lbl: 'L3 · a second level open', tag: 'prop', tagText: 'Option', html: l3(new Set(['h1', 'h2'])), scroll: 'top', note: 'Opening Achachen’s children adds a second bar: nesting creeps back.' },
+];
+const PFOLD = new Set(['h1', 'h2', 'h3', 'h3b', 'h4', 'h5', 'h6', 'h7', 'n1']);
+const FP = [
+  { id: 'p-open', lbl: 'All open', html: l1p(), long: true, note: 'Under each couple, the line of descent: “Appachan › Achachen › Joy”; the count sits by the chevron. Earlier names are links up.' },
+  { id: 'p-sticky', lbl: 'Sticky header, mid-scroll', html: l1p(), scroll: 's-h4', at: -150, note: 'Deep in Joy’s household: the header and its path stay at the top, so the generation is always in view.' },
+  { id: 'p-fold', lbl: 'Fold all', html: l1p(PFOLD), note: 'Folded, the headers read like an outline of the family, generation by generation.' },
+  { id: 'p-long', lbl: 'A 4-generation line', html: l1p(), scroll: 's-h3b', at: 0, note: '“Appachan › Achachen › Memachan › Tony” fits one line at 375.' },
+  { id: 'p-long320', lbl: '4 generations, 320 px', html: l1p(), w: 320, scroll: 's-h3b', at: 0, note: 'At 320 it wraps after a “›”, never inside a name.' },
+  { id: 'p-320', lbl: '320 px', html: l1p(), w: 320, scroll: 's-h2', at: 0, note: 'Full-width rows; the same list as at 375.' },
+  { id: 'p-200', lbl: '200% text', html: l1p(), k: 2, scroll: 's-h4', at: 0, note: 'The path wraps name by name; headers don’t stick at this size.' },
 ];
 const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${css}${PAGE_CSS}${LCSS}</head>
 <body style="margin:0"><main class="frame tabbed${f.long ? ' long' : ''}${f.w === 320 ? ' w320' : ''}"${f.k ? ` style="--k:${f.k}"` : ''}>${f.html}</main>
@@ -199,7 +271,7 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
   const b = await pw.chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 })).newPage();
   let warnings = 0;
-  for (const f of F) {
+  for (const f of [...F, ...FP]) {
     await p.setViewportSize({ width: f.w || 375, height: 812 });
     fs.writeFileSync(path.join(tmp, f.id + '.html'), page(f));
     await p.goto('file://' + path.join(tmp, f.id + '.html'));
@@ -211,9 +283,12 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
       if (vs && scroll === 'top') vs.scrollTop = 330;
       const fr = document.querySelector('.frame'), r = fr.getBoundingClientRect(), o = [];
       for (const e of fr.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (q.width && (q.right > r.right + 0.5 || q.left < r.left - 0.5)) o.push('wide: ' + (e.className.baseVal ?? e.className)); }
-      for (const e of fr.querySelectorAll('.sh,.sumrow,.tgt,.prow,.qadd,.kidsrow,.topbar .slot,.tedit')) { const q = e.getBoundingClientRect(); if (q.height && (q.height < 47.5 || q.width < 47.5)) o.push(`small target ${Math.round(q.width)}x${Math.round(q.height)}: ${e.className}`); }
+      for (const e of fr.querySelectorAll('.sh,.shb,.sumrow,.tgt,.prow,.qadd,.kidsrow,.topbar .slot,.tedit')) { const q = e.getBoundingClientRect(); if (q.height && (q.height < 47.5 || q.width < 47.5)) o.push(`small target ${Math.round(q.width)}x${Math.round(q.height)}: ${e.className}`); }
       // The family link: its hit area (the ::after) is 48 tall; check the element plus 16.
       for (const e of fr.querySelectorAll('.famlink')) { const q = e.getBoundingClientRect(); if (q.height + 16 < 47.5) o.push('small famlink'); }
+      // Path links: their hit areas (48 tall, 6 past each side) must not overlap each other.
+      const pls = [...fr.querySelectorAll('.pp .pl')].map((e) => e.getBoundingClientRect());
+      for (let i = 1; i < pls.length; i++) { const a = pls[i - 1], c = pls[i]; if (Math.abs(a.top - c.top) < 2 && c.left - 6 < a.right + 6) o.push('path links overlap'); }
       return o;
     }, [f.scroll, f.at ?? 0]);
     if (out.length) { warnings++; console.log('WARN', f.id, [...new Set(out)]); }
@@ -232,7 +307,7 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h2>L2 and L3, for comparison</h2>
 <p class="pc2"><b>L2</b> + quick to scan by age − whose child rests on line 2 alone; no place for “Add a child of Joy”. &nbsp;&nbsp; <b>L3</b> + closest to today − every level you open adds a bar, so the steps come back.</p>
 <div class="row">${F.filter((f) => f.grp === 2).map(fig).join('')}
-<div class="note" style="flex:none;width:1000px;margin-top:150px"><b>Recommendation: L1.</b> It answers “whose rows am I looking at?” with a named header that stays on screen, gives every row the full width, and folds by the household, the unit people think in. Everyone appears once: under their parents, with “Thomas’s family ↓” pointing to his own household, which follows in eldest-first order. “Not linked yet” uses the same sections, so the page has one pattern.<br><br>
+<div class="note" style="flex:none;width:1000px;margin-top:150px"><b>Recommendation: L1</b> (now with the family path: see family-list-L1-path.png). It answers “whose rows am I looking at?” with a named header that stays on screen, gives every row the full width, and folds by the household, the unit people think in. Everyone appears once: under their parents, with “Thomas’s family ↓” pointing to his own household, which follows in eldest-first order. “Not linked yet” uses the same sections, so the page has one pattern.<br><br>
 <b>Add rows:</b> last in each household, quiet, as today (“Add a child of Joy”); “Add Appachan’s father or mother” closes the first household.<br><br>
 <b>Screen readers:</b> a header is a button: “Achachen and Peramachi, Appachan’s son, 4 children, expanded”. “Thomas’s family” reads “Go to Thomas’s family”. Rows read as today.<br><br>
 <b>Rules:</b> a row still opens the person; folds are remembered on this phone; Search opens a folded household; a new child opens its household. “Fold all” is one quiet link. At 150% text and over the headers stop sticking.</div></div>
@@ -246,6 +321,26 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
   const [w, h] = pngSize(out);
   if (w > 3000 || h > 7500) { warnings++; console.log('WARN sheet is', w + 'x' + h); }
   console.log('family-list-overview.png', w + 'x' + h);
+  {
+    const html2 = `<!doctype html><html><head><meta charset="utf-8"><style>${sheetCss}
+.row{gap:36px} figure .cap{min-height:96px} .note{max-width:2480px}</style></head><body>
+<header>${logo}<h1>L1 with the family path: grandfather › father › son</h1></header>
+<p class="idea" style="max-width:2480px">Tony: flat sections lose the hierarchy. Each household header now carries its line of descent. A 30-person family with a fourth generation (Tony and Neha), true size.</p>
+<div class="row">${FP.map((f) => fig({ ...f, tag: 'rec', tagText: 'L1 · path' })).join('')}</div>
+<p class="note"><b>Recommendation: L1 with the path.</b> The path puts the generations back in words (“Appachan › Achachen › Joy”) without steps or lines, stays on screen in the sticky header, and turns “Fold all” into an outline. The earlier names are links that scroll to and open that household, so going up needs no extra “↑” control; going down stays “Joy’s family ↓” on the child’s row. The count moves to the couple line, beside the chevron (“2 children ˄”), so the path keeps one line at 375 for four generations and wraps only after “›”; the eldest household has no path, just its couple line.<br><br>
+<b>Screen readers:</b> the couple line is the fold button, “Joy and Mini, 2 children, expanded”. Then a short navigation, “Family line”: links “Appachan’s family”, “Achachen’s family”, then “Joy”. Plain names in order, no “grandson’s family” chains.<br><br>
+<b>Targets:</b> the couple line is 48 tall; each path name has its own 48 hit area, the line itself is not a button. The eldest household has no path line.</p>
+</body></html>`;
+    const t2 = path.join(tmp, 'sheet2.html'); fs.writeFileSync(t2, html2);
+    const sp2 = await (await b.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 })).newPage();
+    await sp2.goto('file://' + t2); await sp2.evaluate(() => document.fonts.ready);
+    await sp2.waitForFunction(() => [...document.images].every((i) => i.complete));
+    const out2 = path.join(pngDir, 'family-list-L1-path.png');
+    await sp2.locator('body').screenshot({ path: out2 });
+    const [w2, h2] = pngSize(out2);
+    if (w2 > 3000 || h2 > 7500) { warnings++; console.log('WARN sheet is', w2 + 'x' + h2); }
+    console.log('family-list-L1-path.png', w2 + 'x' + h2);
+  }
   await b.close();
   if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log('kept', tmp);
   console.log(warnings ? `${warnings} with warnings` : 'no warnings');

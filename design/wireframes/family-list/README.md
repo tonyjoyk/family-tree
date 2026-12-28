@@ -32,3 +32,19 @@ Overview: `png/family-list-overview.png`. Build it with `node design/wireframes/
 ## If L1 is chosen
 
 Rewrite RULES 5.5 (the family page order and thread lines) instead of adding to it, and remove the thread-line rules. The UX audit comes next.
+
+## L1 with the family path (Tony, 28 Dec 2026)
+
+`png/family-list-L1-path.png`. Tony: flat sections lose the grandfather → father → son hierarchy. The earlier L1 frames on the first overview are now labelled "L1 first draft".
+
+- **Path line.** Under each couple: "Appachan › Achachen › Joy".
+  - The earlier names are links, each with a 48 hit area, that scroll to that household and open it.
+  - The current head is plain text.
+  - It wraps only after "›", and four generations fit on one line at 375.
+  - The eldest household has no path line.
+- **Count.** It moves to the couple line, beside the chevron: "2 children ˄". The couple line is the 48-tall fold button.
+- **No "↑" control.** The path already leads up. Going down stays "Joy's family ↓" on the child's row.
+- **Sticky header.** It carries the path, so the generation stays in view while scrolling. It doesn't stick at 150% text and over.
+- **Fold all.** The headers then read like an outline of the family.
+- **Screen readers.** The fold button reads "Joy and Mini, 2 children, expanded". Then a navigation labelled "Family line": links "Appachan's family" and "Achachen's family", then "Joy".
+- **Sample.** A fourth generation is added: Tony and Neha, with Kevin. 30 people.
