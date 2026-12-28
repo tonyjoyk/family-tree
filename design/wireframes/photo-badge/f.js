@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Photo badge, final two (Tony, 28 Dec 2026): C without the dashed ring, in two badge styles, side by side.
+// Photo badge, final (Tony, 28 Dec 2026): F1 chosen, made smaller (32 px) so it covers less of the photo.
+// Also kept for reference: F1 at 40 px and F2, C without the dashed ring in two badge styles.
 //   F1. Filled deep teal (#005F59), white camera, 2 px white ring.
 //   F2. Inverted: white fill, 2 px deep-teal ring, deep-teal camera.
 // Both: 40 px badge in a 48 px target; with no photo a tap anywhere on the avatar also opens the photo sheet (no ring).
@@ -56,7 +57,9 @@ const PAGE_CSS = `<style>
 .bt{position:absolute;width:48px;height:48px;display:flex;align-items:center;justify-content:center;z-index:2}
 .bt .b{border-radius:50%;display:flex;align-items:center;justify-content:center}
 .bt.today{right:-14px;bottom:-14px}.bt.today .b{width:28px;height:28px;background:#fff;border:1px solid var(--hairline)}.bt.today .ic{width:20px;height:20px}
-.bt.big{right:-10px;bottom:-10px}.bt.big .b{width:40px;height:40px}.bt.big .ic{width:24px;height:24px}
+.bt.big{right:-10px;bottom:-10px}
+/* F1s: 32 px drawing, centred 6 px outside the avatar's edge on the diagonal, so about a quarter sits over the photo; 48 px target */
+.bt.sm{right:-17px;bottom:-17px}.bt.sm .b{width:32px;height:32px}.bt.sm .ic{width:20px;height:20px;stroke-width:2}.bt.big .b{width:40px;height:40px}.bt.big .ic{width:24px;height:24px}
 .bt.a .b{background:var(--deep);color:#fff;box-shadow:0 0 0 2px #fff}
 .bt.bq .b{background:#fff;color:var(--deep);box-shadow:inset 0 0 0 2px var(--deep)}
 .touch{position:absolute;width:46px;height:46px;border-radius:50%;background:rgba(31,90,224,.22);border:2.5px solid var(--focus);z-index:20;pointer-events:none}
@@ -89,7 +92,7 @@ const tap = 'data-touch';
 const avatar = (v, photo, t) => {
   const pic = photo ? `<div class="ph">${PHOTO}</div>` : AV('Clara', '', 'lg');
   const badge = v === 'today' ? `<div class="bt today" role="button"${t === 'badge' ? ` ${tap}` : ''}><div class="b">${ic('camera')}</div></div>`
-    : `<div class="bt big ${v === 'b' ? 'bq' : 'a'}" role="button" aria-label="${photo ? 'Edit Clara’s photo' : 'Add a photo of Clara'}"${t === 'badge' ? ` ${tap}` : ''}><div class="b">${ic('camera')}</div></div>`;
+    : `<div class="bt ${v === 'as' ? 'sm' : 'big'} ${v === 'b' ? 'bq' : 'a'}" role="button" aria-label="${photo ? 'Edit Clara’s photo' : 'Add a photo of Clara'}"${t === 'badge' ? ` ${tap}` : ''}><div class="b">${ic('camera')}</div></div>`;
   return `<div class="avw${v === 'c' && !photo ? ' dash' : ''}" id="av"${t === 'avatar' ? ` ${tap}` : ''}>${pic}${badge}</div>`;
 };
 const page = (v, photo, o = {}) => `${status}${topbarEdit('Clara')}${o.status || ''}
@@ -121,12 +124,17 @@ const viewer = (withChange) => page('c', true) + `<div class="viewer"><div class
   ${withChange ? `<div class="chg" data-touch>${ic('camera')}Change photo</div>` : ''}</div>`;
 
 const ROWS = [
-  { key: 'F1', h: 'F1 · Filled deep teal', sub: 'white camera, 2 px white ring; C without the dashed ring', tag: 'rec', tagText: 'F1', frames: [
+  { key: 'F1s', h: 'Chosen: F1, 32 px', sub: 'filled deep teal, white camera, 2 px white ring; centred just outside the avatar’s edge, so about a quarter of it covers the photo', tag: 'rec', tagText: 'F1 · 32 px · Chosen', frames: [
+    { id: 'f-f1s-no-photo', lbl: 'No photo', html: page('as', false), tabbed: true, note: 'The real default avatar. A tap on the avatar or the badge opens the photo sheet. Teal on white 7.6:1, on the pink tint 6.8:1.' },
+    { id: 'f-f1s-photo', lbl: 'Has a photo', html: page('as', true), tabbed: true, note: 'The badge sits mostly outside the circle; the face stays clear. The white ring separates it from the photo.' },
+    { id: 'f-f1s-200', lbl: 'No photo, 200%', html: page('as', false), tabbed: true, k: 2, scroll: { id: 'head', top: 8 }, note: 'The avatar sits above the name; the badge keeps its size and its 48 px target.' },
+  ] },
+  { key: 'F1', h: 'For reference: F1 at 40 px', sub: 'too big once a photo is added (Tony)', tag: 'before', tagText: 'F1 · 40 px', frames: [
     { id: 'f-f1-no-photo', lbl: 'No photo', html: page('a', false), tabbed: true, note: 'The real default avatar; no ring. A tap on the avatar or the badge opens the photo sheet. Teal on white 7.6:1, on the pink tint 6.8:1.' },
     { id: 'f-f1-photo', lbl: 'Has a photo', html: page('a', true), tabbed: true, note: 'The test portrait. The white ring keeps the badge off any photo colour.' },
     { id: 'f-f1-200', lbl: 'No photo, 200%', html: page('a', false), tabbed: true, k: 2, scroll: { id: 'head', top: 8 }, note: 'The avatar sits above the name; the badge keeps its size.' },
   ] },
-  { key: 'F2', h: 'F2 · Inverted: white with a teal ring', sub: 'white fill, 2 px deep-teal ring, deep-teal camera', tag: 'rec', tagText: 'F2', frames: [
+  { key: 'F2', h: 'For reference: F2', sub: 'white fill, 2 px deep-teal ring, deep-teal camera; not chosen', tag: 'before', tagText: 'F2', frames: [
     { id: 'f-f2-no-photo', lbl: 'No photo', html: page('b', false), tabbed: true, note: 'Quieter. The teal ring is 7.6:1 on the white page and 6.8:1 on the pink and blue tints. The same tap rules as F1.' },
     { id: 'f-f2-photo', lbl: 'Has a photo', html: page('b', true), tabbed: true, note: 'Over a photo the white fill stands out more than F1; the teal ring and camera carry the action.' },
     { id: 'f-f2-200', lbl: 'No photo, 200%', html: page('b', false), tabbed: true, k: 2, scroll: { id: 'head', top: 8 }, note: 'As F1.' },
@@ -170,8 +178,8 @@ const html = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
   const figure = (f, r) => `<figure style="width:375px"><div class="${r.tag}">${r.tagText}</div><div class="lbl">${T(f.lbl)}</div><div class="cap">${T(f.note)}</div>
     <div class="shot"><img style="width:375px" src="file://${path.join(pngDir, f.id + '.png')}"></div></figure>`;
   const TABLE = [
-    ['', 'F1 · Filled deep teal', 'F2 · White, teal ring'],
-    ['Badge', '40 px, #005F59 fill, white camera, 2 px white ring', '40 px, white fill, 2 px #005F59 ring, #005F59 camera'],
+    ['', 'F1 · 32 px (chosen)', 'F2 · White, teal ring'],
+    ['Badge', '32 px (48 px target), #005F59 fill, 20 px white camera, 2 px white ring; was 40 px', '40 px, white fill, 2 px #005F59 ring, #005F59 camera'],
     ['Contrast (needs 3:1)', 'Fill vs page 7.6:1; vs pink tint 6.8:1; vs blue tint 6.8:1', 'Ring vs page 7.6:1; vs pink tint 6.8:1; vs blue tint 6.8:1; camera vs white fill 7.6:1'],
     ['Noticed', 'The one filled colour on the page: hardest to miss', 'Clear but quieter; reads as “edit” more than “add”'],
     ['Over a photo', 'White ring separates it', 'White fill separates it'],
@@ -183,11 +191,11 @@ const html = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 .cmp{border-collapse:collapse;margin-top:28px;font-size:18px;line-height:1.4;max-width:2000px}
 .cmp th,.cmp td{border-bottom:1px solid #D9DBE0;padding:10px 18px 10px 0;text-align:left;vertical-align:top}
 .cmp th{font-weight:700} .cmp tr:first-child th{font-size:20px}</style></head><body>
-<header>${logo}<h1>Photo badge: the final two</h1></header>
-<p class="idea" style="max-width:1300px">${T('Tony: C without the dashed ring, in two badge styles. In both, a tap on an empty avatar still opens the photo sheet. Real default avatar and the app’s synthetic test portrait. Clara Paul, Parambil family. True size, 375 wide.')}</p>
+<header>${logo}<h1>Photo badge: F1 chosen, at 32 px</h1></header>
+<p class="idea" style="max-width:1300px">${T('Tony chose F1 (filled deep teal), but smaller: at 40 px it got in the way of the photo. Now 32 px, centred just outside the avatar’s lower-right edge, with a 48 px target. A tap on an empty avatar still opens the photo sheet. Real default avatar and the app’s synthetic test portrait. Clara Paul, Parambil family. True size, 375 wide.')}</p>
 ${ROWS.map((r) => `<h2>${T(r.h)}<span>${T(r.sub)}</span></h2><div class="row">${r.frames.map((f) => figure(f, r)).join('')}</div>`).join('\n')}
 <h2>Compared</h2>${table}
-<p class="note" style="max-width:1300px;margin-top:28px">${T('<b>Pending Tony’s choice.</b> F1 is the more noticeable (the feedback was that the badge is missed); F2 is calmer. Both pass contrast with room to spare.')}</p>
+<p class="note" style="max-width:1300px;margin-top:28px">${T('<b>Chosen: F1, 32 px.</b> Still the one filled colour on the page (7.6:1 on white, 6.8:1 on the tints), with the 20 px camera clear inside it; about a quarter of the badge now covers the photo instead of half.')}</p>
 </body></html>`;
   const t = path.join(tmp, 'sheet.html'); fs.writeFileSync(t, sheet);
   const sp = await (await b.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 })).newPage();

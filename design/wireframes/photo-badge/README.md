@@ -35,7 +35,7 @@ The app's own confirm is already a labelled black button, "Use this photo", with
 - **No change:** "Choose photo" (the gallery) avoids the camera's tick altogether, and both rows stay.
 - **Optional `ps-viewer`:** if people still tap the photo itself to change it, an outlined "Change photo" under the enlarged photo opens the same sheet (WhatsApp's photo viewer has Edit). The person page itself gains no words.
 
-## C chosen (Tony, 28 Dec 2026); final badge style pending F1 or F2
+## C chosen (Tony, 28 Dec 2026); final badge: F1 at 32 px (see below)
 
 After seeing C, Tony asked for the dashed ring to go, and for two badge styles side by side (see "Final two" below). The text that follows describes C as first drawn.
 
@@ -75,5 +75,16 @@ This is C without the dashed ring. In both styles, a tap anywhere on an avatar w
 | Frames | `f-f1-no-photo`, `f-f1-photo`, `f-f1-200` | `f-f2-no-photo`, `f-f2-photo`, `f-f2-200` |
 
 ## Decisions so far (Tony, 28 Dec 2026)
-- **Badge:** C without the dashed ring. The style is pending: F1 (filled) or F2 (white with a teal ring).
+- **Badge: chosen F1, 32 px.** This is C without the dashed ring, filled deep teal, but smaller than first drawn (see "Chosen: F1, 32 px" below).
 - **Camera flow:** option 3, "Choose photo" first and a clearer cropper (a 64 px "Use this photo", an outlined "Take again", "Cancel" last). On the camera path, add option 1's short step before the camera opens: "After the photo, tap ✓ to use it." Tony found this useful. The rest of the photo flow stays as drawn.
+
+## Chosen: F1, 32 px (Tony, 28 Dec 2026)
+
+Tony chose F1, the filled deep teal, but at 40 px it got in the way of seeing the photo once one was added. It is now smaller and placed to cover less of the photo:
+- **Drawing:** a 32 px circle in `#005F59` with a 2 px white ring and a 20 px white camera (2 px stroke), which stays clear at that size.
+- **Placement:** its centre is on the avatar's lower-right diagonal, 6 px outside the edge, so only about a quarter of the badge lies over the photo. That leaves a 7 px gap before the text column.
+- **Target:** still 48 px, as invisible padding centred on the drawing. It doesn't overlap any other target.
+- **Contrast:** 7.6:1 against the white page and 6.8:1 against the pink and blue avatar tints. The white ring separates it from any photo.
+- **Behaviour:** unchanged. With no photo, a tap on the avatar or the badge opens the photo sheet. With a photo, the badge changes it and a tap on the photo enlarges it.
+
+Frames: `f-f1s-no-photo`, `f-f1s-photo` and `f-f1s-200`, shown in [`png/f-overview.png`](png/f-overview.png) with the 40 px F1 and F2 kept underneath for reference. DESIGN.md "Avatar" then changes from the 28 px white badge to this one.
