@@ -1,6 +1,6 @@
-import { router, useNavigation } from 'expo-router';
+import { router, useNavigation, useRoute } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { ageOn, dateProblem, formatDateWords, formatPartial, isRoughAge, parsePartial, type DateParts } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
@@ -20,6 +20,7 @@ import {
   type PersonFields,
 } from '@/beta/model/edits';
 import { pagePeople } from '@/beta/model/familyPage';
+import { hasNamedSiblings, linkRows, removalCopy, removalFor, removeLinkEdits, rowText, type LinkRow, type Removal } from '@/beta/model/removeLink';
 import { removeSheetText } from '@/beta/model/removeSheet';
 import { cantLink } from '@/beta/model/suggest';
 import { TreeIndex } from '@/beta/model/graph';
@@ -27,12 +28,12 @@ import { addedMessage, birthFamilyId, cleanFamilyName, familyCardInfo, familyLab
 import { RELATION_GENDER, RELATIONS, type Edit, type Person, type Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
-import { linkWithUndo } from '../linking';
+import { linkWithUndo, undoLink } from '../linking';
 import { familyHref, goBack, howHref, personHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { getToday } from '../today';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
-import { Button, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
+import { Button, GroupHeader, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import { AddFamilySheet } from './HomeScreen';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
@@ -67,8 +68,10 @@ const toParts = (d: DateInput): DateParts => ({
   year: d.year ? Number(d.year) : undefined,
 });
 
-function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mode: 'add' | 'edit' }) {
+function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx & { mode: 'add' | 'edit' }) {
   const t = useVeedu();
+  /** This form's navigation key: the Undo line of a removed link shows here (RULES.md 6.3). */
+  const page = useRoute().key;
   const today = getToday();
   const editId = useParam('id');
   const anchorId = useParam('anchor');
@@ -108,6 +111,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const [confirmLeave, setConfirmLeave] = useState<null | (() => void)>(null);
   /** S5: "Remove Joy from the tree?" (moved here from the person page, 27 Dec 2026; RULES.md 2.4). */
   const [removing, setRemoving] = useState(false);
+  /** S5 "Linked to": the link whose "Remove link" was tapped, while its sheet is open. */
+  const [unlinking, setUnlinking] = useState<Removal | null>(null);
   /** S5: the birth family changed away from a family nothing else ties them to. */
   const [keepAsk, setKeepAsk] = useState<null | { edits: Edit[]; family: string; name: string; gender: 'm' | 'f' | null; newFamily: string | null; saved: string }>(null);
 
@@ -454,6 +459,30 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     } else router.replace(fam ? familyHref(key, fam) : treeHref(key));
   };
 
+  /**
+   * "Remove link" (design/wireframes/remove-link): saved at once, on its own, never with the typed
+   * fields; the form stays open, the row leaves the list, and the result line with Undo shows under
+   * the form's top bar. One save, one Undo, even for a father removed from five children.
+   */
+  const linked = removable ? linkRows(index, editing!) : [];
+  const unlinkCopy = unlinking ? removalCopy(unlinking) : null;
+  const unlink = () => {
+    const r = unlinking;
+    setUnlinking(null);
+    if (!r || !editing || !state.view) return;
+    const copy = removalCopy(r);
+    const before = state.view;
+    const edits = removeLinkEdits(before, r);
+    // Already gone (another phone removed it): the row has left the list; say what is true.
+    if (!edits.length) return store.showFlash(copy.done);
+    const after = applyEdits(before, edits);
+    const batch = store.apply(edits);
+    const who = editing;
+    store.showUndo({ text: copy.done, label: copy.undoLabel, page, ...(batch ? { batch } : {}) }, () => {
+      void undoLink(store, batch, before, after, who, copy.undone);
+    });
+  };
+
   const families = index.families;
   // "Add Joy's father or mother": once Woman is chosen she is asked about as a mother (married in).
   const asked = relation ?? (generic === 'parent' && gender ? relationFor(gender) : undefined);
@@ -497,14 +526,20 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   return (
     <Screen
       top={<TopBar left="back" onLeft={leave} />}
+      status={mode === 'edit' ? status : undefined}
       dock={<Button label="Save" onPress={save} />}
       afterDock={
         removable ? (
-          // The action that loses the most: a red link, last, after the fields and Save in reading order
-          // and on screen (RULES.md 2.4, 4.5). 32 below Save: the dock's 16 under the button, then 16.
-          <View style={{ marginTop: 16, alignItems: 'center' }}>
-            <Button kind="danger" label={`Remove ${removeName} from the tree`} onPress={() => setRemoving(true)} />
-          </View>
+          <>
+            {linked.length ? (
+              <LinkedTo rows={linked} person={editing!} hint={hasNamedSiblings(index, editing!)} onRemove={(row) => setUnlinking(removalFor(index, editing!, row))} />
+            ) : null}
+            {/* The action that loses the most: a red link, last, after the fields and Save in reading order
+                and on screen (RULES.md 2.4, 4.5). 32 below Save: the dock's 16 under the button, then 16. */}
+            <View style={{ marginTop: linked.length ? 24 : 16, alignItems: 'center' }}>
+              <Button kind="danger" label={`Remove ${removeName} from the tree`} onPress={() => setRemoving(true)} />
+            </View>
+          </>
         ) : undefined
       }>
       <Title overline={overline}>{title}</Title>
@@ -649,6 +684,15 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         onCancel={() => setRemoving(false)}
         onConfirm={remove}
       />
+      <Confirm
+        visible={!!unlinking}
+        title={unlinkCopy?.title ?? ''}
+        body={unlinkCopy?.body ?? ''}
+        confirmLabel={unlinkCopy?.remove ?? ''}
+        cancelLabel={unlinkCopy?.keep ?? ''}
+        onCancel={() => setUnlinking(null)}
+        onConfirm={unlink}
+      />
 
       <Sheet visible={famOpen} title={familyQuestion} onClose={() => setFamOpen(false)}>
         {families.map((f) => (
@@ -738,6 +782,52 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         </View>
       </Sheet>
     </Screen>
+  );
+}
+
+/**
+ * S5 "Linked to" (option A, Tony 28 Dec 2026): between Save and "Remove … from the tree". Each row
+ * is the name, then the relation, then a quiet grey "Remove link" (48 tall) that opens the sheet;
+ * the rows are form rows, not people to open (RULES.md Exceptions: 5.2 and 2.4). "Remove link"
+ * drops under the name when the row is narrow (320 wide, 200% text).
+ */
+function LinkedTo({ rows, person, hint, onRemove }: { rows: LinkRow[]; person: Person; hint: boolean; onRemove: (row: LinkRow) => void }) {
+  const t = useVeedu();
+  return (
+    <View>
+      <GroupHeader title="Linked to" />
+      {rows.map((row) => {
+        const r = rowText(person, row);
+        return (
+          <View
+            key={r.label}
+            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 64, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, paddingVertical: 4 }}>
+              <Txt variant="body" weight="semibold">
+                {r.name}
+              </Txt>
+              <Txt variant="meta" color={t.color.inkMuted}>
+                {r.line}
+              </Txt>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={r.label}
+              onPress={() => onRemove(row)}
+              style={({ pressed }) => ({ minHeight: t.size.target, justifyContent: 'center', paddingHorizontal: 4, marginHorizontal: -4, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surface : 'transparent' })}>
+              <Txt variant="meta" weight="medium" color={t.color.inkMuted} style={{ textDecorationLine: 'underline' }}>
+                Remove link
+              </Txt>
+            </Pressable>
+          </View>
+        );
+      })}
+      {hint ? (
+        <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 12 }}>
+          Wrong brother or sister? Remove the father or mother they share.
+        </Txt>
+      ) : null}
+    </View>
   );
 }
 
