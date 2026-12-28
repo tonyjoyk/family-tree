@@ -35,7 +35,10 @@ The app's own confirm is already a labelled black button, "Use this photo", with
 - **No change:** "Choose photo" (the gallery) avoids the camera's tick altogether, and both rows stay.
 - **Optional `ps-viewer`:** if people still tap the photo itself to change it, an outlined "Change photo" under the enlarged photo opens the same sheet (WhatsApp's photo viewer has Edit). The person page itself gains no words.
 
-## Chosen: C (Tony, 28 Dec 2026)
+## C chosen (Tony, 28 Dec 2026); final badge style pending F1 or F2
+
+After seeing C, Tony asked for the dashed ring to go, and for two badge styles side by side (see "Final two" below). The text that follows describes C as first drawn.
+
 
 A's filled deep-teal badge (40 px, white camera, 2 px white ring) is the one coloured action on the page. With no photo yet, a dashed deep-teal ring round the avatar shows the circle is where the photo goes, and a tap anywhere on it opens the photo sheet, which is what Mom tried. Once there is a photo the ring goes: tapping the photo enlarges it, tapping the badge changes it.
 
@@ -59,3 +62,18 @@ Overview: [`png/cam-overview.png`](png/cam-overview.png). Rebuild with `node des
 **Recommendation: 3 now, with 1 for the camera path.** Put "Choose photo" first and enlarge our cropper's buttons (`cam3-crop`; at 200% the crop area shrinks so the buttons stay in reach, `cam3-crop-200`). For people who do take a photo, show 1's short step the first two times. Build 2 only if testing shows people still get stuck: it removes the phone's screen entirely, but it costs the most and adds a permission prompt.
 
 The 64 px buttons on the cropper would be an exception to the 56 px button height in DESIGN.md. It is only for this screen, where a senior is holding the phone at arm's length after the shutter, and needs Tony's sign-off (RULES 9.3).
+
+## Final two: F1 or F2 (`f-` frames, pending Tony's choice)
+
+This is C without the dashed ring. In both styles, a tap anywhere on an avatar with no photo still opens the photo sheet; there is just no ring to show it. Overview: [`png/f-overview.png`](png/f-overview.png). Rebuild with `node design/wireframes/photo-badge/f.js`, which writes only `png/f-*`. The frames use the real default avatar and the e2e test portrait.
+
+| | F1 · Filled deep teal | F2 · Inverted: white with a teal ring |
+|---|---|---|
+| Badge | 40 px (48 px target), `#005F59` fill, white camera, 2 px white ring | 40 px (48 px target), white fill, 2 px `#005F59` ring, `#005F59` camera |
+| Contrast (3:1 needed) | Fill against the page 7.6:1, the pink tint 6.8:1, the blue tint 6.8:1 | Ring against the page 7.6:1, the pink tint 6.8:1, the blue tint 6.8:1; camera against the white fill 7.6:1 |
+| Noticed | The one filled colour on the page, so the hardest to miss | Clear, but quieter |
+| Frames | `f-f1-no-photo`, `f-f1-photo`, `f-f1-200` | `f-f2-no-photo`, `f-f2-photo`, `f-f2-200` |
+
+## Decisions so far (Tony, 28 Dec 2026)
+- **Badge:** C without the dashed ring. The style is pending: F1 (filled) or F2 (white with a teal ring).
+- **Camera flow:** option 3, "Choose photo" first and a clearer cropper (a 64 px "Use this photo", an outlined "Take again", "Cancel" last). On the camera path, add option 1's short step before the camera opens: "After the photo, tap ✓ to use it." Tony found this useful. The rest of the photo flow stays as drawn.
