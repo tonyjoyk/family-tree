@@ -1,5 +1,5 @@
 import { createElement, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, PixelRatio, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
 import { join, keepPhrases, lineBreaks, lineWords, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens, type LineWord } from '@/beta/model/labels';
 import type { PersonPhoto } from '@/beta/model/types';
@@ -540,7 +540,7 @@ export const extraLineGap = (textScale: number, fontScale = 1) => (textScale * (
 
 /**
  * A person row: avatar, name (with NEW or In memory), the relation line, a
- * chevron. `thread` draws the 1px teal line joining a married-in partner to
+ * chevron. `thread` draws the thin teal line (threadStyle) joining a married-in partner to
  * their spouse above. The whole row is one target.
  */
 export function PersonRow({
@@ -614,7 +614,7 @@ export function PersonRow({
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
-      {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23.5, backgroundColor: t.color.accent }]} /> : null}
+      {thread ? <View style={[styles.thread, { ...threadStyle(t.space.gutter + indent + 24), backgroundColor: t.color.accent, opacity: THREAD_OPACITY }]} /> : null}
       <Avatar name={name} tintIndex={tintIndex} placeholder={dashed} square={square} gender={square ? null : gender} photo={square || dashed ? null : photo} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
@@ -664,6 +664,20 @@ export function PersonRow({
     </Pressable>
   );
 }
+
+/**
+ * The family page's lines (Tony, 28 Dec 2026: "still too dark"): one device pixel wide, half a CSS
+ * pixel on 2x and 3x screens and a whole one on a 1x screen, where half a pixel could vanish.
+ * Browsers draw a 0.5 px box two device pixels wide, so the line is 1 px scaled to half from its left
+ * edge, which starts on a whole device pixel. Supporting only: every row says the relation in words.
+ */
+export function threadStyle(x: number): ViewStyle {
+  const r = PixelRatio.get() || 1;
+  if (r < 2) return { left: Math.round(x - 0.5), width: 1 };
+  return { left: Math.round(x * r) / r, width: 1, transform: [{ scaleX: 0.5 }], transformOrigin: 'left' } as ViewStyle;
+}
+/** The teal couple thread at the same light weight as the grey lines (`hairline`). */
+export const THREAD_OPACITY = 0.5;
 
 /**
  * The chevron of a row (DESIGN.md "Person row"): 20, in `border`. The icon's empty sides run into
@@ -853,7 +867,7 @@ const styles = StyleSheet.create({
   groupRule: { flex: 1, height: 1, minWidth: 16 },
   prow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 12, position: 'relative' },
   prowRule: { position: 'absolute', top: 0, height: 1 },
-  thread: { position: 'absolute', top: -14, height: 28, width: 1 },
+  thread: { position: 'absolute', top: -14, height: 28 },
   quiet: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 13, position: 'relative' },
   quietPlus: { width: 48, alignItems: 'center', justifyContent: 'center' },
   kids: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingBottom: 12, marginTop: -4 },

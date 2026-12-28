@@ -12,7 +12,7 @@ import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { chooseFold, readFold, readOpened, writeFold } from '../ui/fold';
-import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PersonRow, QuietAddRow, SvgPicture, Txt } from '../ui/kit';
+import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt } from '../ui/kit';
 import { Confirm, Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
@@ -391,8 +391,8 @@ function lineSpan(kind: LineMark['kind']): object {
 /**
  * One row with the thread lines that pass it: decorative, hidden from screen readers (each row's
  * second line says the relation). A line starts 8 below the parent's avatar (or the wife's under
- * him), runs on through the rows, and stops at the middle of the last child's row. One 1px
- * `border` stroke, square ends, no gaps (code review M2).
+ * him), runs on through the rows, and stops at the middle of the last child's row. One thin
+ * `hairline` stroke (threadStyle: one device pixel), square ends, no gaps (code review M2).
  */
 function ThreadLine({ tr, layout, onToggle, children }: { tr: ThreadRow; layout: ReturnType<typeof useThreadLayout>; onToggle: (key: string, fold: boolean) => void; children: ReactNode }) {
   const t = useVeedu();
@@ -407,7 +407,7 @@ function ThreadLine({ tr, layout, onToggle, children }: { tr: ThreadRow; layout:
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           pointerEvents="none"
-          style={[{ position: 'absolute', left: layout.lineX(l.level) - 0.5, width: 1, backgroundColor: t.color.border }, lineSpan(l.kind)]}
+          style={[{ position: 'absolute', ...threadStyle(layout.lineX(l.level)), backgroundColor: t.color.hairline }, lineSpan(l.kind)]}
         />
       ))}
       {children}
@@ -417,7 +417,7 @@ function ThreadLine({ tr, layout, onToggle, children }: { tr: ThreadRow; layout:
 }
 
 /**
- * The round fold button on a line (F1; fold-lines-check 4): 24 across, white, a 1px `border` ring,
+ * The round fold button on a line (F1; fold-lines-check 4): 24 across, white, a thin `hairline` ring (as the line),
  * a chevron in `inkMuted` (down when folded, up when open; never a plus, which means add). It sits on
  * the line 8 under the avatar the line starts from. Its 48 target ends at the left edge of the
  * children's avatars, so a tap on a child's photo never folds the line. Open, it is the named control
@@ -441,7 +441,7 @@ function FoldButton({ toggle, layout, onToggle }: { toggle: FoldToggle; layout: 
       {({ pressed }) => (
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', left: x - 12 - left, top: size / 2 - 12, width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: t.color.border, backgroundColor: pressed ? t.color.surfacePressed : t.color.bg, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ position: 'absolute', left: x - 12 - left, top: size / 2 - 12, width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: t.color.hairline, backgroundColor: pressed ? t.color.surfacePressed : t.color.bg, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="down" size={16} color={t.color.inkMuted} style={toggle.open ? { transform: [{ rotate: '180deg' }] } : undefined} />
         </View>
       )}
