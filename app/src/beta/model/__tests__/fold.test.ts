@@ -43,7 +43,7 @@ const label = (tr: ThreadRow) => (isMember(tr.row) ? tr.row.person.id : tr.row.k
 const view = (s: Snapshot, opts: { flat?: boolean; choices?: Record<string, boolean> } = {}) => {
   const index = new TreeIndex(s);
   const count = familyCount(index, 'kok');
-  return threadView(index, 'kok', { maxDepth: opts.flat ? 0 : undefined, folded: (k, d) => lineFolded(opts.choices?.[k], d, count) });
+  return threadView(index, 'kok', { maxDepth: opts.flat ? 0 : undefined, folded: (k, d, married) => lineFolded(opts.choices?.[k], d, count, married) });
 };
 
 describe('lineFolded and childNames', () => {
@@ -66,31 +66,29 @@ describe('lineFolded and childNames', () => {
 });
 
 describe('threadView with folding', () => {
-  it('13 people: Achachen\'s line open; Memachan\'s and Joy\'s (one child with no children, Tony 28 Dec 2026) folded into one row each', () => {
+  it('13 people: Achachen\'s line open; each married child\'s wife or husband and children folded into one row under them (2A)', () => {
     const rows = view(kokkad())[0].rows;
-    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'memachan', 'kunju', 'folded:memachan', 'baby', 'thankachan', 'joy', 'mini', 'folded:joy']);
-    // The round button sits on the row the line starts from: Peramachi under Achachen, Kunju under Memachan.
+    // Married-in partner option 2A (Tony 28 Dec 2026): Kunju, Thankachan and Mini fold with the children.
+    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
+    // The top couple keeps the round button on its line: Peramachi under Achachen.
     const at = (id: string) => rows.find((r) => isMember(r.row) && r.row.person.id === id)!;
     expect(at('peramachi').toggle).toMatchObject({ key: 'achachen', open: true, level: 0 });
-    expect(at('kunju').toggle).toMatchObject({ key: 'memachan', open: false, level: 1 });
-    expect(at('mini').toggle).toMatchObject({ key: 'joy', open: false, level: 1 });
     const joy = rows.find((r) => r.row.kind === 'fold' && r.row.key === 'joy')!;
     expect(joy.row.kind === 'fold' && joy.row.children.map((c) => c.id)).toEqual(['rosy']);
-    expect(at('thankachan').toggle).toBeUndefined();
-    // The summary row steps in with the children; a folded line draws no line below the parent.
+    // The fold row sits right under the married child, at their step; no line runs below a folded line.
     const sum = rows.find((r) => r.row.kind === 'fold' && r.row.key === 'memachan')!;
-    expect(sum.depth).toBe(2);
+    expect(sum.depth).toBe(1);
     expect(sum.row.kind === 'fold' && sum.row.children.map((c) => c.id)).toEqual(['tony', 'tina', 'anu']);
-    expect(at('kunju').lines.map((l) => l.level)).toEqual([0]);
+    expect(sum.row.kind === 'fold' && sum.row.partners?.map((m) => m.person.id)).toEqual(['kunju']);
+    expect(sum.lines.map((l) => l.level)).toEqual([0]);
   });
 
-  it('12 people or fewer: everything open, the buttons still there', () => {
+  it('12 people or fewer: the top line open, married children\'s lines still folded (2A)', () => {
     const s = kokkad();
     s.people = s.people.filter((p) => p.id !== 'mathew');
     const rows = view(s)[0].rows;
-    expect(rows.some((r) => r.row.kind === 'fold')).toBe(false);
-    expect(rows.map(label)).toContain('anu');
-    expect(rows.find((r) => isMember(r.row) && r.row.person.id === 'kunju')!.toggle).toMatchObject({ key: 'memachan', open: true });
+    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
+    expect(rows.find((r) => isMember(r.row) && r.row.person.id === 'peramachi')!.toggle).toMatchObject({ key: 'achachen', open: true });
   });
 
   it('a choice opens or folds a line; folding a head hides every generation under it', () => {
@@ -108,7 +106,7 @@ describe('threadView with folding', () => {
 
   it('150% text and over (no steps): the summary row when folded, "Hide" as a row when open; no round buttons', () => {
     const rows = view(kokkad(), { flat: true })[0].rows;
-    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'open:achachen', 'memachan', 'kunju', 'folded:memachan', 'baby', 'thankachan', 'joy', 'mini', 'folded:joy']);
+    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'open:achachen', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
     expect(rows.every((r) => !r.toggle)).toBe(true);
   });
 
@@ -124,7 +122,8 @@ describe('threadView with folding', () => {
     const paths = new Map<string, string[]>();
     threadView(index, 'kok', { folded: () => true, onPath: (id, keys) => paths.set(id, keys) });
     expect(paths.get('tina')).toEqual(['achachen', 'memachan']);
-    expect(paths.get('kunju')).toEqual(['achachen']);
+    // Kunju married in under Memachan: she is inside his line's 2A fold.
+    expect(paths.get('kunju')).toEqual(['achachen', 'memachan']);
     expect(paths.get('achachen')).toEqual([]);
   });
 });

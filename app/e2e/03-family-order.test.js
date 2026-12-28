@@ -127,6 +127,9 @@ test('S1 counts born-in people plus married-in husbands and wives (Chiramel: Min
 test('One fixed order, no switch: grandfather at the top, his sons one step in, eldest first and no age last; the wife under her husband; grandson two steps in', T, h.guard(() => page, 'thread-order', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
   await u.expectText('Eldest first');
+  // Married-in partner 2A: Joy's wife and son start folded under "Children: Appu"; open them to read the whole order.
+  await u.vis(page.getByRole('button', { name: "Joy's wife and children: Mini and Appu. Show all 2.", exact: true })).waitFor();
+  await u.openPartners();
   await u.shot('03-thread-lines');
   assert.equal(await page.getByRole('radio', { name: 'By seniority' }).count(), 0, 'no sort switch');
   assert.equal(await page.getByRole('radio', { name: 'By age' }).count(), 0);
@@ -135,7 +138,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   const [main, loose] = s.map((x) => x.rows);
   assert.deepEqual(main, [
     `Mathew, man. Kokkad family, age ${age(1935, 3, 10)}.`,
-    `Joy. Mathew's son, age ${age(1964, 8, 14)}.`,
+    `Joy. Mathew's son, age ${age(1964, 8, 14)}. Married to Mini.`,
     "Mini. Joy's wife.",
     // Appu and Leela are both born here and both have a father on the page: each keeps their line and adds the other (batch 1, case B).
     `Appu. Joy's son, age ${age(1990, 6, 26)}. Leela's husband.`,
@@ -175,7 +178,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
 }));
 
 test('Contradictory links break nothing: everyone shows exactly once', T, h.guard(() => page, 'contradiction', async () => {
-  const all = (await sections()).flatMap((x) => x.rows.map((r) => rowName(r)));
+  const all = (await sections()).flatMap((x) => x.rows.map((r) => rowName(r))).filter((n) => !n.startsWith('Hide '));
   for (const n of ['Mathew', 'Joy', 'Mini', 'Baby', 'Lissy', 'Appu', 'Leela', 'Kunjamma']) {
     assert.equal(all.filter((x) => x === n).length, 1, `${n} once in ${JSON.stringify(all)}`);
   }
@@ -193,7 +196,8 @@ test('At 200% text the lines and steps go; the same order stays, nothing scrolls
   assert.equal(x.Appu, x.Mathew);
   assert.deepEqual(await h.sideways(page), []);
   assert.deepEqual(await h.smallTargets(page), []);
-  const names = (await sections()).flatMap((y) => y.rows.map((r) => rowName(r)));
+  // Joy's line stays open (this phone's choice, from the first test); the Hide row is a control, not a person.
+  const names = (await sections()).flatMap((y) => y.rows.map((r) => rowName(r))).filter((n) => !n.startsWith('Hide '));
   assert.deepEqual(names, ['Mathew', 'Joy', 'Mini', 'Appu', 'Baby', 'Leela', 'Lissy', 'Kunjamma']);
   // 320 wide at normal text: lines stay, with the narrow 24 step.
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
@@ -294,11 +298,16 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=1`);
   await u.expectText('Eldest first');
   await u.expectText('4 people');
+  // Case A sits under Thomas like a wife who married in, so (2A) she folds under him: "Wife: Annie".
+  assert.match(await u.vis(page.getByRole('button', { name: "Thomas's wife: Annie. Show Annie.", exact: true })).textContent(), /^Wife: Annie$/);
+  await u.openPartners();
   let main = (await sections())[0].rows;
   const thomasA = main.find((r) => r.startsWith('Thomas'));
-  assert.equal(main[main.indexOf(thomasA) + 1], "Annie. Thomas's wife.", 'case A: Annie straight under Thomas, the link alone');
+  assert.match(thomasA, /Married to Annie\.$/);
+  assert.equal(await page.getByRole('button', { name: "Hide Thomas's wife", exact: true }).filter({ visible: true }).count(), 1);
+  assert.equal(main[main.indexOf(thomasA) + 1], "Annie. Thomas's wife.", 'case A: Annie straight under Thomas (after the Hide row), the link alone');
   const thread = await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width > 0 && d.getBoundingClientRect().width <= 1).length);
-  assert.equal(thread, 1, 'case A: the teal couple thread joins them');
+  assert.equal(thread, 3, 'case A: the teal couple thread joins them, down from Thomas, through the fold row, up to Annie');
   await u.shot('03-couple-case-a');
   // From A to B: link Mathew as Annie's father from her page. The status line names only the two.
   await u.tapPerson('Annie');

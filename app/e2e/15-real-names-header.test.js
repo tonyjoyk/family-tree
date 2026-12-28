@@ -60,9 +60,11 @@ test('Family page: the real name leads line 2 only where it differs; one label p
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(familyUrl());
   await u.expectText('Eldest first');
+  // Married-in partner 2A: wives and husbands of the family's children start folded; open them (the phone remembers).
+  await u.openPartners();
   const all = await labels();
   assert.ok(all.some((l) => /^Peramachi, Monamma\. Achachen's wife, age \d+\.$/.test(l)), JSON.stringify(all));
-  assert.ok(all.some((l) => /^Achachen, Varkey\. Ammachi's son, age \d+\.$/.test(l)), `initials skipped: ${JSON.stringify(all)}`);
+  assert.ok(all.some((l) => /^Achachen, Varkey\. Ammachi's son, age \d+\. Married to Peramachi\.$/.test(l)), `initials skipped: ${JSON.stringify(all)}`);
   assert.ok(all.includes("Ammachi, Annamma, woman, in memory. Kokkad family."), JSON.stringify(all));
   assert.ok(all.some((l) => /^Thankachan, Sebastian\. Baby's husband/.test(l)), JSON.stringify(all));
   // Same as the pet name, or no full name: unchanged.

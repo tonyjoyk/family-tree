@@ -552,6 +552,7 @@ export function PersonRow({
   onPress,
   inMemory,
   thread,
+  threadDown,
   divider,
   placeholder,
   action,
@@ -577,6 +578,8 @@ export function PersonRow({
   onPress?: () => void;
   inMemory?: boolean;
   thread?: boolean;
+  /** The teal couple thread goes on down from this avatar (a married son or daughter whose 2A fold row is open below them). */
+  threadDown?: boolean;
   divider?: boolean;
   placeholder?: boolean;
   action?: ReactNode;
@@ -627,6 +630,7 @@ export function PersonRow({
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View style={[styles.thread, { ...threadStyle(t.space.gutter + indent + 24), backgroundColor: t.color.accent }]} /> : null}
+      {threadDown ? <View pointerEvents="none" style={{ position: 'absolute', top: '50%', marginTop: 24, bottom: 0, ...threadStyle(t.space.gutter + indent + 24), backgroundColor: t.color.accent }} /> : null}
       <Avatar name={name} tintIndex={tintIndex} placeholder={dashed} square={square} gender={square ? null : gender} photo={square || dashed ? null : photo} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
@@ -784,6 +788,91 @@ export function HideChildrenRow({ label, onPress, indent = 0, nativeID }: { labe
       </Txt>
       <Icon name="down" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5, transform: [{ rotate: '180deg' }] }} />
     </Pressable>
+  );
+}
+
+/**
+ * Option 2A's fold row (married-in partner round 2, RULES 5.5): full width, right under a married son
+ * or daughter, at their step. A 24 round button (the line's circle: 1px `border` ring, chevron in
+ * `inkMuted`, down folded, up open) centred in their avatar column, the words in their name column:
+ * "Children: Jose and Mary" ("Wife: Elsa") folded, "Hide wife and children" open. The whole row is one
+ * 48 target and says its state in words and to screen readers (aria-expanded). Open, the teal couple
+ * thread runs through it, behind the circle, from the son or daughter to their husband or wife below.
+ */
+export function PartnerFoldRow({
+  open,
+  lead,
+  names,
+  hide,
+  accessibilityLabel,
+  onPress,
+  indent = 0,
+  hyphenate,
+  nativeID,
+  thread,
+  divider,
+}: {
+  open: boolean;
+  lead: string;
+  names: string;
+  hide: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+  indent?: number;
+  hyphenate?: boolean;
+  nativeID?: string;
+  thread?: boolean;
+  divider?: boolean;
+}) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      nativeID={nativeID}
+      testID="partner-fold"
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      aria-expanded={open}
+      onPress={onPress}
+      style={({ pressed }) => [
+        { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: t.size.target, paddingVertical: 6, position: 'relative' },
+        { paddingLeft: t.space.gutter + indent, paddingRight: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' },
+      ]}>
+      {divider ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
+      {thread ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, ...threadStyle(t.space.gutter + indent + 24), backgroundColor: t.color.accent }} /> : null}
+      <View style={{ width: 48, alignItems: 'center' }} aria-hidden>
+        <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: t.color.border, backgroundColor: t.color.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="down" size={16} color={t.color.inkMuted} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
+        </View>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {open ? (
+          <Txt variant="meta" color={t.color.inkMuted} style={styles.wrapAnywhere}>
+            {hide}
+          </Txt>
+        ) : (
+          <Txt variant="meta" weight="semibold">
+            <Txt variant="meta" color={t.color.inkMuted}>
+              {lead}
+            </Txt>
+            <Breakable always={hyphenate}>{names}</Breakable>
+          </Txt>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * A typed name that finds nobody (RULES 5.8, one way everywhere: Search, the find screen): "No one
+ * called "Jojy" yet." and, 16 below, the outlined full-width 56-high "Add Jojy as a new person", which
+ * opens the form with the name filled in.
+ */
+export function NobodyYet({ name, onPress, accessibilityLabel }: { name: string; onPress: () => void; accessibilityLabel?: string }) {
+  return (
+    <View style={{ marginTop: 20 }}>
+      <Txt variant="body">{`No one called "${name}" yet.`}</Txt>
+      <Button kind="secondary" label={`Add ${name} as a new person`} accessibilityLabel={accessibilityLabel} onPress={onPress} style={{ marginTop: 16 }} />
+    </View>
   );
 }
 

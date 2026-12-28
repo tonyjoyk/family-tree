@@ -224,6 +224,18 @@ function ui(page) {
         await page.getByRole('button', { name: 'Done', exact: true }).filter({ visible: true }).first().waitFor({ state: 'hidden', timeout: T });
       }
     },
+    /**
+     * Open every folded married son's or daughter's line on the page (married-in partner 2A: their
+     * husband or wife and children fold together under one row). The phone remembers each choice.
+     */
+    async openPartners() {
+      for (let i = 0; i < 20; i++) {
+        const shut = page.locator('[data-testid="partner-fold"][aria-expanded="false"]').filter({ visible: true });
+        if (!(await shut.count())) return;
+        await shut.first().click();
+        await page.waitForTimeout(50);
+      }
+    },
     /** Open the date-of-birth sheet from its box on the Add or Edit form (not the sheet's own Day, Month, Year). */
     async openBirthSheet() {
       await vis(page.getByRole('button', { name: /^Date of birth: (?!day|month|year)/ })).click();

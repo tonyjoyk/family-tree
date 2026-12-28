@@ -249,6 +249,12 @@ export interface FoldRow {
   children: Person[];
   /** A round button on the line points at this row (so the row needs no arrow of its own). */
   onLine: boolean;
+  /**
+   * Option 2A (married-in partner, RULES 5.5): the husband or wife (or the other parent of their
+   * child) folded together with the children, in a full-width row right under a married son or
+   * daughter, at their step. Unset for every other fold.
+   */
+  partners?: PageMember[];
 }
 
 /**
@@ -278,11 +284,48 @@ export const FOLD_DEFAULT_OVER = 12;
 /**
  * Whether a line is folded: the phone's own choice for it, else the default. On a page of more than
  * 12 people only a head's own line starts open (generation 1 sees their children, the grandchildren
- * are folded); smaller pages start open.
+ * are folded); smaller pages start open. A married son or daughter's line (option 2A: their husband or
+ * wife and children together) starts folded on every page.
  */
-export function lineFolded(choice: boolean | undefined, treeDepth: number, count: number): boolean {
+export function lineFolded(choice: boolean | undefined, treeDepth: number, count: number, married = false): boolean {
   if (choice !== undefined) return choice;
+  if (married) return true;
   return count > FOLD_DEFAULT_OVER && treeDepth >= 1;
+}
+
+/**
+ * The words of an option 2A fold row (married-in partner round 2, RULES 5.5). Folded: "Children: " +
+ * "Jose and Mary", or with no children "Wife: " + "Elsa". Open: "Hide wife and children", "Hide wife".
+ * Screen readers hear the full relation: "Thomas's wife and children: Elsa, Jose and Mary. Show all 3."
+ * and "Hide Thomas's wife and children".
+ */
+export function partnerFold(row: FoldRow): { lead: string; names: string; hide: string; showLabel: string; hideLabel: string } {
+  const partners = row.partners ?? [];
+  const pnames = partners.map((m) => displayName(m.person));
+  const knames = row.children.map(displayName);
+  const kids = knames.length > 0;
+  const who = nameInLabel(row.parent);
+  // One husband or wife: "wife"; the other parent of a child, or more than one: their names.
+  const word = partners.length === 1 && partners[0].kind === 'spouse' ? spouseWord(partners[0].person) : null;
+  const all = [...pnames, ...knames];
+  const show = all.length === 1 ? `Show ${all[0]}.` : `Show all ${all.length}.`;
+  if (word) {
+    return {
+      lead: kids ? 'Children: ' : `${word[0].toUpperCase()}${word.slice(1)}: `,
+      names: kids ? childNames(knames) : pnames[0],
+      hide: `Hide ${word}${kids ? ' and children' : ''}`,
+      showLabel: `${who}'s ${word}${kids ? ' and children' : ''}: ${childNames(all)}. ${show}`,
+      hideLabel: `Hide ${who}'s ${word}${kids ? ' and children' : ''}`,
+    };
+  }
+  const partnerNames = childNames(pnames);
+  return {
+    lead: kids ? 'Children: ' : `${partners[0] ? spouseWord(partners[0].person).replace(/^./, (c) => c.toUpperCase()) : 'Husband or wife'}: `,
+    names: kids ? childNames(knames) : partnerNames,
+    hide: `Hide ${partnerNames}${kids ? ' and the children' : ''}`,
+    showLabel: `${who}'s family: ${childNames(all)}. ${show}`,
+    hideLabel: `Hide ${partnerNames}${kids ? ` and ${who}'s children` : ''}`,
+  };
 }
 
 /**
@@ -322,6 +365,10 @@ export interface ThreadRow {
   household?: { label: string; sentence: string };
   /** The round fold button on this row's line (F1). */
   toggle?: FoldToggle;
+  /** Option 2A: the married son or daughter's extra line, "Married to Elsa" (RULES 5.3, 5.5). */
+  married?: string;
+  /** Option 2A: this married son or daughter's fold row is open (the couple thread runs on down through it). */
+  marriedOpen?: boolean;
 }
 
 export interface ThreadSection {
@@ -383,8 +430,11 @@ export function threadView(
   familyId: Id | null,
   opts: {
     maxDepth?: number;
-    /** Is this line folded (lineFolded)? `treeDepth` 0 for a head of a line, 1 for their children… Unset: nothing folds. */
-    folded?: (key: string, treeDepth: number) => boolean;
+    /**
+     * Is this line folded (lineFolded)? `treeDepth` 0 for a head of a line, 1 for their children…;
+     * `married`: a married son or daughter's line, partner and children together (option 2A). Unset: nothing folds.
+     */
+    folded?: (key: string, treeDepth: number, married: boolean) => boolean;
     /** Each page person, with the keys of the lines they hang in, outermost first (to unfold them). */
     onPath?: (id: Id, keys: string[]) => void;
   } = {},
@@ -505,9 +555,49 @@ export function threadView(
    */
   const flatten = (nodes: Node[], steps: number, fold: boolean): ThreadRow[] => {
     const rows: ThreadRow[] = [];
+    // Option 2A (RULES 5.5): below the top of a line, a son or daughter born here with a husband or
+    // wife under them gets "Married to Elsa", and the partner folds together with the children.
+    const isMarried = (n: Node, treeDepth: number) => fold && !!opts.folded && treeDepth >= 1 && n.head.kind === 'born' && n.under.length > 0;
+    /** Folded people are still on the page: Search finds them, and opening one unfolds the lines above them. */
+    const hidden = (k: Node, keys: string[]) => {
+      if (k.head.kind !== 'unnamed') opts.onPath?.(k.head.person.id, keys);
+      // Under a folded line every row is at least one generation down, so a partner there is in their spouse's 2A fold.
+      const inner = isMarried(k, 1) ? [...keys, k.key] : keys;
+      for (const m of k.under) opts.onPath?.(m.person.id, inner);
+      for (const c of k.kids) hidden(c, [...keys, k.key]);
+    };
     const walk = (n: Node, depth: number, treeDepth: number, path: string[]) => {
-      for (const p of [n.head, ...n.under]) if (p.kind !== 'unnamed') opts.onPath?.(p.person.id, path);
+      const married = isMarried(n, treeDepth);
+      if (n.head.kind !== 'unnamed') opts.onPath?.(n.head.person.id, path);
+      for (const m of n.under) opts.onPath?.(m.person.id, married ? [...path, n.key] : path);
       rows.push({ row: n.head, depth, lines: [] });
+      if (married) {
+        const spouse = n.under.find((m) => m.kind === 'spouse');
+        if (spouse) rows[rows.length - 1].married = `Married to ${displayName(spouse.person)}`;
+        const off = childrenRow(index, familyId, n.head.person, onPage, used);
+        const kidDepth = Math.min(depth + 1, steps);
+        const shut = opts.folded!(n.key, treeDepth, true);
+        rows[rows.length - 1].marriedOpen = !shut;
+        const children = [...n.kids.map((k) => k.head.person), ...(off?.children ?? [])];
+        rows.push({ row: { kind: 'fold', key: n.key, state: shut ? 'folded' : 'open', parent: n.head.person, children, onLine: false, partners: n.under }, depth, lines: [] });
+        if (shut) {
+          for (const k of n.kids) hidden(k, [...path, n.key]);
+          return;
+        }
+        for (const m of n.under) rows.push({ row: m, depth, lines: [] });
+        const from = rows.length - 1;
+        if (off) rows.push({ row: off, depth, lines: [] });
+        const kidRows: number[] = [];
+        for (const k of n.kids) {
+          kidRows.push(rows.length);
+          walk(k, kidDepth, treeDepth + 1, [...path, n.key]);
+        }
+        if (kidRows.length && kidDepth > depth) {
+          const last = kidRows[kidRows.length - 1];
+          for (let i = from; i <= last; i++) rows[i].lines.push({ level: depth, kind: i === from ? 'start' : i === last ? 'end' : 'pass' });
+        }
+        return;
+      }
       for (const m of n.under) rows.push({ row: m, depth, lines: [] });
       // The line starts under the last avatar of the couple: his, or his wife's when she sits under him.
       const lineFrom = rows.length - 1;
@@ -517,17 +607,12 @@ export function threadView(
       const kidPeople = n.kids.map((k) => k.head.person);
       // Every line with a child can fold, a single child with no children too (Tony, 28 Dec 2026).
       const canFold = fold && !!opts.folded && n.kids.length > 0;
-      const folded = canFold && opts.folded!(n.key, treeDepth);
+      const folded = canFold && opts.folded!(n.key, treeDepth, false);
       // The round button needs a line to sit on; with none (flat list, last step) a full-width row does its job.
       const onLine = kidDepth > depth;
       if (canFold && onLine) rows[lineFrom].toggle = { key: n.key, open: !folded, level: depth, parent: n.head.person, children: kidPeople };
       if (folded) {
         rows.push({ row: { kind: 'fold', key: n.key, state: 'folded', parent: n.head.person, children: kidPeople, onLine }, depth: kidDepth, lines: [] });
-        // Folded people are still on the page: Search finds them, and opening one unfolds the line.
-        const hidden = (k: Node, keys: string[]) => {
-          for (const p of [k.head, ...k.under]) if (p.kind !== 'unnamed') opts.onPath?.(p.person.id, keys);
-          for (const c of k.kids) hidden(c, [...keys, k.key]);
-        };
         for (const k of n.kids) hidden(k, [...path, n.key]);
         return;
       }

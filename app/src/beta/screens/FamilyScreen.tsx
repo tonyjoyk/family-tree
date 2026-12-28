@@ -2,7 +2,7 @@ import { router, useFocusEffect, useRoute } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
-import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyCount, familyRemoval, lineFolded, memberInfo, pagePeople, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type FoldToggle, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyCount, familyRemoval, lineFolded, memberInfo, pagePeople, partnerFold, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type FoldToggle, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, displayName, familyLabel, NAME_NOT_ADDED, nameInLabel, realName } from '@/beta/model/labels';
 import type { Person } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
@@ -12,7 +12,7 @@ import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { chooseFold, readFold, readOpened, writeFold } from '../ui/fold';
-import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt } from '../ui/kit';
+import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PartnerFoldRow, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt } from '../ui/kit';
 import { Confirm, Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
@@ -68,7 +68,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
     const want = new Set(pending.map((o) => o.id));
     threadView(index, familyId, { maxDepth, folded: () => true, onPath: (id, keys) => want.has(id) && keys.forEach((k) => unfold.add(k)) });
   }
-  const folded = (k: string, depth: number) => !unfold.has(k) && lineFolded(memory.choices[k], depth, count);
+  const folded = (k: string, depth: number, married: boolean) => !unfold.has(k) && lineFolded(memory.choices[k], depth, count, married);
   // One fixed order, eldest generation at the top (Tony, 27 Dec 2026; the sort switch is gone).
   const sections = threadView(index, familyId, { maxDepth, folded });
   const latest = pending.length ? Math.max(...pending.map((o) => o.at)) : 0;
@@ -110,6 +110,26 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       const fams = childrenFamilies(index, row);
       return <ChildrenRow names={names} family={fams} indent={indent} hyphenate={hyphenate} accessibilityLabel={`Children: ${names}. ${fams}. Opens ${row.parent.calledName}'s children.`} onPress={() => setKids(row)} />;
     }
+    if (row.kind === 'fold' && row.partners) {
+      // Option 2A (married-in partner round 2, RULES 5.5): the husband or wife and the children fold together, one row under the son or daughter.
+      const w = partnerFold(row);
+      const open = row.state === 'open';
+      return (
+        <PartnerFoldRow
+          nativeID={`fold-row-${row.key}`}
+          open={open}
+          lead={w.lead}
+          names={w.names}
+          hide={w.hide}
+          accessibilityLabel={open ? w.hideLabel : w.showLabel}
+          indent={indent}
+          hyphenate={hyphenate}
+          thread={open && !layout.flat && !loose}
+          divider={layout.flat && i > 0}
+          onPress={() => toggleFold(row.key, open)}
+        />
+      );
+    }
     if (row.kind === 'fold') {
       // F1: a folded line is one row, "Children: Tony, Tina and 2 more"; open, where no line carries the round button, "Hide Memachan's children".
       if (row.state === 'open') return <HideChildrenRow nativeID={`fold-row-${row.key}`} label={hideLabel(row.parent)} indent={indent} onPress={() => toggleFold(row.key, true)} />;
@@ -148,10 +168,12 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         gender={p.gender}
         photo={p.photo}
         lineNamesRelation={info.relation}
-        extraLine={coupleLine(index, row, familyId, people)}
+        extraLine={coupleLine(index, row, familyId, people) ?? tr.married}
         inMemory={p.inMemory}
         // The couple thread goes with the steps and lines in the flat list, and never under NOT LINKED YET (RULES.md 5.5; UX audit m6).
         thread={!!row.under && !layout.flat && !loose}
+        // 2A, open: the couple thread runs on down through the fold row to the husband or wife.
+        threadDown={!!tr.marriedOpen && !layout.flat && !loose}
         indent={indent}
         divider={dividerOf(tr, i)}
         hyphenate={hyphenate}
