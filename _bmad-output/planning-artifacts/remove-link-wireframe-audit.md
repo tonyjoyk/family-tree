@@ -68,3 +68,36 @@ The README and the PNG disagree on these buttons today ("Keep the link" against 
 ## Next
 
 Redraw only the changed frames (child's page, unnamed parent, hint, form with unsaved changes). A short second audit covers those frames only (WAYS-OF-WORKING 3).
+
+## Built screens
+
+28 Dec 2026. Checked: `app/e2e/artifacts/local-14-*.png` (8 screenshots) against `design/wireframes/remove-link/png/remove-link-overview.png` and `design/veedu/UX-COPY.md`. Screenshots only, plus the strings in `app/src/beta/model/removeLink.ts`; nothing was run.
+
+### Verdict: PASS WITH FIXES
+
+The build matches the approved frames word for word and follows UX-COPY.md. Two small fixes; neither adds a control or a word.
+
+**Copy (matches the frames and UX-COPY patterns):**
+- Father of five: "Remove Joy as father?" / "He'll be removed from Tony and 4 others. No one is deleted." / "Keep Joy" / "Remove as father".
+- Wife: "Remove Rosamma as Tony's wife?" / "No one is deleted." / "Keep Rosamma" / "Remove as wife".
+- Father with no name: "Remove Varghese as Ouseph's brother?" / "No one is deleted." / "Keep as brother" / "Remove as brother". This is the rewrite UX-COPY.md asks for.
+- Status: "Joy is no longer father to Tony and 4 others." and "Rosamma is no longer Tony's wife.", each with Undo.
+- Hint under the rows: "Wrong brother or sister? Remove the father or mother they share." Shown on Tony's form, not on Joy's.
+
+**"Linked to" section:** reads clearly. It sits under Save with a clear gap, one quiet heading, name over relation, grey "Remove link" on the right, and the red "Remove Joy from the tree" well below. Children are one row ("Tony, Tina and 3 more" / "Children · 5"). It does not crowd the form.
+
+**Safe-first sheet:** black Keep first, one red link last, a close X; never two red choices. Good.
+
+**Status line and Undo:** fixed under the top bar, the form stays open, the removed row is gone, the other rows stay. The five-children line wraps to two lines with Undo beside it, as S3 accepted.
+
+**320 px at 200%:** "Remove link" drops under the name and keeps its size; the sheet shows Keep first with both choices on screen; nothing is cut off.
+
+### Fixes
+
+1. **Gap under a two-line title.** In the wife and brother sheets, and at 320 px, the body ("No one is deleted.") sits tight under the title's second line; with a one-line title the gap is about twice as large. Give the body the same gap in both cases.
+2. **Missing screenshots (add to the e2e run; no design change expected).** Not seen as built: the row "Ouseph" / "Brother · father's name not added" and its after state; the long children row wrapping at 320 px at 200%; the status line after Undo ("Undone. … again."); a removal with a typed field unsaved (M4). The strings exist in `removeLink.ts`; the screens are unchecked.
+
+### Noted, no change
+
+- At 320 px at 200% the red "Remove as father" wraps to two lines. It is the same in the approved frame and stays readable.
+- The undone line for five reads "Undone. Joy is father to Tony and 4 others again.", not S3's "…father of all 5 again." It mirrors the status line, so keep it.
