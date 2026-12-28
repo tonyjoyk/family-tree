@@ -33,6 +33,7 @@ Why: an elder learns once where "the main thing" is.
 | "Make Rosa chechi and Rosa one person?" | "Keep both" |
 | "Lucy Paul and Rosa chechi can't be one person" | None. Two outlined buttons |
 | "Remove Rosa from the tree?" | "Keep Rosa", unchanged. When a copy is likely, one outlined button comes first ("Same person as Rosa chechi", "Same person as someone else", "She is Mary Joseph") |
+| "Annie's date of birth" (the date sheet of the Age or date of birth field) | Done. Close (×) leaves the date as it was |
 | Other sheets | None, or one "Done" |
 
 Pages you read (Home, Family page, Person page, Search, Dates) have no black button. Pages where you do one job (forms, Share, confirmations) have one. The Family page follows the other pages you read (search-first audit, 27 Dec 2026): its only black button is "Add the first person", on an empty family, where there is nothing to read.
@@ -56,7 +57,7 @@ Do: "Link Mini to the Kokkad family".
 Don't: fill a button with yellow, grey, teal or red.
 
 **2.3 Low-emphasis actions are underlined links.**
-Do: "Add family", "Don't know the birthday? Type a rough age." (A photo is added or changed with the camera badge on the person's avatar, an icon control named "Add a photo of Joy" or "Edit Joy's photo", not words; Tony, 28 Dec 2026.)
+Do: "Add family", "Other family trees" (A photo is added or changed with the camera badge on the person's avatar, an icon control named "Add a photo of Joy" or "Edit Joy's photo", not words; Tony, 28 Dec 2026.)
 
 **2.4 The action that removes or loses something is a red underlined link, placed last.**
 Why: the hardest action to undo should be the hardest to hit by mistake.
@@ -243,6 +244,11 @@ Do: sheets close with a visible button.
 **8.6 Screen readers hear a name and a state.**
 A person row is one label: the name, then the real name, "man" or "woman" and "in memory" when they apply, then the second line with its dots as pauses (real names, 28 Dec 2026).
 Do: "Peramachi, Monamma. Achachen's wife, age 80.", "Ammachi, Annamma, in memory. Achachen's mother.", "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are headings. The status line is announced.
+
+**8.7 Never make a date the only way to say how old someone is.** (Tony, 28 Dec 2026; `design/wireframes/age-dob/`, option A)
+Why: elders often don't know a birth year, and a link to "type a rough age instead" was not found.
+Do: on the Add and Edit form, "Age" and "Date of birth" side by side with "or" between, equal weight, both in view; the year says it is optional ("Year (if known)"). A year fills the age in; typing an age clears the year and keeps the day and month. An age and a day and month are kept together. No hint line under the pair.
+Don't: hide the age behind a link, or ask for Day, Month, Year with nothing else.
 
 ## 9. Process
 

@@ -40,6 +40,7 @@ Tony: "this long description copy is confusing." It explained the data model (an
 | Add row | "Add <relation> of <one name>" | Add a child of Joy |
 | Error | What happened, then what to do | Couldn't save. Check your connection and try again. |
 | Folded line (family page) | "Children: " + names, as the household label · screen readers: "<parent>'s children: <names>. Show all <n>." | Children: Tony, Tina and 2 more |
+| Age or date of birth (form, RULES 8.7) | "Age" (placeholder "Years") · "or" · "Date of birth" (placeholder "Day, month") · no hint line · sheet "<name>'s date of birth": Day, Month, "Year (if known)", the line the person page will read, Done | Annie's date of birth / Birthday 14 August / Done |
 | Open line, its button or row | "Hide <parent>'s children" (Show and Hide, never Fold or Collapse) | Hide Memachan's children |
 
 ## Sample names
