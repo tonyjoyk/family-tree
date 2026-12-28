@@ -41,7 +41,7 @@ Tony: "this long description copy is confusing." It explained the data model (an
 | Open line, its button or row | "Hide <parent>'s children" (Show and Hide, never Fold or Collapse) | Hide Memachan's children |
 
 ## Sample names
-Use generic sample family names (Mathew, Joseph) in copy, wireframes and screenshots; never a real family's name (e.g. Kokkad). Veedu is a generic app (Tony, 28 Dec 2026).
+Use the sample family names Parambil and Gomez in copy, wireframes and screenshots; never a real family's name (e.g. Kokkad). Veedu is a generic app (Tony, 28 Dec 2026).
 
 ## Checklist (every screen, before drawing and again in the UX audit)
 - [ ] Can a 70-year-old say, after one read, what will happen and to whom?
@@ -51,6 +51,6 @@ Use generic sample family names (Mathew, Joseph) in copy, wireframes and screens
 - [ ] Are names used instead of "the link", "this person", "the record"?
 - [ ] Is nothing said twice across title, body and buttons?
 - [ ] One line at 375 px for labels, rows and status lines?
-- [ ] Sample names are generic (Mathew, Joseph), never a real family?
+- [ ] Sample names are Parambil and Gomez, never a real family?
 - [ ] Fixed words used (RULES 6.5): "No family yet", "Not linked yet", "In memory"…?
 - [ ] For longer text (help, notices): BMAD editorial review (`.claude/skills/bmad-review/references/editorial-common.md`).
