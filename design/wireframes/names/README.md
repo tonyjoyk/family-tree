@@ -4,7 +4,7 @@ Watching an elder add people (28 Dec 2026): sometimes she starts with the pet na
 
 Direction to explore (only this one): the first box is a neutral "Name"; the person says, or the app works out, whether it is the pet name or the full name; the other name goes in the second box; and **whatever was entered first is the main name**.
 
-This is drawing only; no app code changed. Overview: [`png/names-overview.png`](png/names-overview.png). Rebuild with `node design/wireframes/names/build.js`, which uses the same kit as `../edit-and-sticky/`. It has 30 frames at 375 px, 2x, and its checks (48 px targets, nothing too wide) pass. Sample: Mary Paul, called Molly, Parambil family. Yellow marks are notes on the drawing showing where the main name and the other name appear; they are not part of the design.
+This is drawing only; no app code changed. Overview: [`png/names-overview.png`](png/names-overview.png). Rebuild with `node design/wireframes/names/build.js`, which uses the same kit as `../edit-and-sticky/`. It has 23 frames at 375 px, 2x, and its checks (48 px targets, nothing too wide) pass. Sample: Mary Paul, called Molly, Parambil family. Yellow marks are notes on the drawing showing where the main name and the other name appear; they are not part of the design.
 
 In every option the second name box sits straight under the first. Today it is below "Man or woman" (and below the family choice when adding). Keeping the two names together is part of the fix.
 
