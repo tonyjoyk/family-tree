@@ -10,7 +10,7 @@ import { FileTreeStore } from '../_lib/fileStore';
 import { findTrees, joinTree } from '../_lib/findJoin';
 import { LIMITS } from '../_lib/limits';
 import { MemoryTreeStore } from '../_lib/memoryStore';
-import { createTree, deleteTree, type Deps, getTree, postEdits } from '../_lib/service';
+import { createTree, deleteTree, type Deps, getTree, postEdits, setTreeCode } from '../_lib/service';
 import { treePath } from '../_lib/store';
 import type { TreeDoc } from '../_lib/types';
 
@@ -578,5 +578,64 @@ describe('on the local dev server store (files)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('POST /api/trees/:key/code (owner only)', () => {
+  const setCode = (key: string, code: unknown, token?: string) =>
+    setTreeCode(new Request(`${BASE}/api/trees/${key}/code`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ code }) }), deps);
+
+  it('gives a tree made without a code a code: then it is found and joined, and not counted toward MAX_TREES', async () => {
+    const t = await made('Parambil');
+    const marks = (await store.list(treeMarkFolder(SECRET))).length;
+    const res = await setCode(t.key, '48 291', t.adminToken);
+    expect(res.status).toBe(200);
+    expect((await res.json()).snapshot).toMatchObject({ findable: true, code: '48291' });
+    const id = await idOf('Parambil');
+    expect((await (await joinWith(id, '48291')).json()).key).toBe(t.key);
+    expect((await store.list(treeMarkFolder(SECRET))).length).toBe(marks);
+  });
+
+  it('needs the admin token: missing or wrong is 403, nothing changes', async () => {
+    const t = await made('Parambil');
+    const other = await made('Gomez');
+    for (const token of [undefined, 'nope', other.adminToken]) {
+      const res = await setCode(t.key, '48291', token);
+      expect(res.status).toBe(403);
+    }
+    expect(stored(t.key).code).toBeUndefined();
+    expect((await found('parambil')).results).toEqual([]);
+  });
+
+  it('refuses weak and malformed codes like create', async () => {
+    const t = await made('Parambil');
+    expect((await (await setCode(t.key, '12345', t.adminToken)).json()).error).toBe('weak-code');
+    expect((await (await setCode(t.key, '1234', t.adminToken)).json()).error).toBe('bad-code');
+    expect((await (await setCode(t.key, 48291, t.adminToken)).json()).error).toBe('bad-code');
+    expect(stored(t.key).code).toBeUndefined();
+  });
+
+  it('replacing a code keeps the search id and one search entry; the old code stops working', async () => {
+    const t = await made('Parambil', '48291');
+    const id = await idOf('Parambil');
+    expect((await setCode(t.key, '73019', t.adminToken)).status).toBe(200);
+    expect(stored(t.key).findId).toBe(id);
+    expect([...store.files.keys()].filter((p) => p.startsWith(findFolder(SECRET)))).toHaveLength(1);
+    expect((await joinWith(id, '48291')).status).toBe(403);
+    expect((await (await joinWith(id, '73019')).json()).key).toBe(t.key);
+  });
+
+  it('delete afterwards removes the search entry and the id file', async () => {
+    const t = await made('Parambil');
+    expect((await setCode(t.key, '48291', t.adminToken)).status).toBe(200);
+    const id = await idOf('Parambil');
+    const del = await deleteTree(new Request(`${BASE}/api/trees/${t.key}`, { method: 'DELETE', headers: { authorization: `Bearer ${t.adminToken}` } }), deps);
+    expect(del.status).toBe(200);
+    expect([...store.files.keys()]).toEqual([]);
+    expect((await joinWith(id, '48291', '203.0.113.88')).status).toBe(404);
+  });
+
+  it('an unknown or forged key is 404', async () => {
+    expect((await setCode('AAAAAAAAAAAAAAAAAAAAAAAAAAA', '48291', 'x')).status).toBe(404);
   });
 });

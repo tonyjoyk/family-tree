@@ -627,6 +627,60 @@ function dropIfUnused(deps: Deps, key: string, id: string, paths: string[]) {
 }
 
 /**
+ * POST /api/trees/:key/code {code} with `Authorization: Bearer <adminToken>` (owner only; no screen):
+ * gives a tree a family code, as create does: the code and a search id in the tree file, the search
+ * entry and the search id -> key file, so rename, join and delete work on it. A tree that already has
+ * a code keeps its search id and gets the new code; its search entry is written for its current name
+ * and any other entry for it is removed. Not counted toward MAX_TREES.
+ * -> 200 {snapshot} | 400 bad-code | weak-code | name-not-searchable | 403 forbidden | 404 | 503
+ */
+export async function setTreeCode(req: Request, deps: Deps): Promise<Response> {
+  if (req.method !== 'POST') return methodNotAllowed('POST');
+  const bad = configured(deps);
+  if (bad) return bad;
+  const key = keyFrom(req);
+  if (!verifyKey(deps.secret, key)) return notFound();
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!verifyAdminToken(deps.secret, key, token)) return error(403, 'forbidden', 'Not allowed.');
+  const body = await readJson(req, LIMITS.joinBodyBytes);
+  if (!body.ok) return body.response;
+  const code = cleanCode((body.value as { code?: unknown } | null)?.code);
+  if (!code) return error(400, 'bad-code', 'The family code must be 5 numbers.');
+  if (weakCode(code)) return error(400, 'weak-code', 'Pick numbers that are harder to guess.');
+
+  let saved: TreeDoc | null = null;
+  const res = await casSave(deps, key, undefined, (doc) => {
+    if (normaliseName(doc.tree.name).length < LIMITS.findMinLetters) return { kind: 'answer', response: error(400, 'name-not-searchable', 'This family name is too short to be found by search.') };
+    const next = structuredClone(doc);
+    next.code = code;
+    next.findId = doc.findId ?? mintFindId();
+    return { kind: 'save', next, result: { overwritten: [], rejected: [] }, respond: (s, now, etag) => ((saved = s), json(200, { snapshot: toSnapshot(s, now, deps) }, { ETag: etag, 'Cache-Control': 'no-store' })) };
+  });
+  const doc = saved as TreeDoc | null;
+  if (res.status !== 200 || !doc?.findId) return res;
+  const findId = doc.findId;
+  const entry = entryPath(deps.secret, { findId, name: doc.tree.name, month: doc.tree.createdAt.slice(0, 7) });
+  const createOnly = (path: string, text: string) =>
+    deps.store.write(path, text, { createOnly: true }).catch((err) => {
+      if (!(err instanceof AlreadyExistsError)) throw err;
+    });
+  try {
+    await createOnly(findIdPath(deps.secret, findId), JSON.stringify({ key }));
+    await createOnly(entry, '{}');
+    // No count mark is written here (it would count toward MAX_TREES); a tree made before marks keeps none.
+    const stale = (await findEntries(deps, true)).filter((p) => p !== entry && parseEntry(p)?.findId === findId);
+    if (stale.length) await deps.store.delete(stale);
+  } catch (err) {
+    deps.log?.('set code search files failed', { err: String(err) });
+    return error(503, 'busy', 'The code was saved but search could not be updated. Try again.', { 'Retry-After': '2' });
+  } finally {
+    dropFindCache(deps);
+  }
+  deps.log?.('family code set', { tree: findId });
+  return res;
+}
+
+/**
  * DELETE /api/trees/:key with `Authorization: Bearer <adminToken>` (from the create response).
  * Removes the tree, its backups and its photo files. Internal clean-up only; the app never calls it.
  */

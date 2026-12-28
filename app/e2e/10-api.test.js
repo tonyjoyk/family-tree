@@ -241,3 +241,14 @@ test('DELETE /api/trees/:key needs the admin token: none or wrong → 403; right
   }
   assert.equal(status, 404, 'the tree is gone after delete');
 });
+
+test('POST /api/trees/:key/code: the owner gives a tree a family code with the admin token; without it, 403', T, async () => {
+  const t = await h.createTree('Parambil', '10-api-code');
+  const no = await h.api('POST', `/api/trees/${t.key}/code`, { code: '48291' });
+  assert.equal(no.status, 403, no.text);
+  const r = await h.api('POST', `/api/trees/${t.key}/code`, { code: '48291' }, { authorization: `Bearer ${t.adminToken}` });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.snapshot.code, '48291');
+  assert.equal(r.json.snapshot.findable, true);
+  privacy(r, 'POST code');
+});

@@ -107,6 +107,7 @@ function route(pathname) {
   let m;
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/edits\/?$/))) return { file: 'edits', key: m[1] };
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/photos\/?$/))) return { file: 'photos', key: m[1] };
+  if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/code\/?$/))) return { file: 'tree', key: m[1], op: 'code' };
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/?$/))) return { file: 'tree', key: m[1] };
   if (/^\/api\/trees\/?$/.test(pathname)) return { file: 'create' };
   if ((m = pathname.match(/^\/api\/(create|tree|edits|photos|find|join)\/?$/))) return { file: m[1] };
@@ -121,6 +122,7 @@ async function serveApi(req, res, r, url) {
     return res.end(JSON.stringify({ error: 'method-not-allowed' }));
   }
   if (r.key) url.searchParams.set('key', decodeURIComponent(r.key));
+  if (r.op) url.searchParams.set('op', r.op);
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const body = chunks.length ? Buffer.concat(chunks) : undefined;
