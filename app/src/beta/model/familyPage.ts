@@ -247,6 +247,8 @@ export interface FoldRow {
   parent: Person;
   /** Their children on the line, eldest first. */
   children: Person[];
+  /** A round button on the line points at this row (so the row needs no arrow of its own). */
+  onLine: boolean;
 }
 
 /**
@@ -520,7 +522,7 @@ export function threadView(
       const onLine = kidDepth > depth;
       if (canFold && onLine) rows[lineFrom].toggle = { key: n.key, open: !folded, level: depth, parent: n.head.person, children: kidPeople };
       if (folded) {
-        rows.push({ row: { kind: 'fold', key: n.key, state: 'folded', parent: n.head.person, children: kidPeople }, depth: kidDepth, lines: [] });
+        rows.push({ row: { kind: 'fold', key: n.key, state: 'folded', parent: n.head.person, children: kidPeople, onLine }, depth: kidDepth, lines: [] });
         // Folded people are still on the page: Search finds them, and opening one unfolds the line.
         const hidden = (k: Node, keys: string[]) => {
           for (const p of [k.head, ...k.under]) if (p.kind !== 'unnamed') opts.onPath?.(p.person.id, keys);
@@ -529,7 +531,7 @@ export function threadView(
         for (const k of n.kids) hidden(k, [...path, n.key]);
         return;
       }
-      if (canFold && !onLine) rows.push({ row: { kind: 'fold', key: n.key, state: 'open', parent: n.head.person, children: kidPeople }, depth, lines: [] });
+      if (canFold && !onLine) rows.push({ row: { kind: 'fold', key: n.key, state: 'open', parent: n.head.person, children: kidPeople, onLine }, depth, lines: [] });
       const childRows: number[] = [];
       for (const k of n.kids) {
         childRows.push(rows.length);

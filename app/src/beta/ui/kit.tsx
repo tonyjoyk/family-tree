@@ -722,9 +722,10 @@ export function QuietAddRow({ label, accessibilityLabel, onPress, indent = 0, di
  * The one Children row (RULES 5.3, 5.5; fold-lines-check M1): "Children: Bibin and Binu", names 600
  * `ink` after "Children: " in `inkMuted`, the whole row one 48 target. Two jobs, told apart by the
  * chevron: right, with the family line under it, opens the sheet of children who belong to another
- * family; down (`fold`) opens a folded line in place.
+ * family; down (`fold`) opens a folded line in place. `noArrow`: the round button on the line already
+ * points at a folded row, so it has no arrow of its own (Tony, 28 Dec 2026: one arrow, not two).
  */
-export function ChildrenRow({ names, family, fold, onPress, accessibilityLabel, indent = 0, hyphenate, nativeID }: { names: string; family?: string; fold?: boolean; onPress: () => void; accessibilityLabel: string; indent?: number; hyphenate?: boolean; nativeID?: string }) {
+export function ChildrenRow({ names, family, fold, noArrow, onPress, accessibilityLabel, indent = 0, hyphenate, nativeID }: { names: string; family?: string; fold?: boolean; noArrow?: boolean; onPress: () => void; accessibilityLabel: string; indent?: number; hyphenate?: boolean; nativeID?: string }) {
   const t = useVeedu();
   return (
     <Pressable
@@ -748,7 +749,7 @@ export function ChildrenRow({ names, family, fold, onPress, accessibilityLabel, 
           </Txt>
         ) : null}
       </View>
-      {fold ? <Icon name="down" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5 }} /> : <RowChevron />}
+      {noArrow ? null : fold ? <Icon name="down" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5 }} /> : <RowChevron />}
     </Pressable>
   );
 }

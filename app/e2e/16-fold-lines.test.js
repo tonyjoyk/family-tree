@@ -75,6 +75,8 @@ test('13 people: the third generation starts folded; one summary row and a round
   await rosy.waitFor({ state: 'visible' });
   // The summary row: "Children: " then the names, never a plus.
   assert.match(await summary().textContent(), /^Children: Tony, Tina and Anu$/);
+  // One arrow only: the round button on the line; the row itself has none (Tony, 28 Dec 2026).
+  assert.equal(await summary().locator('img').count(), 0, 'no arrow on the folded row');
   assert.equal(await page.getByText('−', { exact: true }).count(), 0);
   // The button's target ends where the children's avatars start, so a tap on a photo opens the person.
   const btn = await page.getByRole('button', { name: "Hide Achachen's children", exact: true }).boundingBox();
@@ -162,6 +164,7 @@ test('200% text: no lines, so the fold is a full-width row: "Children: …" fold
   await page.goto(familyUrl('?textScale=2'));
   await sum.waitFor({ state: 'visible' });
   assert.equal(await page.getByTestId('fold-button').filter({ visible: true }).count(), 0, 'no round buttons at 200%');
+  assert.equal(await sum.locator('img').count(), 1, 'with no round button, the row keeps its one down arrow');
   assert.deepEqual(await h.sideways(page), []);
   assert.deepEqual(await h.smallTargets(page), []);
   await sum.scrollIntoViewIfNeeded();

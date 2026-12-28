@@ -114,7 +114,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       // F1: a folded line is one row, "Children: Tony, Tina and 2 more"; open, where no line carries the round button, "Hide Memachan's children".
       if (row.state === 'open') return <HideChildrenRow nativeID={`fold-row-${row.key}`} label={hideLabel(row.parent)} indent={indent} onPress={() => toggleFold(row.key, true)} />;
       const names = childNames(row.children.map(displayName));
-      return <ChildrenRow fold nativeID={`fold-row-${row.key}`} names={names} indent={indent} hyphenate={hyphenate} accessibilityLabel={showLabel(row.parent, row.children)} onPress={() => toggleFold(row.key, false)} />;
+      return <ChildrenRow fold noArrow={row.onLine} nativeID={`fold-row-${row.key}`} names={names} indent={indent} hyphenate={hyphenate} accessibilityLabel={showLabel(row.parent, row.children)} onPress={() => toggleFold(row.key, false)} />;
     }
     if (row.kind === 'unnamed') {
       // Brothers and sisters added without their parent's name: the row heads their line and opens "Add the name".
