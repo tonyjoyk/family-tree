@@ -389,15 +389,31 @@ export function Tag({ kind }: { kind: 'beta' | 'memory' }) {
   );
 }
 
-/** The beta banner (not dismissable). */
-export function Banner({ children }: { children: ReactNode }) {
+/**
+ * The beta banner. With `onClose`, a close × at its right (48 target, "Close this notice"); the
+ * screen decides how long it stays closed (Tony, 28 Dec 2026: until the page reloads).
+ */
+export function Banner({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
   const t = useVeedu();
+  const large = t.textScale >= 1.5;
   return (
-    <View style={[styles.banner, { backgroundColor: t.color.bannerBg, borderRadius: t.radius.card }, t.textScale >= 1.5 ? { flexDirection: 'column', alignItems: 'flex-start' } : null]}>
-      <Tag kind="beta" />
-      <Txt variant="meta" style={[{ color: t.color.ink }, t.textScale >= 1.5 ? null : { flex: 1 }]}>
-        {children}
-      </Txt>
+    <View style={[styles.banner, { backgroundColor: t.color.bannerBg, borderRadius: t.radius.card }]}>
+      <View style={[{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }, large ? { flexDirection: 'column' } : null]}>
+        <Tag kind="beta" />
+        <Txt variant="meta" style={[{ color: t.color.ink }, large ? null : { flex: 1 }]}>
+          {children}
+        </Txt>
+      </View>
+      {onClose ? (
+        // The 48 target grows into the banner's padding, so the banner keeps its size.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close this notice"
+          onPress={onClose}
+          style={({ pressed }) => ({ width: t.size.target, height: t.size.target, marginTop: -12, marginRight: -14, marginBottom: -12, marginLeft: -4, borderRadius: t.size.target / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.color.surfacePressed : 'transparent' })}>
+          <Icon name="close" size={20} color={t.color.ink} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

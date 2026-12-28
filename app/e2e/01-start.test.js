@@ -95,6 +95,27 @@ test('S1 shows the title, Share, the beta banner, search, the family card with i
   await u.expectText('Kokkad family tree');
 }));
 
+test('The beta notice closes with its ×, stays closed while moving around, and comes back on every reload', T, h.guard(() => page, 's1-banner', async () => {
+  const notice = 'Anyone with the link can see and change this tree. Please share it only with family.';
+  await u.tap('Families', 'tab');
+  await u.expectText(notice);
+  const close = u.vis(page.getByRole('button', { name: 'Close this notice', exact: true }));
+  const box = await close.boundingBox();
+  assert.ok(box.width >= 47.5 && box.height >= 47.5, `a 48 target: ${JSON.stringify(box)}`);
+  await close.click();
+  await u.expectNoText(notice);
+  // Still closed after going somewhere and back.
+  await u.tap('Kokkad family. No one added yet');
+  await u.expectText('Add the first person');
+  await page.goBack();
+  await u.expectText('Kokkad family tree');
+  await u.expectNoText(notice);
+  // Not remembered: a reload shows it again.
+  await page.reload();
+  await u.expectText(notice);
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => /banner|notice/i.test(k)).length), 0, 'nothing stored');
+}));
+
 test('Add a family from S1: the name is needed, then the new card shows', T, h.guard(() => page, 'add-family', async () => {
   await u.tap('Add a family');
   await u.tap('Add family');

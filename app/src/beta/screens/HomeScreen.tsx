@@ -19,18 +19,28 @@ export function HomeScreen() {
   return <TreeGate>{(ctx) => <Home {...ctx} />}</TreeGate>;
 }
 
+/** The beta notice, closed until the page reloads (Tony, 28 Dec 2026): kept in memory only, never stored. */
+let bannerClosed = false;
+
 function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const [adding, setAdding] = useState(false);
   const [sizing, setSizing] = useState(false);
   const cards = familyCards(index);
   const real = cards.filter((c) => c.family);
+  const [bannerOpen, setBannerOpen] = useState(!bannerClosed);
+  const closeBanner = () => {
+    bannerClosed = true;
+    setBannerOpen(false);
+  };
   return (
     <Screen top={<TopBar right="share" onRight={() => router.push(shareHref(key))} rightLabel="Share" rightText="Share" />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
       <Title>{`${familyLabel(state.view!.tree.name)} tree`}</Title>
-      <View style={{ marginTop: 16 }}>
-        <Banner>Anyone with the link can see and change this tree. Please share it only with family.</Banner>
-      </View>
+      {bannerOpen ? (
+        <View style={{ marginTop: 16 }}>
+          <Banner onClose={closeBanner}>Anyone with the link can see and change this tree. Please share it only with family.</Banner>
+        </View>
+      ) : null}
       <View style={{ marginTop: 16 }}>
         <SearchButton onPress={() => router.push(searchHref(key))} />
       </View>
