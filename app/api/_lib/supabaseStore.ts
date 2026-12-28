@@ -27,7 +27,7 @@ function isDuplicate(status: number, text: string): boolean {
 
 /** A missing object: 404, or (older servers) 400 with "not found" in the body. */
 function isMissing(status: number, text = ''): boolean {
-  return status === 404 || (status === 400 && /not.?found/i.test(text));
+  return status === 404 || (status === 400 && /not.?found|NoSuchKey|"statusCode"\s*:\s*"404"/i.test(text));
 }
 
 export function supabaseConfigFromEnv(env: Record<string, string | undefined> = process.env): SupabaseConfig | null {
@@ -66,7 +66,9 @@ export function supabaseBlobApi(cfg: SupabaseConfig): BlobApi {
   return {
     async head(path) {
       const res = await f(`${base}/object/authenticated/${cfg.bucket}/${enc(path)}`, { method: 'HEAD', headers: auth });
-      if (isMissing(res.status)) return null;
+      // Supabase answers a missing object with 400 (body: statusCode "404"); a HEAD has no body, so
+      // 400 means missing here. Auth problems answer 401/403 and still throw.
+      if (res.status === 404 || res.status === 400) return null;
       if (!res.ok) throw new Error(`Supabase head failed: ${res.status}`);
       return { etag: etagOf(res) };
     },

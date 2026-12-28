@@ -25,15 +25,15 @@ function fakeSupabase(opts: { oldDuplicate?: boolean } = {}) {
     let m: RegExpMatchArray | null;
     if ((m = url.match(/\/object\/public\/veedu\/(.+)$/)) && method === 'GET') {
       const f = files.get(path(m[1]));
-      if (!f) return new Response('{"error":"not_found"}', { status: 400 });
+      if (!f) return new Response('{"statusCode":"404","error":"not_found","message":"Object not found","code":"NoSuchKey"}', { status: 400 });
       if (headers.get('if-none-match') === f.etag) return new Response(null, { status: 304, headers: { etag: f.etag } });
       return new Response(f.body as BodyInit, { status: 200, headers: { etag: f.etag, 'content-type': f.type } });
     }
     if (!authed) return new Response('{"error":"unauthorized"}', { status: 403 });
     if ((m = url.match(/\/object\/authenticated\/veedu\/(.+)$/))) {
       const f = files.get(path(m[1]));
-      if (method === 'HEAD') return new Response(null, { status: f ? 200 : 404, headers: f ? { etag: f.etag } : {} });
-      if (!f) return new Response('{"error":"not_found"}', { status: 404 });
+      if (method === 'HEAD') return new Response(null, { status: f ? 200 : 400, headers: f ? { etag: f.etag } : {} });
+      if (!f) return new Response('{"statusCode":"404","error":"not_found","message":"Object not found","code":"NoSuchKey"}', { status: 400 });
       return new Response(f.body as BodyInit, { status: 200, headers: { etag: f.etag } });
     }
     if ((m = url.match(/\/object\/list\/veedu$/)) && method === 'POST') {
