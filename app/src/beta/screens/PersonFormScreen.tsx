@@ -798,9 +798,10 @@ function LinkedTo({ rows, person, hint, onRemove }: { rows: LinkRow[]; person: P
       <GroupHeader title="Linked to" />
       {rows.map((row) => {
         const r = rowText(person, row);
+        const id = row.kind === 'parent' ? row.parent.id : row.kind === 'spouse' ? row.spouse.id : row.kind === 'siblings' ? row.via.id : 'children';
         return (
           <View
-            key={r.label}
+            key={`${row.kind}-${id}`}
             style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 64, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
             <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, paddingVertical: 4 }}>
               <Txt variant="body" weight="semibold">
