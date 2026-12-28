@@ -47,6 +47,7 @@ A model or agent knows only what is in its context window. Switching costs token
 - **Tight briefs.** Name the exact files and sections to read, say what is already ruled out, and cap the report length. Never paste whole files into a brief.
 - **Reports are short and point to files.** Findings live in committed markdown; the chat gets a summary.
 
+- **Strategy-tier helpers don't commit.** Their sessions add their own model name to commit trailers, which breaks the "no model names in the repo" rule. They leave files uncommitted; the main chat commits them.
 - **Agents share one checkout and one git index.** Commit only your own files with an explicit pathspec (`git commit -m "…" -- <paths>`), never `git add` then a bare `git commit`, which sweeps in another agent's staged work.
 - **Deploy only a tested commit, from a clean checkout** (`git worktree add <dir> <commit>`, copy `.vercel/`, deploy from there). Never deploy the shared working folder: another agent's unfinished work may be in it.
 - **Never run `e2e/cleanup.js` while another live test run is going.** It deletes every open tree in the shared ledger, including trees a running suite still needs. QA agents clean up only after all other runs have finished.
