@@ -28,6 +28,7 @@ import {
   type ChildrenRow,
   type PageMember,
   type PageRow,
+  type ThreadRow,
   type ThreadSection,
   type UnnamedRow,
 } from '../familyPage';
@@ -49,7 +50,7 @@ function person(id: string, over: Partial<Person> = {}): Person {
   return { id, familyId: 'kok', calledName: id[0].toUpperCase() + id.slice(1), inMemory: false, spouseIds: [], updatedAt: '2026-01-01', ...over };
 }
 const snap = (people: Person[]): Snapshot => ({ tree: { key: 'k', name: 'Kokkad', createdAt: '' }, version: 1, families: FAMILIES, people });
-const ids = (rows: (PageRow | UnnamedRow)[]) => rows.filter(isMember).map((r) => r.person.id);
+const ids = (rows: ThreadRow["row"][]) => rows.filter(isMember).map((r) => r.person.id);
 /** The rows of a thread section, without the step and line marks. */
 const plain = (sec: ThreadSection) => sec.rows.map((r) => r.row);
 const depthOf = (secs: ThreadSection[], id: string) => secs.flatMap((sec) => sec.rows).find((r) => isMember(r.row) && r.row.person.id === id)!.depth;

@@ -79,7 +79,7 @@ const lineMarks = (sec: ThreadSection) => sec.rows.map((r) => r.lines.map((l) =>
 const shape = (secs: ThreadSection[]) =>
   secs.map((sec) =>
     sec.rows.map(({ row, depth }) => {
-      const id = row.kind === 'children' ? `children:${row.children.map((c) => c.id).join(',')}` : row.kind === 'unnamed' ? `unnamed:${row.children.map((c) => c.id).join(',')}` : row.person.id;
+      const id = row.kind === 'children' ? `children:${row.children.map((c) => c.id).join(',')}` : row.kind === 'unnamed' ? `unnamed:${row.children.map((c) => c.id).join(',')}` : row.kind === 'fold' ? `fold:${row.key}` : row.person.id;
       return `${id}@${depth}`;
     }),
   );

@@ -228,7 +228,58 @@ export function childrenFamilies(index: TreeIndex, row: ChildrenRow): string {
   return names.join(' · ');
 }
 
-export const isMember = (r: PageRow | UnnamedRow): r is PageMember => r.kind !== 'children' && r.kind !== 'unnamed';
+export const isMember = (r: PageRow | UnnamedRow | FoldRow): r is PageMember => r.kind !== 'children' && r.kind !== 'unnamed' && r.kind !== 'fold';
+
+/**
+ * Folding a line (F1, Tony 28 Dec 2026; fold-lines-check.md). `folded`: the summary row in place of
+ * the children, "Children: Tony, Tina and 2 more" (the whole row unfolds them). `open`, only where no
+ * line can carry the round button (the flat list at 150% text and over, or a parent at the last
+ * step): the row "Hide Memachan's children" above the children.
+ */
+export interface FoldRow {
+  kind: 'fold';
+  /** The line's key (lineKey): the parent's id, or the "Name not added" row's key. */
+  key: string;
+  state: 'folded' | 'open';
+  /** Whose children: the head of the line. */
+  parent: Person;
+  /** Their children on the line, eldest first. */
+  children: Person[];
+}
+
+/**
+ * The round fold button on a line (F1): on the row the line starts from (the parent's, or the wife's
+ * under him), at the line's step. Open: a named button ("Hide Memachan's children"); folded: it only
+ * points at the summary row, which is the one named target.
+ */
+export interface FoldToggle {
+  key: string;
+  open: boolean;
+  level: number;
+  parent: Person;
+  children: Person[];
+}
+
+/**
+ * "Tony", "Tony and Tina", "Tony, Tina and Anu", "Tony, Tina and 2 more": the names of a Children
+ * row, folded or in another family (one pattern, fold-lines-check M1; as the household label).
+ */
+export function childNames(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? '') : householdLabel(names)!;
+}
+
+/** A family page with more people than this starts with the third generation folded (fold-lines-check M3). */
+export const FOLD_DEFAULT_OVER = 12;
+
+/**
+ * Whether a line is folded: the phone's own choice for it, else the default. On a page of more than
+ * 12 people only a head's own line starts open (generation 1 sees their children, the grandchildren
+ * are folded); smaller pages start open.
+ */
+export function lineFolded(choice: boolean | undefined, treeDepth: number, count: number): boolean {
+  if (choice !== undefined) return choice;
+  return count > FOLD_DEFAULT_OVER && treeDepth >= 1;
+}
 
 /**
  * A "Name not added" father or mother who heads a line on the family page because two or more
@@ -252,7 +303,7 @@ export interface LineMark {
 }
 
 export interface ThreadRow {
-  row: PageRow | UnnamedRow;
+  row: PageRow | UnnamedRow | FoldRow;
   /** Steps in from the left: 0 for a head of a line, 1 for their children, and so on. */
   depth: number;
   /** The lines that pass this row (decorative: the second line of every row says the relation). */
@@ -265,6 +316,8 @@ export interface ThreadRow {
    * for the household's group ("Jojy, Jaya and Kiran. Not linked to the rest of the family yet.").
    */
   household?: { label: string; sentence: string };
+  /** The round fold button on this row's line (F1). */
+  toggle?: FoldToggle;
 }
 
 export interface ThreadSection {
@@ -297,6 +350,8 @@ export function threadLayout(o: { textScale: number; fontScale?: number; width: 
 export const THREAD_MAX_DEPTH = 3;
 
 interface Node {
+  /** The line's key: the head's id, or the "Name not added" row's key. */
+  key: string;
   /** The head's row, or the "Name not added" row. */
   head: PageMember | UnnamedRow;
   /** Husband or wife (or the other parent) under the head: same step, the teal thread. */
@@ -319,7 +374,17 @@ interface Node {
  *   at large text passes 0: no steps, no lines.
  * Every page person shows exactly once, whatever the links (contradictions fall back to a head).
  */
-export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDepth?: number } = {}): ThreadSection[] {
+export function threadView(
+  index: TreeIndex,
+  familyId: Id | null,
+  opts: {
+    maxDepth?: number;
+    /** Is this line folded (lineFolded)? `treeDepth` 0 for a head of a line, 1 for their children… Unset: nothing folds. */
+    folded?: (key: string, treeDepth: number) => boolean;
+    /** Each page person, with the keys of the lines they hang in, outermost first (to unfold them). */
+    onPath?: (id: Id, keys: string[]) => void;
+  } = {},
+): ThreadSection[] {
   const maxDepth = opts.maxDepth ?? THREAD_MAX_DEPTH;
   const page = pagePeople(index, familyId);
   const onPage = new Set(page.ids);
@@ -404,7 +469,7 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
       if (covered.has(k.id) || stack.has(k.id)) continue;
       kids.push(build(k.id, new Set([...stack, k.id])));
     }
-    return { head, under, kids };
+    return { key: id, head, under, kids };
   };
 
   /** Roots: generation first (a "Name not added" parent one above their eldest child), then eldest first. */
@@ -429,10 +494,15 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
     return nodes;
   };
 
-  /** Rows in page order; `steps` is how far a line may go in (0: none, and so no lines). */
-  const flatten = (nodes: Node[], steps: number): ThreadRow[] => {
+  /**
+   * Rows in page order; `steps` is how far a line may go in (0: none, and so no lines). `fold`: lines
+   * may fold (never under "Not linked yet"). A line folds only with two or more children, or one who
+   * has children of their own (fold-lines-check M4).
+   */
+  const flatten = (nodes: Node[], steps: number, fold: boolean): ThreadRow[] => {
     const rows: ThreadRow[] = [];
-    const walk = (n: Node, depth: number) => {
+    const walk = (n: Node, depth: number, treeDepth: number, path: string[]) => {
+      for (const p of [n.head, ...n.under]) if (p.kind !== 'unnamed') opts.onPath?.(p.person.id, path);
       rows.push({ row: n.head, depth, lines: [] });
       for (const m of n.under) rows.push({ row: m, depth, lines: [] });
       // The line starts under the last avatar of the couple: his, or his wife's when she sits under him.
@@ -440,20 +510,37 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
       const off = n.head.kind === 'born' ? childrenRow(index, familyId, n.head.person, onPage, used) : null;
       if (off) rows.push({ row: off, depth, lines: [] });
       const kidDepth = Math.min(depth + 1, steps);
+      const kidPeople = n.kids.map((k) => k.head.person);
+      const canFold = fold && !!opts.folded && (n.kids.length > 1 || n.kids.some((k) => k.kids.length > 0));
+      const folded = canFold && opts.folded!(n.key, treeDepth);
+      // The round button needs a line to sit on; with none (flat list, last step) a full-width row does its job.
+      const onLine = kidDepth > depth;
+      if (canFold && onLine) rows[lineFrom].toggle = { key: n.key, open: !folded, level: depth, parent: n.head.person, children: kidPeople };
+      if (folded) {
+        rows.push({ row: { kind: 'fold', key: n.key, state: 'folded', parent: n.head.person, children: kidPeople }, depth: kidDepth, lines: [] });
+        // Folded people are still on the page: Search finds them, and opening one unfolds the line.
+        const hidden = (k: Node, keys: string[]) => {
+          for (const p of [k.head, ...k.under]) if (p.kind !== 'unnamed') opts.onPath?.(p.person.id, keys);
+          for (const c of k.kids) hidden(c, [...keys, k.key]);
+        };
+        for (const k of n.kids) hidden(k, [...path, n.key]);
+        return;
+      }
+      if (canFold && !onLine) rows.push({ row: { kind: 'fold', key: n.key, state: 'open', parent: n.head.person, children: kidPeople }, depth, lines: [] });
       const childRows: number[] = [];
       for (const k of n.kids) {
         childRows.push(rows.length);
-        walk(k, kidDepth);
+        walk(k, kidDepth, treeDepth + 1, [...path, n.key]);
       }
       // A line only where the children step in: at the last step it would run into their avatars.
-      if (childRows.length && kidDepth > depth) {
+      if (childRows.length && onLine) {
         const last = childRows[childRows.length - 1];
         for (let i = lineFrom; i <= last; i++) rows[i].lines.push({ level: depth, kind: i === lineFrom ? 'start' : i === last ? 'end' : 'pass' });
       }
     };
     for (const n of nodes) {
       const first = rows.length;
-      walk(n, 0);
+      walk(n, 0, 0, []);
       rows[first].start = true;
     }
     for (const r of rows) r.lines.sort((a, b) => a.level - b.level);
@@ -461,10 +548,10 @@ export function threadView(index: TreeIndex, familyId: Id | null, opts: { maxDep
   };
 
   const sections: ThreadSection[] = [];
-  const main = flatten(forest(false), Number.isFinite(maxDepth) ? maxDepth : Number.MAX_SAFE_INTEGER);
+  const main = flatten(forest(false), Number.isFinite(maxDepth) ? maxDepth : Number.MAX_SAFE_INTEGER, true);
   if (main.length) sections.push({ key: 'main', title: 'Eldest first', rows: main });
   // "Not linked yet" never has steps or lines (RULES 5.5): each household is a short list of its own.
-  const rest = flatten(forest(true), 0);
+  const rest = flatten(forest(true), 0, false);
   if (rest.length) {
     const n = rest.filter((r) => isMember(r.row)).length;
     // Each household (a line of its own) of two or more gets its label on its first row.

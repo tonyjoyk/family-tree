@@ -1,5 +1,5 @@
 import { router, useRoute } from 'expo-router';
-import { forwardRef, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { addSlots, likelySlot, relationsFor, type AddSlot, type SlotGroup } from '@/beta/model/edits';
@@ -9,6 +9,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { addRelativeHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
 import { getToday } from '../today';
+import { noteOpened } from '../ui/fold';
 import { nameWithGender } from '../ui/avatar';
 import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
 import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, Phrases, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
@@ -70,6 +71,10 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const page = useRoute().key;
   const today = getToday();
   const p = index.get(id);
+  // Opening someone (from Search, a link, a relative) opens their line on their family pages (F1).
+  useEffect(() => {
+    if (id) noteOpened(key, id);
+  }, [key, id]);
 
   if (!p) {
     return (

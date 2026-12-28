@@ -704,16 +704,19 @@ export function QuietAddRow({ label, accessibilityLabel, onPress, indent = 0, di
 }
 
 /**
- * "Children: Bibin, Binu" / "Puthenpurakkal family": the one extra line under a couple on a
- * family page (RULES.md 5.3), for children who belong to another family. Lined up with the row
- * text, the whole row is one 48 px target that opens a sheet (wireframe 05b).
+ * The one Children row (RULES 5.3, 5.5; fold-lines-check M1): "Children: Bibin and Binu", names 600
+ * `ink` after "Children: " in `inkMuted`, the whole row one 48 target. Two jobs, told apart by the
+ * chevron: right, with the family line under it, opens the sheet of children who belong to another
+ * family; down (`fold`) opens a folded line in place.
  */
-export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent = 0, hyphenate }: { names: string; family: string; onPress: () => void; accessibilityLabel: string; indent?: number; hyphenate?: boolean }) {
+export function ChildrenRow({ names, family, fold, onPress, accessibilityLabel, indent = 0, hyphenate, nativeID }: { names: string; family?: string; fold?: boolean; onPress: () => void; accessibilityLabel: string; indent?: number; hyphenate?: boolean; nativeID?: string }) {
   const t = useVeedu();
   return (
     <Pressable
+      nativeID={nativeID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      {...(fold ? { 'aria-expanded': false } : {})}
       onPress={onPress}
       style={({ pressed }) => [styles.kids, { paddingLeft: t.space.gutter + indent + 62, paddingRight: t.space.gutter, minHeight: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -724,11 +727,36 @@ export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent
           {/* Long names and family names break between syllables, as in the person rows (UX audit M2). */}
           <Breakable always={hyphenate}>{names}</Breakable>
         </Txt>
-        <Txt variant="meta" color={t.color.inkMuted}>
-          <Breakable always={hyphenate}>{family}</Breakable>
-        </Txt>
+        {family ? (
+          <Txt variant="meta" color={t.color.inkMuted}>
+            <Breakable always={hyphenate}>{family}</Breakable>
+          </Txt>
+        ) : null}
       </View>
-      <RowChevron />
+      {fold ? <Icon name="down" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5 }} /> : <RowChevron />}
+    </Pressable>
+  );
+}
+
+/**
+ * An open line's "Hide Memachan's children" (F1) where no line can carry the round button: the flat
+ * list at 150% text and over, and a parent at the last step. `meta` in `inkMuted`, an up chevron,
+ * aligned with the names, the whole row one 48 target; it wraps.
+ */
+export function HideChildrenRow({ label, onPress, indent = 0, nativeID }: { label: string; onPress: () => void; indent?: number; nativeID?: string }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      nativeID={nativeID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-expanded
+      onPress={onPress}
+      style={({ pressed }) => [styles.kids, { paddingLeft: t.space.gutter + indent + 62, paddingRight: t.space.gutter, minHeight: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
+      <Txt variant="meta" color={t.color.inkMuted} style={[{ flex: 1, minWidth: 0 }, styles.wrapAnywhere]}>
+        {label}
+      </Txt>
+      <Icon name="down" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5, transform: [{ rotate: '180deg' }] }} />
     </Pressable>
   );
 }

@@ -37,6 +37,8 @@ Tony: "this long description copy is confusing." It explained the data model (an
 | Link made | "Linked <name> as <name>'s <relation>." + Undo | Linked Jojy as Joy's brother. |
 | Add row | "Add <relation> of <one name>" | Add a child of Joy |
 | Error | What happened, then what to do | Couldn't save. Check your connection and try again. |
+| Folded line (family page) | "Children: " + names, as the household label · screen readers: "<parent>'s children: <names>. Show all <n>." | Children: Tony, Tina and 2 more |
+| Open line, its button or row | "Hide <parent>'s children" (Show and Hide, never Fold or Collapse) | Hide Memachan's children |
 
 ## Checklist (every screen, before drawing and again in the UX audit)
 - [ ] Can a 70-year-old say, after one read, what will happen and to whom?
