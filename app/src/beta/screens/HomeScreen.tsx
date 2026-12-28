@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { addFamilyEdit } from '@/beta/model/edits';
 import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
-import { TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
+import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
 import { familyHref, searchHref, shareHref } from '../nav';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
@@ -18,13 +18,6 @@ import { TreeGate, type TreeCtx } from './common';
 export function HomeScreen() {
   return <TreeGate>{(ctx) => <Home {...ctx} />}</TreeGate>;
 }
-
-/**
- * The in-app "Aa Text size" control, hidden for now (Tony, 28 Dec 2026: it looked out of place; it
- * comes back in a better place later). The app still follows the phone's or browser's text size, and
- * `?textScale=` still sets the size for tests and links.
- */
-const SHOW_TEXT_SIZE = false;
 
 /** The beta notice, closed until the page reloads (Tony, 28 Dec 2026): kept in memory only, never stored. */
 let bannerClosed = false;

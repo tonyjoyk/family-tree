@@ -102,16 +102,31 @@ export function useTextScale() {
   return useContext(TextScaleContext);
 }
 
-/** Web: `?textScale=` on the link wins (and is remembered), else what this phone chose before. */
+/**
+ * The in-app "Aa Text size" control, hidden for now (Tony, 28 Dec 2026; backlog). While it is hidden, a
+ * size chosen with it earlier is ignored, so nobody is stuck on Larger: the app follows the phone's or
+ * browser's text size. `?textScale=` still works, for this visit (tests and links).
+ */
+export const SHOW_TEXT_SIZE = false;
+
+/** Which text size to start with: `?textScale=` wins; else the remembered choice while the control shows, else this visit's link. */
+export function pickTextScale(o: { query: string; stored: string | null; visit: string | null; showControl: boolean }): number {
+  const q = Number(new URLSearchParams(o.query).get('textScale'));
+  if (q > 0) return q;
+  return Number(o.showControl ? o.stored : o.visit) || 1;
+}
+
+/** Web: `?textScale=` on the link wins (and is remembered for the visit), else what pickTextScale says. */
 export function initialTextScale(): number {
   if (typeof window === 'undefined') return 1;
   try {
-    const q = Number(new URLSearchParams(window.location.search).get('textScale'));
+    const query = window.location.search;
+    const q = Number(new URLSearchParams(query).get('textScale'));
     if (q > 0) {
-      window.localStorage?.setItem(TEXT_SCALE_KEY, String(q));
-      return q;
+      window.sessionStorage?.setItem(TEXT_SCALE_KEY, String(q));
+      if (SHOW_TEXT_SIZE) window.localStorage?.setItem(TEXT_SCALE_KEY, String(q));
     }
-    return Number(window.localStorage?.getItem(TEXT_SCALE_KEY)) || 1;
+    return pickTextScale({ query, stored: window.localStorage?.getItem(TEXT_SCALE_KEY) ?? null, visit: window.sessionStorage?.getItem(TEXT_SCALE_KEY) ?? null, showControl: SHOW_TEXT_SIZE });
   } catch {
     return 1;
   }
