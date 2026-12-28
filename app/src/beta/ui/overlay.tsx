@@ -63,7 +63,8 @@ export function Sheet({
           <View style={[styles.grab, { backgroundColor: t.color.hairline }]} />
           <View style={styles.head}>
             {lead}
-            <Txt variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
+            {/* 12 above and below the words: the same gap under a title of one line or two (remove-link UX check). */}
+            <Txt variant="heading" accessibilityRole="header" style={{ flex: 1, paddingVertical: 12 }}>
               {title}
             </Txt>
             {noClose ? null : (

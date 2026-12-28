@@ -473,8 +473,8 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
     const copy = removalCopy(r);
     const before = state.view;
     const edits = removeLinkEdits(before, r);
-    // Already gone (another phone removed it): the row has left the list; say what is true.
-    if (!edits.length) return store.showFlash(copy.done);
+    // Nothing to remove any more (another phone changed it; the rows already show the tree as it is): say nothing.
+    if (!edits.length) return;
     const after = applyEdits(before, edits);
     const batch = store.apply(edits);
     const who = editing;
