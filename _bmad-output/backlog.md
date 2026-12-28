@@ -12,6 +12,8 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Text size control hidden 28 Dec 2026; bring back in a better place later.** (Tony) The home page's "Aa Text size" link looked out of place, so it is off behind `SHOW_TEXT_SIZE` in `app/src/beta/screens/HomeScreen.tsx`. The app still follows the phone's or browser's text size, and `?textScale=` still works for tests and links. Options looked at: an "Aa" button beside Share in the top bar, or a quiet row at the foot of the home page.
+
 - [ ] **Family photo.** (Tony, 28 Dec 2026) Let a family (Kokkad, Chempakamattom…) have a photo, for example a group picture or the tharavadu house, shown on the family card on the home page and at the top of the family page. Reuse the profile photo pipeline (crop, encode on the phone, Supabase storage, secret paths, the WhatsApp-style "Edit photo" sheet, tap to enlarge) and the free-plan limits. To decide in wireframes: the crop shape for a group photo (wide, not a circle), where it sits so the family page stays calm, and what shows without one (today's family letter square). Process: wireframes, Tony picks, UX audit, build locally, review, one deploy with a short live check.
 
 - [ ] **Parked (Tony, 28 Dec 2026): family page as a simple list grouped by household (L1).** Critique `planning-artifacts/family-page-critique.md`; wireframes `design/wireframes/family-list/` (L1 first draft, L1 with family path, a simpler path-only header idea). Tony chose instead to keep the thread lines and add folding, with the third generation folded by default (design `design/wireframes/fold-line/`, option F1). Revisit if the lines still feel hard to read.

@@ -19,6 +19,13 @@ export function HomeScreen() {
   return <TreeGate>{(ctx) => <Home {...ctx} />}</TreeGate>;
 }
 
+/**
+ * The in-app "Aa Text size" control, hidden for now (Tony, 28 Dec 2026: it looked out of place; it
+ * comes back in a better place later). The app still follows the phone's or browser's text size, and
+ * `?textScale=` still sets the size for tests and links.
+ */
+const SHOW_TEXT_SIZE = false;
+
 /** The beta notice, closed until the page reloads (Tony, 28 Dec 2026): kept in memory only, never stored. */
 let bannerClosed = false;
 
@@ -69,10 +76,14 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
           setAdding(false);
         }}
       />
-      <View style={{ marginTop: 24, alignItems: 'flex-start' }}>
-        <TextLink label="Aa  Text size" accessibilityLabel="Text size" onPress={() => setSizing(true)} />
-      </View>
-      <TextSizeSheet visible={sizing} onClose={() => setSizing(false)} />
+      {SHOW_TEXT_SIZE ? (
+        <>
+          <View style={{ marginTop: 24, alignItems: 'flex-start' }}>
+            <TextLink label="Aa  Text size" accessibilityLabel="Text size" onPress={() => setSizing(true)} />
+          </View>
+          <TextSizeSheet visible={sizing} onClose={() => setSizing(false)} />
+        </>
+      ) : null}
       <View style={{ height: t.space[4] }} />
     </Screen>
   );
