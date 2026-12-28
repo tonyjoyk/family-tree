@@ -428,7 +428,11 @@ export interface PersonDetail {
 export function personDetails(p: Person, today: Date): PersonDetail[] {
   const out: PersonDetail[] = [];
   if (p.legalName?.trim()) out.push({ key: 'full', icon: 'people', label: 'Full name', value: p.legalName.trim() });
-  if (isRoughAge(p)) {
+  const birthday = parsePartial(p.birthDate);
+  if (isRoughAge(p) && birthday.day != null && birthday.month != null) {
+    // A rough age and a day and month, kept together (age-dob option A): "Birthday 14 August · about 70".
+    out.push({ key: 'birth', icon: 'cake', label: 'Birthday', value: [formatDateWords(p.birthDate ?? undefined), ageText(p, today)].filter(Boolean).join(' · ') });
+  } else if (isRoughAge(p)) {
     const age = ageOn(p, today);
     if (!p.inMemory && age != null) out.push({ key: 'birth', icon: 'cake', label: 'Age', value: `About ${age} years old` });
   } else {

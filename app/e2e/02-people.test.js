@@ -92,8 +92,8 @@ test('Father: the sheet offers it, gender is implied, the family defaults to Joy
   assert.equal(await page.getByRole('radio', { name: 'Man' }).filter({ visible: true }).count(), 0, 'Man or Woman is hidden');
   assert.ok(await u.shown(page.getByRole('button', { name: 'Family they were born in: Kokkad family. Change' })), 'family defaults to Kokkad');
   await u.fill('Name the family uses', 'Ouseph');
-  await page.getByText("Don't know the birthday? Type a rough age.").filter({ visible: true }).last().click();
-  await u.fill('Rough age in years', '88');
+  // Age or date of birth (age-dob option A): the age is typed straight into its box.
+  await u.fill('Age in years', '88');
   await u.tap('Save');
   await u.expectText("Added Ouseph as Joy's father.");
   await expectRow('Ouseph. Father, about 88.');
@@ -127,7 +127,7 @@ test('Wife: from a family added in the form; "Wife · from the Chiramel family" 
   await u.openRelative('Joy', 'Wife');
   await u.fill('Name the family uses', 'Mini');
   await u.birthday('5', 'January', '1967');
-  await u.expectText('5 January 1967');
+  await u.expectText('5 Jan 1967');
   await u.vis(page.getByRole('button', { name: /^Her family before she married/ })).click();
   await u.tap('A new family'); // "Add a family" before b8a8799
   await u.fill('What is this family called?', 'Chiramel');
@@ -408,13 +408,18 @@ test('The form refuses a birthday in the future, a day not in the month, and a b
   await page.goto(`${h.BASE}/t/${tree.key}/add?family=${tree.familyId}`);
   await u.fill('Name the family uses', 'Future');
   await u.tap('Man', 'radio');
-  await u.birthday('1', 'January', String(new Date().getFullYear() + 1));
-  await u.tap('Save');
+  // The date is checked in its sheet, before Done (age-dob option A).
+  await u.birthday('1', 'January', String(new Date().getFullYear() + 1), 'Date of birth', { done: false });
+  await u.tap('Done');
   await u.expectText('This date is in the future.');
-  await u.birthday('31', 'February', '1990');
-  await u.tap('Save');
+  // The sheet stays open on its error: type over it.
+  await u.fill('Date of birth: day', '31');
+  await u.chooseMonth('Date of birth', 'February');
+  await u.fill('Date of birth: year (if known)', '1990');
+  await u.tap('Done');
   await u.expectText('This day is not in that month.');
-  await page.getByText("Don't know the birthday? Type a rough age.").filter({ visible: true }).last().click();
+  await u.tap('Close');
+  await u.fill('Age in years', '131');
   await u.tap('Save');
   await u.expectText('Please type an age in years, like 70.');
   await u.expectText('Please check the fields above.');

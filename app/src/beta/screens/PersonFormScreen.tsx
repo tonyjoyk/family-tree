@@ -2,7 +2,8 @@ import { router, useNavigation, useRoute } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { ageOn, dateProblem, formatDateWords, formatPartial, isRoughAge, parsePartial, type DateParts } from '@/beta/model/dates';
+import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, birthWords, shownAge, toInput, toParts, typeAge } from '@/beta/model/ageBirth';
+import { dateProblem, formatDateWords, formatPartial } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
 import {
   addFamilyEdit,
@@ -36,8 +37,8 @@ import { mergeWithUndo } from '../merging';
 import { familyHref, goBack, howHref, personHref, sameHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { getToday } from '../today';
 import { Screen, StatusLine, Title, TopBar } from '../ui/chrome';
-import { ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
-import { Button, GroupHeader, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
+import { AgeOrBirth, BirthSheet, ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
+import { Button, GroupHeader, Icon, PersonRow, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import { AddFamilySheet } from './HomeScreen';
 import { MergeConfirm } from './MergeSheets';
@@ -61,17 +62,6 @@ const isAbout = (r: NavRoute | undefined, id: string): boolean => {
   if (/^(person|edit|how|choose)\//.test(name)) return String(p.id) === id;
   return name === 'add' && String(p.anchor) === id;
 };
-
-const toInput = (v: string | null | undefined): DateInput => {
-  const p = parsePartial(v);
-  return { day: p.day != null ? String(p.day) : '', month: p.month ?? null, year: p.year != null ? String(p.year) : '' };
-};
-
-const toParts = (d: DateInput): DateParts => ({
-  day: d.day ? Number(d.day) : undefined,
-  month: d.month ?? undefined,
-  year: d.year ? Number(d.year) : undefined,
-});
 
 function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mode: 'add' | 'edit' }) {
   const t = useVeedu();
@@ -125,14 +115,14 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   const initial = useMemo(() => {
     if (editing) {
-      const rough = isRoughAge(editing);
+      // Age or date of birth (RULES.md 8.7): each stored value in its own box, both when both are kept.
+      const start = ageBirthStart(editing, today);
       return {
         calledName: editing.calledName,
         legalName: editing.legalName ?? '',
         gender: (editing.gender ?? null) as 'm' | 'f' | null,
-        birth: rough ? emptyDate : toInput(editing.birthDate),
-        rough,
-        roughAge: rough ? String(ageOn(editing, today) ?? '') : '',
+        birth: start.birth,
+        age: start.age,
         inMemory: editing.inMemory,
         death: toInput(editing.deathDate),
         familyId: editing.familyId && index.family(editing.familyId) ? editing.familyId : null,
@@ -142,7 +132,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     // or mother waits for Man or Woman (a mother is usually from another family).
     const guess: Relation | undefined = relation ?? (generic === 'child' ? 'son' : generic === 'sibling' ? 'brother' : undefined);
     const fam = familyParam && index.family(familyParam) ? familyParam : defaultFamilyFor(index, anchor, guess);
-    return { calledName: nameParam, legalName: '', gender: null, birth: emptyDate, rough: false, roughAge: '', inMemory: false, death: emptyDate, familyId: fam };
+    return { calledName: nameParam, legalName: '', gender: null, birth: emptyDate, age: '', inMemory: false, death: emptyDate, familyId: fam };
     // The form starts once; later changes to the tree do not reset it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -151,8 +141,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const [legalName, setLegalName] = useState(initial.legalName);
   const [gender, setGender] = useState<'m' | 'f' | null>(initial.gender);
   const [birth, setBirth] = useState<DateInput>(initial.birth);
-  const [rough, setRough] = useState(initial.rough);
-  const [roughAge, setRoughAge] = useState(initial.roughAge);
+  const [age, setAge] = useState(initial.age);
+  /** The date-of-birth sheet: open with a copy of the date, kept by Done, left by Close. */
+  const [dateDraft, setDateDraft] = useState<DateInput | null>(null);
+  const [dateDraftError, setDateDraftError] = useState<string | null>(null);
   const [inMemory, setInMemory] = useState(initial.inMemory);
   const [death, setDeath] = useState<DateInput>(initial.death);
   const [familyId, setFamilyId] = useState<string | null>(initial.familyId);
@@ -174,8 +166,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   /** The values in comparable form (dates as typed, so an unfinished date still counts as a change). */
   const snapshotOf = (v: typeof initial) =>
-    JSON.stringify([v.calledName.trim(), v.legalName.trim(), v.gender, v.rough ? null : v.birth, v.rough ? v.roughAge : null, v.inMemory, v.inMemory ? v.death : null, v.familyId]);
-  const dirty = snapshotOf({ calledName, legalName, gender, birth, rough, roughAge, inMemory, death, familyId }) !== snapshotOf(initial);
+    JSON.stringify([v.calledName.trim(), v.legalName.trim(), v.gender, v.birth, v.age, v.inMemory, v.inMemory ? v.death : null, v.familyId]);
+  const dirty = snapshotOf({ calledName, legalName, gender, birth, age, inMemory, death, familyId }) !== snapshotOf(initial);
 
   // Leaving with unsaved changes asks first (QA walkthrough issue 3): the top-bar Back, the phone's back, a tab.
   const dirtyRef = useRef(dirty);
@@ -238,11 +230,9 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   const fallback = editing ? personHref(key, editing.isPlaceholder && placeholderChild ? placeholderChild.id : editing.id) : anchor ? personHref(key, anchor.id) : familyParam ? familyHref(key, familyParam) : treeHref(key);
 
-  const birthParts = toParts(birth);
-  const birthProblem = rough ? null : dateProblem(birthParts, today);
-  // The echo adds the age, so the person adding can check it ("14 August 1964 · age 62"). No age for someone in memory.
-  const birthAge = !inMemory && birthParts.year ? ageOn({ birthDate: formatPartial(birthParts), ageRecorded: null, ageRecordedOn: null }, today) : null;
-  const birthEcho = !rough && !birthProblem && (birthParts.year || birthParts.month) ? formatDateWords(formatPartial(birthParts)) + (birthAge != null ? ` · age ${birthAge}` : '') : null;
+  // The date is checked in its sheet; checked again here in case "today" moved on while the form was open.
+  const birthProblem = birthSheetProblem(birth, today);
+  const ageShown = shownAge(age, birth, inMemory, today);
   const deathParts = toParts(death);
   const deathProblem = inMemory ? dateProblem(deathParts, today) : null;
   const deathEcho = inMemory && !deathProblem && (deathParts.year || deathParts.month) ? formatDateWords(formatPartial(deathParts)) : null;
@@ -279,14 +269,12 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   /** Form values as the fields the edit builders take (used for the form's starting values). */
   const fieldsOf = (v: typeof initial): PersonFields => {
-    const bp = toParts(v.birth);
     const dp = toParts(v.death);
     return {
       calledName: v.calledName.trim(),
       legalName: v.legalName.trim() || null,
       gender: impliedGender ?? v.gender,
-      birthDate: v.rough ? null : (formatPartial(bp) ?? null),
-      ageRecorded: v.rough ? Number(v.roughAge) : null,
+      ...ageBirthFields(v.age, v.birth),
       inMemory: v.inMemory,
       deathDate: v.inMemory ? (formatPartial(dp) ?? null) : null,
       familyId: v.familyId,
@@ -304,10 +292,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const why = genderChangeProblem(index, editing, g);
       if (why) e.gender = why;
     }
-    if (rough) {
-      const n = Number(roughAge);
-      if (roughAge.trim() === '' || !Number.isInteger(n) || n < 0 || n > 130) e.birth = 'Please type an age in years, like 70.';
-    } else if (birthProblem) e.birth = birthProblem;
+    e.birth = ageProblem(age) ?? birthProblem;
     if (deathProblem) e.death = deathProblem;
     setErrors(e);
     if (Object.values(e).some(Boolean)) return;
@@ -318,8 +303,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       calledName: plainText(calledName).trim(),
       legalName: plainText(legalName).trim() || null,
       gender: g,
-      birthDate: rough ? null : formatPartial(birthParts) ?? null,
-      ageRecorded: rough ? Number(roughAge) : null,
+      ...ageBirthFields(age, birth),
       inMemory,
       deathDate: inMemory ? formatPartial(deathParts) ?? null : null,
       familyId,
@@ -745,18 +729,46 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       </FieldBlock>
 
 
-      {rough ? (
-        <FieldBlock label="Rough age" hint="A rough age is fine. For a new baby, type 0." error={errors.birth}>
-          <Input label="Rough age in years" value={roughAge} onChangeText={(v) => setRoughAge(v.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" invalid={!!errors.birth} placeholder="Age in years" />
-          <TextLink label="Type the birthday instead" onPress={() => setRough(false)} />
-        </FieldBlock>
-      ) : (
-        <FieldBlock label="Birthday" hint="Leave the year empty if you don't know it." error={errors.birth ?? (birth.year.length === 4 ? birthProblem : null)}>
-          <DateFields label="Birthday" value={birth} onChange={setBirth} invalid={!!errors.birth} />
-          {birthEcho ? <Echo text={birthEcho} /> : null}
-          <TextLink label="Don't know the birthday? Type a rough age." onPress={() => setRough(true)} />
-        </FieldBlock>
-      )}
+      {/* Age or date of birth, side by side (option A, design/wireframes/age-dob/; RULES.md 8.7). No hint under it (Tony, 28 Dec 2026). */}
+      <AgeOrBirth
+        age={ageShown}
+        onAgeChange={(raw) => {
+          const next = typeAge(raw, birth);
+          setAge(next.age);
+          if (next.birth !== birth) setBirth(next.birth);
+          if (errors.birth) setErrors({ ...errors, birth: null });
+        }}
+        dateText={birthBoxText(birth)}
+        dateWords={birthWords(birth)}
+        onOpenDate={() => {
+          setDateDraftError(null);
+          setDateDraft(birth);
+        }}
+        invalid={!!errors.birth}
+      />
+      {errors.birth ? <ErrorText text={errors.birth} /> : null}
+      <BirthSheet
+        visible={!!dateDraft}
+        title={plainText(calledName).trim() ? `${plainText(calledName).trim()}'s date of birth` : 'Date of birth'}
+        value={dateDraft ?? birth}
+        onChange={(v) => {
+          setDateDraft(v);
+          if (dateDraftError) setDateDraftError(null);
+        }}
+        echo={dateDraft ? birthEcho(dateDraft, inMemory, today) : null}
+        error={dateDraftError}
+        onDone={() => {
+          if (!dateDraft) return;
+          const why = birthSheetProblem(dateDraft, today);
+          if (why) return setDateDraftError(why);
+          const next = applyBirth(dateDraft, age, inMemory, today);
+          setBirth(next.birth);
+          setAge(next.age);
+          setDateDraft(null);
+          if (errors.birth) setErrors({ ...errors, birth: null });
+        }}
+        onClose={() => setDateDraft(null)}
+      />
 
       <FieldBlock label="Alive or in memory">
         <ChoicePair

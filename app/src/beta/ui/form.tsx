@@ -1,11 +1,12 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
+import type { DateInput } from '@/beta/model/ageBirth';
 import { MONTHS } from '@/beta/model/dates';
 import { codeDigits } from '@/beta/model/manyTrees';
 import { textStyle, useLargeText, useVeedu } from '@/theme/veedu';
 
-import { Icon, Txt } from './kit';
+import { Button, Icon, Txt } from './kit';
 import { Sheet, SheetRow } from './overlay';
 
 /** Label, optional hint, then the control, then an error. */
@@ -166,18 +167,30 @@ export function SelectButton({ label, value, placeholder, onPress, compact }: { 
   );
 }
 
-export interface DateInput {
-  day: string;
-  month: number | null;
-  year: string;
-}
+export { emptyDate, type DateInput } from '@/beta/model/ageBirth';
 
-export const emptyDate: DateInput = { day: '', month: null, year: '' };
-
-/** Day, Month, Year in one row (stacked at large text). */
-export function DateFields({ value, onChange, label, invalid }: { value: DateInput; onChange: (v: DateInput) => void; label: string; invalid?: boolean }) {
+/**
+ * Day, Month, Year in one row (stacked at large text). `yearLabel` names the year box ("Year (if
+ * known)" in the date-of-birth sheet); `stackUnder` stacks the row on screens narrower than that.
+ */
+export function DateFields({
+  value,
+  onChange,
+  label,
+  invalid,
+  yearLabel = 'Year',
+  stackUnder = 300,
+}: {
+  value: DateInput;
+  onChange: (v: DateInput) => void;
+  label: string;
+  invalid?: boolean;
+  yearLabel?: string;
+  stackUnder?: number;
+}) {
   const t = useVeedu();
-  const large = useStacked();
+  const { width } = useWindowDimensions();
+  const large = useLargeText() || width < stackUnder;
   const [monthOpen, setMonthOpen] = useState(false);
   const small = (s: string) => (
     <Txt variant="meta" weight="semibold" color={t.color.inkMuted} style={{ fontSize: Math.round(15 * t.textScale), marginTop: 8 }}>
@@ -196,9 +209,18 @@ export function DateFields({ value, onChange, label, invalid }: { value: DateInp
           <SelectButton label={`${label}: month`} value={value.month ? MONTHS[value.month - 1] : null} placeholder="Month" onPress={() => setMonthOpen(true)} compact />
         </View>
       </View>
-      <View style={large ? undefined : { width: 96 }}>
-        {small('Year')}
-        <Input label={`${label}: year`} value={value.year} onChangeText={(y) => onChange({ ...value, year: y.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" inputMode="numeric" invalid={invalid} maxLength={4} />
+      <View style={large ? undefined : { width: yearLabel === 'Year' ? 96 : 120 }}>
+        {small(yearLabel)}
+        <Input
+          label={`${label}: ${yearLabel.toLowerCase()}`}
+          value={value.year}
+          onChangeText={(y) => onChange({ ...value, year: y.replace(/\D/g, '').slice(0, 4) })}
+          keyboardType="number-pad"
+          inputMode="numeric"
+          invalid={invalid}
+          maxLength={4}
+          placeholder={yearLabel === 'Year' ? undefined : 'Year'}
+        />
       </View>
       <Sheet visible={monthOpen} title="Choose the month" onClose={() => setMonthOpen(false)}>
         {value.month ? (
@@ -244,6 +266,159 @@ export function DateFields({ value, onChange, label, invalid }: { value: DateInp
         </View>
       </Sheet>
     </View>
+  );
+}
+
+/**
+ * Age or date of birth (option A, design/wireframes/age-dob/; RULES.md 8.7): "Age" | or | "Date of
+ * birth", two equal boxes. The age is typed straight in ("Years", then "70 years"); the date box
+ * opens the date sheet. They stack (Age, or, Date of birth) at large text and under 370 wide, where
+ * "Day, month" would not fit on one line in half the row. No hint line under the pair (Tony, 28 Dec 2026).
+ */
+export function AgeOrBirth({
+  age,
+  onAgeChange,
+  dateText,
+  dateWords,
+  onOpenDate,
+  invalid,
+}: {
+  age: string;
+  onAgeChange: (raw: string) => void;
+  /** The short date in the box ("14 Aug 1956"), or null for none. */
+  dateText: string | null;
+  /** The same date in full words, for screen readers ("14 August 1956"). */
+  dateWords: string;
+  onOpenDate: () => void;
+  invalid?: boolean;
+}) {
+  const t = useVeedu();
+  const large = useLargeText();
+  const { width } = useWindowDimensions();
+  const stack = large || width < 370;
+  const fontSize = Math.round(18 * t.textScale);
+  const lineHeight = Math.round(24 * t.textScale);
+  // Side by side, each half is wrapped in a plain View: a padded box's flex basis differs on the web, and the halves must match.
+  const half = stack ? { marginTop: 8 } : { flex: 1, flexBasis: 0, minWidth: 0 };
+  const label = (s: string) => (
+    <Txt variant="label" style={stack ? undefined : { flex: 1, flexBasis: 0, minWidth: 0 }}>
+      {s}
+    </Txt>
+  );
+  const or = (
+    <Txt variant="body" weight="semibold" color={t.color.inkMuted} style={stack ? { marginTop: 12 } : { width: 20, textAlign: 'center' }} aria-hidden>
+      or
+    </Txt>
+  );
+  const ageBox = (
+    <View style={[half, { justifyContent: 'center' }]}>
+      <Input
+        label="Age in years"
+        value={age}
+        onChangeText={onAgeChange}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        maxLength={3}
+        invalid={invalid}
+        placeholder="Years"
+        style={{ marginTop: 0, paddingRight: age ? Math.round(64 * t.textScale) : 16 }}
+      />
+      {age ? (
+        // "70 years": the unit sits inside the box, after the number (wireframe a2); the box's name already says it.
+        <View pointerEvents="none" aria-hidden style={{ position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' }}>
+          <Txt variant="body" color={t.color.inkMuted} style={{ fontSize, lineHeight }}>
+            {age === '1' ? 'year' : 'years'}
+          </Txt>
+        </View>
+      ) : null}
+    </View>
+  );
+  const dateBox = (
+    <View style={half}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Date of birth: ${dateText ? dateWords : 'not added'}. ${dateText ? 'Change' : 'Add'}`}
+        onPress={onOpenDate}
+        style={({ pressed }) => [
+          styles.select,
+          {
+            minHeight: t.size.field,
+            borderRadius: t.radius.field,
+            borderWidth: t.border.control,
+            borderColor: t.color.border,
+            paddingLeft: 16,
+            paddingRight: 12,
+            paddingVertical: 8,
+            gap: 6,
+            backgroundColor: pressed ? t.color.surface : t.color.bg,
+          },
+        ]}>
+        <Txt variant="body" color={dateText ? t.color.ink : t.color.inkPlaceholder} style={{ flex: 1, fontSize, lineHeight }}>
+          {dateText ?? 'Day, month'}
+        </Txt>
+        {dateText ? null : <Icon name="cal" size={20} color={t.color.ink} />}
+      </Pressable>
+    </View>
+  );
+  if (stack) {
+    return (
+      <View style={{ marginTop: 24 }}>
+        {label('Age')}
+        {ageBox}
+        {or}
+        <View style={{ marginTop: 12 }}>{label('Date of birth')}</View>
+        {dateBox}
+      </View>
+    );
+  }
+  return (
+    <View style={{ marginTop: 24 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {label('Age')}
+        <View style={{ width: 20 }} />
+        {label('Date of birth')}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+        {ageBox}
+        {or}
+        {dateBox}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * "Annie's date of birth" (option A, frame a3): Day, Month, "Year (if known)", the line the person
+ * page will read ("Birthday 14 August"), then Done, the sheet's one black button (RULES.md 1.1).
+ * It works on a copy: Done checks and keeps it, Close (×) leaves the date as it was.
+ */
+export function BirthSheet({
+  visible,
+  title,
+  value,
+  onChange,
+  echo,
+  error,
+  onDone,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  value: DateInput;
+  onChange: (v: DateInput) => void;
+  echo: string | null;
+  error: string | null;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet visible={visible} title={title} onClose={onClose}>
+      <DateFields label="Date of birth" value={value} onChange={onChange} invalid={!!error} yearLabel="Year (if known)" stackUnder={360} />
+      {error ? <ErrorText text={error} /> : echo ? <Echo text={echo} /> : null}
+      <View style={{ marginTop: 24, marginBottom: 8 }}>
+        <Button label="Done" onPress={onDone} />
+      </View>
+    </Sheet>
   );
 }
 

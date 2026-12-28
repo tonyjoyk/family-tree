@@ -74,7 +74,7 @@ test('Without a reload, the other phone picks up a change on its next poll and s
   // B stays on Joy's page. A changes Joy's birthday.
   await ub.expectText('Joseph Kokkad');
   await A.goto(`${h.BASE}/t/${tree.key}/edit/joy`);
-  await ua.fill('Birthday: day', '15');
+  await ua.birthday('15');
   await ua.tap('Save');
   await ua.expectText("Saved Joy's details.");
   await h.getTree(tree.key, (s) => find(s, 'joy').birthDate === '1964-08-15');
@@ -107,7 +107,7 @@ test('Editing the same person on two phones: the later save wins and says "Someo
   await ub.expectText("Saved Joy's details.");
   await h.getTree(tree.key, (s) => find(s, 'joy').legalName === 'Joseph B Kokkad');
   // A saves its own change.
-  await ua.fill('Birthday: day', '16');
+  await ua.birthday('16');
   await ua.tap('Save');
   // Copy since b8a8799: "Someone else (also) changed Joy while you were editing. … yours was saved."
   await ua.expectText(/Someone else (also )?changed Joy while you were editing\./, 20_000);

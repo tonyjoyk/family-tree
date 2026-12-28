@@ -208,10 +208,26 @@ function ui(page) {
       await vis(page.getByRole('button', { name: new RegExp(`^${field}: month`) })).click();
       await h.tap(month);
     },
-    async birthday(d, m, y, field = 'Birthday') {
+    /**
+     * Type a date. The date of birth (the default) is typed in its sheet (age-dob option A): open it
+     * from the "Date of birth" box, type, then Done (`done: false` leaves the sheet open, to see an
+     * error). Other dates (Ormma day) are typed in the form.
+     */
+    async birthday(d, m, y, field = 'Date of birth', { done = true } = {}) {
+      const dob = field === 'Date of birth';
+      if (dob) await h.openBirthSheet();
       if (d) await h.fill(`${field}: day`, d);
       if (m) await h.chooseMonth(field, m);
-      if (y) await h.fill(`${field}: year`, y);
+      if (y) await h.fill(dob ? `${field}: year (if known)` : `${field}: year`, y);
+      if (dob && done) {
+        await h.tap('Done');
+        await page.getByRole('button', { name: 'Done', exact: true }).filter({ visible: true }).first().waitFor({ state: 'hidden', timeout: T });
+      }
+    },
+    /** Open the date-of-birth sheet from its box on the Add or Edit form (not the sheet's own Day, Month, Year). */
+    async openBirthSheet() {
+      await vis(page.getByRole('button', { name: /^Date of birth: (?!day|month|year)/ })).click();
+      await vis(page.getByRole('button', { name: 'Done', exact: true })).waitFor({ state: 'visible', timeout: T });
     },
     /** Their person page is open: its top-bar Edit is named for them ("Edit Joy's details"). The Edit form has that as its title, not a button. */
     async personPage(name, timeout = T) {
