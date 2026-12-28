@@ -15,6 +15,34 @@ export function displayName(p: Person): string {
   return p.isPlaceholder || !p.calledName.trim() ? NAME_NOT_ADDED : p.calledName;
 }
 
+/** A word for comparing names: lower case, no accents, letters and digits only. */
+const nameKey = (w: string) =>
+  w
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * The real given name a row shows before its second line (real names, option 3; audit F3):
+ * "Monamma" for Peramachi, from the full name "Monamma Varkey". Leading initials are skipped
+ * ("C T Varkey", "C. T. Varkey" and "C.T. Varkey" give "Varkey"): the first word of two or more
+ * letters. Nothing when that word is any word of the pet name (case and accents ignored), when
+ * there is no full name, or for "Name not added". Never shortened.
+ */
+export function realName(p: Pick<Person, 'calledName' | 'legalName' | 'isPlaceholder'>): string | null {
+  const called = (p.calledName ?? '').trim();
+  const legal = plainText(p.legalName ?? '').trim();
+  if (p.isPlaceholder || !called || !legal) return null;
+  const word = legal
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
+    .find((w) => nameKey(w).length >= 2 && !/^(\p{L}\.)+\p{L}?$/u.test(w));
+  if (!word) return null;
+  const pet = called.split(/[\s-]+/).map(nameKey);
+  return pet.includes(nameKey(word)) ? null : word;
+}
+
 /**
  * The name inside an action label or a sentence: "Edit Joy's details", "Remove Joy from the tree".
  * Without a name it is "this person" ("Edit this person's details"), never "Name not added's" or

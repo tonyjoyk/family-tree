@@ -89,19 +89,29 @@ export function nameWithGender(name: string, gender: Gender, lineNamesRelation: 
 }
 
 /**
- * A find-screen row's label (code review M2): the name by the gender rule, then the line as a pause
- * ("Annie, woman, Kokkad family, not linked yet. Links Annie as Tina's mother.").
+ * A find-screen row's label (code review M2): the name and real name, the gender rule, then the line
+ * as a pause ("Annie, woman, Kokkad family, not linked yet. Links Annie as Tina's mother.").
  */
-export function findRowLabel(o: { name: string; gender?: Gender; line: string; relation: boolean; does: string }): string {
-  return `${nameWithGender(o.name, o.gender, o.relation)}, ${o.line.replace(/ · can't be linked$/, '').replace(/ · /g, ', ')}. ${o.does}`;
+export function findRowLabel(o: { name: string; realName?: string | null; gender?: Gender; line: string; relation: boolean; does: string }): string {
+  return `${nameWithGender(withRealName(o.name, o.realName), o.gender, o.relation)}, ${spoken(o.line.replace(/ · can't be linked$/, ''))}. ${o.does}`;
 }
+
+/** "Peramachi, Monamma": the real name is heard right after the name, in the same stop (real names audit F6). */
+const withRealName = (name: string, real?: string | null) => (real ? `${name}, ${real}` : name);
+
+/** A row's line as heard: its dots are pauses ("Achachen's wife, age 80"). */
+const spoken = (line: string) => line.replace(/ · /g, ', ');
 
 /** A Dates row's label (code review M2): "Joy, man · Birthday · 14 August · turns 62". The line names no relation. */
 export function dateRowLabel(o: { name: string; gender?: Gender; text: string }): string {
   return o.text.startsWith(o.name) ? `${nameWithGender(o.name, o.gender, false)}${o.text.slice(o.name.length)}` : o.text;
 }
 
-/** A person row's label: "Ouseph, man. In memory. Kokkad family · about 88", "Tony. Joy's son · age 36". */
-export function rowLabel(o: { name: string; gender?: Gender; lineNamesRelation?: boolean; inMemory?: boolean; line?: string | null; extraLine?: string | null }): string {
-  return [nameWithGender(o.name, o.gender, !!o.lineNamesRelation), o.inMemory ? 'In memory' : null, o.line, o.extraLine].filter(Boolean).join('. ');
+/**
+ * A person row's label, one stop (real names audit, F6): "Peramachi, Monamma. Achachen's wife, age 80.",
+ * "Ouseph, man, in memory. Kokkad family, about 88.", "Thomas. Ouseph's son, age 59. Annie's husband."
+ */
+export function rowLabel(o: { name: string; realName?: string | null; gender?: Gender; lineNamesRelation?: boolean; inMemory?: boolean; line?: string | null; extraLine?: string | null }): string {
+  const who = nameWithGender(withRealName(o.name, o.realName), o.gender, !!o.lineNamesRelation) + (o.inMemory ? ', in memory' : '');
+  return `${[who, o.line ? spoken(o.line) : null, o.extraLine ? spoken(o.extraLine) : null].filter(Boolean).join('. ')}.`;
 }

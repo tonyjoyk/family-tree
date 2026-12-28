@@ -1,7 +1,7 @@
 import { createElement, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { keepPhrases, lineBreaks, lineWords, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens, type LineWord } from '@/beta/model/labels';
+import { join, keepPhrases, lineBreaks, lineWords, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens, type LineWord } from '@/beta/model/labels';
 import type { PersonPhoto } from '@/beta/model/types';
 import { blurUri, PhotoBaseContext, photoUri } from '@/beta/photo/url';
 import { textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
@@ -547,6 +547,7 @@ export function PersonRow({
   gender,
   lineNamesRelation,
   photo,
+  realName,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -581,13 +582,19 @@ export function PersonRow({
   lineNamesRelation?: boolean;
   /** The person's photo: shown in place of the figure or letter (DESIGN.md "Avatar"). */
   photo?: PersonPhoto | null;
+  /**
+   * The real given name (labels.realName), the first phrase of line 2 in the same quiet style:
+   * "Monamma · Achachen's wife · age 80". Only screens whose line says who the person is pass it.
+   */
+  realName?: string | null;
 }) {
   const t = useVeedu();
   const { fontScale } = useWindowDimensions();
   // One rule (UX audit m2): no name, "Name not added" with the dashed ring.
   const name = given.trim() ? given : NAME_NOT_ADDED;
   const dashed = !!placeholder || (!square && name === NAME_NOT_ADDED);
-  const label = accessibilityLabel ?? rowLabel({ name, gender, lineNamesRelation, inMemory, line: typeof line === 'string' ? line : null, extraLine });
+  const shownLine = typeof line === 'string' && line && realName ? join(realName, line) : line;
+  const label = accessibilityLabel ?? rowLabel({ name, realName: typeof line === 'string' && line ? realName : null, gender, lineNamesRelation, inMemory, line: typeof line === 'string' ? line : null, extraLine });
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
@@ -600,14 +607,14 @@ export function PersonRow({
           </Txt>
           {inMemory ? <Tag kind="memory" /> : null}
         </View>
-        {typeof line === 'string' ? (
-          line ? (
+        {typeof shownLine === 'string' ? (
+          shownLine ? (
             <Txt variant="meta" color={t.color.inkMuted} style={[{ marginTop: 1 }, styles.wrapAnywhere]}>
-              <Phrases line={line} always={hyphenate} />
+              <Phrases line={shownLine} always={hyphenate} />
             </Txt>
           ) : null
         ) : (
-          line
+          shownLine
         )}
         {extraLine ? (
           // 4 above; 8 at 150% text and over, where 4 is lost beside the taller lines (UX audit m4).

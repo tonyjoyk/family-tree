@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { childrenFamilies, countText, coupleLine, familyAddRows, familyCount, familyRemoval, memberInfo, pagePeople, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
-import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED } from '@/beta/model/labels';
+import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED, realName } from '@/beta/model/labels';
 import { useVeedu } from '@/theme/veedu';
 
 import { addHref, addRelativeHref, editHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
@@ -99,6 +99,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       <PersonRow
         name={p.calledName}
         line={info.text}
+        realName={realName(p)}
         gender={p.gender}
         photo={p.photo}
         lineNamesRelation={info.relation}

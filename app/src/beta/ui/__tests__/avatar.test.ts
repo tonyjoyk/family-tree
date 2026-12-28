@@ -115,11 +115,11 @@ describe('row label: from the relation the line was built from, not its words', 
   };
 
   it('"Joy\'s son" adds nothing; "Kokkad family · about 88" adds "man"; no gender adds nothing', () => {
-    expect(rowFor('tony')).toBe("Tony. Joy's son · age\u00A036");
-    expect(rowFor('mini')).toBe("Mini. Joy's wife");
-    expect(rowFor('ouseph')).toBe('Ouseph, man. Kokkad family · about\u00A088');
-    expect(rowFor('kunjamma')).toBe('Kunjamma, woman. Kokkad family');
-    expect(rowFor('kiran')).toBe('Kiran. Kokkad family');
+    expect(rowFor('tony')).toBe("Tony. Joy's son, age\u00A036.");
+    expect(rowFor('mini')).toBe("Mini. Joy's wife.");
+    expect(rowFor('ouseph')).toBe('Ouseph, man. Kokkad family, about\u00A088.');
+    expect(rowFor('kunjamma')).toBe('Kunjamma, woman. Kokkad family.');
+    expect(rowFor('kiran')).toBe('Kiran. Kokkad family.');
   });
 
   it('the line builders say whether they used a relation', () => {
@@ -132,8 +132,16 @@ describe('row label: from the relation the line was built from, not its words', 
   });
 
   it('in memory and the extra line keep their places; never "unknown"', () => {
-    expect(rowLabel({ name: 'Ouseph', gender: 'm', inMemory: true, line: 'Kokkad family' })).toBe('Ouseph, man. In memory. Kokkad family');
-    expect(rowLabel({ name: 'Thomas', gender: 'm', lineNamesRelation: true, line: "Ouseph's son · age 59", extraLine: "Annie's husband" })).toBe("Thomas. Ouseph's son · age 59. Annie's husband");
+    expect(rowLabel({ name: 'Ouseph', gender: 'm', inMemory: true, line: 'Kokkad family' })).toBe('Ouseph, man, in memory. Kokkad family.');
+    expect(rowLabel({ name: 'Thomas', gender: 'm', lineNamesRelation: true, line: "Ouseph's son · age 59", extraLine: "Annie's husband" })).toBe("Thomas. Ouseph's son, age 59. Annie's husband.");
+  });
+
+  it('real names (audit F6): the real name follows the name in the same stop, before "man" or "in memory"', () => {
+    expect(rowLabel({ name: 'Peramachi', realName: 'Monamma', gender: 'f', lineNamesRelation: true, line: "Achachen's wife · age 80" })).toBe("Peramachi, Monamma. Achachen's wife, age 80.");
+    expect(rowLabel({ name: 'Ammachi', realName: 'Annamma', gender: 'f', lineNamesRelation: true, inMemory: true, line: "Achachen's mother" })).toBe("Ammachi, Annamma, in memory. Achachen's mother.");
+    expect(rowLabel({ name: 'Achachen', realName: 'Varkey', gender: 'm', line: 'Kokkad family · age 84' })).toBe('Achachen, Varkey, man. Kokkad family, age 84.');
+    expect(rowLabel({ name: 'Tony', realName: null, gender: 'm', lineNamesRelation: true, line: "Joy's son" })).toBe("Tony. Joy's son.");
+    expect(findRowLabel({ name: 'Peramachi', realName: 'Monamma', gender: 'f', line: "Achachen's wife", relation: true, does: "Links Peramachi as Joy's mother." })).toBe("Peramachi, Monamma, Achachen's wife. Links Peramachi as Joy's mother.");
     expect(nameWithGender('Kiran', undefined, false)).toBe('Kiran');
     expect(nameWithGender('Joy', 'm', false)).toBe('Joy, man');
   });

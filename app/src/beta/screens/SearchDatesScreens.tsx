@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { View, type TextInput } from 'react-native';
 
 import { findDuplicates } from '@/beta/model/duplicates';
-import { plainText, searchInfo } from '@/beta/model/labels';
+import { plainText, realName, searchInfo } from '@/beta/model/labels';
 import { searchPeople } from '@/beta/model/search';
 import { groupDates, upcomingDates } from '@/beta/model/upcoming';
 import { useVeedu } from '@/theme/veedu';
@@ -63,6 +63,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
               key={p.id}
               name={p.calledName}
               line={info.text}
+              realName={realName(p)}
               gender={p.gender}
               photo={p.photo}
               lineNamesRelation={info.relation}
@@ -85,6 +86,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
                 key={p.id}
                 name={p.calledName}
                 line={info.text}
+                realName={realName(p)}
                 gender={p.gender}
                 photo={p.photo}
                 lineNamesRelation={info.relation}

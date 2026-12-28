@@ -2,7 +2,7 @@ import { router, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, TextInput, View } from 'react-native';
 
-import { plainText } from '@/beta/model/labels';
+import { plainText, realName } from '@/beta/model/labels';
 import { cantLink, findRows, linkChecker, relationFor, relationWord, suggestRelatives, targetWords, type CantLink, type FindRow, type FindTarget } from '@/beta/model/suggest';
 import { RELATIONS, type Person, type Relation } from '@/beta/model/types';
 import { useLargeText, useVeedu } from '@/theme/veedu';
@@ -124,18 +124,20 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
   const personRow = (row: { person: Person; line: string; cant: CantLink | null; relation: boolean }, i: number) => {
     const p = row.person;
     const rel = relationFor(target, p.gender);
+    const real = realName(p);
     const does = row.cant ? "Can't be linked." : `Links ${p.calledName} as ${a}'s ${rel ? relationWord(target, p.gender) : words}.`;
     return (
       <PersonRow
         key={p.id}
         name={p.calledName}
         line={row.line}
+        realName={real}
         gender={p.gender}
         photo={p.photo}
         inMemory={p.inMemory}
         divider={i > 0}
         noChevron={!!row.cant}
-        accessibilityLabel={findRowLabel({ name: p.calledName, gender: p.gender, line: row.line, relation: row.relation, does })}
+        accessibilityLabel={findRowLabel({ name: p.calledName, realName: real, gender: p.gender, line: row.line, relation: row.relation, does })}
         onPress={() => choose(row)}
       />
     );
