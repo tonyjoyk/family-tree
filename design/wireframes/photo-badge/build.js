@@ -38,12 +38,9 @@ I.image = '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" c
 I.trash = '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>';
 I.minus = '<path d="M6 12h12"/>'; I.plus2 = '<path d="M6 12h12M12 6v12"/>';
 const css = K.css + `<link rel="stylesheet" href="file://${path.join(wf, 'avatar-v2/avatar-v2.css')}">`;
-// A drawn "photo" (not a real person): sky, hair, face, shoulders.
-const PHOTO = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="width:100%;height:100%;display:block">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFD9E6"/><stop offset="1" stop-color="#E8E1D2"/></linearGradient></defs>
-<rect width="100" height="100" fill="url(#sky)"/><path d="M0 78 Q30 66 50 70 T100 74 V100 H0z" fill="#9DB89A"/>
-<ellipse cx="50" cy="45" rx="21" ry="24" fill="#3B2A22"/><ellipse cx="50" cy="49" rx="15" ry="18" fill="#C99A78"/>
-<path d="M22 100 Q24 74 50 72 Q76 74 78 100z" fill="#B0466A"/><path d="M35 40 Q50 22 65 40 Q58 32 50 33 Q42 32 35 40z" fill="#3B2A22"/></svg>`;
+// The photo: the app's own e2e test portrait (app/e2e/fixtures/synthetic-portrait.jpg, synthetic, not a person),
+// cropped to fill (object-fit: cover, centred on the face) as the app's cropper and circle do.
+const PHOTO = `<img src="file://${path.join(root, 'app/e2e/fixtures/synthetic-portrait.jpg')}" alt="" aria-hidden="true" style="width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block">`;
 const PAGE_CSS = `<style>
 :root{--man-ink:#5985E8;--man-tint:#EEF3FF;--woman-ink:#D6628F;--woman-tint:#FFF0F5;--deep:#005F59}
 .frame{width:375px;height:812px}
@@ -134,15 +131,15 @@ const ROWS = [
     { id: 'p0-photo', lbl: 'Has a photo', html: page('today', true), tabbed: true, note: 'Over a photo it is a little clearer, but still small.' },
   ] },
   { key: 'A', h: 'A · Bigger, filled deep teal', sub: '40 px badge (48 px target), white camera, 2 px white ring; WhatsApp’s and Instagram’s filled “add” badge', tag: 'prop', tagText: 'A · Option', frames: [
-    { id: 'pa-no-photo', lbl: 'No photo', html: page('a', false, { t: 'badge' }), tabbed: true, note: 'The one coloured action on the page. Deep teal on white 7.6:1, on the pink avatar 6.8:1; the white ring keeps it off the avatar.' },
+    { id: 'pa-no-photo', lbl: 'No photo', html: page('a', false), tabbed: true, note: 'The one coloured action on the page. Deep teal on white 7.6:1, on the pink avatar 6.8:1; the white ring keeps it off the avatar.' },
     { id: 'pa-photo', lbl: 'Has a photo', html: page('a', true), tabbed: true, note: 'The same badge over the photo; the white ring keeps it apart from any photo colour.' },
   ] },
   { key: 'B', h: 'B · Bigger, white with a teal ring', sub: 'same size; deep-teal camera and 2 px deep-teal ring (the outlined style of Google Contacts’ edit badge)', tag: 'prop', tagText: 'B · Option', frames: [
-    { id: 'pb-no-photo', lbl: 'No photo', html: page('b', false, { t: 'badge' }), tabbed: true, note: 'Quieter: white like today, but bigger and edged in teal (7.6:1). On a pale avatar it still reads as a separate button.' },
+    { id: 'pb-no-photo', lbl: 'No photo', html: page('b', false), tabbed: true, note: 'Quieter: white like today, but bigger and edged in teal (7.6:1). On a pale avatar it still reads as a separate button.' },
     { id: 'pb-photo', lbl: 'Has a photo', html: page('b', true), tabbed: true, note: 'Over a photo the white badge stands out more than A’s.' },
   ] },
-  { key: 'C', h: 'C · A, and the empty avatar invites a tap', sub: 'a dashed deep-teal ring round an avatar with no photo (the empty “add photo” circle of Contacts and Instagram); no words', tag: 'rec', tagText: 'C · Recommended', frames: [
-    { id: 'pc-no-photo', lbl: 'No photo', html: page('c', false, { t: 'avatar' }), tabbed: true, note: 'Tapping anywhere on the avatar, as Mom did, or on the badge, opens the photo sheet. The dashed ring says “something goes here”.' },
+  { key: 'C', h: 'C · A, and the empty avatar invites a tap', sub: 'a dashed deep-teal ring round an avatar with no photo (the empty “add photo” circle of Contacts and Instagram); no words', tag: 'rec', tagText: 'C · Chosen', frames: [
+    { id: 'pc-no-photo', lbl: 'No photo', html: page('c', false), tabbed: true, note: 'Tapping anywhere on the avatar, as Mom did, or on the badge, opens the photo sheet. The dashed ring says “something goes here”.' },
     { id: 'pc-photo', lbl: 'Has a photo', html: page('c', true), tabbed: true, note: 'With a photo the ring goes: a tap on the photo enlarges it, the badge changes it. Two different looks for two jobs.' },
     { id: 'pc-saved', lbl: 'Saved', html: page('c', true, { status: saved }), tabbed: true, note: '“Saved Clara’s photo.” in the status line, as today.' },
   ] },
@@ -151,7 +148,7 @@ const ROWS = [
     { id: 'ps-crop', lbl: 'Cropper', html: cropper, note: 'The confirm is already a labelled black button, “Use this photo”, never a bare tick. The tick Mom missed is likely Android’s own camera screen, which the app can’t change; see README.' },
     { id: 'ps-viewer', lbl: 'Optional: viewer', html: viewer(true), note: 'If she taps the photo to change it: an outlined “Change photo” under the enlarged photo opens the same sheet (WhatsApp’s photo viewer has Edit).' },
   ] },
-  { key: 'Z', h: 'C at 200% text', sub: 'the avatar sits above the name; the badge and ring keep their size', tag: 'rec', tagText: 'C · Recommended', frames: [
+  { key: 'Z', h: 'C at 200% text', sub: 'the avatar sits above the name; the badge and ring keep their size', tag: 'rec', tagText: 'C · Chosen', frames: [
     { id: 'pz-no-photo-200', lbl: 'No photo, 200%', html: page('c', false), tabbed: true, k: 2, scroll: { id: 'head', top: 8 }, note: 'Badge and ring are drawn sizes, not text: they stay 40 and 82 px; the name and lines wrap below.' },
   ] },
 ];
@@ -208,10 +205,10 @@ const html = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 .cmp th,.cmp td{border-bottom:1px solid #D9DBE0;padding:10px 18px 10px 0;text-align:left;vertical-align:top}
 .cmp th{font-weight:700} .cmp tr:first-child th{font-size:20px}</style></head><body>
 <header>${logo}<h1>Make the photo button noticeable: three options</h1></header>
-<p class="idea" style="max-width:1900px">${T('Feedback: it wasn’t clear how to add a photo; Mom tapped the photo itself; the confirm tick wasn’t obvious; the photo and editing it should look different. Each option makes the one photo control on the person page bigger and gives it the brand’s deep teal (#005F59, the action colour). No new words (Tony). Clara Paul, Parambil family; the photo is a drawing. True size, 375 wide.')}</p>
+<p class="idea" style="max-width:1900px">${T('Feedback: it wasn’t clear how to add a photo; Mom tapped the photo itself; the confirm tick wasn’t obvious; the photo and editing it should look different. Each option makes the one photo control on the person page bigger and gives it the brand’s deep teal (#005F59, the action colour). No new words (Tony). Clara Paul, Parambil family; the photo is the app’s synthetic test portrait. True size, 375 wide.')}</p>
 ${ROWS.map((r) => `<h2>${T(r.h)}<span>${T(r.sub)}</span></h2><div class="row">${r.frames.map((f) => figure(f, r)).join('')}</div>`).join('\n')}
 <h2>Compared</h2>${table}
-<p class="note" style="max-width:1900px;margin-top:28px">${T('<b>Recommendation: C.</b> A’s filled deep-teal badge is the one coloured action on the page and can’t be missed; with no photo yet, a dashed teal ring round the avatar shows that the circle itself is where the photo goes, and a tap anywhere on it opens the sheet, which is what Mom tried. With a photo the ring goes, so the photo (tap to enlarge) and the badge (tap to change) look different.<br>The confirm is already the black “Use this photo”. Add the viewer’s “Change photo” only if testing shows people still tap the photo to change it.')}</p>
+<p class="note" style="max-width:1900px;margin-top:28px">${T('<b>Chosen: C (Tony, 28 Dec 2026).</b> A’s filled deep-teal badge is the one coloured action on the page and can’t be missed; with no photo yet, a dashed teal ring round the avatar shows that the circle itself is where the photo goes, and a tap anywhere on it opens the sheet, which is what Mom tried. With a photo the ring goes, so the photo (tap to enlarge) and the badge (tap to change) look different.<br>The confirm is already the black “Use this photo”. Add the viewer’s “Change photo” only if testing shows people still tap the photo to change it.')}</p>
 </body></html>`;
   const t = path.join(tmp, 'sheet.html'); fs.writeFileSync(t, sheet);
   const sp = await (await b.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 })).newPage();

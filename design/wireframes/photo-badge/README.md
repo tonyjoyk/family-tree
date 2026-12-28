@@ -2,7 +2,7 @@
 
 Feedback items (28 Dec 2026): "Wasn't clear how to add a photo", "Mom tapped the main photo to add a photo", "The confirm tick is not obvious", "Tell apart the main photo and editing it". Today (DESIGN.md, "Avatar") the one photo control on the person page is a 28 px white badge with a 20 px ink camera and a 1 px hairline ring, on the 72 px heading avatar. Tony: make it bigger so it stands out, perhaps in the brand green, and add no "Add photo" words.
 
-This is drawing only; no app code changed. Overview: [`png/photo-badge-overview.png`](png/photo-badge-overview.png). Rebuild with `node design/wireframes/photo-badge/build.js`, which uses the same kit as `../edit-and-sticky/round2/`. It has 13 frames at 375 px, 2x, and its checks (48 px targets, nothing too wide) pass. The photo is a drawing, not a person. Colour: deep teal `#005F59`, the brand's action colour (brand/README.md, playbook). Signature teal `#008D80` is not used for small marks on white.
+This is drawing only; no app code changed. Overview: [`png/photo-badge-overview.png`](png/photo-badge-overview.png). Rebuild with `node design/wireframes/photo-badge/build.js`, which uses the same kit as `../edit-and-sticky/round2/`. It has 13 frames at 375 px, 2x, and its checks (48 px targets, nothing too wide) pass. For a person without a photo, the frames show the app's real default avatar (the avatar v2 figure and tint, as in `app/src/beta/ui/avatar.ts`). For a person with one, they show the app's own e2e test portrait (`app/e2e/fixtures/synthetic-portrait.jpg`, synthetic, not a person), cropped to the circle as the app does. Colour: deep teal `#005F59`, the brand's action colour (brand/README.md, playbook). Signature teal `#008D80` is not used for small marks on white.
 
 ## Options
 
@@ -10,7 +10,7 @@ This is drawing only; no app code changed. Overview: [`png/photo-badge-overview.
 |---|---|---|---|---|
 | **A · Bigger, filled deep teal** | The filled "add" badge on WhatsApp's and Instagram's own profile photo | The one coloured action on the page, so it is hard to miss. The 40 px badge sits inside a 48 px target, and the 2 px white ring keeps it apart from any photo | An empty avatar still looks like a picture, not a place to add one | Very small (the badge style) |
 | **B · Bigger, white with a teal ring** | The outlined edit badge of Google Contacts | Quieter than A, closer to today, and clearer over a photo | On a pale avatar the white fill blends in; the 2 px ring does all the work | Very small |
-| **C · A, and the empty avatar invites a tap** (recommended) | The empty "add photo" circle of Contacts and Instagram | Answers "Mom tapped the photo": with no photo, a dashed deep-teal ring shows the circle is where the photo goes, and a tap anywhere on it opens the sheet (the code already does this; now it is visible). With a photo the ring goes, so the photo (tap to enlarge) and the badge (tap to change) look different | Two looks for the avatar, empty and with a photo, but each is familiar | Small (the badge, plus a ring for the empty state) |
+| **C · A, and the empty avatar invites a tap** (chosen) | The empty "add photo" circle of Contacts and Instagram | Answers "Mom tapped the photo": with no photo, a dashed deep-teal ring shows the circle is where the photo goes, and a tap anywhere on it opens the sheet (the code already does this; now it is visible). With a photo the ring goes, so the photo (tap to enlarge) and the badge (tap to change) look different | Two looks for the avatar, empty and with a photo, but each is familiar | Small (the badge, plus a ring for the empty state) |
 
 **Contrast** (WCAG 1.4.11, at least 3:1 needed):
 - Deep teal on white: 7.6:1.
@@ -35,8 +35,27 @@ The app's own confirm is already a labelled black button, "Use this photo", with
 - **No change:** "Choose photo" (the gallery) avoids the camera's tick altogether, and both rows stay.
 - **Optional `ps-viewer`:** if people still tap the photo itself to change it, an outlined "Change photo" under the enlarged photo opens the same sheet (WhatsApp's photo viewer has Edit). The person page itself gains no words.
 
-## Recommendation: C
+## Chosen: C (Tony, 28 Dec 2026)
 
 A's filled deep-teal badge (40 px, white camera, 2 px white ring) is the one coloured action on the page. With no photo yet, a dashed deep-teal ring round the avatar shows the circle is where the photo goes, and a tap anywhere on it opens the photo sheet, which is what Mom tried. Once there is a photo the ring goes: tapping the photo enlarges it, tapping the badge changes it.
 
 At 200% text the badge and ring keep their drawn sizes, and the avatar sits above the name as now (`pz`). DESIGN.md "Avatar" would change in three places: the badge size and colours, the dashed ring on the empty state, and the contrast note.
+
+## After the shutter: the tick seniors can't see (`cam-` frames)
+
+Overview: [`png/cam-overview.png`](png/cam-overview.png). Rebuild with `node design/wireframes/photo-badge/cam.js`, which writes only `png/cam-*`. It has 11 frames and no warnings.
+
+### Audit
+- **The phone's own camera (`cam0-system`).** "Take photo" uses `<input type=file capture="environment">` (`app/src/beta/photo/PhotoFlow.tsx`), so the screen right after the shutter is the phone's own camera app, not Veedu. Its confirm is a small unlabelled ✓ (about 26 px, white on black, in a corner), next to an equally small ✗. Its look varies by phone (a tick, a tick in a circle, "OK", "Use photo"). The app can't restyle it, and this is where she got stuck.
+- **Our cropper (`cam0-crop`).** It is already a full-width, labelled black "Use this photo" (56 px), not a tick. There is no way to take the photo again, and "Cancel" doesn't say what it cancels.
+
+### Options
+| Option | Pattern it reuses | Strengths | Weaknesses for elders | Effort |
+|---|---|---|---|---|
+| **1 · Keep the phone's camera, prepare her first** (`cam1-*`) | A coach step before a system screen (banking and ID-check apps) | One line, "After the photo, tap ✓ to use it.", with a large drawing of where the ✓ is, then a 64 px "Open the camera". Shown the first two times, then remembered on this phone | One more screen. The drawing is generic and can't match every phone. The ✓ itself is still small | S |
+| **2 · Our own camera in the app** (`cam2-*`) | An in-app camera (WhatsApp; cheque capture in banking apps), using `getUserMedia` | No phone camera screen at all: a big live view with the circle guide and 64 px "Take photo", then "Use this photo" and "Take again" | The browser asks for camera permission (its own wording) and a refusal needs a fallback. There are quirks on old phones, and an iOS home-screen app may ask again. Supported in iOS Safari 11+ and Chrome on Android, over HTTPS (which we have) | L (camera, permission, errors, tests on real phones) |
+| **3 · "Choose photo" first, and a clearer cropper** (`cam3-*`, recommended) | Gallery first (WhatsApp's profile photo offers Gallery and Camera) | Most family photos are already on the phone, and the gallery has no shutter and no tick. In the cropper, "Use this photo" stays the one black button, now 64 px with a tick icon, with an outlined "Take again" under it ("Choose another" after the gallery) and "Cancel" last | The camera path still meets the phone's ✓ | S (row order, plus cropper buttons) |
+
+**Recommendation: 3 now, with 1 for the camera path.** Put "Choose photo" first and enlarge our cropper's buttons (`cam3-crop`; at 200% the crop area shrinks so the buttons stay in reach, `cam3-crop-200`). For people who do take a photo, show 1's short step the first two times. Build 2 only if testing shows people still get stuck: it removes the phone's screen entirely, but it costs the most and adds a permission prompt.
+
+The 64 px buttons on the cropper would be an exception to the 56 px button height in DESIGN.md. It is only for this screen, where a senior is holding the phone at arm's length after the shutter, and needs Tony's sign-off (RULES 9.3).
