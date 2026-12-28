@@ -42,7 +42,9 @@ import { checkEdit } from './validate';
  * 13. Undo (code review M1): `undo { edits }` applies its edits whole, or none of them when any is
  *    refused; the refusal is reported once, at the undo's index. Its edits are conditional, so an Undo
  *    never clears what someone else set meanwhile: `unsetParent { id, slot, ifParentId }` empties a
- *    place only while it still holds `ifParentId`; `unlinkParent`, `unlinkSpouse` and
+ *    place only while it still holds `ifParentId` (with `ifUnnamed`, only while that parent is still
+ *    "Name not added"; also used, outside an Undo, to remove a link from a phone that may be behind);
+ *    `unlinkParent`, `unlinkSpouse` and
  *    `deletePlaceholder` with `strict` are refused (not skipped) when there is nothing to take back.
  * A person is a placeholder when `isPlaceholder` is true, or, when `isPlaceholder` is not set, the
  * older `placeholder` field is true (isPlaceholderPerson; the client reads it the same way).
@@ -396,6 +398,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         const p = people.get(edit.id);
         if (!p) return reject(index, deleted[edit.id] ? 'this person was removed from the tree' : 'no such person');
         if ((p[edit.slot] ?? null) !== edit.ifParentId) return reject(index, `${edit.slot}: changed meanwhile`);
+        // Removing a brother through a "Name not added" parent: not once that parent has been named (rule 13).
+        if (edit.ifUnnamed && isRealPerson(edit.ifParentId)) return reject(index, `${edit.slot}: changed meanwhile`);
         p[edit.slot] = null;
         touch(p);
         changed = true;

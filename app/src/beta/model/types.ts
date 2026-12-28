@@ -112,8 +112,11 @@ export type Edit =
   | { op: 'linkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId' }
   /** Remove one extra father or mother. */
   | { op: 'unlinkParent'; id: Id; parentId: Id; slot: 'fatherId' | 'motherId'; strict?: true }
-  /** Empty a father or mother place only while it still holds `ifParentId` (Undo; code review M1). */
-  | { op: 'unsetParent'; id: Id; slot: 'fatherId' | 'motherId'; ifParentId: Id }
+  /**
+   * Empty a father or mother place only while it still holds `ifParentId` (Undo, code review M1;
+   * removing a link). `ifUnnamed`: and only while that parent is still "Name not added".
+   */
+  | { op: 'unsetParent'; id: Id; slot: 'fatherId' | 'motherId'; ifParentId: Id; ifUnnamed?: true }
   /** Take back one link: the edits apply whole, or not at all when the family changed meanwhile (server rule 13). */
   | { op: 'undo'; who?: Id; edits: Edit[] };
 

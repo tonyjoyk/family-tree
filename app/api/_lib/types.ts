@@ -143,7 +143,7 @@ export type Edit =
    * Empty a father or mother place only while it still holds `ifParentId` (Undo, rule 13); refused,
    * changing nothing, when someone else is there now (code review M1).
    */
-  | { op: 'unsetParent'; id: Id; slot: 'fatherId' | 'motherId'; ifParentId: Id }
+  | { op: 'unsetParent'; id: Id; slot: 'fatherId' | 'motherId'; ifParentId: Id; ifUnnamed?: true }
   /**
    * Take back one link (rule 13): `edits` apply whole, or none of them when any is refused (someone
    * changed the family meanwhile). `who` names whose family it was, for the message.

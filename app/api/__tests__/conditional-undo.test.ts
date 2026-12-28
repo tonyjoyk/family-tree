@@ -44,7 +44,22 @@ describe('unsetParent', () => {
     expect(r.rejected[0].reason).toMatch(/removed/);
   });
 
+  it('with ifUnnamed: empties the place while the parent is still "Name not added", refused once named', () => {
+    const ph = () => doc([person('ph', { calledName: null, isPlaceholder: true, gender: 'm' }), person('varghese', { fatherId: 'ph' }), person('ouseph', { fatherId: 'ph' })]);
+    const ok = applyEdits(ph(), [{ op: 'unsetParent', id: 'varghese', slot: 'fatherId', ifParentId: 'ph', ifUnnamed: true }], NOW);
+    expect(ok.rejected).toEqual([]);
+    expect(get(ok.doc, 'varghese')!.fatherId).toBeNull();
+    // Another phone named him "Kurian" first: nothing changes.
+    const named = applyEdits(ph(), [{ op: 'putPerson', person: { id: 'ph', calledName: 'Kurian', isPlaceholder: false } }], NOW).doc;
+    const r = applyEdits(named, [{ op: 'unsetParent', id: 'varghese', slot: 'fatherId', ifParentId: 'ph', ifUnnamed: true }], NOW);
+    expect(r.rejected).toHaveLength(1);
+    expect(r.changed).toBe(false);
+    expect(get(r.doc, 'varghese')!.fatherId).toBe('ph');
+  });
+
   it('is validated', () => {
+    expect(checkEdit({ op: 'unsetParent', id: 'jojy', slot: 'fatherId', ifParentId: 'ouseph', ifUnnamed: true }).ok).toBe(true);
+    expect(checkEdit({ op: 'unsetParent', id: 'jojy', slot: 'fatherId', ifParentId: 'ouseph', ifUnnamed: 'yes' }).ok).toBe(false);
     expect(checkEdit({ op: 'unsetParent', id: 'jojy', slot: 'fatherId', ifParentId: 'ouseph' }).ok).toBe(true);
     expect(checkEdit({ op: 'unsetParent', id: 'jojy', slot: 'uncle', ifParentId: 'ouseph' }).ok).toBe(false);
     expect(checkEdit({ op: 'unsetParent', id: 'jojy', slot: 'fatherId' }).ok).toBe(false);

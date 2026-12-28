@@ -212,7 +212,8 @@ export function checkEdit(raw: unknown): Checked<Edit> {
       if (!isId(raw.id) || !isId(raw.ifParentId)) return { ok: false, reason: 'id or ifParentId is missing or invalid' };
       if (raw.id === raw.ifParentId) return { ok: false, reason: 'a person cannot be their own parent' };
       if (raw.slot !== 'fatherId' && raw.slot !== 'motherId') return { ok: false, reason: "slot must be 'fatherId' or 'motherId'" };
-      return { ok: true, value: { op: 'unsetParent', id: raw.id, slot: raw.slot, ifParentId: raw.ifParentId } };
+      if (raw.ifUnnamed !== undefined && raw.ifUnnamed !== true) return { ok: false, reason: 'ifUnnamed must be true when present' };
+      return { ok: true, value: { op: 'unsetParent', id: raw.id, slot: raw.slot, ifParentId: raw.ifParentId, ...(raw.ifUnnamed ? { ifUnnamed: true as const } : {}) } };
     case 'undo': {
       if (raw.who !== undefined && !isId(raw.who)) return { ok: false, reason: 'who is not a valid id' };
       if (!Array.isArray(raw.edits) || raw.edits.length === 0) return { ok: false, reason: 'undo.edits must be a list of edits' };
