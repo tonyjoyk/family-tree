@@ -120,6 +120,8 @@ export interface Api {
  * 429 too-many-tries, 503 join-paused. createTree with a code: 400 bad-code | weak-code, 403 tree-cap.
  */
 export interface FamilyApi {
+  /** POST /api/trees?check=1: resolves when a tree with a code could be started now; else ApiError (create-disabled, tree-cap, create-limit). */
+  checkCreate(): Promise<void>;
   /** GET /api/find?q=: at most 5 trees; `more` when the name needs more letters. */
   findTrees(q: string): Promise<{ results: FoundTree[]; more: boolean }>;
   /** POST /api/join: the tree key for the right family code. */
@@ -133,6 +135,10 @@ export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api 
       if (!res.ok) throw await readError(res);
       const j = await res.json();
       return { key: String(j.key), snapshot: snapshotFromWire(j.snapshot) };
+    },
+    async checkCreate() {
+      const res = await call(f, '/api/trees?check=1', { method: 'POST' });
+      if (!res.ok) throw await readError(res);
     },
     async findTrees(q) {
       const res = await call(f, `/api/find?q=${encodeURIComponent(q)}`, { method: 'GET', cache: 'no-store' });

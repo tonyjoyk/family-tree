@@ -77,6 +77,9 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
           <TextSizeSheet visible={sizing} onClose={() => setSizing(false)} />
         </>
       ) : null}
+      <View style={{ marginTop: SHOW_TEXT_SIZE ? 0 : 24, alignItems: 'flex-start' }}>
+        <TextLink label="Other family trees" onPress={() => router.push({ pathname: '/', params: { from: key } })} />
+      </View>
       <View style={{ height: t.space[4] }} />
     </Screen>
   );

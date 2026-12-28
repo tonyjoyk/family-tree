@@ -22,22 +22,29 @@ after(async () => {
   await h.cleanupTrees();
 });
 
-test('a new visitor on / starts a tree in three taps plus typing and reaches "Your family tree is ready"', T, h.guard(() => page, 'start', async () => {
+test('a new visitor on / starts a tree: name, then a family code, and reaches "Your family tree is ready"', T, h.guard(() => page, 'start', async () => {
   await page.goto(`${h.BASE}/`);
   await u.expectText('One family tree that your whole family builds together.');
   await u.tap('Start a family tree'); // tap 1
   await u.expectText('What is your family called?');
   await u.expectText('For example, Kokkad. You can add more families later.');
-  await u.tap('Start'); // empty
+  await u.expectText('Step 1 of 2');
+  await u.tap('Choose a code'); // empty
   await u.expectText('Please type the family name.');
   await u.fill('What is your family called?', 'Kokkad'); // typing
-  await u.tap('Start'); // tap 2 (the empty try aside, tap 3 is Open the tree)
+  await u.tap('Choose a code'); // tap 2
+  await u.expectText('Choose a family code');
+  await u.expectText('Anyone who finds Kokkad and types this code can open and change the tree.');
+  await u.fill('Family code', '48291');
+  await u.tap('Start the tree'); // tap 3 (the empty try aside, tap 4 is Open the tree)
   await u.expectText('Your family tree is ready');
   const m = page.url().match(/\/t\/([A-Za-z0-9_-]+)\/share/);
   assert.ok(m, `on the share page: ${page.url()}`);
   key = m[1];
   assert.ok(key.length >= 22, `the link id has 22 or more characters (${key.length})`);
-  await u.expectText('Anyone with this link can see and change this tree.');
+  await u.expectText('Anyone with the link, or the name and code, can change this tree.');
+  await u.expectText('Send the link to your family. Or tell them to find Kokkad and type the code.');
+  assert.equal(await page.getByLabel('Family code: 4 8 2 9 1').count(), 1, 'the code is shown, read one number at a time');
   const linkBox = page.getByLabel(`The link: ${h.BASE}/t/${key}`);
   assert.equal(await linkBox.count(), 1, 'the link is shown in its box');
   await u.shot('01-s0c-ready');
@@ -67,6 +74,7 @@ test('Share on WhatsApp opens wa.me with the share message and the link', T, h.g
   const text = new URL(url).searchParams.get('text');
   assert.ok(text.startsWith('Join our family tree on Veedu. Open this link to see the Kokkad family and add the people you know:'), text);
   assert.ok(text.includes(`${h.BASE}/t/${key}`), 'the message holds the link');
+  assert.ok(text.includes(`Or open ${new URL(h.BASE).host}, tap Join a family tree, find Kokkad and type the code 48291.`), text);
   assert.ok(text.includes('Please keep the link within the family. Anyone who has it can change the tree.'), text);
   if (p2) await p2.close();
   if (!/\/share/.test(page.url())) await page.goBack();

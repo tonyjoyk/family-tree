@@ -788,20 +788,23 @@ export function HideChildrenRow({ label, onPress, indent = 0, nativeID }: { labe
 }
 
 /** S1 family card: square tint with the initial, the family name, the count. */
-export function FamilyCard({ name, count, tintIndex, onPress }: { name: string; count: string; tintIndex: number; onPress: () => void }) {
+/** A family card; `count` missing: the name alone (the "Your family trees" list on Start). */
+export function FamilyCard({ name, count, tintIndex, onPress }: { name: string; count?: string; tintIndex: number; onPress: () => void }) {
   const t = useVeedu();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}. ${count}`}
+      accessibilityLabel={count ? `${name}. ${count}` : name}
       onPress={onPress}
       style={({ pressed }) => [styles.fcard, { borderColor: t.color.hairline, borderRadius: t.radius.card, backgroundColor: pressed ? t.color.surface : t.color.bg }]}>
       <Avatar name={name} tintIndex={tintIndex} square />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt variant="name">{name}</Txt>
-        <Txt variant="meta" color={t.color.inkMuted}>
-          {count}
-        </Txt>
+        {count ? (
+          <Txt variant="meta" color={t.color.inkMuted}>
+            {count}
+          </Txt>
+        ) : null}
       </View>
       <Icon name="chev" color={t.color.border} size={20} />
     </Pressable>

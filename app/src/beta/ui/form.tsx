@@ -2,6 +2,7 @@ import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { MONTHS } from '@/beta/model/dates';
+import { codeDigits } from '@/beta/model/manyTrees';
 import { textStyle, useLargeText, useVeedu } from '@/theme/veedu';
 
 import { Icon, Txt } from './kit';
@@ -72,6 +73,29 @@ export function Input({ invalid, label, style, ...rest }: TextInputProps & { inv
         Platform.OS === 'web' ? ({ outlineStyle: 'none', boxShadow: focused ? `0 0 0 2px ${t.color.bg}, 0 0 0 5px ${t.color.focus}` : 'none' } as object) : null,
         style,
       ]}
+    />
+  );
+}
+
+/**
+ * The family code: the standard Text field with the number keypad, large spaced numerals, numbers
+ * only and 5 at most (pasted spaces and dashes are dropped), focused on arrival, never filled in.
+ */
+export function CodeInput({ label, value, onChange, onSubmit, invalid }: { label: string; value: string; onChange: (v: string) => void; onSubmit: () => void; invalid?: boolean }) {
+  const t = useVeedu();
+  return (
+    <Input
+      label={label}
+      value={value}
+      onChangeText={(v) => onChange(codeDigits(v))}
+      autoFocus
+      keyboardType="number-pad"
+      inputMode="numeric"
+      autoComplete="off"
+      returnKeyType="go"
+      onSubmitEditing={onSubmit}
+      invalid={invalid}
+      style={{ fontSize: Math.round(24 * t.textScale), lineHeight: Math.round(32 * t.textScale), letterSpacing: 6, fontVariant: ['tabular-nums'] }}
     />
   );
 }

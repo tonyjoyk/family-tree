@@ -2,15 +2,16 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { cleanFamilyName } from '@/beta/model/labels';
-import { ApiError } from '@/remote/api';
-import { api, getStore, rememberedTree, rememberTree } from '@/remote/useTree';
+import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
+import { chosenCodeProblem, createErrorText, sayName } from '@/beta/model/manyTrees';
+import type { MyTree } from '@/remote/myTrees';
+import { api, getStore, myTrees, noteTree, rememberedTree, rememberTree } from '@/remote/useTree';
 import { useVeedu } from '@/theme/veedu';
 
-import { shareHref } from '../nav';
+import { goBack, shareHref, treeHref } from '../nav';
 import { Screen, Title, TopBar } from '../ui/chrome';
-import { FieldBlock, Input } from '../ui/form';
-import { Button, Icon, Muted, SvgPicture, Txt } from '../ui/kit';
+import { CodeInput, FieldBlock, Input } from '../ui/form';
+import { Button, FamilyCard, Icon, Muted, SvgPicture, Txt } from '../ui/kit';
 import { ILLO_HERO } from '../ui/svgs';
 import { useParam } from './common';
 
@@ -18,33 +19,61 @@ import { useParam } from './common';
 const FAMILY_EXAMPLE = 'For example, Kokkad. You can add more families later.';
 
 /**
- * S0 Start. With a remembered tree, `/` reopens it; `/?new=1` always shows
- * Start (from the bad-link screen).
+ * Start (multi-tree-directions-audit.md section 3, screens 1 to 4). With a remembered tree, `/` reopens
+ * it; `/?new=1` (the bad-link screen) and `/?from=<key>` ("Other family trees" inside a tree, with
+ * Back) always show Start. Trees opened on this phone are listed above the two buttons.
  */
 export function StartScreen() {
   const isNew = useParam('new') === '1';
-  const [checked, setChecked] = useState(isNew);
-  const [step, setStep] = useState<'a' | 'b'>('a');
+  const from = useParam('from');
+  const [checked, setChecked] = useState(isNew || !!from);
+  const [trees, setTrees] = useState<MyTree[] | null>(null);
+  const [step, setStep] = useState<'start' | 'name' | 'code'>('start');
+  const [name, setName] = useState('');
 
   useEffect(() => {
-    if (isNew) return;
     let live = true;
-    rememberedTree().then((key) => {
-      if (!live) return;
-      if (key) router.replace(`/t/${key}`);
-      else setChecked(true);
-    });
+    myTrees().then((list) => live && setTrees(list));
+    if (!isNew && !from) {
+      rememberedTree().then((key) => {
+        if (!live) return;
+        if (key) router.replace(`/t/${key}`);
+        else setChecked(true);
+      });
+    }
     return () => {
       live = false;
     };
-  }, [isNew]);
+  }, [isNew, from]);
 
-  if (!checked) return <View style={{ flex: 1 }} />;
-  return step === 'a' ? <Welcome onStart={() => setStep('b')} /> : <NameFamily onBack={() => setStep('a')} />;
+  if (!checked || !trees) return <View style={{ flex: 1 }} />;
+  if (step === 'name') return <NameFamily name={name} setName={setName} onBack={() => setStep('start')} onDone={() => setStep('code')} />;
+  if (step === 'code') return <ChooseCode name={cleanFamilyName(name)} onBack={() => setStep('name')} />;
+  return <Welcome trees={trees} onBack={from ? () => goBack(treeHref(from)) : undefined} onStart={() => setStep('name')} />;
 }
 
-function Welcome({ onStart }: { onStart: () => void }) {
+function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => void; onBack?: () => void }) {
   const t = useVeedu();
+  // Both doors stay in the dock while the content scrolls above them, so both are reachable at 200% text.
+  const dock = (
+    <View style={{ gap: 8 }}>
+      <Button label="Start a family tree" onPress={onStart} />
+      <Button kind="secondary" label="Join a family tree" onPress={() => router.push('/join')} />
+    </View>
+  );
+  const top = <TopBar left={onBack ? 'back' : undefined} onLeft={onBack} />;
+  if (trees.length) {
+    return (
+      <Screen top={top} dock={dock}>
+        <Title>Your family trees</Title>
+        <View style={{ gap: 8, marginTop: 16 }}>
+          {trees.map((tree, i) => (
+            <FamilyCard key={tree.key} name={familyLabel(tree.name || 'Family tree')} tintIndex={i} onPress={() => router.replace(treeHref(tree.key))} />
+          ))}
+        </View>
+      </Screen>
+    );
+  }
   const point = (title: string, line: string) => (
     <View style={styles.point}>
       <Icon name="check" size={20} strokeWidth={2.5} style={{ marginTop: 3 }} />
@@ -55,7 +84,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
     </View>
   );
   return (
-    <Screen top={<TopBar />} dock={<Button label="Start a family tree" onPress={onStart} />}>
+    <Screen top={top} dock={dock}>
       <View style={{ alignItems: 'center', paddingVertical: 20 }}>
         <SvgPicture svg={ILLO_HERO} width={260} height={168} />
       </View>
@@ -67,40 +96,38 @@ function Welcome({ onStart }: { onStart: () => void }) {
       </Txt>
       <View style={{ marginTop: 28, gap: 18, paddingHorizontal: 4 }}>
         {point('One link for everyone', 'The whole family sees the same tree.')}
-        {point('Nothing to sign up for', 'Open the link and start adding people.')}
+        {point('Nothing to sign up for', 'Open the link, or find your family and type its code.')}
       </View>
     </Screen>
   );
 }
 
-function NameFamily({ onBack }: { onBack: () => void }) {
-  const [name, setName] = useState('');
+/** Step 1: the family name. "Choose a code" checks that a tree can be started now, before a code is chosen. */
+function NameFamily({ name, setName, onBack, onDone }: { name: string; setName: (v: string) => void; onBack: () => void; onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const start = async () => {
-    const clean = cleanFamilyName(name);
-    if (!clean) {
+  const next = async () => {
+    if (busy) return;
+    if (!cleanFamilyName(name)) {
       setError('Please type the family name.');
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      const { key, snapshot } = await api.createTree(clean);
-      getStore(key, snapshot);
-      await rememberTree(key);
-      router.replace(shareHref(key, true));
+      await api.checkCreate();
+      setBusy(false);
+      onDone();
     } catch (e) {
       setBusy(false);
-      if (e instanceof ApiError && (e.status === 403 || e.status === 405)) setError('New family trees are switched off for now. Ask your family for the link.');
-      else setError("Couldn't reach Veedu. Check your connection and try again.");
+      setError(createErrorText(e));
     }
   };
 
   return (
-    <Screen top={<TopBar left="back" onLeft={onBack} />} dock={<Button label={busy ? 'Starting…' : 'Start'} onPress={start} disabled={busy} />}>
-      <Title>Start your family tree</Title>
+    <Screen top={<TopBar left="back" onLeft={onBack} />} dock={<Button label="Choose a code" onPress={next} disabled={busy} />}>
+      <Title overline="Step 1 of 2">Start your family tree</Title>
       <FieldBlock label="What is your family called?" hint={FAMILY_EXAMPLE} error={error}>
         <Input
           label="What is your family called?"
@@ -109,11 +136,52 @@ function NameFamily({ onBack }: { onBack: () => void }) {
           autoFocus
           autoCapitalize="words"
           returnKeyType="go"
-          onSubmitEditing={start}
+          onSubmitEditing={next}
           invalid={!!error}
           placeholder="Family name"
         />
       </FieldBlock>
+    </Screen>
+  );
+}
+
+/** Step 2: the family code. Nothing is suggested or filled in; only two patterns are refused. */
+function ChooseCode({ name, onBack }: { name: string; onBack: () => void }) {
+  const t = useVeedu();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const start = async () => {
+    if (busy) return;
+    const problem = chosenCodeProblem(code);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const { key, snapshot } = await api.createTree(name, code);
+      getStore(key, snapshot);
+      await rememberTree(key);
+      await noteTree(key, snapshot.tree.name);
+      router.replace(shareHref(key, true));
+    } catch (e) {
+      setBusy(false);
+      setError(createErrorText(e));
+    }
+  };
+
+  return (
+    <Screen top={<TopBar left="back" onLeft={onBack} />} dock={<Button label={busy ? 'Starting…' : 'Start the tree'} onPress={start} disabled={busy} />}>
+      <Title overline="Step 2 of 2">Choose a family code</Title>
+      <FieldBlock label="Family code" hint="5 numbers your family will remember." error={error}>
+        <CodeInput label="Family code" value={code} onChange={setCode} onSubmit={start} invalid={!!error} />
+      </FieldBlock>
+      <Txt variant="body" style={{ marginTop: 16, color: t.color.ink }}>
+        {`Anyone who finds ${sayName(name)} and types this code can open and change the tree.`}
+      </Txt>
     </Screen>
   );
 }

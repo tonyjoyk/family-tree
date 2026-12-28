@@ -78,6 +78,7 @@ export class MockServer {
     const path = url.split('?')[0];
     this.requests.push(`${method} ${path}`);
     let m: RegExpExecArray | null;
+    if (method === 'POST' && path === '/api/trees' && /[?&]check=1/.test(url)) return this.check();
     if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string; code?: unknown });
     if (method === 'GET' && path === '/api/find') return this.find(new URL(url, 'http://local').searchParams.get('q') ?? '');
     if (method === 'POST' && path === '/api/join') return this.join(body as { id?: unknown; code?: unknown });
@@ -125,6 +126,13 @@ export class MockServer {
     if (!t || !t.code) return { status: 404, body: { error: 'not-found' } };
     if (t.code !== code) return { status: 403, body: { error: 'wrong-code', message: "That code doesn't match. Check the numbers and try again." } };
     return { status: 200, body: { key: t.tree.key } };
+  }
+
+  /** As POST /api/trees?check=1: could a tree with a code be started now? */
+  private check(): MockResponse {
+    if (!this.allowCreate) return { status: 403, body: { error: 'create-disabled' } };
+    if (Object.values(this.db.trees).filter((t) => t.findId).length >= this.maxTrees) return { status: 403, body: { error: 'tree-cap' } };
+    return { status: 200, body: { ok: true } };
   }
 
   private create(body: { name?: string; familyName?: string; code?: unknown }): MockResponse {

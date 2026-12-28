@@ -192,6 +192,19 @@ describe('create', () => {
     expect((await make('T4aaa', '48291', '198.51.100.1')).res.status).toBe(201);
   });
 
+  it('?check=1 says whether a tree could be started now, writing nothing', async () => {
+    const check = (using: Deps, ip: string | null = null) => createTree(new Request(`${BASE}/api/trees?check=1`, { method: 'POST', headers: from(ip) }), using);
+    const ok = await check(deps);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ok: true });
+    expect((await (await check({ ...deps, allowCreate: false })).json()).error).toBe('create-disabled');
+    await made('Kokkad', '48291');
+    expect((await (await check({ ...deps, maxTrees: 1 })).json()).error).toBe('tree-cap');
+    for (let i = 0; i < 3; i++) await make(`T${i}aaa`, '48291', '198.51.100.3');
+    expect((await check(deps, '198.51.100.3')).status).toBe(429);
+    expect(store.counters.writes).toBe(4 * 3);
+  });
+
   it('if the search files cannot be written, the tree is taken back (503)', async () => {
     const write = store.write.bind(store);
     store.write = async (path, body, opts) => {

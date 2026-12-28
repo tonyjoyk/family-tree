@@ -58,3 +58,8 @@ export async function rememberTree(key: string) {
 export function myTrees(): Promise<MyTree[]> {
   return listMyTrees(AsyncStorage);
 }
+
+/** Adds or moves a tree to the top of "Your family trees" (after starting or joining it). */
+export async function noteTree(key: string, name: string): Promise<void> {
+  await noteMyTree(AsyncStorage, { key, name }).catch(() => undefined);
+}

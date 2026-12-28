@@ -123,6 +123,27 @@ const countTrees = (paths: string[]) => new Set(paths.map((p) => parseEntry(p)?.
 const tooMany = (code: string, message: string, seconds: number) => error(429, code, message, { 'Retry-After': String(seconds) });
 
 /**
+ * POST /api/trees?check=1 (no body) -> 200 {ok: true} when a tree with a code could be started now:
+ * the step 1 "Choose a code" check, so nobody chooses a code for a tree that would be refused.
+ * Writes and counts nothing. 403 create-disabled (checked by the caller) | tree-cap; 429 create-limit; 503 busy.
+ */
+async function canCreate(req: Request, deps: Deps): Promise<Response> {
+  const now = (deps.now ?? (() => new Date()))().getTime();
+  const addr = clientAddress(req);
+  const wait = addr ? (deps.limiters ?? instanceLimiters).create.wait(addr, now) : 0;
+  if (wait) return tooMany('create-limit', 'Too many new family trees from here today. Try again tomorrow.', wait);
+  let paths: string[];
+  try {
+    paths = await findEntries(deps, true);
+  } catch (err) {
+    deps.log?.('find list failed', { err: String(err) });
+    return unavailable();
+  }
+  if (countTrees(paths) >= (deps.maxTrees ?? LIMITS.maxTrees)) return error(403, 'tree-cap', "Veedu can't take new family trees right now. Try again later.");
+  return json(200, { ok: true }, { 'Cache-Control': 'no-store' });
+}
+
+/**
  * POST /api/trees {name, familyName, code?} -> 201 {key, snapshot, adminToken}
  * With `code` (5 numbers, multi-tree-mvp-plan.md section 3) the tree is findable by name: the code
  * and a search id go in the tree file, plus a search entry and the search id -> key file. Without
@@ -134,6 +155,7 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
   const bad = configured(deps);
   if (bad) return bad;
   if (!deps.allowCreate) return error(403, 'create-disabled', 'New family trees cannot be started right now. Ask your family for the link.');
+  if (new URL(req.url).searchParams.get('check') === '1') return canCreate(req, deps);
   const body = await readJson(req, LIMITS.maxBodyBytes);
   if (!body.ok) return body.response;
   const checked = checkCreateRequest(body.value);

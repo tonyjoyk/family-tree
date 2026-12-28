@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { familyLabel } from '@/beta/model/labels';
+import { shareBody, shareCaution, spokenCode, whatsAppJoinLine } from '@/beta/model/manyTrees';
 import { useVeedu } from '@/theme/veedu';
 
 import { familyHref, goBack, treeHref } from '../nav';
@@ -16,9 +17,13 @@ export function treeLink(key: string): string {
   return `${origin}/t/${key}`;
 }
 
-export function shareMessage(treeName: string, link: string): string {
-  return `Join our family tree on Veedu. Open this link to see the ${familyLabel(treeName)} and add the people you know: ${link}\nPlease keep the link within the family. Anyone who has it can change the tree.`;
+export function shareMessage(treeName: string, link: string, code?: string): string {
+  const join = code ? `\n${whatsAppJoinLine(siteOf(link), treeName, code)}` : '';
+  return `Join our family tree on Veedu. Open this link to see the ${familyLabel(treeName)} and add the people you know: ${link}${join}\nPlease keep the link within the family. Anyone who has it can change the tree.`;
 }
+
+/** The site's address without https:// and the tree's path, as people type it: "veeduapp.vercel.app". */
+export const siteOf = (link: string) => link.replace(/^https?:\/\//, '').replace(/\/t\/.*$/, '');
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -55,6 +60,8 @@ export function ShareScreen() {
       {({ treeKey: key, state }) => {
         const link = treeLink(key);
         const first = state.view!.families[0];
+        const code = state.view!.code;
+        const treeName = state.view!.tree.name;
         const close = () => (isNew ? router.replace(treeHref(key)) : goBack(treeHref(key)));
         return (
           <Screen
@@ -63,7 +70,7 @@ export function ShareScreen() {
               <View style={{ gap: 8 }}>
                 {/* In the dock so it is never cut off by the fold (QA walkthrough issue 5). */}
                 <Muted center style={{ marginBottom: 4 }}>
-                  Anyone with this link can see and change this tree.
+                  {shareCaution(code)}
                 </Muted>
                 <Button
                   icon={copied === 'yes' ? 'check' : 'copy'}
@@ -73,7 +80,7 @@ export function ShareScreen() {
                 <Button
                   kind="secondary"
                   label="Share on WhatsApp"
-                  onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(shareMessage(state.view!.tree.name, link))}`)}
+                  onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(shareMessage(treeName, link, code))}`)}
                 />
                 <Button
                   kind="text"
@@ -92,7 +99,7 @@ export function ShareScreen() {
               {isNew ? 'Your family tree is ready' : 'Share the family tree'}
             </Txt>
             <Muted center style={{ marginTop: 8, fontSize: t.font.scale.body.fontSize, lineHeight: t.font.scale.body.lineHeight }}>
-              Send this link to your family so they can add the people they know.
+              {shareBody(treeName, code)}
             </Muted>
             <View
               style={{
@@ -114,6 +121,19 @@ export function ShareScreen() {
               <Txt variant="meta" weight="semibold" color={t.color.danger} style={{ marginTop: 8, textAlign: 'center' }}>
                 {"Couldn't copy. Press and hold the link to copy it."}
               </Txt>
+            ) : null}
+            {code ? (
+              // Plain numerals, not boxes (nothing to type here); screen readers hear one number at a time.
+              <View style={{ marginTop: 24 }} accessible accessibilityLabel={`Family code: ${spokenCode(code)}`}>
+                <Txt variant="label">Family code</Txt>
+                <Txt
+                  selectable
+                  variant="title"
+                  weight="bold"
+                  style={{ marginTop: 4, fontSize: Math.round(36 * t.textScale), lineHeight: Math.round(44 * t.textScale), letterSpacing: 8, fontVariant: ['tabular-nums'] }}>
+                  {code}
+                </Txt>
+              </View>
             ) : null}
           </Screen>
         );
