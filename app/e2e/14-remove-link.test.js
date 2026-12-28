@@ -135,6 +135,8 @@ test('Father of five: one sheet, one save, every child; the form stays open with
 
   await button('Undo removing Joy as father to Tony and 4 others').click();
   await waitStatus(/Undone\. Joy is father to Tony and 4 others again\./);
+  await settle();
+  await u.shot('14-after-undo');
   snap = await h.getTree(tree.key, (s) => KIDS.every((id) => byId(s, id).fatherId === 'joy'));
   for (const id of KIDS) assert.equal(byId(snap, id).fatherId, 'joy', `${id} has Joy back`);
   assert.ok(await u.shown(button('Remove Joy as father of Tony, Tina and 3 more')), 'the row is back');
@@ -185,6 +187,8 @@ test('Brother through a father with no name: only this person\'s link goes; the 
   await openEdit('varghese', 'Varghese');
   await toSection();
   await u.expectText("Brother · father's name not added");
+  await settle();
+  await u.shot('14-row-unnamed-father');
   await button("Remove Varghese as Ouseph's brother").click();
   const d = dialog();
   await d.getByText("Remove Varghese as Ouseph's brother?").waitFor();
@@ -196,8 +200,10 @@ test('Brother through a father with no name: only this person\'s link goes; the 
   await d.getByRole('button', { name: 'Remove as brother', exact: true }).click();
   await waitStatus(/Varghese is no longer Ouseph's brother\.\s*Undo/);
   // No links left: the section goes.
-  await page.waitForTimeout(300);
+  await sheetGone();
   await u.expectNoText('Linked to');
+  await settle();
+  await u.shot('14-after-unnamed-father');
   const snap = await h.getTree(tree.key, (s) => !byId(s, 'varghese').fatherId);
   assert.equal(byId(snap, 'varghese').fatherId ?? null, null);
   assert.equal(byId(snap, 'ouseph').fatherId, 'ph');
@@ -215,7 +221,12 @@ test('Unsaved changes: the removal saves on its own, the typed field stays, and 
   await d.getByText('No one is deleted.').waitFor();
   await d.getByRole('button', { name: 'Remove as father', exact: true }).click();
   await waitStatus(/Sam is no longer Lissy's father\.\s*Undo/);
-  assert.equal(await u.vis(page.getByLabel('Full name (if you know it)', { exact: true })).inputValue(), 'Lissy Kokkad', 'the typed name stays');
+  const full = u.vis(page.getByLabel('Full name (if you know it)', { exact: true }));
+  assert.equal(await full.inputValue(), 'Lissy Kokkad', 'the typed name stays');
+  await sheetGone();
+  await full.scrollIntoViewIfNeeded();
+  await settle();
+  await u.shot('14-unsaved-after-remove');
   let snap = await h.getTree(tree.key, (s) => !byId(s, 'lissy').fatherId);
   assert.equal(byId(snap, 'lissy').fatherId ?? null, null);
   assert.equal(byId(snap, 'lissy').legalName ?? null, null, 'the typed field was not saved with the removal');
@@ -249,6 +260,10 @@ test('320 wide at 200% text: rows wrap, "Remove link" stays 48 tall, nothing sid
     });
     assert.ok(wrapped, '"Remove link" sits under the name');
     await p.screenshot({ path: require('node:path').join(__dirname, 'artifacts', 'local-14-section-320-200.png') });
+    // The long children row wraps; its "Remove link" stays whole under it.
+    await v.vis(p.getByRole('button', { name: 'Remove Joy as father of Tony, Tina and 3 more', exact: true })).scrollIntoViewIfNeeded();
+    assert.deepEqual(await h.sideways(p), []);
+    await p.screenshot({ path: require('node:path').join(__dirname, 'artifacts', 'local-14-children-row-320-200.png') });
     await v.vis(p.getByRole('button', { name: 'Remove Joy as father of Tony, Tina and 3 more', exact: true })).click();
     const d = p.getByRole('dialog').last();
     await d.getByText('Remove Joy as father?').waitFor();
