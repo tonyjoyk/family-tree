@@ -2,7 +2,22 @@
 
 Raw notes from Tony. Not decided yet: Tony will refine them later. Newest first.
 
-## 28 Dec 2026
+## 28 Dec 2026 (evening: watching an older family member use the app)
+
+Word-for-word notes with real names are in the private data repo (`feedback-notes.md`). Here they are without names (sample names per UX-COPY.md).
+
+1. **Capturing age is important** (again; see the morning notes).
+2. **Not clear how to delete a family.** She added a second family and it may not be wanted.
+3. **A married couple on a family page didn't show as connected** (e.g. in the Gomez family).
+4. **People switch between the pet name and the full name** when searching and when adding names.
+5. **Not clear how to edit a profile to add a name.** She tapped the name, then the photo, then Edit.
+6. **The Save button is hidden behind the keyboard.**
+7. **Not clear how to link someone in another family.** Adding a married-in woman's father: after searching, not clear what to tap. Where is Save?
+8. **She typed the real name and the pet name together in the pet name field**, e.g. "P J Joseph (Kunju)".
+9. **She didn't add a death anniversary** for someone in memory (not asked? not found?).
+10. **Privacy between families.** Would her own birth family mind being seen by her husband's family? She'd rather add her side after his side is done.
+
+## 28 Dec 2026 (morning)
 
 1. **Age matters for sorting. Find a way to capture it, and improve the date of birth field.**
    - Today many people have no birth year (day and month only, or a rough age), so "Eldest first" falls back to guesses.
