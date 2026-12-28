@@ -291,7 +291,13 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
       ) : null}
 
       {/* Once, directly under the details, in view on arrival (round-2 audit, B-req 29). */}
-      {likely ? null : <View style={{ marginHorizontal: -t.space.gutter, marginTop: 12 }}>{addRelative}</View>}
+      {/* A thin line above it, with extra space, so it doesn't read as one more detail (Tony, 28 Dec 2026, option A). */}
+      {likely ? null : (
+        <View style={{ marginTop: 28 }}>
+          <View testID="add-relative-rule" style={{ height: 1, backgroundColor: t.color.hairline }} />
+          <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>{addRelative}</View>
+        </View>
+      )}
 
       {notLinkedFamily ? (
         // A status they may act on later: grey panel; its outlined button is the only button on the page (RULES.md 1.2, 3.1, 3.3).
