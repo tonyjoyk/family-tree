@@ -51,3 +51,27 @@ Leave out switching the main name for now. In A, changing the tile only changes 
 Label to test with two or three elders before building: "Called name" is the closest plain word for the name the family uses. "Pet name" is common in Indian English but fits poorly when the main name is a given name. Other candidates are "Home name" and "Everyday name". Two words fit the tiles at 375 px; longer labels would need the tiles stacked.
 
 Screen readers: the tiles are a radio group named "Which name is this?"; the second box's label changes with the choice ("Called name, if different"), and the change is announced.
+
+## Chosen direction: the hybrid of A and C (Tony, 28 Dec 2026)
+
+There is one "Name" box with A's tiles, "Which name is this?" (Called name / Full name). As in C, the app picks the tile from what is typed, but there is no hint line. The name entered first is the main name everywhere, whether it is the called name or the full name.
+
+Frames are in [`hybrid/png/`](hybrid/png/); the overview is [`hybrid/png/h-overview.png`](hybrid/png/h-overview.png). Rebuild with `node design/wireframes/names/hybrid/build.js`.
+- Typing: `h1-one-word`, `h2-two-words`, `h3-initials`
+- A two-word pet name: `h4-pet-guess`, `h5-corrected`
+- Second box, the same name twice, the edit form: `h6-second`, `h7-same`, `h8-edit`
+- How it reads: `h9-person`, `h10-family`
+- 200% text: `h11-form-200`
+
+### Rules
+- **The guess:** one word means Called name. Two or more words means Full name, and initials count as words ("C T Mary"). It is checked as she types. The tile and the second box's label change together: "Full name (if you know it)" or "Called name (if different)". Anything already typed in the second box stays; only its label changes.
+- **Her choice wins:** once she taps a tile, the guess stops for that form, and typing never changes the tile again.
+- **Calm:** no hint line, no animation, and nothing moves. Only the selected tile and the label under it change, and the tiles stay in view right under the box (stacked at 200% text).
+- **Two-word pet names** ("Baby Mol") are guessed as Full name. The correction is one tap on Called name, which she can see because the tiles sit right under the box (`h4`, `h5`).
+- **Existing people:** the edit form shows what was saved and never guesses (`h8`).
+- **The same name twice:** "Same as above. Saved once." The second name is saved empty (`h7`).
+- **Main name:** the name typed in the first box is shown everywhere: heading, family rows, Search and Dates. The other name is the fact under the heading ("Called name Molly" or "Full name …") and leads a row's second line, following the real-names rule.
+- **Screen readers:** the tiles are a radio group, "Which name is this?". When the guess changes the tile, the change is announced politely ("Full name, selected"), and focus stays in the Name box.
+
+### Data impact
+The data change is A's: one optional flag, `mainIsFull` (missing means false, so existing people are unchanged). `calledName` stays the name shown on every page, so its roughly 160 uses don't change. `legalName` holds the other name. The flag decides the labels and which box feeds the surname-based family guess. The guess itself is form logic only and nothing extra is stored. Build effort is small: the form (tiles, guess, label swap, "Saved once"), the person page fact label, and the family-guess source.
