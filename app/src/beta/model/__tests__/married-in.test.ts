@@ -178,17 +178,38 @@ describe('the "Children" row under a daughter who married out', () => {
     const main = plain(threadView(index, 'kok')[0]);
     // Joy and Annu share a "Name not added" father, who heads their line.
     const label = (r: (typeof main)[number]) => (isMember(r) ? r.person.id : r.kind === 'unnamed' ? `unnamed:${r.children.map((c) => c.id).join(',')}` : `children:${r.children.map((c) => c.id).join(',')}`);
-    expect(main.map(label)).toEqual(['unnamed:joy,annu', 'joy', 'annu', 'saji', 'children:bibin,binu']);
+    expect(main.map(label)).toEqual(['unnamed:joy,annu', 'joy', 'annu', 'saji', 'children:bibin,binu,baby']);
     const row = main[4] as ChildrenRow;
     expect(row.parent.id).toBe('annu');
-    expect(childrenFamilies(index, row)).toBe('Puthenpurakkal family');
+    // Baby has no family yet: still listed, so she shows somewhere on her mother's page (Tony, 28 Dec 2026).
+    expect(childrenFamilies(index, row)).toBe('Puthenpurakkal family · No family yet');
   });
 
-  it('is not shown for children with no family yet, nor on the children\'s own page', () => {
+  it('is not shown on the children\'s own page', () => {
     const index = new TreeIndex(tree());
     expect(threadView(index, 'put').flatMap((sec) => plain(sec)).every(isMember)).toBe(true);
-    const kidsRow = plain(threadView(index, 'kok')[0]).find((r) => r.kind === 'children') as ChildrenRow;
-    expect(kidsRow.children.map((c) => c.id)).toEqual(['bibin', 'binu']);
+  });
+
+  it('Prema\'s case: a daughter married to someone with no family; their children with no family yet are a Children row, "No family yet"', () => {
+    const s = snap([
+      person('antony', { gender: 'm', birthDate: '1948' }),
+      person('prema', { gender: 'f', birthDate: '1972', fatherId: 'antony', spouseIds: ['thankachan'] }),
+      person('thankachan', { gender: 'm', familyId: null, birthDate: '1970', spouseIds: ['prema'] }),
+      person('vinukuttan', { gender: 'm', familyId: null, birthDate: '1996', fatherId: 'thankachan', motherId: 'prema' }),
+      person('josuttan', { gender: 'm', familyId: null, birthDate: '1998', fatherId: 'thankachan', motherId: 'prema' }),
+      person('vavachi', { gender: 'f', familyId: null, birthDate: '2001', fatherId: 'thankachan', motherId: 'prema' }),
+    ]);
+    const index = new TreeIndex(s);
+    expect(familyCount(index, 'kok')).toBe(3); // Antony, Prema, Thankachan
+    const rows = plain(threadView(index, 'kok')[0]);
+    const kids = rows.find((r) => r.kind === 'children') as ChildrenRow;
+    expect(kids.parent.id).toBe('prema');
+    expect(kids.children.map((c) => c.id)).toEqual(['vinukuttan', 'josuttan', 'vavachi']);
+    expect(childrenFamilies(index, kids)).toBe('No family yet');
+    // Not a fold row: it stays when lines fold.
+    const folded = threadView(index, 'kok', { folded: () => true })[0].rows.map((r) => r.row.kind);
+    expect(folded).toContain('fold');
+    expect(threadView(index, 'kok', { folded: () => false })[0].rows.some((r) => r.row.kind === 'children')).toBe(true);
   });
 
   it('a person linked as a daughter shows as a name, not a card', () => {

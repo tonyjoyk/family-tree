@@ -210,20 +210,22 @@ function childrenRow(index: TreeIndex, familyId: Id | null, p: Person, onPage: S
   if (familyId === null) return null;
   const kids = index.children(p).filter((c) => {
     if (c.isPlaceholder || onPage.has(c.id) || used.has(c.id)) return false;
-    const f = birthFamilyId(index, c);
-    return f !== null && f !== familyId;
+    // Children of another family, or of no family yet (a daughter married out to someone with no
+    // family: her children would otherwise show nowhere on this page).
+    return birthFamilyId(index, c) !== familyId;
   });
   if (!kids.length) return null;
   for (const k of kids) used.add(k.id);
   return { kind: 'children', parent: p, children: kids };
 }
 
-/** The family names of a Children row's second line: "Puthenpurakkal family". */
+/** The family names of a Children row's second line: "Puthenpurakkal family", "No family yet" (RULES 6.5), or both. */
 export function childrenFamilies(index: TreeIndex, row: ChildrenRow): string {
   const names: string[] = [];
   for (const c of row.children) {
     const f = index.family(birthFamilyId(index, c));
-    if (f && !names.includes(familyLabel(f.name))) names.push(familyLabel(f.name));
+    const name = f ? familyLabel(f.name) : NO_FAMILY_YET;
+    if (!names.includes(name)) names.push(name);
   }
   return names.join(' · ');
 }
