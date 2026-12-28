@@ -53,6 +53,13 @@ A model or agent knows only what is in its context window. Switching costs token
 - **Deploy only a tested commit, from a clean checkout** (`git worktree add <dir> <commit>`, copy `.vercel/`, deploy from there). Never deploy the shared working folder: another agent's unfinished work may be in it.
 - **Never run `e2e/cleanup.js` while another live test run is going.** It deletes every open tree in the shared ledger, including trees a running suite still needs. QA agents clean up only after all other runs have finished.
 
+## The owner's family tree: the app wins (Tony, 28 Dec 2026)
+
+Family members are adding people to the owner's tree through the app. What is added in the app always wins.
+- **Hold:** never load, swap, wipe, prune or edit that tree from scripts (the private repo's import tool included) until Tony lifts it.
+- The private family file stays as the reference and follows the app: fold app edits into the file, never the other way.
+- Fix problems in how people are added through the app; don't add people from the backend.
+
 ## Free plan budget: read before any live test
 
 **Since 28 Dec 2026 trees and photos are stored in Supabase (free plan), not Vercel Blob; the website stays on Vercel (free). Full record: `_bmad-output/planning-artifacts/hosting-decisions.md`.** Supabase free has no cap on storage actions but limits space (1 GB) and downloads (5 GB a month) and pauses after 7 idle days, so the rules below still apply.
