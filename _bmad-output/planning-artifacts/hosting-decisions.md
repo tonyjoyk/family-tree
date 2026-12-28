@@ -61,3 +61,8 @@ The record of where Veedu runs, why, and what to revisit before production. Plai
 - Vercel Firewall: one rate-limit rule "Join by code: rate limit", `/api/join`, 10 per minute per IP (Hobby allows one rule).
 - Live smoke passed: create with code, find, wrong and right code, owner set-code, `DELETE /code` refused (405), delete with search cleanup (a deleted tree can show in search for up to a minute on a warm instance; joining it then says it is no longer here).
 - The owner's family tree has a family code set through the owner-only endpoint (value kept outside the repo).
+
+## Website: getveedu.vercel.app (28 Dec 2026)
+- Separate Vercel project `getveedu` (Tony's choice: its own address, not inside the app). Static files from `website/` (commit b968ba2); `website/.vercelignore` keeps out `review/`, `tools/` and `COPY.md`.
+- Deploy: copy `website/` from a tested commit (git archive) to a scratch folder, `vercel link --project getveedu`, then `vercel deploy --prod`. No environment variables; nothing touches the app or its data.
+- The page links to the app at https://veeduapp.vercel.app and to the public repo. Clips use sample data only.
