@@ -22,6 +22,8 @@ Why: an elder learns once where "the main thing" is.
 | Find or add a relative ("Joy's brother or sister") | None. Tapping a person links them at once. When a typed name finds nobody, one outlined "Add Jojy as a new person" |
 | "Father or mother?", "Thomas can't be Joy's brother" | None. Choice rows, or outlined buttons |
 | Photo crop ("Joy's photo") | Use this photo |
+| Photo sheet ("Joy's photo": Take photo, Choose photo, Delete photo) | None. Choice rows; "Delete photo" is the red link, last (2.4) |
+| Enlarged photo | None. The × closes it; so do the backdrop and Escape |
 | Confirmation sheet | The choice that loses nothing ("Keep Joy", "Keep editing") |
 | Other sheets | None, or one "Done" |
 
@@ -46,7 +48,7 @@ Do: "Link Mini to the Kokkad family".
 Don't: fill a button with yellow, grey, teal or red.
 
 **2.3 Low-emphasis actions are underlined links.**
-Do: "Change photo", "Don't know the birthday? Type a rough age."
+Do: "Edit photo", "Don't know the birthday? Type a rough age."
 
 **2.4 The action that removes or loses something is a red underlined link, placed last.**
 Why: the hardest action to undo should be the hardest to hit by mistake.

@@ -19,12 +19,15 @@ export function Sheet({
   children,
   noClose,
   instant,
+  lead,
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   noClose?: boolean;
+  /** Drawn before the title in the header row, e.g. the person's small avatar in the photo sheet. Decorative. */
+  lead?: ReactNode;
   /**
    * Close at once, with no fade: for a row that opens another page. A fade left running on a
    * page that is hidden finishes only when the page shows again, so the sheet flashed on return.
@@ -59,6 +62,7 @@ export function Sheet({
           ]}>
           <View style={[styles.grab, { backgroundColor: t.color.hairline }]} />
           <View style={styles.head}>
+            {lead}
             <Txt variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
               {title}
             </Txt>

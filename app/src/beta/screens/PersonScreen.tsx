@@ -1,5 +1,5 @@
 import { router, useRoute } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { forwardRef, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { addSlots, likelySlot, relationsFor, type AddSlot, type SlotGroup } from '@/beta/model/edits';
@@ -15,6 +15,7 @@ import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, QuietA
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import type { PreparedPhoto } from '../photo/encode';
 import { canAddPhotos, PhotoCropModal, pickPhoto } from '../photo/PhotoFlow';
+import { PhotoViewer } from '../photo/PhotoViewer';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
 
 /**
@@ -64,6 +65,8 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [removingPhoto, setRemovingPhoto] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const avatarRef = useRef<unknown>(null);
   const page = useRoute().key;
   const today = getToday();
   const p = index.get(id);
@@ -162,15 +165,20 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 
   const overwritten = state.overwritten.includes(p.id) && state.overwrittenAt && Date.now() - state.overwrittenAt < 60000;
 
-  // Photo actions: links, never the black button (RULES.md 1.1, 2.3). Remove sits in the "Joy's photo"
-  // sheet, red and last, and asks first (2.4, 4.5; photos UX audit 4). No photo actions where the photo
-  // would be dropped: photos off, a read-only month, or "Name not added" (photos UX audit 8).
+  // Photo actions (WhatsApp's pattern, Tony 28 Dec 2026): one link, "Add photo" or "Edit photo", opens
+  // the "Joy's photo" sheet: Take photo, Choose photo and, with a photo, the red "Delete photo" last,
+  // which asks first (RULES.md 2.3, 2.4). No photo actions where the photo would be dropped: photos
+  // off, a read-only month, or "Name not added" (photos UX audit 8). Tapping the photo enlarges it.
   const hasPhoto = !!p.photo;
   const placeholder = p.isPlaceholder || !p.calledName.trim();
   const photosOn = canAddPhotos && !!state.view?.photoBase && state.sync !== 'readonly' && !placeholder;
-  const choosePhoto = async () => {
-    const file = await pickPhoto();
+  const choosePhoto = async (camera = false) => {
+    const file = await pickPhoto({ camera });
     if (file) setCropFile(file);
+  };
+  const fromSheet = (camera: boolean) => {
+    setPhotoSheet(false);
+    choosePhoto(camera);
   };
   const usePhoto = (prepared: PreparedPhoto) => {
     setCropFile(null);
@@ -179,10 +187,13 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const removePhoto = () => {
     setRemovingPhoto(false);
     store.removePhoto(p.id);
-    store.showFlash(`Removed ${who}'s photo.`);
+    store.showFlash(`Deleted ${who}'s photo.`);
   };
-  /** The heading avatar and "Change photo" open the same thing: the picker, or the photo's sheet. */
-  const photoAction = () => (hasPhoto ? setPhotoSheet(true) : choosePhoto());
+  const closeViewer = () => {
+    setViewing(false);
+    // Focus goes back to the photo that opened it (RULES.md 8.4).
+    setTimeout(() => (avatarRef.current as unknown as HTMLElement | null)?.focus?.(), 0);
+  };
   const uploading = store.photoWaiting(p.id) && state.online && state.sync !== 'offline';
 
   const relations = relationsFor(index, p);
@@ -212,7 +223,11 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 
       {/* Who: plain text, no links (DESIGN.md, Person heading). At 150% text and up the avatar sits above the name (8.3). */}
       <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 12 : 16, marginTop: 12 }}>
-        <HeadingAvatar onPress={photosOn ? photoAction : undefined} badge={photosOn && !hasPhoto}>
+        <HeadingAvatar
+          ref={avatarRef}
+          onPress={hasPhoto && p.photo && (state.view?.photoBase || p.photo.local) ? () => setViewing(true) : photosOn ? () => setPhotoSheet(true) : undefined}
+          label={hasPhoto ? `Enlarge ${who}'s photo` : undefined}
+          badge={photosOn && !hasPhoto}>
           <Avatar name={name} size={72} gender={p.gender} placeholder={placeholder} photo={p.photo} busy={uploading} />
         </HeadingAvatar>
         <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
@@ -240,9 +255,9 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         // Under the heading, at the gutter: the photo belongs to who they are (RULES.md 4.5). One link.
         <View style={{ marginTop: 4 }}>
           {hasPhoto ? (
-            <TextLink label="Change photo" accessibilityLabel={`Change ${who}'s photo`} variant="body" onPress={photoAction} />
+            <TextLink label="Edit photo" accessibilityLabel={`Edit ${who}'s photo`} variant="body" icon="camera" onPress={() => setPhotoSheet(true)} />
           ) : (
-            <TextLink label="Add photo" accessibilityLabel={`Add a photo of ${who}`} variant="body" icon="camera" onPress={choosePhoto} />
+            <TextLink label="Add photo" accessibilityLabel={`Add a photo of ${who}`} variant="body" icon="camera" onPress={() => setPhotoSheet(true)} />
           )}
         </View>
       ) : null}
@@ -320,33 +335,37 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         ))}
       </Sheet>
 
-      <Sheet visible={photoSheet} instant title={`${cap(who)}'s photo`} onClose={() => setPhotoSheet(false)}>
-        <SheetRow
-          title="Choose another photo"
-          icon="camera"
-          onPress={() => {
-            setPhotoSheet(false);
-            choosePhoto();
-          }}
-        />
-        <View style={{ marginTop: 32 }}>
-          <Button
-            label={`Remove ${who}'s photo`}
-            kind="danger"
-            onPress={() => {
-              setPhotoSheet(false);
-              setRemovingPhoto(true);
-            }}
-          />
-        </View>
+      <Sheet
+        visible={photoSheet}
+        instant
+        title={`${cap(who)}'s photo`}
+        onClose={() => setPhotoSheet(false)}
+        lead={<Avatar name={name} size={48} gender={p.gender} placeholder={placeholder} photo={p.photo} />}>
+        <SheetRow title="Take photo" icon="camera" accessibilityLabel={`Take a photo of ${who}`} onPress={() => fromSheet(true)} />
+        <SheetRow title="Choose photo" icon="image" accessibilityLabel={`Choose a photo of ${who}`} onPress={() => fromSheet(false)} />
+        {hasPhoto ? (
+          <View style={{ marginTop: 24, alignItems: 'flex-start' }}>
+            <Button
+              label="Delete photo"
+              accessibilityLabel={`Delete ${who}'s photo`}
+              kind="danger"
+              icon="trash"
+              onPress={() => {
+                setPhotoSheet(false);
+                setRemovingPhoto(true);
+              }}
+            />
+          </View>
+        ) : null}
       </Sheet>
+      <PhotoViewer photo={p.photo} who={cap(who)} visible={viewing} onClose={closeViewer} />
       <PhotoCropModal file={cropFile} title={`${cap(who)}'s photo`} who={who} onDone={usePhoto} onCancel={() => setCropFile(null)} />
       <Confirm
         visible={removingPhoto}
-        title={`Remove ${who}'s photo?`}
-        body="The photo will be removed for everyone in this family tree."
+        title={`Delete ${who}'s photo?`}
+        body="The photo will be deleted for everyone in this family tree."
         cancelLabel={`Keep ${who}'s photo`}
-        confirmLabel={`Remove ${who}'s photo`}
+        confirmLabel={`Delete ${who}'s photo`}
         onCancel={() => setRemovingPhoto(false)}
         onConfirm={removePhoto}
       />
@@ -376,15 +395,22 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 }
 
 /**
- * The 72 px heading avatar as a second way in (photos UX audit 2): a tap does what the photo link
- * does. Hidden from screen readers and out of the tab order, so the link stays the one named control
- * (RULES.md 8.6). With no photo yet, a camera badge at its lower right says it can be tapped.
+ * The 72 px heading avatar. With a photo, a tap enlarges it (a named button, "Enlarge Joy's photo",
+ * in the tab order). With no photo, a tap opens the photo sheet, as the link does: then it is hidden
+ * from screen readers and out of the tab order, so the link stays the one named control (RULES.md
+ * 8.6), and a camera badge at its lower right says it can be tapped.
  */
-function HeadingAvatar({ onPress, badge, children }: { onPress?: () => void; badge: boolean; children: ReactNode }) {
+const HeadingAvatar = forwardRef<unknown, { onPress?: () => void; label?: string; badge: boolean; children: ReactNode }>(function HeadingAvatar({ onPress, label, badge, children }, ref) {
   const t = useVeedu();
   if (!onPress) return <>{children}</>;
+  const named = !!label;
   return (
-    <Pressable onPress={onPress} focusable={false} accessible={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="heading-avatar" style={{ alignSelf: 'flex-start' }}>
+    <Pressable
+      ref={ref as never}
+      onPress={onPress}
+      {...(named ? { accessibilityRole: 'button' as const, accessibilityLabel: label } : { focusable: false, accessible: false, 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const })}
+      testID="heading-avatar"
+      style={{ alignSelf: 'flex-start', borderRadius: 36 }}>
       {({ pressed }) => (
         <View>
           {children}
@@ -401,4 +427,4 @@ function HeadingAvatar({ onPress, badge, children }: { onPress?: () => void; bad
       )}
     </Pressable>
   );
-}
+});

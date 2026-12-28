@@ -12,14 +12,16 @@ import type { PreparedPhoto } from './encode';
 export const canAddPhotos = Platform.OS === 'web' && typeof document !== 'undefined';
 
 /**
- * Opens the phone's photo picker. Resolves with the chosen file, or null when the person closes it.
- * The input is put in the page so test drivers and older Safari see it.
+ * Opens the phone's photo picker, or with `camera` its camera ("Take photo": `capture`, the back
+ * camera; a computer ignores it and shows the file picker). Resolves with the chosen file, or null
+ * when the person closes it. The input is put in the page so test drivers and older Safari see it.
  */
-export function pickPhoto(): Promise<File | null> {
+export function pickPhoto(opts: { camera?: boolean } = {}): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
+    if (opts.camera) input.setAttribute('capture', 'environment');
     input.style.display = 'none';
     input.setAttribute('data-testid', 'photo-input');
     let done = false;
