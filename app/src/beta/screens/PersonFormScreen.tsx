@@ -12,6 +12,7 @@ import {
   clearJoinIfShownEdits,
   defaultFamilyFor,
   linkExisting,
+  linkRefusal,
   openParentSlots,
   removePersonEdits,
   setJoinedFamilyEdits,
@@ -31,7 +32,7 @@ import { useVeedu } from '@/theme/veedu';
 import { linkWithUndo, undoLink } from '../linking';
 import { familyHref, goBack, howHref, personHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { getToday } from '../today';
-import { Screen, Title, TopBar } from '../ui/chrome';
+import { Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
 import { Button, GroupHeader, Icon, PersonRow, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
@@ -68,7 +69,7 @@ const toParts = (d: DateInput): DateParts => ({
   year: d.year ? Number(d.year) : undefined,
 });
 
-function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx & { mode: 'add' | 'edit' }) {
+function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mode: 'add' | 'edit' }) {
   const t = useVeedu();
   /** This form's navigation key: the Undo line of a removed link shows here (RULES.md 6.3). */
   const page = useRoute().key;
@@ -246,7 +247,12 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
     // The name was just searched on the find screen: the yellow check would only repeat it (B-req 14).
     if (nameParam && normalizeName(calledName) === normalizeName(nameParam)) return [];
     if (dismissed.includes(normalizeName(calledName))) return [];
-    const found = findDuplicates(index, { calledName, legalName: legalName || undefined }, anchor ? [anchor.id] : []);
+    // Never offer someone the link would refuse as their husband or wife, or brother or sister (QA, 28 Dec 2026).
+    const found = findDuplicates(index, { calledName, legalName: legalName || undefined }, anchor ? [anchor.id] : []).filter((p) => {
+      const rel = anchor ? relationFor(p.gender) : undefined;
+      const why = rel ? linkRefusal(index, p.id, anchor!.id, rel) : null;
+      return why !== 'spouse' && why !== 'sibling';
+    });
     setDups(found);
     return found;
   };
@@ -272,6 +278,11 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
     if (!plainText(calledName).trim()) e.name = 'Please enter the name the family uses.';
     const g = impliedGender ?? gender;
     if (!g) e.gender = 'Please choose one.';
+    else if (editing && !editing.isPlaceholder && g !== (editing.gender ?? null)) {
+      // A father is never a woman, a mother never a man (server rule 15): say which link to remove first.
+      const kid = index.children(editing).find((c) => (g === 'f' ? index.isFatherOf(editing, c) : c.motherId === editing.id || (c.extraMotherIds ?? []).includes(editing.id)));
+      if (kid) e.gender = `${nameInLabel(editing)} is ${kid.calledName}'s ${g === 'f' ? 'father' : 'mother'}. To change this, remove that link first.`;
+    }
     if (rough) {
       const n = Number(roughAge);
       if (roughAge.trim() === '' || !Number.isInteger(n) || n < 0 || n > 130) e.birth = 'Please type an age in years, like 70.';
@@ -371,7 +382,9 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
             ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s parent or grandparent.`
             : sibling === 'descendant'
               ? `${p.calledName} was not linked: ${p.calledName} is already ${anchorName}'s child or grandchild.`
-              : `${p.calledName} was not linked: it would make someone their own ancestor.`;
+              : sibling === 'spouse'
+                ? `${p.calledName} was not linked: ${p.calledName} is ${anchorName}'s ${spouseWord(p)}.`
+                : `${p.calledName} was not linked: it would make someone their own ancestor.`;
         store.showFlash(why, 'warn');
         if (linking) return linkBack();
         return goBack(fallback);
@@ -412,6 +425,7 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
   /** Why "Yes, it's the same Jojy" linked nobody: a loop, or a father, mother, grandparent… as husband or wife. */
   const notLinkedSameText = (p: Person, rel: Relation): string => {
     const why = cantLink(state.view!, index, anchor!, p, rel);
+    if (why?.kind === 'spouse' || why?.kind === 'sibling') return `${p.calledName} was not linked: ${why.sentence.replace(/\.$/, '')}.`;
     return why?.kind === 'loop' && why.sentence !== 'It would make someone their own ancestor.' ? `${p.calledName} was not linked: ${why.sentence.replace(/\.$/, '')}.` : `${p.calledName} was not linked: it would make someone their own ancestor.`;
   };
 
@@ -526,7 +540,8 @@ function PersonForm({ treeKey: key, store, state, index, status, mode }: TreeCtx
   return (
     <Screen
       top={<TopBar left="back" onLeft={leave} />}
-      status={mode === 'edit' ? status : undefined}
+      // Only lines made on this form: never an old "Saved …" from the last time it was open (QA, 28 Dec 2026).
+      status={mode === 'edit' ? <StatusLine state={state} onRetry={() => store.retryNow()} onUndo={() => store.runUndo()} onLeavePage={(pg) => store.clearUndo(pg)} fresh /> : undefined}
       dock={<Button label="Save" onPress={save} />}
       afterDock={
         removable ? (

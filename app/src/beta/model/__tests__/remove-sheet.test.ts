@@ -42,27 +42,27 @@ describe('removeSheetText', () => {
     expect(removeSheetText(snap([person('solo', { gender: 'm' })]), 'solo')).toBe("This removes Solo for everyone and can't be undone.");
   });
 
-  it('wife and children stay, three or fewer, the page stays whole: their names', () => {
-    expect(removeSheetText(joyFamily(['tony', 'tina']), 'joy')).toBe("Mini, Tony and Tina stay in the tree. Removing Joy can't be undone.");
+  it('a father: what his children lose, in place of who stays (audit L1)', () => {
+    expect(removeSheetText(joyFamily(['tony', 'tina']), 'joy')).toBe("Tony and Tina will have no father. Removing Joy can't be undone.");
   });
 
-  it('the beta-12 family splits when Joy goes: the sentence says so', () => {
-    expect(removeSheetText(beta12(), 'joy')).toBe("Mini, Tony and Tina stay in the tree, not linked to the rest of the family. Removing Joy can't be undone.");
+  it('the beta-12 family splits when Joy goes: what the children lose comes first (audit L1)', () => {
+    expect(removeSheetText(beta12(), 'joy')).toBe("Tony and Tina will have no father. Removing Joy can't be undone.");
   });
 
   it('one person stays', () => {
     const s = snap([person('joy', { gender: 'm', birthDate: '1964' }), person('tony', { gender: 'm', birthDate: '1990', fatherId: 'joy' })]);
-    expect(removeSheetText(s, 'joy')).toBe("Tony stays in the tree. Removing Joy can't be undone.");
+    expect(removeSheetText(s, 'joy')).toBe("Tony will have no father. Removing Joy can't be undone.");
   });
 
-  it('more than three stay: the roles, not "5 of Joy\'s relatives"', () => {
-    expect(removeSheetText(joyFamily(['tony', 'tina', 'appu', 'anu']), 'joy')).toBe("Joy's wife and 4 children stay in the tree. Removing Joy can't be undone.");
+  it('more than two children: counted (UX-COPY 8)', () => {
+    expect(removeSheetText(joyFamily(['tony', 'tina', 'appu', 'anu']), 'joy')).toBe("Tony and 3 others will have no father. Removing Joy can't be undone.");
   });
 
-  it('one of three or fewer has no name: the roles', () => {
+  it('a child with no name: the role', () => {
     const s = joyFamily(['tony', 'tina']);
     s.people.find((p) => p.id === 'tina')!.calledName = '';
-    expect(removeSheetText(s, 'joy')).toBe("Joy's wife and 2 children stay in the tree. Removing Joy can't be undone.");
+    expect(removeSheetText(s, 'joy')).toBe("Joy's 2 children will have no father. Removing Joy can't be undone.");
   });
 
   it('the wife with no family of her own would drop off the page: she stays in the family, not linked yet; she is not counted twice', () => {
@@ -110,7 +110,7 @@ describe('removeSheetText', () => {
     const s = beta12();
     s.people.find((p) => p.id === 'mariakutty')!.familyId = 'kok';
     const mini = removeSheetText(s, 'mini');
-    expect(mini).toBe("Joy, Tony and Tina stay in the tree. Removing Mini can't be undone.");
+    expect(mini).toBe("Tony and Tina will have no mother. Removing Mini can't be undone.");
     expect(mini).not.toMatch(/Chempakamattom|not linked/);
     // The data is as before: Joy is still kept on her family page, under "Not linked yet".
     const after = new TreeIndex(applyEdits(s, removePersonEdits(s, 'mini')));
@@ -134,7 +134,7 @@ describe('removeSheetText', () => {
       ...['anu', 'biju', 'cicily', 'dani'].map((k, i) => person(k, { gender: i % 2 ? 'm' : 'f', birthDate: String(1985 + i), fatherId: 'varkey', motherId: 'rosamma' })),
     ]);
     expect(removeSheetText(s, 'leela')).toBe("Baby stays in the tree. Removing Leela can't be undone.");
-    expect(removeSheetText(s, 'rosamma')).toBe("Rosamma's husband and 4 children stay in the tree. Removing Rosamma can't be undone.");
+    expect(removeSheetText(s, 'rosamma')).toBe("Anu and 3 others will have no mother. Removing Rosamma can't be undone.");
   });
 
   it('QA of batch 1: a mother born in another family is not mentioned when her daughter is removed', () => {
@@ -147,7 +147,7 @@ describe('removeSheetText', () => {
     const s = beta12();
     s.people.push(person('appan', { gender: 'm', familyId: 'che', birthDate: '1940' }));
     s.people.find((p) => p.id === 'mini')!.fatherId = 'appan';
-    expect(removeSheetText(s, 'mini')).toBe("Joy, Tony and Tina stay in the tree. Removing Mini can't be undone.");
+    expect(removeSheetText(s, 'mini')).toBe("Tony and Tina will have no mother. Removing Mini can't be undone.");
   });
 
   it('the people who stay keep the main lines while the rest leave them: no "not linked to the rest of the family" (code review m4)', () => {
@@ -160,7 +160,7 @@ describe('removeSheetText', () => {
       person('tony', { gender: 'm', birthDate: '1990', fatherId: 'joy', motherId: 'annie' }),
       person('tina', { gender: 'f', birthDate: '1993', fatherId: 'joy', motherId: 'annie' }),
     ]);
-    expect(removeSheetText(s, 'joy')).toBe("Annie, Tony and Tina stay in the tree. Removing Joy can't be undone.");
+    expect(removeSheetText(s, 'joy')).toBe("Tony and Tina will have no father. Removing Joy can't be undone.");
     const after = new TreeIndex(applyEdits(s, removePersonEdits(s, 'joy')));
     expect(threadView(after, 'kok').map((sec) => sec.key)).toEqual(['main', 'loose']);
   });
@@ -184,6 +184,29 @@ describe('removeSheetText', () => {
   });
 });
 
+describe('audit L1: the Remove sheet says what the children lose (sample names)', () => {
+  const rosa = (kids: number, extra = false) =>
+    snap([
+      person('thomas', { calledName: 'Thomas Gomez', gender: 'm', spouseIds: ['rosa'] }),
+      person('rosa', { calledName: 'Rosa', gender: 'f', familyId: 'che', spouseIds: ['thomas'] }),
+      person('lucy', { calledName: 'Lucy Paul', gender: 'f' }),
+      ...['Annie', 'Ben', 'Clara', 'David', 'Elsa', 'Fred', 'Gina', 'Hari', 'Ivan', 'Jaya'].slice(0, kids).map((n, i) =>
+        person(n.toLowerCase(), { calledName: n, gender: i % 2 ? 'm' : 'f', birthDate: String(1980 + i), fatherId: 'thomas', motherId: 'rosa', ...(extra && i === 0 ? { extraMotherIds: ['lucy'] } : {}) }),
+      ),
+    ]);
+  it('one line: "Annie and 9 others will have no mother."', () => {
+    expect(removeSheetText(rosa(10), 'rosa')).toBe("Annie and 9 others will have no mother. Removing Rosa can't be undone.");
+  });
+  it('one child, two children', () => {
+    expect(removeSheetText(rosa(1), 'rosa')).toBe("Annie will have no mother. Removing Rosa can't be undone.");
+    expect(removeSheetText(rosa(2), 'rosa')).toBe("Annie and Ben will have no mother. Removing Rosa can't be undone.");
+  });
+  it('a child who keeps a second mother is not counted; none left: who stays, as before', () => {
+    expect(removeSheetText(rosa(2, true), 'rosa')).toBe("Ben will have no mother. Removing Rosa can't be undone.");
+    expect(removeSheetText(rosa(1, true), 'rosa')).toBe("Thomas Gomez and Annie stay in the tree. Removing Rosa can't be undone.");
+  });
+});
+
 describe('the split fix (code review C1): the part with a born-here head of a line, then the most born-here people, stays on top', () => {
   const sections = (s: Snapshot) =>
     threadView(new TreeIndex(s), 'kok').map((sec) => ({ key: sec.key, title: sec.title, ids: sec.rows.filter((r) => isMember(r.row)).map((r) => (isMember(r.row) ? r.row.person.id : '')), labels: sec.rows.map((r) => r.household?.label ?? null).filter(Boolean) }));
@@ -195,8 +218,8 @@ describe('the split fix (code review C1): the part with a born-here head of a li
       { key: 'main', title: 'Eldest first', ids: ['ouseph', 'mariakutty'], labels: [] },
       { key: 'loose', title: 'Not linked yet · 3 people', ids: ['mini', 'tony', 'tina'], labels: ['Mini, Tony and Tina'] },
     ]);
-    // The sheet said exactly that.
-    expect(removeSheetText(s, 'joy')).toContain('Mini, Tony and Tina stay in the tree, not linked to the rest of the family.');
+    // The sheet says what the children lose (audit L1).
+    expect(removeSheetText(s, 'joy')).toContain('Tony and Tina will have no father.');
   });
 
   it('before removing anyone the page is whole, as before', () => {

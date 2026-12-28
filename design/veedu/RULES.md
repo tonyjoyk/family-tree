@@ -159,6 +159,9 @@ Concept 1 "Slots in place" (Tony, 27 Dec 2026), with the search-first audit roun
 - A page with no relatives at all shows one `RELATIVES` group with only two rows: the one most likely place, then "Add a relative". The likely place is the wife or husband place for someone known to be 18 or older, else "Add Joy's father or mother" (also when no age is added). Why: four headers each with only an add row is a form, not a page.
 Don't: a black button; a group's add row above the people it adds to ("Add a relative" is the one exception); a second line under an add row.
 
+**5.7 A link the tree can't hold is never offered** (QA of a real tree, 28 Dec 2026; server rules 8 and 15).
+Someone's husband or wife is never offered or linked as their father, mother, son, daughter, brother or sister, nor a brother's or sister's husband or wife as the father or mother they would share; a brother or sister (sharing a father or mother) is never offered as husband or wife. Typed on the find screen they show as "can't be linked", and the tap opens the usual sheet: "Mary can't be Joseph's mother" / "Mary is Joseph's wife." / "Choose someone else". For a father's or mother's place, the guesses also leave out a brother's or sister's husband or wife (the same generation); typing still finds them. A father is never a woman and a mother never a man: the form says which link to remove first.
+
 ## 6. Copy
 
 **6.1 Plain words a grandmother uses.**
@@ -176,6 +179,7 @@ Don't: mark the saved person with a badge as well (the old yellow "NEW" tag). Th
 **6.4 A status line belongs to the screen where the action ended. It clears when the person leaves.**
 "Saved" shows only for a change made on that screen, or just before landing on it. The find screen shows warnings only (offline, read only, "Couldn't save"): never "Saved", "Saving…", "Updated just now." or a result line carried from the page before, because there they read as if the choice were already made (built-screens audit M2).
 Don't: "Removed Kunjamma from the tree." still showing on Search and Dates.
+An Add or Edit form shows only lines made since it opened, and warnings: an old "Saved Joy's details." never shows on a reopened form (QA, 28 Dec 2026).
 
 **6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now".
 Don't: "Unknown", "Late", "Deceased", "Skip".

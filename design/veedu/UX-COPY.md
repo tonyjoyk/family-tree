@@ -33,6 +33,7 @@ Tony: "this long description copy is confusing." It explained the data model (an
 | Confirm a remove that keeps people | Title: "Remove <name> as <relation>?" · Body: "No one is deleted." · Black: "Keep <name>" · Red: "Remove as <relation>" | Remove Rosamma as Tony's wife? / No one is deleted. / Keep Rosamma / Remove as wife |
 | Same, several people affected | Body: "<He/She>'ll be removed from <name> and <n> others. No one is deleted." | He'll be removed from Tony and 4 others. No one is deleted. |
 | Confirm a remove that deletes | Title names the person and the place: "Remove <name> from the tree?" · Body: who stays · "This can't be undone." last | Remove Joy from the tree? / Mini, Tony and Tina stay in the tree. This can't be undone. |
+| Same, a father or mother whose children would have none (audit L1) | Body: what the children lose, in place of who stays | Remove Rosa from the tree? / Annie and 9 others will have no mother. Removing Rosa can't be undone. |
 | Result | "<What changed>." + Undo | Joy is no longer father to Tony and 4 others. · Undo |
 | Link made | "Linked <name> as <name>'s <relation>." + Undo | Linked Jojy as Joy's brother. |
 | Add row | "Add <relation> of <one name>" | Add a child of Joy |

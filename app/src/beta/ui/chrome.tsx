@@ -222,6 +222,7 @@ export function StatusLine({
   onUndo,
   onLeavePage,
   warningsOnly,
+  fresh,
 }: {
   state: TreeState;
   onRetry: () => void;
@@ -229,6 +230,8 @@ export function StatusLine({
   onLeavePage?: (page: string) => void;
   /** The find screen: warnings only (status.ts). */
   warningsOnly?: boolean;
+  /** A form: no line made before it opened (status.ts). */
+  fresh?: boolean;
 }) {
   const t = useVeedu();
   const since = useFocusedSince();
@@ -249,7 +252,7 @@ export function StatusLine({
     revealed.current = reveal.at;
     revealRow(reveal.id);
   }, [reveal?.id, reveal?.at, since]);
-  const { text, kind, retry, undo, resultAbove, ticking } = statusOf(state, { now: Date.now(), since, page, warningsOnly });
+  const { text, kind, retry, undo, resultAbove, ticking } = statusOf(state, { now: Date.now(), since, page, warningsOnly, fresh });
   useTick(ticking);
 
   const undoLine = undo ? (

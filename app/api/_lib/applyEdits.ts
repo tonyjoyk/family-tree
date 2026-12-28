@@ -16,7 +16,10 @@ import { checkEdit } from './validate';
  * 8. linkSpouse / unlinkSpouse add or remove one link on both people, so two phones adding links
  *    at once both keep theirs (code review M3). A whole `spouseIds` list in putPerson still works
  *    (older clients) and replaces the list. A father, mother, grandparent, child or grandchild is
- *    never linked as husband or wife (search-first review, minor 8).
+ *    never linked as husband or wife (search-first review, minor 8), and neither is a brother or
+ *    sister: two people who share a father or mother, in any place, "Name not added" too, as the
+ *    pages show them (QA of a real tree, 28 Dec 2026). The other way round, a husband or wife is never
+ *    made a father or mother (putPerson, linkParent, mergePlaceholder: of any child it would reach).
  * 9. A real father or mother is never replaced: a fatherId or motherId that would put someone else
  *    in place of a real person (not a "Name not added" placeholder) is dropped and reported.
  *    Clearing it (null) is allowed. The app never asks for this (edits.ts, slotOpen); the rule
@@ -46,6 +49,19 @@ import { checkEdit } from './validate';
  *    "Name not added"; also used, outside an Undo, to remove a link from a phone that may be behind);
  *    `unlinkParent`, `unlinkSpouse` and
  *    `deletePlaceholder` with `strict` are refused (not skipped) when there is nothing to take back.
+ * 14. mergePerson { keep, copy } (design/wireframes/merge-person, README rules 7 and 9): two copies of
+ *    one person become one. Every link of `copy` moves to `keep`: its children (main and second
+ *    places), its husbands and wives, and its father and mother into the kept one's empty places (a
+ *    "Name not added" father or mother on either side is merged into the other side's one, for all
+ *    their children). The copy's details fill the kept one's empty fields and never overwrite them.
+ *    Then the copy is removed (one delete, rule 7). All or nothing: refused when the kept one is
+ *    "Name not added", one is a man and one a woman, one is the other's ancestor or descendant, they
+ *    are husband and wife, both have a named father (or mother) and they differ, or the result would
+ *    break rule 6 or 8. A copy already removed is a no-op (a retried batch).
+ * 15. A father is never a woman and a mother never a man, when Man or Woman is known (QA, 28 Dec
+ *    2026): putPerson, linkParent, mergePlaceholder and mergePerson refuse such a place, and putPerson
+ *    keeps Man or Woman as it is while the person holds a father's or mother's place that says otherwise.
+ *    Unknown (null) is allowed either way.
  * A person is a placeholder when `isPlaceholder` is true, or, when `isPlaceholder` is not set, the
  * older `placeholder` field is true (isPlaceholderPerson; the client reads it the same way).
  * Links to records created later in the same batch are allowed: they are checked at the end.
@@ -60,6 +76,9 @@ export function isPlaceholderPerson(p: { isPlaceholder?: boolean | null; placeho
 const clone = <T,>(x: T): T => (typeof structuredClone === 'function' ? structuredClone(x) : (JSON.parse(JSON.stringify(x)) as T));
 
 const CORE_NULLABLE = new Set(['familyId', 'calledName', 'gender', 'fatherId', 'motherId']);
+/** Fields mergePerson never copies: who they are and their links (moved one by one instead). */
+const NO_FILL = new Set(['id', 'spouseIds', 'fatherId', 'motherId', 'extraFatherIds', 'extraMotherIds', 'isPlaceholder', 'placeholder', 'updatedAt']);
+const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && v.length === 0);
 type ParentField = 'fatherId' | 'motherId';
 type ExtraField = 'extraFatherIds' | 'extraMotherIds';
 const EXTRA_OF: Record<ParentField, ExtraField> = { fatherId: 'extraFatherIds', motherId: 'extraMotherIds' };
@@ -122,6 +141,68 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
   /** True when one of the two is the other's father, mother, grandparent… (never husband and wife, minor 8). */
   const lineal = (a: Id, b: Id): boolean => a !== b && (makesLoop(a, b) || makesLoop(b, a));
 
+  /** True when the two are husband and wife (either side holds the link). */
+  const married = (a: Id, b: Id): boolean => !!(people.get(a)?.spouseIds.includes(b) || people.get(b)?.spouseIds.includes(a));
+
+  /** True when the two share a father or mother, in any place, "Name not added" too: the pages show them as brother and sister. */
+  const siblings = (a: Id, b: Id): boolean => {
+    const pa = people.get(a);
+    const pb = people.get(b);
+    if (!pa || !pb || a === b) return false;
+    const theirs = allParentIds(pb);
+    return allParentIds(pa).some((x) => theirs.includes(x));
+  };
+
+  /** Everyone linked to `id` as husband or wife, from either side. */
+  const spousesOf = (id: Id): Id[] => {
+    const out = new Set(people.get(id)?.spouseIds ?? []);
+    for (const p of people.values()) if (p.spouseIds.includes(id)) out.add(p.id);
+    out.delete(id);
+    return [...out];
+  };
+
+  /**
+   * Why `parentId` can't take a father (`slot` 'fatherId') or mother place of `childId`, main or
+   * second, or null (rules 6, 8 and 15): a loop; their own husband or wife; a woman as father or a man
+   * as mother (when it is known); or a parent their husband or wife already has, which would make the
+   * two brother and sister. A parent not in the tree yet is checked at the end of the save.
+   */
+  const parentProblem = (childId: Id, parentId: Id, slot: ParentField): string | null => {
+    const parent = people.get(parentId);
+    if (!parent) return null;
+    if (makesLoop(childId, parentId)) return `${slot}: this link would make a loop`;
+    if (married(childId, parentId)) return `${slot}: a husband or wife cannot be a father or mother`;
+    if (slot === 'fatherId' && parent.gender === 'f') return 'fatherId: a woman cannot be a father';
+    if (slot === 'motherId' && parent.gender === 'm') return 'motherId: a man cannot be a mother';
+    if (spousesOf(childId).some((s) => s !== parentId && allParentIds(people.get(s) ?? {}).includes(parentId))) return `${slot}: a brother or sister cannot be a husband or wife`;
+    return null;
+  };
+
+  /**
+   * Every rule a person's own links must keep (6, 8, 15), for checking the people an all-or-nothing
+   * edit re-pointed (mergePerson): the first problem, or null.
+   */
+  const linksProblem = (id: Id): string | null => {
+    const p = people.get(id);
+    if (!p) return null;
+    for (const slot of ['fatherId', 'motherId'] as const) {
+      for (const x of [p[slot], ...extraParents(p, slot)]) {
+        if (!x || !people.has(x)) continue;
+        const why = parentProblem(id, x, slot);
+        if (why) return why;
+      }
+    }
+    for (const s of p.spouseIds) {
+      const why = people.has(s) ? spouseProblem(id, s) : null;
+      if (why) return why;
+    }
+    return null;
+  };
+
+  /** Why `a` and `b` can't be husband and wife, or null (rule 8). */
+  const spouseProblem = (a: Id, b: Id): string | null =>
+    lineal(a, b) ? 'spouseIds: a father, mother, grandparent or grandchild cannot be a husband or wife' : siblings(a, b) ? 'spouseIds: a brother or sister cannot be a husband or wife' : null;
+
   /** A person who stands in a parent place for real: not a "Name not added" placeholder. */
   const isRealPerson = (id: Id | null | undefined): boolean => {
     const p = id ? people.get(id) : undefined;
@@ -161,6 +242,45 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
     }
   };
 
+  /** Everything an all-or-nothing edit may change (Undo, mergePerson), to put back when it is refused. */
+  const checkpoint = () => ({
+    people: clone([...people.values()]),
+    deletedIds: new Set(Object.keys(deleted)),
+    deletes,
+    changed,
+    pending: pending.length,
+    rejected: rejected.length,
+    kept: new Set(keptParents),
+  });
+  const restore = (saved: ReturnType<typeof checkpoint>) => {
+    people.clear();
+    for (const p of saved.people) people.set(p.id, p);
+    for (const id of Object.keys(deleted)) if (!saved.deletedIds.has(id)) delete deleted[id];
+    deletes = saved.deletes;
+    changed = saved.changed;
+    pending.length = saved.pending;
+    keptParents.clear();
+    for (const id of saved.kept) keptParents.add(id);
+  };
+
+  /** Every father or mother place (main or second) that holds `from` holds `into` instead (mergePerson). */
+  const repoint = (from: Id, into: Id) => {
+    for (const p of people.values()) {
+      if (p.id === from || p.id === into) continue;
+      let hit = false;
+      for (const slot of ['fatherId', 'motherId'] as const) {
+        if (p[slot] === from) (p[slot] = into), (hit = true);
+        const list = extraParents(p, slot);
+        if (list.includes(from)) {
+          const next = list.map((x) => (x === from ? into : x));
+          p[EXTRA_OF[slot]] = next.filter((x, i) => x !== p[slot] && next.indexOf(x) === i);
+          hit = true;
+        }
+      }
+      if (hit) touch(p);
+    }
+  };
+
   /** One edit; an Undo runs its inner edits through here too, all reported at the Undo's index. */
   const applyOne = (raw: unknown, index: number): void => {
     const checked = checkEdit(raw);
@@ -173,6 +293,7 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         const id = patch.id;
         if (deleted[id]) return reject(index, 'this person was removed from the tree');
         let person = people.get(id);
+        const isNew = !person;
         if (!person) {
           if (people.size >= LIMITS.maxPeople) return reject(index, 'the tree is full');
           person = { id, familyId: null, calledName: null, inMemory: false, spouseIds: [], updatedAt: now };
@@ -208,13 +329,27 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
               reject(index, `${key}: would replace a real father or mother`);
               continue;
             }
-            if (people.has(target) && makesLoop(id, target)) {
-              reject(index, `${key}: this link would make a loop`);
+            const why = parentProblem(id, target, key);
+            if (why) {
+              reject(index, why);
               continue;
             }
             person[key] = target;
             pending.push({ index, personId: id, kind: key, target });
             continue;
+          }
+          // Man or woman never changes under a father or mother place they hold (rule 15). A person made
+          // by this edit is checked the other way: the links to them, at the end of the save.
+          if (key === 'gender' && !isNew && value !== person.gender) {
+            const holds = (slot: ParentField) => [...people.values()].some((c) => c[slot] === id || extraParents(c, slot).includes(id));
+            if (value === 'f' && holds('fatherId')) {
+              reject(index, 'gender: a father cannot be a woman');
+              continue;
+            }
+            if (value === 'm' && holds('motherId')) {
+              reject(index, 'gender: a mother cannot be a man');
+              continue;
+            }
           }
           if (key === 'familyId' || key === 'joinedFamilyId') pending.push({ index, personId: id, kind: key, target: value as Id });
           person[key] = value;
@@ -260,7 +395,10 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         const kids = [...people.values()].filter((p) => p[slot] === from);
         // A "Name not added" extra father or mother is re-pointed too (rule 12).
         const extraKids = [...people.values()].filter((p) => extraParents(p, slot).includes(from));
-        if ([...kids, ...extraKids].some((k) => makesLoop(k.id, into))) return reject(index, `${slot}: this link would make a loop`);
+        for (const k of [...kids, ...extraKids]) {
+          const why = parentProblem(k.id, into, slot);
+          if (why) return reject(index, why);
+        }
         if (++deletes > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
         for (const k of kids) {
           k[slot] = into;
@@ -337,7 +475,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         // One person in one place only (code review minor 4).
         const other: ParentField = edit.slot === 'fatherId' ? 'motherId' : 'fatherId';
         if (child[other] === parent.id || extraParents(child, other).includes(parent.id)) return reject(index, `${edit.slot}: already their ${other === 'motherId' ? 'mother' : 'father'}`);
-        if (makesLoop(child.id, parent.id)) return reject(index, `${edit.slot}: this link would make a loop`);
+        const why = parentProblem(child.id, parent.id, edit.slot);
+        if (why) return reject(index, why);
         // An empty main place is filled first: an extra parent never sits beside an empty one (minor 3).
         if (!child[edit.slot] || !people.has(child[edit.slot] as Id)) {
           child[edit.slot] = parent.id;
@@ -386,7 +525,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
           return reject(index, gone ? 'this person was removed from the tree' : 'no such person');
         }
         if (a.spouseIds.includes(b.id) && b.spouseIds.includes(a.id)) return;
-        if (lineal(a.id, b.id)) return reject(index, 'spouseIds: a father, mother, grandparent or grandchild cannot be a husband or wife');
+        const why = spouseProblem(a.id, b.id);
+        if (why) return reject(index, why);
         if (a.spouseIds.length >= LIMITS.maxSpouses || b.spouseIds.length >= LIMITS.maxSpouses) return reject(index, 'too many husbands or wives');
         linkSpouse(b.id, a.id);
         linkSpouse(a.id, b.id);
@@ -408,27 +548,81 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
 
       case 'undo': {
         // All or nothing (rule 13): keep a copy, run the inner edits, and put the copy back if any was refused.
-        const saved = {
-          people: clone([...people.values()]),
-          deletedIds: new Set(Object.keys(deleted)),
-          deletes,
-          changed,
-          pending: pending.length,
-          rejected: rejected.length,
-          kept: new Set(keptParents),
-        };
+        const saved = checkpoint();
         for (const sub of edit.edits) applyOne(sub, index);
         if (rejected.length === saved.rejected) return;
         const why = rejected.splice(saved.rejected)[0].reason;
-        people.clear();
-        for (const p of saved.people) people.set(p.id, p);
-        for (const id of Object.keys(deleted)) if (!saved.deletedIds.has(id)) delete deleted[id];
-        deletes = saved.deletes;
-        changed = saved.changed;
-        pending.length = saved.pending;
-        keptParents.clear();
-        for (const id of saved.kept) keptParents.add(id);
+        restore(saved);
         return reject(index, `undo: the family was changed meanwhile (${why})`);
+      }
+
+      case 'mergePerson': {
+        const keep = people.get(edit.keep);
+        const copy = people.get(edit.copy);
+        // The copy already gone with the kept one still there: a retried batch, nothing to do.
+        if (!copy && deleted[edit.copy] && keep) return;
+        if (!copy || !keep) return reject(index, deleted[edit.keep] || deleted[edit.copy] ? 'this person was removed from the tree' : 'no such person');
+        if (isPlaceholderPerson(keep)) return reject(index, 'mergePerson: the one kept has no name');
+        if (keep.gender && copy.gender && keep.gender !== copy.gender) return reject(index, 'mergePerson: one is a man and one is a woman');
+        if (lineal(keep.id, copy.id)) return reject(index, 'mergePerson: this would make a loop');
+        if (married(keep.id, copy.id)) return reject(index, 'mergePerson: they are husband and wife');
+        for (const slot of ['fatherId', 'motherId'] as const) {
+          const a = keep[slot];
+          const b = copy[slot];
+          if (a && b && a !== b && isRealPerson(a) && isRealPerson(b)) return reject(index, `mergePerson: they have different ${slot === 'fatherId' ? 'fathers' : 'mothers'}`);
+        }
+        if (deletes + 1 > LIMITS.maxDeletesPerBatch) return reject(index, `at most ${LIMITS.maxDeletesPerBatch} removals per save`);
+        const saved = checkpoint();
+        deletes++;
+        // Their father and mother: the copy's fill the kept one's empty places; a "Name not added" one on
+        // either side is the other side's parent, so it is merged into that one for all its children.
+        for (const slot of ['fatherId', 'motherId'] as const) {
+          const kp = keep[slot] && people.has(keep[slot] as Id) ? (keep[slot] as Id) : null;
+          const cp = copy[slot] && people.has(copy[slot] as Id) ? (copy[slot] as Id) : null;
+          if (!cp || cp === kp) continue;
+          if (!kp) keep[slot] = cp;
+          else if (!isRealPerson(kp)) {
+            repoint(kp, cp);
+            removePerson(kp);
+          } else if (!isRealPerson(cp)) {
+            repoint(cp, kp);
+            removePerson(cp);
+          }
+        }
+        for (const slot of ['fatherId', 'motherId'] as const) {
+          const mine = extraParents(keep, slot);
+          const add = extraParents(copy, slot).filter((x) => people.has(x) && x !== keep.id && x !== keep[slot] && !mine.includes(x));
+          if (add.length) keep[EXTRA_OF[slot]] = [...mine, ...add];
+        }
+        // Their children, in every place, and their husbands and wives (both sides).
+        repoint(copy.id, keep.id);
+        for (const s of copy.spouseIds) {
+          if (s === keep.id || !people.has(s)) continue;
+          if (!keep.spouseIds.includes(s)) keep.spouseIds = [...keep.spouseIds, s];
+          linkSpouse(keep.id, s);
+        }
+        // Empty details are filled from the copy, never overwritten.
+        for (const [k, v] of Object.entries(copy)) {
+          if (NO_FILL.has(k) || isEmpty(v)) continue;
+          if (isEmpty(keep[k])) keep[k] = clone(v);
+        }
+        removePerson(copy.id);
+        // Nothing may come out of it that rules 6, 8 and 15 refuse: everyone whose links moved is checked.
+        const before = new Map(saved.people.map((p) => [p.id, p]));
+        const linksOf = (p: Person | undefined) => JSON.stringify(p ? [p.fatherId ?? null, p.motherId ?? null, extraParents(p, 'fatherId'), extraParents(p, 'motherId'), [...p.spouseIds].sort()] : null);
+        let why: string | null = null;
+        for (const p of people.values()) {
+          if (linksOf(p) === linksOf(before.get(p.id))) continue;
+          why = linksProblem(p.id);
+          if (why) break;
+        }
+        if (why) {
+          restore(saved);
+          return reject(index, /loop/.test(why) ? 'mergePerson: this would make a loop' : `mergePerson: ${why}`);
+        }
+        touch(keep);
+        changed = true;
+        return;
       }
     }
   };
@@ -454,10 +648,11 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       if (!other) {
         p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
         reject(link.index, 'spouseIds: no such person');
-      } else if (lineal(p.id, other.id)) {
+      } else if (spouseProblem(p.id, other.id)) {
+        const why = spouseProblem(p.id, other.id)!;
         p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
         other.spouseIds = other.spouseIds.filter((s) => s !== p.id);
-        reject(link.index, 'spouseIds: a father, mother, grandparent or grandchild cannot be a husband or wife');
+        reject(link.index, why);
       } else {
         linkSpouse(p.id, other.id);
       }
@@ -468,7 +663,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       } else {
         // Check without this link, then decide whether to keep it.
         p[link.kind] = null;
-        if (makesLoop(p.id, link.target)) reject(link.index, `${link.kind}: this link would make a loop`);
+        const why = parentProblem(p.id, link.target, link.kind);
+        if (why) reject(link.index, why);
         else p[link.kind] = link.target;
       }
     }

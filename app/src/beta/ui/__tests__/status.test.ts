@@ -77,3 +77,18 @@ describe('a photo waiting to upload (photos-architecture.md section 5)', () => {
     expect(at({ flash: { text: 'Photo saved.', at: 3000, kind: 'ok' } }, 3500, 0)).toMatchObject({ text: 'Photo saved.', kind: 'ok' });
   });
 });
+
+describe('a form that opens shows no line made before it (QA, 28 Dec 2026: an old "Saved …" on a reopened Edit form)', () => {
+  const form = (state: Partial<TreeState>, now: number, since: number) => statusOf({ ...base, ...state }, { now, since, page: 'edit', fresh: true });
+  it('"Saved Joy\'s details." from the last save is not carried onto the form, nor the plain "Saved"', () => {
+    expect(form({ flash: { text: "Saved Joy's details.", at: 4000, kind: 'ok' } }, 5500, 5000).text).toBeNull();
+    expect(form({ lastAppliedAt: 4000, lastSavedAt: 4500 }, 5500, 5000).text).toBeNull();
+  });
+  it('a line made on the form still shows, and warnings still show', () => {
+    expect(form({ flash: { text: 'Undone.', at: 5200, kind: 'ok' } }, 5500, 5000).text).toBe('Undone.');
+    expect(form({ online: false }, 5500, 5000).kind).toBe('warn');
+  });
+  it('other screens still take a line made just before landing', () => {
+    expect(statusOf({ ...base, flash: { text: "Saved Joy's details.", at: 4000, kind: 'ok' } }, { now: 5500, since: 5000, page: 'person' }).text).toBe("Saved Joy's details.");
+  });
+});

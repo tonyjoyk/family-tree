@@ -1,7 +1,7 @@
 import { birthYearOf, ageText, compareElder } from './dates';
 import { linkRefusal } from './edits';
 import type { TreeIndex } from './graph';
-import { birthFamilyId, familyLabel, firstName, otherFamilies, plainText, searchInfo } from './labels';
+import { birthFamilyId, familyLabel, firstName, otherFamilies, plainText, searchInfo, spouseWord } from './labels';
 import { matchName, type NameMatch } from './names';
 import type { Id, Person, Relation, Snapshot } from './types';
 
@@ -46,7 +46,8 @@ const GENDER_OF: Partial<Record<FindTarget, 'm' | 'f'>> = { father: 'm', mother:
 
 /** Why someone cannot be linked: the row's second line and the sheet's sentence. */
 export interface CantLink {
-  kind: 'loop' | 'already' | 'gender';
+  /** 'spouse': already their husband or wife (or a brother's or sister's); 'sibling': already their brother or sister. */
+  kind: 'loop' | 'already' | 'gender' | 'spouse' | 'sibling';
   /** The row's second line: "Joy's grandson · can't be linked". */
   line: string;
   /** The sheet's title: "Thomas can't be Joy's brother". */
@@ -162,9 +163,23 @@ export function cantLink(_view: Pick<Snapshot, 'people' | 'families'>, index: Tr
   // A father or mother with neither Man nor Woman: linkable if either way works.
   const refused = find === 'parent' && !target.gender ? tryRel('father') && tryRel('mother') : tryRel(rel);
   if (!refused) return null;
-  const kinWord = lineageWord(index, anchor, target, kin);
   // The title names the place as this person would fill it: "Thomas can't be Joy's brother".
   const as = relationWord(find, target.gender);
+  if (refused === 'spouse' || refused === 'sibling') {
+    // Who they already are, in the same plain words (QA of a real tree, 28 Dec 2026): "Mary is Joseph's wife."
+    const word = refused === 'spouse' ? spouseWord(target) : target.gender === 'm' ? 'brother' : target.gender === 'f' ? 'sister' : 'brother or sister';
+    const direct = refused === 'sibling' || index.spouses(anchor).some((s) => s.id === target.id);
+    if (direct) return { kind: refused, line: `${a}'s ${word} · can't be linked`, title: `${t} can't be ${a}'s ${as}`, sentence: `${t} is ${a}'s ${word}.` };
+    // The husband or wife of a brother or sister who shares the place being filled.
+    const other = index.spouses(target).find((s) => index.siblings(anchor).some((x) => x.id === s.id)) ?? index.spouses(target)[0];
+    return {
+      kind: refused,
+      line: "Can't be linked",
+      title: `${t} can't be ${a}'s ${as}`,
+      sentence: other ? `${t} is ${other.calledName}'s ${word}.` : "It would make someone's husband or wife their parent.",
+    };
+  }
+  const kinWord = lineageWord(index, anchor, target, kin);
   return kinWord
     ? { kind: 'loop', line: `${a}'s ${kinWord} · can't be linked`, title: `${t} can't be ${a}'s ${as}`, sentence: `${t} is ${a}'s ${kinWord}.` }
     : { kind: 'loop', line: "Can't be linked", title: `${t} can't be ${a}'s ${as}`, sentence: 'It would make someone their own ancestor.' };
@@ -238,6 +253,9 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
   const parentFind = find === 'parent' || find === 'father' || find === 'mother';
   const inLawsBelow = new Set<Id>();
   if (parentFind) for (const id of canLink.kin.down.keys()) for (const s of index.spouses(index.get(id)!)) inLawsBelow.add(s.id);
+  // Nor, for a father's or mother's place, a brother's or sister's husband or wife: the same generation (QA, 28 Dec 2026).
+  const inLawsBeside = new Set<Id>();
+  if (parentFind) for (const sib of index.siblings(anchor)) for (const s of index.spouses(sib)) inLawsBeside.add(s.id);
   const eligible = (p: Person) => {
     if (p.isPlaceholder || seen.has(p.id)) return false;
     if (need && p.gender !== need) return false;
@@ -245,7 +263,7 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
     // Never an ancestor or descendant, for any place (UX audit M1: a grandmother offered as a mother).
     if (canLink.kin.up.has(p.id) || canLink.kin.down.has(p.id)) return false;
     // Nor, for a father's or mother's place, a husband or wife of a descendant (a daughter-in-law offered as a mother; Tony, 28 Dec 2026).
-    if (parentFind && inLawsBelow.has(p.id)) return false;
+    if (parentFind && (inLawsBelow.has(p.id) || inLawsBeside.has(p.id))) return false;
     return !canLink(p);
   };
   /** Adds one tier, sorted: `rank` first when given (lower first), then closest age, eldest, name. */

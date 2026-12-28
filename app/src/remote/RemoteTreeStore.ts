@@ -841,6 +841,8 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
     if (/loop/.test(r.reason)) return `Couldn't link ${nameOf(child) ?? 'them'} to ${target ?? 'that person'}: it would make someone their own ancestor.${more}`;
     return `Couldn't link ${nameOf(child) ?? 'them'} to ${target ?? 'that person'}.${more}`;
   }
+  // Two copies made one (merge-person): refused on the server when the family changed meanwhile.
+  if (e?.op === 'mergePerson') return `Couldn't make ${nameOf(e.keep) ?? 'them'} and ${nameOf(e.copy) ?? 'that person'} one person. Nothing was changed.${more}`;
   if (e?.op === 'putPerson') {
     const who = nameOf(e.person.id);
     if (/removed from the tree/.test(r.reason)) return `Couldn't save the change to ${who ?? 'this person'}: someone removed them.${more}`;
@@ -910,7 +912,7 @@ export function takeBatches<B extends { edits: Edit[] }>(pending: B[]): B[] {
     // What the server counts as a removal (rule 7): a merge removes the "Name not added" parent.
     // An Undo's inner edits count too (rule 13).
     const flat = b.edits.flatMap((e) => (e.op === 'undo' ? e.edits : [e]));
-    const d = flat.filter((e) => e.op === 'deletePerson' || e.op === 'deleteFamily' || e.op === 'mergePlaceholder' || e.op === 'deletePlaceholder').length;
+    const d = flat.filter((e) => e.op === 'deletePerson' || e.op === 'deleteFamily' || e.op === 'mergePlaceholder' || e.op === 'deletePlaceholder' || e.op === 'mergePerson').length;
     if (out.length && (edits + flat.length > MAX_EDITS_PER_REQUEST || deletes + d > MAX_DELETES_PER_REQUEST)) break;
     out.push(b);
     edits += flat.length;

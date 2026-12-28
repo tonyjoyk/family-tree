@@ -122,7 +122,12 @@ export type Edit =
    */
   | { op: 'unsetParent'; id: Id; slot: 'fatherId' | 'motherId'; ifParentId: Id; ifUnnamed?: true }
   /** Take back one link: the edits apply whole, or not at all when the family changed meanwhile (server rule 13). */
-  | { op: 'undo'; who?: Id; edits: Edit[] };
+  | { op: 'undo'; who?: Id; edits: Edit[] }
+  /**
+   * Make two copies of one person one (server rule 14): every link of `copy` moves to `keep`, the
+   * copy's details fill the kept one's empty ones, then `copy` is removed. All or nothing.
+   */
+  | { op: 'mergePerson'; keep: Id; copy: Id };
 
 /** The relations a person can be added as, from S3 "Add a relative". */
 export type Relation = 'father' | 'mother' | 'husband' | 'wife' | 'son' | 'daughter' | 'brother' | 'sister';

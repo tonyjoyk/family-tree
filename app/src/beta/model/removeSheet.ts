@@ -20,6 +20,10 @@ import type { Id, Person, Snapshot } from './types';
  * - When the people who stay leave the main lines of a family page (they end up under "Not linked
  *   yet" while others stay on top), the "stay in the tree" sentence says so: ", not linked to the
  *   rest of the family". Not when they keep the top and the others leave it (code review m4).
+ * - A father or mother (audit L1, 28 Dec 2026: removing a copy cut children off from their mother):
+ *   when children would then have no father (or no mother) at all, that is the one thing said, in
+ *   place of who stays: "Annie and 9 others will have no mother." Count past two (UX-COPY 8).
+ *   A child who keeps another father or mother (a second one) is not counted.
  * - It ends by naming the act: "Removing Joy can't be undone." Nobody stays: one sentence. No name:
  *   "This removes them for everyone and can't be undone." (the title has just said "this person").
  */
@@ -29,6 +33,8 @@ export function removeSheetText(snapshot: Pick<Snapshot, 'people' | 'families'>,
   if (!p) return '';
   if (!p.calledName.trim() || p.isPlaceholder) return 'This removes them for everyone and can\'t be undone.';
   const name = nameInLabel(p);
+  const lost = orphaned(index, p);
+  if (lost) return `${lost} Removing ${name} can't be undone.`;
   const impact = removalImpact(snapshot, id);
   // Only someone with no family of their own is told where they stay (see above).
   const stranded = strandedByRemoval(snapshot, id).filter((x) => birthFamilyId(index, x.person) === null);
@@ -51,6 +57,28 @@ export function removeSheetText(snapshot: Pick<Snapshot, 'people' | 'families'>,
   if (!sentences.length) return `This removes ${name} for everyone and can't be undone.`;
   sentences.push(`Removing ${name} can't be undone.`);
   return sentences.join(' ');
+}
+
+/**
+ * "Annie and 9 others will have no mother.": the children who would have nobody in the place `p`
+ * holds once `p` goes, or null when there are none (audit L1).
+ */
+export function orphaned(index: TreeIndex, p: Person): string | null {
+  const SLOTS = ['fatherId', 'motherId'] as const;
+  const extra = (c: Person, slot: (typeof SLOTS)[number]) => (slot === 'fatherId' ? c.extraFatherIds : c.extraMotherIds) ?? [];
+  const lostSlot = (c: Person) =>
+    SLOTS.filter((slot) => (c[slot] === p.id || extra(c, slot).includes(p.id)) && ![c[slot], ...extra(c, slot)].some((x) => x && x !== p.id && index.get(x)));
+  const kids = index.children(p).filter((c) => !c.isPlaceholder && lostSlot(c).length > 0);
+  if (!kids.length) return null;
+  const all = kids.flatMap(lostSlot);
+  const word = all.every((x) => x === 'fatherId') ? 'father' : all.every((x) => x === 'motherId') ? 'mother' : parentWord(p);
+  const names = kids.map((c) => c.calledName.trim());
+  const who = names.some((n) => !n)
+    ? `${nameInLabel(p)}'s ${kids.length === 1 ? 'child' : `${kids.length} children`}`
+    : names.length <= 2
+      ? names.join(' and ')
+      : `${names[0]} and ${names.length - 1} others`;
+  return `${cap(who)} will have no ${word}.`;
 }
 
 /** "Mini", "Mini and Tony", "Mini, Tony and Tina". */

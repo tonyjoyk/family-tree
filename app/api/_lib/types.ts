@@ -156,7 +156,13 @@ export type Edit =
    * Take back one link (rule 13): `edits` apply whole, or none of them when any is refused (someone
    * changed the family meanwhile). `who` names whose family it was, for the message.
    */
-  | { op: 'undo'; who?: Id; edits: Edit[] };
+  | { op: 'undo'; who?: Id; edits: Edit[] }
+  /**
+   * Two copies of one person become one (rule 14; design/wireframes/merge-person): every link of
+   * `copy` moves to `keep`, the copy's details fill the kept one's empty ones, then `copy` is removed.
+   * All or nothing.
+   */
+  | { op: 'mergePerson'; keep: Id; copy: Id };
 
 export interface Rejection {
   index: number;

@@ -192,6 +192,11 @@ export function checkEdit(raw: unknown): Checked<Edit> {
       if (raw.child !== undefined) edit.child = raw.child as string;
       return { ok: true, value: edit };
     }
+    case 'mergePerson': {
+      if (!isId(raw.keep) || !isId(raw.copy)) return { ok: false, reason: 'keep or copy is missing or invalid' };
+      if (raw.keep === raw.copy) return { ok: false, reason: 'keep and copy are the same person' };
+      return { ok: true, value: { op: 'mergePerson', keep: raw.keep, copy: raw.copy } };
+    }
     case 'deletePlaceholder': {
       if (!isId(raw.id)) return { ok: false, reason: 'id is missing or invalid' };
       const strict = strictFlag(raw.strict);

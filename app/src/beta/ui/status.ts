@@ -20,6 +20,12 @@ export interface StatusInput {
    * or a result line carried from the page before: they read as if the choice were already made.
    */
   warningsOnly?: boolean;
+  /**
+   * A form (Add or Edit): only lines made since it opened. A result carried from the page before
+   * ("Saved Joy's details." on a reopened Edit form) reads as if this form were already saved (QA,
+   * 28 Dec 2026). Warnings still show.
+   */
+  fresh?: boolean;
 }
 
 export interface StatusView {
@@ -38,7 +44,7 @@ export interface StatusView {
  * tested without a screen). "Saved" is for a change made on this screen, or just before landing on
  * it (`lastAppliedAt`), once the server has it: never for a save that finished on another page.
  */
-export function statusOf(state: TreeState, { now, since, page, warningsOnly = false }: StatusInput): StatusView {
+export function statusOf(state: TreeState, { now, since, page, warningsOnly = false, fresh = false }: StatusInput): StatusView {
   const undo = !warningsOnly && state.undo && state.undo.page === page ? state.undo : null;
   const photos = (state.photoPending ?? 0) > 0;
   const pending = state.pendingCount > 0 || photos;
@@ -46,7 +52,7 @@ export function statusOf(state: TreeState, { now, since, page, warningsOnly = fa
   const pendingSince = since0.length ? Math.min(...since0) : null;
   const flash = state.flash;
   const warnFlash = flash?.kind === 'warn';
-  const madeHere = (at: number) => at >= since - (warningsOnly ? 0 : CARRY_MS);
+  const madeHere = (at: number) => at >= since - (warningsOnly || fresh ? 0 : CARRY_MS);
   // A line belongs to the screen it was made on (or landed on right after); leaving clears it.
   const flashOn = !!flash && now - flash.at < (warnFlash ? WARN_MS : FLASH_MS) && (warningsOnly ? warnFlash && madeHere(flash.at) : warnFlash || madeHere(flash.at));
   const freshOn = !warningsOnly && !!state.lastRemoteChangeAt && now - state.lastRemoteChangeAt < FRESH_MS;
