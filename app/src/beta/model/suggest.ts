@@ -235,22 +235,27 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
 
   const out: Suggestion[] = [];
   const seen = new Set<Id>([anchor.id]);
+  const parentFind = find === 'parent' || find === 'father' || find === 'mother';
+  const inLawsBelow = new Set<Id>();
+  if (parentFind) for (const id of canLink.kin.down.keys()) for (const s of index.spouses(index.get(id)!)) inLawsBelow.add(s.id);
   const eligible = (p: Person) => {
     if (p.isPlaceholder || seen.has(p.id)) return false;
     if (need && p.gender !== need) return false;
     if (!isSpouseFind && spouseIds.has(p.id)) return false;
     // Never an ancestor or descendant, for any place (UX audit M1: a grandmother offered as a mother).
     if (canLink.kin.up.has(p.id) || canLink.kin.down.has(p.id)) return false;
+    // Nor, for a father's or mother's place, a husband or wife of a descendant (a daughter-in-law offered as a mother; Tony, 28 Dec 2026).
+    if (parentFind && inLawsBelow.has(p.id)) return false;
     return !canLink(p);
   };
-  /** Adds one tier, sorted: closest age, eldest, name. */
-  const tier = (list: { p: Person; line: string; relation?: boolean }[]) => {
+  /** Adds one tier, sorted: `rank` first when given (lower first), then closest age, eldest, name. */
+  const tier = (list: { p: Person; line: string; relation?: boolean }[], rank?: (p: Person) => number) => {
     const fresh = list.filter((x) => eligible(x.p));
     const gap = (p: Person) => {
       const o = older(p);
       return o == null ? Infinity : Math.abs(o);
     };
-    fresh.sort((x, y) => gap(x.p) - gap(y.p) || compareElder(x.p, y.p) || x.p.calledName.localeCompare(y.p.calledName));
+    fresh.sort((x, y) => (rank ? rank(x.p) - rank(y.p) : 0) || gap(x.p) - gap(y.p) || compareElder(x.p, y.p) || x.p.calledName.localeCompare(y.p.calledName));
     for (const x of fresh) {
       if (out.length >= MAX_SUGGESTIONS || seen.has(x.p.id)) continue;
       seen.add(x.p.id);
@@ -291,9 +296,16 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
     case 'mother': {
       const wantM = find !== 'mother';
       const wantF = find !== 'father';
-      const fitsAge = (p: Person) => {
+      // Rank, don't filter (Tony, 28 Dec 2026: "don't be too restrictive"). Only someone known to be
+      // younger, or the same age, can't be a father or mother; an unknown age may well be.
+      // Ages only order the list: 16 to 60 years older first, then unknown ages, then the rest.
+      const tooYoung = (p: Person) => {
         const o = older(p);
-        return o == null || (o >= 16 && o <= 60);
+        return o != null && o <= 0;
+      };
+      const ageRank = (p: Person) => {
+        const o = older(p);
+        return o == null ? 1 : o >= 16 && o <= 60 ? 0 : 2;
       };
       const sib = new Set(index.siblings(anchor).map((s) => s.id));
       const t1: { p: Person; line: string; relation?: boolean }[] = [];
@@ -319,13 +331,12 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
       if (wantM && !real(father)) shareVia(mother, 'fatherId', 'father');
       if (wantF && !real(mother)) shareVia(father, 'motherId', 'mother');
       for (const p of people) {
-        if (sib.has(p.id) || !fitsAge(p)) continue;
+        if (sib.has(p.id) || tooYoung(p)) continue;
         // 3 and 4 for a father: a man born in the family. For a mother: the wife of a man born there.
         if (wantM && p.gender === 'm' && bornHere(p)) {
           const kids = index.children(p).filter(real);
-          // A man with no age is no guess for a father's place (UX audit m3): only an age that fits counts.
-          if (kids.length && older(p) != null) t3.push({ p, line: `${names(kids)}'s father`, relation: true });
-          else if (older(p) != null) t4.push({ p, line: join(famName(p), ageWords(p)) });
+          if (kids.length) t3.push({ p, line: `${names(kids)}'s father`, relation: true });
+          else t4.push({ p, line: join(famName(p), ageWords(p)) });
         }
         if (wantF && p.gender === 'f' && !bornHere(p)) {
           const husband = index.spouses(p).find((h) => real(h) && bornHere(h));
@@ -334,8 +345,8 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
       }
       tier(t1);
       tier(t2);
-      tier(t3);
-      tier(t4);
+      tier(t3, ageRank);
+      tier(t4, ageRank);
       break;
     }
     case 'husband':

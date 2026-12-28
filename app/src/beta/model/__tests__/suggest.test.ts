@@ -224,11 +224,32 @@ describe('ancestors and descendants (UX audit M1, code review minor 8)', () => {
 });
 
 describe('a not-linked person is guessed only when the age fits (UX audit m3)', () => {
-  it('a father or mother: 16 to 60 years older, and known', () => {
+  it('a father or mother: ranked, not filtered (Tony, 28 Dec 2026): an age that fits first, then unknown ages', () => {
     const s = snap([...sample().people, person('saji', { gender: 'm' })]);
-    expect(suggest(s, 'ouseph', 'parent')).toEqual(['appachan: Kokkad family']);
-    // Saji, not linked and with no age, is no guess for anyone's father.
-    expect(suggest(s, 'tony', 'father').join()).not.toMatch(/saji/);
+    expect(suggest(s, 'ouseph', 'parent')).toEqual(['appachan: Kokkad family', 'saji: Kokkad family']);
+  });
+  it('the patriarch\'s father or mother: never his sons\' wives; an unknown age may be; a known younger one may not (Tony, 28 Dec 2026)', () => {
+    const s = snap([
+      person('antony', { calledName: 'Antony Ittoop', gender: 'm', birthDate: '1948' }),
+      person('joy', { gender: 'm', birthDate: '1972', fatherId: 'antony', spouseIds: ['mini'] }),
+      person('mini', { gender: 'f', familyId: 'che', spouseIds: ['joy'] }),
+      person('jojy', { gender: 'm', birthDate: '1975', fatherId: 'antony', spouseIds: ['jaya'] }),
+      person('jaya', { calledName: 'Jaya Jojy', gender: 'f', familyId: 'put', spouseIds: ['jojy'] }),
+      person('mathai', { gender: 'm', spouseIds: ['eliamma'] }),
+      person('eliamma', { gender: 'f', familyId: 'che', birthDate: '1923', spouseIds: ['mathai'] }),
+      person('kuttan', { gender: 'm', spouseIds: ['annamma'] }),
+      person('annamma', { gender: 'f', familyId: 'put', spouseIds: ['kuttan'] }),
+      person('baby', { gender: 'm', birthDate: '1980' }),
+    ]);
+    const all = suggest(s, 'antony', 'parent').join();
+    // His sons' wives (unknown ages) never show; nor Baby, known to be younger.
+    expect(all).not.toMatch(/mini|jaya|baby/);
+    // An unknown-age man born in the family is a guess for his father.
+    expect(suggest(s, 'antony', 'father').join()).toMatch(/mathai/);
+    // Eliamma (25 years older) ranks above Annamma (age unknown).
+    const mothers = suggest(s, 'antony', 'mother').map((x) => x.split(':')[0]);
+    expect(mothers.indexOf('eliamma')).toBeGreaterThanOrEqual(0);
+    expect(mothers.indexOf('eliamma')).toBeLessThan(mothers.indexOf('annamma'));
   });
   it('a son or daughter: 16 to 60 years younger, and known', () => {
     const s = suggest(sample(), 'joy', 'child');
