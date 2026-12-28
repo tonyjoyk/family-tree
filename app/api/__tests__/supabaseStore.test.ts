@@ -19,7 +19,8 @@ function fakeSupabase(opts: { oldDuplicate?: boolean } = {}) {
     const headers = new Headers(init.headers);
     calls.push(`${method} ${url.slice(PREFIX.length)}`);
     await new Promise((r) => setTimeout(r, 1));
-    const authed = headers.get('authorization') === 'Bearer service-key' && headers.get('apikey') === 'service-key';
+    const key = headers.get('apikey');
+    const authed = key === 'sb_secret_test' ? !headers.has('authorization') : key === 'service-key' && headers.get('authorization') === 'Bearer service-key';
     const path = (p: string) => decodeURIComponent(p);
     let m: RegExpMatchArray | null;
     if ((m = url.match(/\/object\/public\/veedu\/(.+)$/)) && method === 'GET') {
@@ -99,6 +100,13 @@ describe('supabaseBlobApi', () => {
 
     await api.del(['trees/k/s/1.json', 'trees/k/photos/abc.webp']);
     expect(sb.files.size).toBe(0);
+  });
+
+  it('a new-style secret key is sent in apikey only', async () => {
+    const sb = fakeSupabase();
+    const api = supabaseBlobApi({ url: 'https://ref.supabase.co', key: 'sb_secret_test', bucket: 'veedu', fetch: sb.fetchFn });
+    await api.put('trees/k/s/1.json', '{}', { access: 'public', createOnly: true });
+    expect(await api.head('trees/k/s/1.json')).not.toBeNull();
   });
 
   it('reads settings only when both the address and the key are set', () => {

@@ -40,7 +40,9 @@ export function supabaseConfigFromEnv(env: Record<string, string | undefined> = 
 export function supabaseBlobApi(cfg: SupabaseConfig): BlobApi {
   const f = cfg.fetch ?? fetch;
   const base = `${cfg.url}/storage/v1`;
-  const auth = { authorization: `Bearer ${cfg.key}`, apikey: cfg.key };
+  // New-style secret keys (sb_secret_...) go in `apikey` only; the gateway maps them to the service
+  // role. Legacy service_role keys are JWTs and go in both headers.
+  const auth: Record<string, string> = cfg.key.startsWith('sb_') ? { apikey: cfg.key } : { authorization: `Bearer ${cfg.key}`, apikey: cfg.key };
   const publicUrl = (path: string) => `${base}/object/public/${cfg.bucket}/${enc(path)}`;
   const objectUrl = (path: string) => `${base}/object/${cfg.bucket}/${enc(path)}`;
   const etagOf = (res: Response) => res.headers.get('etag') ?? '';
