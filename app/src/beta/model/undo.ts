@@ -93,6 +93,10 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
     }
     for (const k of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Person>) {
       if (LINKS.has(k) || k === 'fatherId' || k === 'motherId' || k === 'photo') continue;
+      // A "Not linked yet" place the change gave is left as it is: clearing it is not conditional, so it
+      // could clear one another phone set meanwhile, and one left over only shows them on a page they
+      // are already on (code review, remove-link). A place the change cleared is still put back.
+      if (k === 'joinedFamilyId' && (was[k] ?? null) === null) continue;
       if (JSON.stringify(was[k] ?? null) !== JSON.stringify(is[k] ?? null)) (setPatch as Record<string, unknown>)[k] = was[k] ?? null;
     }
     if (Object.keys(setPatch).length > 1) set.push({ op: 'putPerson', person: setPatch });

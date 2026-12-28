@@ -1,6 +1,6 @@
-import { strandedBy } from './edits';
+import { applyEdits, strandedBy } from './edits';
 import { TreeIndex } from './graph';
-import { cap, childWord, parentWord, spouseWord } from './labels';
+import { birthFamilyId, cap, childWord, otherFamilies, parentWord, spouseWord } from './labels';
 import type { Edit, Id, Person, Snapshot } from './types';
 
 /**
@@ -156,22 +156,28 @@ export function removalFor(index: TreeIndex, p: Person, row: LinkRow): Removal {
   }
 }
 
-/** Clear `parentId` from `child`'s places: the main place with putPerson null (rule 9), a second one with unlinkParent (rule 12). */
-function clearParent(child: Person, parentId: Id): Edit[] {
+/**
+ * Clear `parentId` from `child`'s places. The main place with `unsetParent`, which the server refuses
+ * when the place holds someone else by then (another phone replaced him), and with `unnamed`, when
+ * that "Name not added" parent has been named meanwhile: a phone that is behind never clears a
+ * parent it has not seen (code review, remove-link). A second place with unlinkParent (rule 12),
+ * which quietly does nothing when he is not there any more.
+ */
+function clearParent(child: Person, parentId: Id, unnamed = false): Edit[] {
   const out: Edit[] = [];
-  const patch: Partial<Person> & { id: Id } = { id: child.id };
   for (const slot of SLOTS) {
-    if (child[slot] === parentId) patch[slot] = null;
+    if (child[slot] === parentId) out.push({ op: 'unsetParent', id: child.id, slot, ifParentId: parentId, ...(unnamed ? { ifUnnamed: true as const } : {}) });
     if ((child[EXTRA[slot]] ?? []).includes(parentId)) out.push({ op: 'unlinkParent', id: child.id, parentId, slot });
   }
-  return Object.keys(patch).length > 1 ? [{ op: 'putPerson', person: patch }, ...out] : out;
+  return out;
 }
 
 /**
  * The edits for one removal, sent in one store.apply (one save, one Undo). Read from the tree as it
- * is now, so a child added to the parent since the sheet opened goes too. Anyone who would drop off a
- * family page they have no other tie to (Mini, married in, no longer Joy's wife) stays there as
- * "Not linked yet", as when a person is removed (strandedBy).
+ * is now, so a child added to the parent since the sheet opened goes too. Someone with no family of
+ * their own who would then be on no family page at all (Rosamma, added as Tony's wife, no longer
+ * his wife) stays on the page they leave, under "Not linked yet", so nobody vanishes from every page.
+ * Anyone else just drops off the page (Tony, born a Kokkad, is not kept on Rosamma's family's page).
  */
 export function removeLinkEdits(snapshot: Pick<Snapshot, 'people' | 'families'>, removal: Removal): Edit[] {
   const index = new TreeIndex(snapshot);
@@ -191,11 +197,14 @@ export function removeLinkEdits(snapshot: Pick<Snapshot, 'people' | 'families'>,
   } else {
     const me = index.get(removal.person.id);
     if (!me) return [];
-    edits.push(...clearParent(me, removal.via.id));
+    edits.push(...clearParent(me, removal.via.id, true));
     touched.push(me);
   }
   if (!edits.length) return [];
-  const keep: Edit[] = strandedBy(snapshot, edits, touched).map((s) => ({ op: 'putPerson', person: { id: s.person.id, joinedFamilyId: s.familyId } }));
+  const after = new TreeIndex(applyEdits({ ...snapshot, tree: { key: '', name: '', createdAt: '' }, version: 0 }, edits));
+  const keep: Edit[] = strandedBy(snapshot, edits, touched)
+    .filter((s) => !birthFamilyId(index, s.person) && otherFamilies(after, after.get(s.person.id)!).linked.length === 0)
+    .map((s) => ({ op: 'putPerson', person: { id: s.person.id, joinedFamilyId: s.familyId } }));
   return [...edits, ...keep];
 }
 
@@ -237,13 +246,15 @@ export function removalCopy(r: Removal): RemovalCopy {
     return { title: `Remove ${who} as ${rel}?`, body: NO_ONE, keep: keepLabel, remove: `Remove as ${w}`, done: `${who} is no longer ${rel}.`, undoLabel: `Undo removing ${who} as ${rel}`, undone: `Undone. ${who} is ${rel} again.` };
   }
   const list = countNames(people);
+  // A father is "father to Tony and 4 others"; a brother is "a brother to Ouseph and 2 others".
+  const rel = r.kind === 'parent' ? `${w} to ${list}` : `a ${w} to ${list}`;
   return {
     title: `Remove ${who} as ${w}?`,
-    body: `${pronoun} be removed from ${list}. ${NO_ONE}`,
+    body: r.kind === 'parent' ? `${pronoun} be removed from ${list}. ${NO_ONE}` : `${pronoun} no longer be ${rel}. ${NO_ONE}`,
     keep: keepLabel,
     remove: `Remove as ${w}`,
-    done: `${who} is no longer ${w} to ${list}.`,
-    undoLabel: `Undo removing ${who} as ${w} to ${list}`,
-    undone: `Undone. ${who} is ${w} to ${list} again.`,
+    done: `${who} is no longer ${rel}.`,
+    undoLabel: `Undo removing ${who} as ${rel}`,
+    undone: `Undone. ${who} is ${rel} again.`,
   };
 }

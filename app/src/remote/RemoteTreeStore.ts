@@ -864,6 +864,9 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
     if (/removed|no such person/.test(r.reason)) return `Couldn't link ${nameOf(a) ?? 'them'} to ${nameOf(b) ?? 'that person'}: someone removed ${nameOf(b) ?? 'them'}.${more}`;
     return `Couldn't link ${nameOf(e.id) ?? 'them'} and ${nameOf(e.spouseId) ?? 'that person'} as husband and wife.${more}`;
   }
+  // A removed link that another phone changed first (remove-link): the place holds someone else now,
+  // or the "Name not added" parent was named. Nothing was changed for that person.
+  if (e?.op === 'unsetParent') return `Couldn't remove. ${nameOf(e.id) ? `${nameOf(e.id)}'s` : 'Their'} ${e.slot === 'fatherId' ? 'father' : 'mother'} was changed.${more}`;
   if (e?.op === 'deleteFamily') return `Couldn't remove the family: it still has people in it.${more}`;
   // An Undo the server refused because the family changed meanwhile (rule 13, code review M1).
   if (e?.op === 'undo') return `Couldn't undo. ${nameOf(e.who) ? `${nameOf(e.who)}'s` : 'The'} family was changed.${more}`;

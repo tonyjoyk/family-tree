@@ -4,6 +4,7 @@ import { applyEdits, applyEditsResult } from '../edits';
 import { TreeIndex } from '../graph';
 import { hasNamedSiblings, linkRows, removalCopy, removalFor, removeLinkEdits, rowText, type LinkRow } from '../removeLink';
 import { undoEdits, undoOp } from '../undo';
+import { rejectedMessage } from '@/remote/RemoteTreeStore';
 import type { Person, Snapshot } from '../types';
 
 /** Remove a wrong link without removing the person (design/wireframes/remove-link/README.md). */
@@ -126,10 +127,10 @@ describe('Which edits each removal sends', () => {
     const { removal } = row(s, 'tony', (r) => r.kind === 'parent' && r.parent.id === 'joy');
     const edits = removeLinkEdits(s, removal);
     expect(edits).toEqual([
-      { op: 'putPerson', person: { id: 'tony', fatherId: null } },
-      { op: 'putPerson', person: { id: 'tina', fatherId: null } },
-      { op: 'putPerson', person: { id: 'biju', fatherId: null } },
-      { op: 'putPerson', person: { id: 'anu', fatherId: null } },
+      { op: 'unsetParent', id: 'tony', slot: 'fatherId', ifParentId: 'joy' },
+      { op: 'unsetParent', id: 'tina', slot: 'fatherId', ifParentId: 'joy' },
+      { op: 'unsetParent', id: 'biju', slot: 'fatherId', ifParentId: 'joy' },
+      { op: 'unsetParent', id: 'anu', slot: 'fatherId', ifParentId: 'joy' },
       { op: 'unlinkParent', id: 'rosy', parentId: 'joy', slot: 'fatherId' },
     ]);
     const after = new TreeIndex(applyEdits(s, edits));
@@ -157,10 +158,28 @@ describe('Which edits each removal sends', () => {
     expect(after.get('rosamma')!.spouseIds).toEqual([]);
   });
 
-  it('a married-in wife who loses her only tie to the family page stays there as "Not linked yet"', () => {
+  it('a wife with no family of her own, on no page otherwise, stays on his family page as "Not linked yet"; he is not kept on hers', () => {
+    const s = snap([person('tony', { gender: 'm', spouseIds: ['ros'] }), person('ros', { gender: 'f', familyId: null, spouseIds: ['tony'] })]);
+    const edits = removeLinkEdits(s, row(s, 'tony', (r) => r.kind === 'spouse').removal);
+    expect(edits).toEqual([
+      { op: 'unlinkSpouse', id: 'tony', spouseId: 'ros' },
+      { op: 'putPerson', person: { id: 'ros', joinedFamilyId: 'kok' } },
+    ]);
+  });
+
+  it('a wife born in another family just drops off his page, and he off hers: the wrong link shows nowhere', () => {
     const s = joyTree();
     const edits = removeLinkEdits(s, row(s, 'tony', (r) => r.kind === 'spouse').removal);
-    expect(edits).toContainEqual({ op: 'putPerson', person: { id: 'rosamma', joinedFamilyId: 'kok' } });
+    expect(edits).toEqual([{ op: 'unlinkSpouse', id: 'tony', spouseId: 'rosamma' }]);
+  });
+
+  it('a married-in father removed from his children is not kept on their page', () => {
+    const s = snap([person('joy', { gender: 'm', familyId: 'che' }), person('tony', { fatherId: 'joy' }), person('tina', { fatherId: 'joy' })]);
+    const edits = removeLinkEdits(s, row(s, 'tony', (r) => r.kind === 'parent').removal);
+    expect(edits.every((e) => e.op === 'unsetParent')).toBe(true);
+    // With no family of his own he would be on no page at all: then he stays, "Not linked yet".
+    const s2 = snap([person('joy', { gender: 'm', familyId: null }), person('tony', { fatherId: 'joy' })]);
+    expect(removeLinkEdits(s2, row(s2, 'tony', (r) => r.kind === 'parent').removal)).toContainEqual({ op: 'putPerson', person: { id: 'joy', joinedFamilyId: 'kok' } });
   });
 
   it('a second father removed from the main place: the server moves the other one up, and Undo puts both back', () => {
@@ -174,11 +193,38 @@ describe('Which edits each removal sends', () => {
   it('brother through an unnamed father: only this person\'s place; the unnamed father stays for the others', () => {
     const s = snap([person('ph', { calledName: '', isPlaceholder: true, gender: 'm' }), person('varghese', { gender: 'm', fatherId: 'ph' }), person('ouseph', { gender: 'm', fatherId: 'ph' })]);
     const edits = removeLinkEdits(s, row(s, 'varghese', (r) => r.kind === 'siblings').removal);
-    expect(edits).toEqual([{ op: 'putPerson', person: { id: 'varghese', fatherId: null } }]);
+    expect(edits).toEqual([{ op: 'unsetParent', id: 'varghese', slot: 'fatherId', ifParentId: 'ph', ifUnnamed: true }]);
     const after = new TreeIndex(applyEdits(s, edits));
     expect(after.siblings(after.get('varghese')!)).toEqual([]);
     expect(after.get('ouseph')!.fatherId).toBe('ph');
     expect(after.get('ph')).toBeTruthy();
+  });
+
+  it('a phone that is behind: the unnamed father was named "Kurian" meanwhile; the removal changes nothing', () => {
+    const s = snap([person('ph', { calledName: '', isPlaceholder: true, gender: 'm' }), person('varghese', { gender: 'm', fatherId: 'ph' }), person('ouseph', { gender: 'm', fatherId: 'ph' })]);
+    const edits = removeLinkEdits(s, row(s, 'varghese', (r) => r.kind === 'siblings').removal);
+    const server = applyEdits(s, [{ op: 'putPerson', person: { id: 'ph', calledName: 'Kurian', isPlaceholder: false } }]);
+    const r = applyEditsResult(server, edits);
+    expect(r.rejected).toHaveLength(1);
+    expect(r.snapshot.people.find((p) => p.id === 'varghese')!.fatherId).toBe('ph');
+    expect(rejectedMessage(edits, r.rejected, server, r.snapshot)).toBe("Couldn't remove. Varghese's father was changed.");
+  });
+
+  it('a phone that is behind: Joy was replaced by Ravi meanwhile; Ravi is kept', () => {
+    const s = snap([person('joy', { gender: 'm' }), person('ravi', { gender: 'm' }), person('tony', { gender: 'm', fatherId: 'joy' })]);
+    const edits = removeLinkEdits(s, row(s, 'tony', (r) => r.kind === 'parent').removal);
+    const server = applyEdits(s, [{ op: 'putPerson', person: { id: 'tony', fatherId: null } }, { op: 'putPerson', person: { id: 'tony', fatherId: 'ravi' } }]);
+    const r = applyEditsResult(server, edits);
+    expect(r.rejected).toHaveLength(1);
+    expect(r.snapshot.people.find((p) => p.id === 'tony')!.fatherId).toBe('ravi');
+    expect(rejectedMessage(edits, r.rejected, server, r.snapshot)).toBe("Couldn't remove. Tony's father was changed.");
+  });
+
+  it('the unnamed father was merged into a real one meanwhile: nothing left to remove', () => {
+    const s = snap([person('ph', { calledName: '', isPlaceholder: true, gender: 'm' }), person('kurian', { gender: 'm' }), person('varghese', { gender: 'm', fatherId: 'ph' }), person('ouseph', { gender: 'm', fatherId: 'ph' })]);
+    const { removal } = row(s, 'varghese', (r) => r.kind === 'siblings');
+    const merged = applyEdits(s, [{ op: 'mergePlaceholder', from: 'ph', into: 'kurian', slot: 'fatherId' }]);
+    expect(removeLinkEdits(merged, removal)).toEqual([]);
   });
 
   it('nothing to remove any more (another phone did it): no edits', () => {
@@ -197,10 +243,17 @@ describe('One Undo takes back the whole removal', () => {
     expect(links(back)).toEqual(links(s));
   });
 
-  it('wife: the link and her "Not linked yet" place both go back', () => {
-    const s = joyTree();
-    const { back } = roundTrip(s, removeLinkEdits(s, row(s, 'tony', (r) => r.kind === 'spouse').removal));
-    expect(links(back)).toEqual(links(s));
+  it('wife: the link goes back; her "Not linked yet" place is left, as clearing it is not conditional', () => {
+    const s = snap([person('tony', { gender: 'm', spouseIds: ['ros'] }), person('ros', { gender: 'f', familyId: null, spouseIds: ['tony'] })]);
+    const edits = removeLinkEdits(s, row(s, 'tony', (r) => r.kind === 'spouse').removal);
+    const after = applyEdits(s, edits);
+    const inverse = undoEdits(s, after, after)!;
+    expect(inverse).toEqual([{ op: 'linkSpouse', id: 'ros', spouseId: 'tony' }]);
+    const back = applyEditsResult(after, undoOp(inverse, 'tony'));
+    expect(back.rejected).toEqual([]);
+    const ros = back.snapshot.people.find((p) => p.id === 'ros')!;
+    expect(ros.spouseIds).toEqual(['tony']);
+    expect(ros.joinedFamilyId).toBe('kok');
   });
 
   it('refused whole when someone changed one of the children meanwhile', () => {
@@ -247,6 +300,22 @@ describe('Sheet and status copy (README "Sheet copy")', () => {
   it('wife', () => {
     const s = joyTree();
     expect(removalCopy(row(s, 'tony', (r) => r.kind === 'spouse').removal)).toMatchObject({ title: "Remove Rosamma as Tony's wife?", body: 'No one is deleted.', keep: 'Keep Rosamma', remove: 'Remove as wife', done: "Rosamma is no longer Tony's wife." });
+  });
+
+  it('several brothers and sisters through an unnamed father', () => {
+    const s = snap([
+      person('ph', { calledName: '', isPlaceholder: true, gender: 'm' }),
+      person('varghese', { gender: 'm', fatherId: 'ph' }),
+      ...['ouseph', 'lissy', 'anna'].map((id) => person(id, { fatherId: 'ph' })),
+    ]);
+    expect(removalCopy(row(s, 'varghese', (r) => r.kind === 'siblings').removal)).toMatchObject({
+      title: 'Remove Varghese as brother?',
+      body: "He'll no longer be a brother to Ouseph and 2 others. No one is deleted.",
+      keep: 'Keep as brother',
+      remove: 'Remove as brother',
+      done: 'Varghese is no longer a brother to Ouseph and 2 others.',
+      undone: 'Undone. Varghese is a brother to Ouseph and 2 others again.',
+    });
   });
 
   it('brother through an unnamed father', () => {
