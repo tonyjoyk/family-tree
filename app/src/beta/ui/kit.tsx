@@ -566,6 +566,8 @@ export function PersonRow({
   lineNamesRelation,
   photo,
   realName,
+  spokenLine,
+  realNameAt,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -605,14 +607,22 @@ export function PersonRow({
    * "Monamma · Achachen's wife · age 80". Only screens whose line says who the person is pass it.
    */
   realName?: string | null;
+  /**
+   * What screen readers hear as line 2 when the row shows a shorter one: on a family page the row
+   * says "Son" and the label says "Antony Ittoop's son" (Tony, 28 Dec 2026).
+   */
+  spokenLine?: string;
+  /** 'second': the real name follows the relation ("Son · Jose · age 45"); else it leads line 2. */
+  realNameAt?: 'start' | 'second';
 }) {
   const t = useVeedu();
   const { fontScale } = useWindowDimensions();
   // One rule (UX audit m2): no name, "Name not added" with the dashed ring.
   const name = given.trim() ? given : NAME_NOT_ADDED;
   const dashed = !!placeholder || (!square && name === NAME_NOT_ADDED);
-  const shownLine = typeof line === 'string' && line && realName ? join(realName, line) : line;
-  const label = accessibilityLabel ?? rowLabel({ name, realName: typeof line === 'string' && line ? realName : null, gender, lineNamesRelation, inMemory, line: typeof line === 'string' ? line : null, extraLine });
+  // The real name leads line 2; with nothing else to say it stands alone; with neither there is no line 2.
+  const shownLine = typeof line === 'string' ? (realNameAt === 'second' && line ? join(line.split(' · ')[0], realName, ...line.split(' · ').slice(1)) : join(realName, line)) : line;
+  const label = accessibilityLabel ?? rowLabel({ name, realName: typeof line === 'string' ? realName : null, gender, lineNamesRelation, inMemory, line: spokenLine ?? (typeof line === 'string' ? line : null), extraLine });
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}

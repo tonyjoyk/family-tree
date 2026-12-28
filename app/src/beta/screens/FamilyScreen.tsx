@@ -135,12 +135,16 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       );
     }
     const p = row.person;
-    const info = memberInfo(index, row, familyId, today);
+    // On the page the parent is in view: "Son" (Tony, 28 Dec 2026); screen readers hear "Antony Ittoop's son".
+    const info = memberInfo(index, row, familyId, today, { short: true });
+    const spoken = memberInfo(index, row, familyId, today);
     return (
       <PersonRow
         name={p.calledName}
         line={info.text}
+        spokenLine={spoken.text}
         realName={realName(p)}
+        realNameAt={info.relation ? 'second' : 'start'}
         gender={p.gender}
         photo={p.photo}
         lineNamesRelation={info.relation}

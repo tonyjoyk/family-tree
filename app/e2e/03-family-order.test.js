@@ -337,7 +337,9 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   });
   assert.equal(gap, 8, '8 above the extra line at 200%');
   const [big] = await h.rowLines(page, 'Thomas');
-  assert.deepEqual(big.line.lines, ["Ouseph's", `son · age ${age(1967, 6, 1)}`], 'no lone "son ·"');
+  // On the family page a child says "Son", not "Ouseph's son" (Tony, 28 Dec 2026); it still never breaks before a dot.
+  assert.equal(big.line.lines.join(' '), `Son · age ${age(1967, 6, 1)}`);
+  assert.ok(big.line.lines.every((l) => !l.startsWith('·')), JSON.stringify(big.line.lines));
   assert.equal(big.line.cut, false, 'no word is cut');
   assert.deepEqual(await h.sideways(page), []);
   await u.shot('03-couple-case-b-200-320');
@@ -403,13 +405,16 @@ test('QA of batch 1: second lines wrap after a dot, no lone word when a better b
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=1`);
   await u.expectText('Eldest first');
-  assert.deepEqual((await one('Jeena')).line.lines, ["Thomas's daughter ·", `age ${age(1995, 11, 20)}`], 'was "Thomas\'s / daughter · / age 31"');
+  // "Daughter", not "Thomas's daughter" on the family page (Tony, 28 Dec 2026): one line at 320.
+  assert.deepEqual((await one('Jeena')).line.lines, [`Daughter · age ${age(1995, 11, 20)}`]);
   await noCuts();
   await u.shot('03-wrap-320');
   // 320 wide at 200%: "Ouseph's / son · age 61", not "son ·" alone; Pappachan whole or hyphenated.
   await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=2`);
   await u.expectText('Eldest first');
-  assert.deepEqual((await one('George')).line.lines, ["Ouseph's", `son · age ${age(1965)}`]);
+  const george = (await one('George')).line.lines;
+  assert.equal(george.join(' '), `Son · age ${age(1965)}`);
+  assert.ok(george.every((l) => !l.startsWith('·') && l !== 'age'), JSON.stringify(george));
   const papp = await one('Pappachan');
   assert.equal(papp.name.cut, false, `Pappachan is not cut mid-word: ${JSON.stringify(papp.name.lines)}`);
   await noCuts();

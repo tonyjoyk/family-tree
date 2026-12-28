@@ -69,7 +69,8 @@ test('Family page: the real name leads line 2 only where it differs; one label p
   assert.ok(all.some((l) => /^Joy\. Achachen's son, age \d+\.$/.test(l)), JSON.stringify(all));
   assert.ok(all.some((l) => /^Thomas\. Achachen's son, age \d+\.$/.test(l)), JSON.stringify(all));
   const pera = (await h.rowLines(page, 'Peramachi'))[0];
-  assert.match(pera.line.lines[0], /^Monamma · /, JSON.stringify(pera));
+  // The relation first, then the real name (Tony, 28 Dec 2026): "Achachen's wife · Monamma · age 80".
+  assert.match(pera.line.lines.join(' '), /^Achachen's wife · Monamma · age \d+$/, JSON.stringify(pera));
   assert.equal(pera.name.lines.join(' '), 'Peramachi');
   await settle();
   await u.shot('15-family-375');
@@ -145,8 +146,9 @@ test('Header H1, in memory and no photo: name, relation · family, the camera ba
   assert.ok(fullName.y < ormma.y && ormma.y < add.y, 'Full name, then In memory · Ormma, then Add a relative');
   assert.ok(fullName.x < av.x + av.width, 'the facts start at the gutter, under the avatar');
   // One line through the phrase rule: "Memma Antony's husband ·" / "Kokkad family".
-  const rel = await page.evaluate(() => [...document.querySelectorAll('div[dir]')].map((e) => e.textContent.replace(/\u00ad/g, '').replace(/\u00a0/g, ' ')).find((t) => /^Memma Antony's husband/.test(t)));
-  assert.equal(rel, "Memma Antony's husband · Kokkad family");
+  // A husband or wife is named by first name ("Memma's husband"; Tony, 28 Dec 2026).
+  const rel = await page.evaluate(() => [...document.querySelectorAll('div[dir]')].map((e) => e.textContent.replace(/\u00ad/g, '').replace(/\u00a0/g, ' ')).find((t) => /^Memma's husband/.test(t)));
+  assert.equal(rel, "Memma's husband · Kokkad family");
   // "In memory" sits with its date, hidden from screen readers (the heading says it).
   const chip = page.getByText('In memory', { exact: true }).filter({ visible: true });
   assert.equal(await chip.count(), 1);

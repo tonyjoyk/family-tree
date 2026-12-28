@@ -109,6 +109,7 @@ Why: the details that are about this one person belong with their name (Tony, 27
 **5.1 Every row in a list of people has the same shape: avatar, name and tags, one second line, chevron.** Choice rows in sheets and on question screens have no avatar (DESIGN.md, Choice row).
 Why: 15 people stay scannable.
 Don't: a new card or dashed border for one list.
+On the family page a child's second line says "Son" or "Daughter", not "Antony Ittoop's son"; a husband or wife says "Joji's wife" (first name). Elsewhere a parent is always named in full (DESIGN.md "Person row", Tony 28 Dec 2026).
 The real given name, when it differs from the pet name, is the first phrase of that second line, in the same quiet style ("Monamma · Achachen's wife · age 80"), on rows that say who the person is: family page, person page relatives, Search, the find screen; not Dates (Tony, 28 Dec 2026, option 3: the least busy; DESIGN.md "Person row").
 
 **5.2 No buttons on rows. The whole row is one target and opens the detail page; actions live there.**

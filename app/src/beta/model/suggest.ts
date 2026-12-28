@@ -1,7 +1,7 @@
 import { birthYearOf, ageText, compareElder } from './dates';
 import { linkRefusal } from './edits';
 import type { TreeIndex } from './graph';
-import { birthFamilyId, familyLabel, otherFamilies, plainText, searchInfo } from './labels';
+import { birthFamilyId, familyLabel, firstName, otherFamilies, plainText, searchInfo } from './labels';
 import { matchName, type NameMatch } from './names';
 import type { Id, Person, Relation, Snapshot } from './types';
 
@@ -303,8 +303,8 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
       const mother = index.mother(anchor);
       const father = index.father(anchor);
       // 1: the mother's husband (when the father's place is open), the father's wife (the mother's).
-      if (wantM && real(mother) && !real(father)) for (const h of index.spouses(mother)) if (real(h)) t1.push({ p: h, line: `${mother.calledName}'s husband`, relation: true });
-      if (wantF && real(father) && !real(mother)) for (const w of index.spouses(father)) if (real(w)) t1.push({ p: w, line: `${father.calledName}'s wife`, relation: true });
+      if (wantM && real(mother) && !real(father)) for (const h of index.spouses(mother)) if (real(h)) t1.push({ p: h, line: `${firstName(index, mother)}'s husband`, relation: true });
+      if (wantF && real(father) && !real(mother)) for (const w of index.spouses(father)) if (real(w)) t1.push({ p: w, line: `${firstName(index, father)}'s wife`, relation: true });
       // 2: the father of someone who shares the mother (the mother of someone who shares the father).
       const shareVia = (parent: Person | undefined, slot: 'fatherId' | 'motherId', word: string) => {
         if (!real(parent)) return;
@@ -329,7 +329,7 @@ export function suggestRelatives(view: Pick<Snapshot, 'people' | 'families'>, in
         }
         if (wantF && p.gender === 'f' && !bornHere(p)) {
           const husband = index.spouses(p).find((h) => real(h) && bornHere(h));
-          if (husband) t3.push({ p, line: `${husband.calledName}'s wife`, relation: true });
+          if (husband) t3.push({ p, line: `${firstName(index, husband)}'s wife`, relation: true });
         }
       }
       tier(t1);

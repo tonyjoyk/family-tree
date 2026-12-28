@@ -174,7 +174,7 @@ export function memberLine(index: TreeIndex, m: PageMember, familyId: Id | null,
 }
 
 /** memberLine, and whether it was built from a relation of the person (labels.familyCardInfo). */
-export function memberInfo(index: TreeIndex, m: PageMember, familyId: Id | null, today: Date): { text: string; relation: boolean } {
+export function memberInfo(index: TreeIndex, m: PageMember, familyId: Id | null, today: Date, opts: { short?: boolean } = {}): { text: string; relation: boolean } {
   const p = m.person;
   const own = index.family(birthFamilyId(index, p));
   switch (m.kind) {
@@ -187,7 +187,7 @@ export function memberInfo(index: TreeIndex, m: PageMember, familyId: Id | null,
     case 'joined':
       return { text: own ? `from the ${familyLabel(own.name)}` : NO_FAMILY_YET, relation: false };
     default:
-      return familyCardInfo(index, p, familyId, today);
+      return familyCardInfo(index, p, familyId, today, undefined, opts);
   }
 }
 
