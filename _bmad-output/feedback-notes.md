@@ -17,6 +17,10 @@ Word-for-word notes with real names are in the private data repo (`feedback-note
 9. **She didn't add a death anniversary** for someone in memory (not asked? not found?).
 10. **Privacy between families.** Would her own birth family mind being seen by her husband's family? She'd rather add her side after his side is done.
 
+11. **She scrolled around the profile looking for where to add the in-memory date.** She tried "Add a relative" instead and ended up adding brothers and sisters.
+12. **The birth year is not always known.**
+13. **Tapping "In memory" doesn't show the Ormma (death anniversary) date field**: it stays hidden.
+
 ## 28 Dec 2026 (morning)
 
 1. **Age matters for sorting. Find a way to capture it, and improve the date of birth field.**
