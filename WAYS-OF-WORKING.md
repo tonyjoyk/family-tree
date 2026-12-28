@@ -56,6 +56,8 @@ Veedu stays on Vercel's free plan for the beta (Tony's decision, 28 Dec 2026). P
 - **Never loop live tests while fixing.** Fix locally, then one smoke run.
 - If the store is suspended: nothing can be read or saved until the allowance resets (date on Vercel's Usage page). Data is not deleted.
 
+- **Copy is written to `design/veedu/UX-COPY.md` from the first draft.** Drawers and builders check its list before handing over; the UX audit checks it again.
+
 ## 4. Process per feature (unchanged)
 
 Strategy tier writes the spec → build tier draws wireframes → Tony sees them → strategy tier audits → build tier builds → independent code review (build tier) and built-screens UX audit (strategy tier) → the builder fixes both → fast tier QA on the live site → videos → live. Nothing goes live until the audit passes and the live tests pass.
