@@ -41,8 +41,18 @@ A model or agent knows only what is in its context window. Switching costs token
 
 - **Agents share one checkout and one git index.** Commit only your own files with an explicit pathspec (`git commit -m "…" -- <paths>`), never `git add` then a bare `git commit`, which sweeps in another agent's staged work.
 - **Deploy only a tested commit, from a clean checkout** (`git worktree add <dir> <commit>`, copy `.vercel/`, deploy from there). Never deploy the shared working folder: another agent's unfinished work may be in it.
-- **Live tests use the real storage quota.** The production Blob store is on the free plan; on 27 Dec repeated full live e2e runs (each creates and deletes many trees and photos) exceeded its monthly operation limit and Vercel suspended the store, taking every tree offline, the owner's included. Run the full live suite at most once per release; during fix rounds run only the affected suites; prefer local e2e for everything else; never run live photo suites repeatedly.
 - **Never run `e2e/cleanup.js` while another live test run is going.** It deletes every open tree in the shared ledger, including trees a running suite still needs. QA agents clean up only after all other runs have finished.
+
+## Free plan budget (Vercel Hobby): read before any live test
+
+Veedu stays on Vercel's free plan for the beta (Tony's decision, 28 Dec 2026). Production storage (one Blob store) is shared by every family, and its monthly operation allowance is small. **On 27 Dec repeated full live test runs used it all up and Vercel suspended the store: every tree, Tony's included, went offline until the allowance reset.** Real family use is tiny next to the limit; only test traffic can break it, so:
+
+- **Test locally by default.** Unit tests, the full e2e suite, screenshots, recordings and QA walkthroughs all run against a local server.
+- **A live run is a smoke run:** `npm run test:e2e:smoke` (a few tests: one tree created and deleted, a handful of reads). No live photo suite.
+- **The full live suite or the live photo suite needs Tony's say-so,** at most once per release.
+- **Before any live run, check the budget:** `node scripts/blob-budget.js`. Stop if the store is flagged or suspended.
+- **Never loop live tests while fixing.** Fix locally, then one smoke run.
+- If the store is suspended: nothing can be read or saved until the allowance resets (date on Vercel's Usage page). Data is not deleted.
 
 ## 4. Process per feature (unchanged)
 
