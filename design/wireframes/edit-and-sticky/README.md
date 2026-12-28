@@ -9,6 +9,8 @@ Every option reuses a pattern people already know from iOS, Android, Google, Wha
 
 Sample names only (Parambil and Gomez families). The forms use the new age field, "Age | or | Date of birth" with no hint line (`../age-dob/`, option A).
 
+**Decisions (Tony, 28 Dec 2026):** sticky name, **A** (the big name shrinks into the top bar); In memory date, **B** (the Ormma day box right under the choice, scrolled into view). Editing a profile went to round 2: see [Round 2](#round-2-editing-a-profile-one-edit) below.
+
 Overviews: [`png/edit-overview.png`](png/edit-overview.png), [`png/sticky-overview.png`](png/sticky-overview.png), [`png/mem-overview.png`](png/mem-overview.png).
 Rebuild: `node design/wireframes/edit-and-sticky/build.js` (reads the kit from `../backlog-batch-1/build.js` and the avatars from `../avatar-v2/build.js`, as `../age-dob/build.js` does). Every frame is 375 × 812 at 2x. The build checks targets of 48 px or more and that nothing runs off the side; it found no problems.
 
@@ -27,7 +29,7 @@ Today the facts under the name (Full name, Birthday, In memory · Ormma) are pla
 
 Frames: `e0-today`; A `ea1-page`, `ea2-form`, `ea3-saved`, `ea4-missing`; B `eb1-page`, `eb2-form`, `eb3-saved`; C `ec1-page`, `ec2-form`; D `ed1-page`, `ed2-sheet`, `ed3-saved`; A at 200% `ez1-page-200`, `ez2-form-200`.
 
-**Recommendation: A.** Each detail becomes a full-width 48 px row with a pencil at the right; tapping a row, or the name, opens the usual Edit form scrolled to that field with the cursor in it ("Birthday" lands on Age, with the number pad up). Save returns to the page with "Saved Clara's details." in the status line. "Edit" stays in the top bar for everything else. A missing detail shows as a quiet add row in its place.
+**Round 1 recommendation: A** (Tony: intuitive, but an Edit button plus a pencil on every row repeats itself; round 2 below). Each detail becomes a full-width 48 px row with a pencil at the right; tapping a row, or the name, opens the usual Edit form scrolled to that field with the cursor in it ("Birthday" lands on Age, with the number pad up). Save returns to the page with "Saved Clara's details." in the status line. "Edit" stays in the top bar for everything else. A missing detail shows as a quiet add row in its place.
 Screen readers: each row is a button, "Birthday, 14 August, about 65. Edit"; the name heading stays a heading (its tap is a shortcut, not the only way in, RULES 8.4).
 Fallback if rows with pencils test poorly: B, the cheapest, though it still lands at the top of the form.
 
@@ -43,7 +45,7 @@ Today the top bar shows the Veedu logo in the middle, Back on the left, Edit on 
 
 Frames: today `s0-person`, `s0-family`; A `sa1-person-top`, `sa2-person-scrolled`, `sa3-family-top`, `sa4-family-scrolled`; B `sb1-person-scrolled`, `sb2-family-scrolled`; C `sc1-person-top`, `sc2-person-scrolled`, `sc3-family-top`; A at 200% `sz1-person-200`, `sz2-family-200`.
 
-**Recommendation: A.** On arrival nothing changes. Once the big name has gone under the bar, "Clara" (or "Parambil family") takes the logo's place in the bar, with a hairline under it; scrolling back up brings the logo back. At 200% the bar title sits left after Back (as Android does) and wraps to two lines, never cut (RULES 6.6); the bar grows.
+**Chosen: A** (Tony, 28 Dec 2026). On arrival nothing changes. Once the big name has gone under the bar, "Clara" (or "Parambil family") takes the logo's place in the bar, with a hairline under it; scrolling back up brings the logo back. At 200% the bar title sits left after Back (as Android does) and wraps to two lines, never cut (RULES 6.6); the bar grows.
 Screen readers: the bar title is `aria-hidden`, because the H1 is still on the page and would otherwise be read twice; the document title is "Clara · Parambil family", so it is announced on arrival; Back keeps its name ("Back to Parambil family"). The status line (RULES 6.3) stays fixed under the bar, as now.
 If testing shows the bar title is missed, try B next; it costs a bar's height.
 
@@ -60,7 +62,7 @@ Today: she types the age, the number pad is up, and "Alive or in memory" is the 
 
 Frames: today `m0-before`, `m0-after`, `m0-nokb`; A `ma1-after`; B `mb1-after`, `mb2-sheet`, `mb3-done`; C `mc1-sheet`, `mc2-done`; D `md1-after`; B at 200% `mz1-after-200`, `mz2-sheet-200`.
 
-**Recommendation: B (with A's scroll).** "In memory" reveals one box, "Ormma day (the day they passed)", 16 under the tiles inside the same field, and the page glides it into view (about a third of a second; a jump with Reduce Motion). Tapping it opens "Annie's Ormma day", the same sheet as Date of birth: Day, Month, "Year (if known)", Done. The box then reads "1 Oct 2019".
+**Chosen: B, with A's scroll** (Tony, 28 Dec 2026). "In memory" reveals one box, "Ormma day (the day they passed)", 16 under the tiles inside the same field, and the page glides it into view (about a third of a second; a jump with Reduce Motion). Tapping it opens "Annie's Ormma day", the same sheet as Date of birth: Day, Month, "Year (if known)", Done. The box then reads "1 Oct 2019".
 Screen readers: the reveal is announced with the choice ("In memory, selected. Ormma day, button, empty"); focus stays on the tile and is never moved.
 If testing shows the box is still missed, C's sheet is the stronger nudge.
 
@@ -73,3 +75,29 @@ One black button per screen (Save on forms, Done or Save in sheets; none on the 
 1. Edit A: should tapping the big name open the form at the name field (as drawn), or at the top?
 2. Sticky A: keep the hairline under the bar while scrolled (drawn), or no line?
 3. In memory B: the Ormma box placeholder says "Day, month, year"; the sheet already says the year is optional. Enough, or "Day, month" as on Date of birth?
+
+## Round 2: editing a profile, one Edit
+
+Tony's feedback on round 1: A (a pencil on every detail row) is intuitive, but with the Edit button as well it repeats itself. B's full-width "Edit Clara's details" button takes too much attention. C (a pencil by the name) is interesting, but it should say "Edit". The direction is **one** Edit control, a little more obvious than today's top-right "Edit", and no pencil on each row. Every version uses the chosen sticky name A: once scrolled, the name sits in the top bar, and the frames show where Edit goes then.
+
+Frames are in [`round2/png/`](round2/png/); the overview is [`round2/png/e2-overview.png`](round2/png/e2-overview.png). Rebuild with `node design/wireframes/edit-and-sticky/round2/build.js`.
+
+| Version | Pattern it reuses (where) | Strengths | Weaknesses for elders | Taps to change the age | Build effort |
+|---|---|---|---|---|---|
+| **1 · "Edit" just after the name** | The top bar's own labelled button (pencil + word), moved down; a Material text button with a leading icon | Where she looks and taps first; says "Edit" in words; quiet. The top bar keeps only Back and the logo | The form still opens at the top, with the age four fields down | 2 + scroll + typing | Very small |
+| **2 · As 1, and the name and details answer a tap** (recommended) | 1, plus rows that open their own setting (iOS Settings), without pencils | Looks exactly like 1, so there is nothing repeated to see. Her natural tap (the name, the birthday) works and lands on that field with the cursor in it | Tapping a detail has no visible cue, though the visible Edit does the same thing (RULES 8.4) | 2 + typing | Small: detail rows (48 px, pressed state), a field parameter on the Edit route, scroll to and focus that field |
+| **3 · An outlined "Edit" pill on the name row** | The "Edit profile" pill on X and Threads profiles | The most obvious of the four, and still far quieter than round 1's full-width B | A capsule beside the name is a new shape on our pages (RULES 2.6 prefers full-width buttons; this would need an exception) | 2 + scroll + typing | Very small |
+| **4 · The top-bar "Edit" as a bordered pill** | iOS 26 capsule bar buttons; Material 3 top app bar with an outlined button | Stays where it is today; reads as a button | Still about 300 px from the name she tapped, which was the original problem | 2 + scroll + typing | Very small |
+
+Once scrolled (sticky A), versions 1–3 move Edit into the top bar beside the name ("← Clara ✎ Edit"), so it is always one tap away; 4 doesn't change.
+
+Frames:
+- 1: `e2-1a-top`, `e2-1b-form`, `e2-1c-scrolled`
+- 2: `e2-2a-top`, `e2-2b-pressed`, `e2-2c-form`, `e2-2d-scrolled`
+- 3: `e2-3a-top`, `e2-3b-scrolled`
+- 4: `e2-4a-top`, `e2-4b-scrolled`
+- 2 at 200%: `e2-z1-top-200`, `e2-z2-scrolled-200`
+
+**Recommendation: 2.** One Edit, the same pencil and word as today, moved from the top right to just after the name, where she looked first. Tapping the name or a detail also opens the form at that field, but adds nothing to see: no pencils and no second button. Once scrolled, Edit sits in the top bar beside the name. At 200% Edit stays after a short name and wraps under a long one; in the bar, the title moves left after Back.
+If testing shows the plain "Edit" is still missed, give it version 3's border: same place, same word.
+Screen readers: there is one Edit in reading order, "Edit Clara's details". While the bar shows its own Edit, the one in the heading is hidden. Detail rows are buttons ("Birthday, 14 August, about 65. Change").
