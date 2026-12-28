@@ -81,11 +81,11 @@ async function lefts() {
   });
 }
 
-/** Thread lines on screen: aria-hidden bars one device pixel wide (0.5 CSS px on 2x screens) in the `hairline` grey (#E4E6EA; Tony, 28 Dec 2026). */
+/** Thread lines on screen: aria-hidden bars one device pixel wide (0.5 CSS px on 2x screens) in the `border` grey (#868A93; Tony, 28 Dec 2026: thinner, not lighter). */
 async function lineCount() {
   return page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => {
     const r = e.getBoundingClientRect();
-    return r.width > 0 && r.width <= 1 && r.height > 10 && getComputedStyle(e).backgroundColor === 'rgb(228, 230, 234)';
+    return r.width > 0 && r.width <= 1 && r.height > 10 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
   }).length);
 }
 
@@ -102,7 +102,7 @@ async function lineUnder(parent, lastChild) {
     const pieces = [...document.querySelectorAll('[aria-hidden=true]')]
       .filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.width > 0 && r.width <= 1 && Math.abs(r.left + r.width / 2 - cx) < 1.5 && getComputedStyle(e).backgroundColor === 'rgb(228, 230, 234)';
+        return r.width > 0 && r.width <= 1 && Math.abs(r.left + r.width / 2 - cx) < 1.5 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
       })
       .map((e) => {
         const r = e.getBoundingClientRect();
