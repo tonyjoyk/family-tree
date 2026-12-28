@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
 import type { TreeIndex } from '@/beta/model/graph';
@@ -19,6 +20,16 @@ export function MergeConfirm({ index, keep, copy, onKeep, onMerge }: { index: Tr
   const t = useVeedu();
   const large = useLargeText();
   const c = keep && copy ? mergeCopy(index, keep, copy) : null;
+  // "Make one person" works once per opening: a double tap never merges or navigates twice (code review 12).
+  const done = useRef(false);
+  useEffect(() => {
+    done.current = false;
+  }, [keep?.id, copy?.id]);
+  const once = () => {
+    if (done.current) return;
+    done.current = true;
+    onMerge();
+  };
   return (
     <Sheet visible={!!c} title={c?.title ?? ''} onClose={onKeep}>
       {c ? (
@@ -45,7 +56,7 @@ export function MergeConfirm({ index, keep, copy, onKeep, onMerge }: { index: Tr
           </Txt>
           <View style={{ gap: 8 }}>
             <Button label={c.keep} accessibilityLabel={c.keepLabel} onPress={onKeep} />
-            <Button kind="danger" label={c.merge} accessibilityLabel={c.mergeLabel} onPress={onMerge} />
+            <Button kind="danger" label={c.merge} accessibilityLabel={c.mergeLabel} onPress={once} />
           </View>
         </View>
       ) : null}

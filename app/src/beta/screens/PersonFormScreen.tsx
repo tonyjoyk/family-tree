@@ -11,6 +11,7 @@ import {
   changedFieldNames,
   clearJoinIfShownEdits,
   defaultFamilyFor,
+  genderChangeProblem,
   linkExisting,
   linkRefusal,
   openParentSlots,
@@ -199,10 +200,19 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     [removing, state.view, editing?.id, editing?.isPlaceholder], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // The safe path the Remove sheet offers first, when a copy is likely (merge-person M1, frames 14 to 16).
+  // Not offline or in a read-only month, as the Edit form's row (README rule 5; code review 13).
+  const mergeable = state.sync !== 'readonly' && state.sync !== 'offline' && state.online;
   const offer = useMemo(
-    () => (removing && editing && !editing.isPlaceholder && state.view ? removeOffer(state.view, index, editing.id) : null),
-    [removing, state.view, editing?.id], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (removing && mergeable && editing && !editing.isPlaceholder && state.view ? removeOffer(state.view, index, editing.id) : null),
+    [removing, mergeable, state.view, editing?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // "Add the name": the one likely named person, worked out once per tree version, not per keystroke (code review 11).
+  const likely = useMemo(
+    () => (mode === 'edit' && editing?.isPlaceholder && state.view && mergeable ? likelyNamed(state.view, index, editing.id) : null),
+    [mode, editing?.id, editing?.isPlaceholder, state.view, mergeable], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  /** One tap of "Make one person" or the Remove sheet's outlined button: a second tap does nothing (code review 12). */
+  const merging = useRef(false);
 
   if (mode === 'edit' && !editing) return <BadLink text="This person is no longer in the tree." />;
   if (parentOnly === 'none') return <BadLink text={`${anchor!.calledName}'s father and mother are already in the tree.`} />;
@@ -288,10 +298,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     if (!plainText(calledName).trim()) e.name = 'Please enter the name the family uses.';
     const g = impliedGender ?? gender;
     if (!g) e.gender = 'Please choose one.';
-    else if (editing && !editing.isPlaceholder && g !== (editing.gender ?? null)) {
-      // A father is never a woman, a mother never a man (server rule 15): say which link to remove first.
-      const kid = index.children(editing).find((c) => (g === 'f' ? index.isFatherOf(editing, c) : c.motherId === editing.id || (c.extraMotherIds ?? []).includes(editing.id)));
-      if (kid) e.gender = `${nameInLabel(editing)} is ${kid.calledName}'s ${g === 'f' ? 'father' : 'mother'}. To change this, remove that link first.`;
+    else if (editing) {
+      // A known father never becomes a woman (nor a mother a man; server rule 15). From unknown it saves,
+      // and their father places become mother places (code review 4).
+      const why = genderChangeProblem(index, editing, g);
+      if (why) e.gender = why;
     }
     if (rough) {
       const n = Number(roughAge);
@@ -508,9 +519,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   };
 
   /** "In the tree twice?" (merge-person frame 1, M5): not for "Name not added", read only or offline. */
-  const canMerge = removable && state.sync !== 'readonly' && state.sync !== 'offline' && state.online;
+  const canMerge = removable && mergeable;
   /** Make `editing` (the copy) part of `keep` and land on the kept person's page, with Undo. */
   const mergeInto = (keep: Person, text: { done: string; undoLabel: string; undone: string } = mergeCopy(index, keep, editing!)) => {
+    if (merging.current) return;
+    merging.current = true;
     leaving.current = true;
     setMergeKeep(null);
     setRemoving(false);
@@ -582,9 +595,9 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
    * tree?", their card, and the outlined "Yes, she is Mary Joseph". It fills the place for all the
    * children at once (setParent / mergePlaceholder), back on the page it came from, with one Undo.
    */
-  const likely = mode === 'edit' && editing?.isPlaceholder ? likelyNamed(state.view!, index, editing.id) : null;
   const fillWith = (who: Person) => {
-    if (!likely?.child || !likely.slot) return;
+    if (!likely?.child || !likely.slot || merging.current) return;
+    merging.current = true;
     leaving.current = true;
     const rel: Relation = likely.slot === 'fatherId' ? 'father' : 'mother';
     const out = linkWithUndo({ store, view: state.view!, anchor: likely.child, target: who, relation: rel, word: rel, page: origin && router.canGoBack() ? origin : null });

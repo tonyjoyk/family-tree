@@ -1,5 +1,5 @@
 import { router, useNavigation } from 'expo-router';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { ageText } from '@/beta/model/dates';
@@ -50,7 +50,15 @@ export function SamePerson({ treeKey: key, store, state, index }: TreeCtx) {
     if (!problems.has(p.id)) problems.set(p.id, keepPicked ? mergeProblem(view, index, p.id, person.id) : mergeProblem(view, index, person.id, p.id));
     return problems.get(p.id)!;
   };
-  const typed = plainText(q).trim();
+  // The list follows the typing after a short pause: each row runs the server's merge to see whether it
+  // would be refused, so not on every letter (code review 11).
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    const now = plainText(q).trim();
+    if (!now) return setTyped('');
+    const id = setTimeout(() => setTyped(now), 250);
+    return () => clearTimeout(id);
+  }, [q]);
   const rows = useMemo(() => {
     if (!person || !typed) return [];
     const rank: Record<NameMatch, number> = { start: 0, contains: 1, close: 2 };

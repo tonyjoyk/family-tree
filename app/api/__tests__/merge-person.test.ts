@@ -32,6 +32,7 @@ const rosas = () =>
     person('lucy', { gender: 'f', spouseIds: ['paul'] }),
     person('chechi', { calledName: 'Rosa chechi', gender: 'f', fatherId: 'paul', motherId: 'lucy' }),
     person('rosa', { calledName: 'Rosa', gender: 'f', familyId: 'gom', legalName: 'Rosamma', birthDate: '1960-04-02', spouseIds: ['thomas'] }),
+    person('rosy', { calledName: 'Rosy', gender: 'f', familyId: 'gom' }),
     person('thomas', { calledName: 'Thomas Gomez', gender: 'm', familyId: 'gom', spouseIds: ['rosa'] }),
     person('appu', { gender: 'm', familyId: 'gom', fatherId: 'thomas', motherId: 'rosa' }),
     person('sanu', { gender: 'm', familyId: 'gom', fatherId: 'thomas', motherId: 'rosa' }),
@@ -131,6 +132,19 @@ describe('mergePerson', () => {
       get(d, 'thomas')!.fatherId = 'paul';
       refused(d, 'chechi', 'rosa', /brother or sister|husband or wife/);
     });
+    it('one holds a father place and the other a mother place (review 3)', () => {
+      const d = rosas();
+      d.people.push(person('kid', { gender: 'm', fatherId: 'chechi' }));
+      get(d, 'chechi')!.gender = null;
+      refused(d, 'chechi', 'rosa', /father and one is a mother/);
+    });
+    it('a child has both of them as parents', () => {
+      const d = rosas();
+      get(d, 'chechi')!.gender = null;
+      get(d, 'rosa')!.gender = null;
+      get(d, 'appu')!.fatherId = 'chechi';
+      refused(d, 'chechi', 'rosa', /father and one is a mother/);
+    });
     it('a removed or missing person', () => {
       const r = applyEdits(rosas(), [{ op: 'mergePerson', keep: 'nobody', copy: 'rosa' }], NOW);
       expect(r.rejected).toHaveLength(1);
@@ -141,6 +155,24 @@ describe('mergePerson', () => {
       d.people.push(person('ph', { calledName: null, gender: 'f', isPlaceholder: true }));
       refused(d, 'ph', 'rosa', /name/);
     });
+  });
+
+  it("Man or Woman is not filled from the copy when it would go against the kept one's places (review 3)", () => {
+    const d = rosas();
+    d.people.push(person('kid', { gender: 'm', fatherId: 'chechi' }));
+    get(d, 'chechi')!.gender = null;
+    const r = applyEdits(d, [{ op: 'mergePerson', keep: 'chechi', copy: 'rosy' }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'chechi')!.gender ?? null).toBeNull();
+  });
+
+  it('old unrelated data never blocks a merge: only problems it makes are refused (review 6)', () => {
+    const d = rosas();
+    get(d, 'paul')!.gender = 'f'; // An old mistake: the kept one's father recorded as a woman.
+    get(d, 'appu')!.spouseIds = ['sapna']; // Another: a brother and sister married in an old import.
+    get(d, 'sapna')!.spouseIds = ['appu'];
+    const r = applyEdits(d, [{ op: 'mergePerson', keep: 'chechi', copy: 'rosa' }], NOW);
+    expect(r.rejected).toEqual([]);
   });
 
   it('is checked like any edit', () => {

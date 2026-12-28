@@ -66,16 +66,20 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
   for (const id of removed) if (n.has(id)) return null;
 
   const edits: Edit[] = [];
-  const remap = new Map<Id, Id>();
+  // Every removed id first, so a recreated person's own father and mother point at the recreated ones
+  // too (a "Name not added" mother a merge removed; review 2).
+  const remap = new Map<Id, Id>(removed.map((id) => [id, newId()]));
+  const map = (id: Id | null | undefined) => (id ? (remap.get(id) ?? id) : null);
+  const relink: Edit[] = [];
   for (const id of removed) {
     const old = b.get(id)!;
-    const fresh = newId();
-    remap.set(id, fresh);
+    const fresh = remap.get(id)!;
     // A photo is set only by uploading it (the server refuses one in an edit): the recreated person has none.
     const { updatedAt: _u, spouseIds: _s, extraFatherIds: _f, extraMotherIds: _m, photo: _p, ...rest } = old;
-    edits.push({ op: 'putPerson', person: { ...rest, id: fresh } });
+    edits.push({ op: 'putPerson', person: { ...rest, id: fresh, fatherId: map(old.fatherId), motherId: map(old.motherId) } });
+    // Their second fathers and mothers, linked back after everyone is made again.
+    for (const slot of SLOTS) for (const x of old[EXTRA[slot]] ?? []) relink.push({ op: 'linkParent', id: fresh, parentId: map(x)!, slot });
   }
-  const map = (id: Id | null | undefined) => (id ? (remap.get(id) ?? id) : null);
 
   const clear: Edit[] = [];
   const set: Edit[] = [];
@@ -92,12 +96,9 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
       if (to) setPatch[slot] = to;
     }
     for (const k of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Person>) {
-      // A photo is only ever cleared by an edit: one a merge copied onto the kept person goes again (merge-person).
-      if (k === 'photo') {
-        if (!was.photo && is.photo) (setPatch as Record<string, unknown>).photo = null;
-        continue;
-      }
-      if (LINKS.has(k) || k === 'fatherId' || k === 'motherId') continue;
+      // A photo a merge moved onto the kept person stays there: clearing it would delete the files for
+      // good, as the recreated copy can't be given one in an edit (code review 1).
+      if (LINKS.has(k) || k === 'fatherId' || k === 'motherId' || k === 'photo') continue;
       // A "Not linked yet" place the change gave is left as it is: clearing it is not conditional, so it
       // could clear one another phone set meanwhile, and one left over only shows them on a page they
       // are already on (code review, remove-link). A place the change cleared is still put back.
@@ -118,7 +119,7 @@ export function undoEdits(before: Pick<Snapshot, 'people'>, after: Pick<Snapshot
       if (!is.spouseIds.includes(s0) && (id < s0 || !changed.includes(s0))) links.push({ op: 'linkSpouse', id, spouseId: s });
     }
   }
-  edits.push(...clear, ...set, ...links);
+  edits.push(...clear, ...set, ...links, ...relink);
   for (const id of made) {
     const p = a.get(id)!;
     edits.push(p.isPlaceholder ? { op: 'deletePlaceholder', id, strict: true } : { op: 'deletePerson', id });

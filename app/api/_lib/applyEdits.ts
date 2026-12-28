@@ -55,13 +55,17 @@ import { checkEdit } from './validate';
  *    "Name not added" father or mother on either side is merged into the other side's one, for all
  *    their children). The copy's details fill the kept one's empty fields and never overwrite them.
  *    Then the copy is removed (one delete, rule 7). All or nothing: refused when the kept one is
- *    "Name not added", one is a man and one a woman, one is the other's ancestor or descendant, they
- *    are husband and wife, both have a named father (or mother) and they differ, or the result would
- *    break rule 6 or 8. A copy already removed is a no-op (a retried batch).
+ *    "Name not added", one is a man and one a woman, one is someone's father and the other someone's
+ *    mother, one is the other's ancestor or descendant, they are husband and wife, both have a named
+ *    father (or mother) and they differ, or the result would break rule 6, 8 or 15 for the kept one,
+ *    their children or anyone whose links moved; a problem someone already had before is not the
+ *    merge's and never blocks it. Man or Woman is filled only where it fits the places held. Both
+ *    have a photo: the kept one's stays. A copy already removed is a no-op (a retried batch).
  * 15. A father is never a woman and a mother never a man, when Man or Woman is known (QA, 28 Dec
- *    2026): putPerson, linkParent, mergePlaceholder and mergePerson refuse such a place, and putPerson
- *    keeps Man or Woman as it is while the person holds a father's or mother's place that says otherwise.
- *    Unknown (null) is allowed either way.
+ *    2026): putPerson, linkParent, mergePlaceholder and mergePerson refuse such a place. A known Man is
+ *    never changed to Woman while he holds a father's place (nor the reverse). From unknown (null) the
+ *    change is saved and the father places move to the mother places (main and second), refused only
+ *    when a child's mother place already holds someone (code review 4). Unknown is allowed either way.
  * A person is a placeholder when `isPlaceholder` is true, or, when `isPlaceholder` is not set, the
  * older `placeholder` field is true (isPlaceholderPerson; the client reads it the same way).
  * Links to records created later in the same batch are allowed: they are checked at the end.
@@ -198,6 +202,9 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
     }
     return null;
   };
+
+  /** True when `id` is someone's father (`slot` 'fatherId') or mother, main place or second. */
+  const holds = (id: Id, slot: ParentField): boolean => [...people.values()].some((c) => c[slot] === id || extraParents(c, slot).includes(id));
 
   /** Why `a` and `b` can't be husband and wife, or null (rule 8). */
   const spouseProblem = (a: Id, b: Id): string | null =>
@@ -340,15 +347,27 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
           }
           // Man or woman never changes under a father or mother place they hold (rule 15). A person made
           // by this edit is checked the other way: the links to them, at the end of the save.
-          if (key === 'gender' && !isNew && value !== person.gender) {
-            const holds = (slot: ParentField) => [...people.values()].some((c) => c[slot] === id || extraParents(c, slot).includes(id));
-            if (value === 'f' && holds('fatherId')) {
-              reject(index, 'gender: a father cannot be a woman');
-              continue;
-            }
-            if (value === 'm' && holds('motherId')) {
-              reject(index, 'gender: a mother cannot be a man');
-              continue;
+          if (key === 'gender' && !isNew && value !== person.gender && (value === 'f' || value === 'm')) {
+            // A known Man never becomes a Woman under a father's place (nor the reverse). From unknown,
+            // the father places move to the mother places where those are empty (review 4).
+            const wrong: ParentField = value === 'f' ? 'fatherId' : 'motherId';
+            const right: ParentField = wrong === 'fatherId' ? 'motherId' : 'fatherId';
+            const why = wrong === 'fatherId' ? 'gender: a father cannot be a woman' : 'gender: a mother cannot be a man';
+            const kids = [...people.values()].filter((c) => c[wrong] === id || extraParents(c, wrong).includes(id));
+            if (kids.length) {
+              const known = person.gender === 'm' || person.gender === 'f';
+              const taken = kids.some((c) => c[wrong] === id && !!c[right] && c[right] !== id && people.has(c[right] as Id));
+              if (known || taken) {
+                reject(index, why);
+                continue;
+              }
+              for (const c of kids) {
+                if (c[wrong] === id) c[wrong] = null;
+                c[EXTRA_OF[wrong]] = extraParents(c, wrong).filter((x) => x !== id);
+                if (!c[right] || !people.has(c[right] as Id)) c[right] = id;
+                else if (c[right] !== id && !extraParents(c, right).includes(id)) c[EXTRA_OF[right]] = [...extraParents(c, right), id];
+                touch(c);
+              }
             }
           }
           if (key === 'familyId' || key === 'joinedFamilyId') pending.push({ index, personId: id, kind: key, target: value as Id });
@@ -550,6 +569,8 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         // All or nothing (rule 13): keep a copy, run the inner edits, and put the copy back if any was refused.
         const saved = checkpoint();
         for (const sub of edit.edits) applyOne(sub, index);
+        // Its links too, now: a refused one must roll the whole Undo back, never leave it half done.
+        resolvePending(saved.pending);
         if (rejected.length === saved.rejected) return;
         const why = rejected.splice(saved.rejected)[0].reason;
         restore(saved);
@@ -566,6 +587,9 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
         if (keep.gender && copy.gender && keep.gender !== copy.gender) return reject(index, 'mergePerson: one is a man and one is a woman');
         if (lineal(keep.id, copy.id)) return reject(index, 'mergePerson: this would make a loop');
         if (married(keep.id, copy.id)) return reject(index, 'mergePerson: they are husband and wife');
+        // A father and a mother are never one person, whatever Man or Woman says (review 3).
+        if ((holds(keep.id, 'fatherId') && holds(copy.id, 'motherId')) || (holds(keep.id, 'motherId') && holds(copy.id, 'fatherId')))
+          return reject(index, 'mergePerson: one is a father and one is a mother');
         for (const slot of ['fatherId', 'motherId'] as const) {
           const a = keep[slot];
           const b = copy[slot];
@@ -601,20 +625,34 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
           if (!keep.spouseIds.includes(s)) keep.spouseIds = [...keep.spouseIds, s];
           linkSpouse(keep.id, s);
         }
-        // Empty details are filled from the copy, never overwritten.
+        // Empty details are filled from the copy, never overwritten; Man or Woman only where it fits the
+        // places the kept one now holds (rule 15; review 3).
         for (const [k, v] of Object.entries(copy)) {
           if (NO_FILL.has(k) || isEmpty(v)) continue;
+          if (k === 'gender' && ((v === 'f' && holds(keep.id, 'fatherId')) || (v === 'm' && holds(keep.id, 'motherId')))) continue;
           if (isEmpty(keep[k])) keep[k] = clone(v);
         }
         removePerson(copy.id);
-        // Nothing may come out of it that rules 6, 8 and 15 refuse: everyone whose links moved is checked.
+        // Nothing may come out of it that rules 6, 8 and 15 refuse: everyone whose links moved, the kept
+        // one and all their children are checked. Only problems the merge makes count: an old mistake
+        // elsewhere in the family never blocks it (review 6).
         const before = new Map(saved.people.map((p) => [p.id, p]));
         const linksOf = (p: Person | undefined) => JSON.stringify(p ? [p.fatherId ?? null, p.motherId ?? null, extraParents(p, 'fatherId'), extraParents(p, 'motherId'), [...p.spouseIds].sort()] : null);
+        const check = new Set<Id>([keep.id]);
+        for (const p of people.values()) if (linksOf(p) !== linksOf(before.get(p.id)) || allParentIds(p).includes(keep.id)) check.add(p.id);
+        const found = new Map<Id, string>();
+        for (const id of check) {
+          const w = linksProblem(id);
+          if (w) found.set(id, w);
+        }
         let why: string | null = null;
-        for (const p of people.values()) {
-          if (linksOf(p) === linksOf(before.get(p.id))) continue;
-          why = linksProblem(p.id);
-          if (why) break;
+        if (found.size) {
+          // The same people as they were: a problem they already had is not the merge's.
+          const after = checkpoint();
+          restore(saved);
+          const old = new Map([...found.keys()].map((id) => [id, people.has(id) ? linksProblem(id) : null]));
+          restore(after);
+          why = [...found.entries()].find(([id]) => !old.get(id))?.[1] ?? null;
         }
         if (why) {
           restore(saved);
@@ -626,49 +664,58 @@ export function applyEdits(input: TreeDoc, rawEdits: unknown[], now: string): Ap
       }
     }
   };
-  rawEdits.forEach((raw, index) => applyOne(raw, index));
-
-  // End of batch: links that pointed at records created later in the batch are now resolvable.
-  for (const link of pending) {
-    const p = people.get(link.personId);
-    if (!p) continue;
-    if (link.kind === 'familyId') {
-      if (p.familyId === link.target && !families.has(link.target)) {
-        p.familyId = null;
-        reject(link.index, 'familyId: no such family');
-      }
-    } else if (link.kind === 'joinedFamilyId') {
-      if (p.joinedFamilyId === link.target && !families.has(link.target)) {
-        delete p.joinedFamilyId;
-        reject(link.index, 'joinedFamilyId: no such family');
-      }
-    } else if (link.kind === 'spouse') {
-      if (!p.spouseIds.includes(link.target)) continue;
-      const other = people.get(link.target);
-      if (!other) {
-        p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
-        reject(link.index, 'spouseIds: no such person');
-      } else if (spouseProblem(p.id, other.id)) {
-        const why = spouseProblem(p.id, other.id)!;
-        p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
-        other.spouseIds = other.spouseIds.filter((s) => s !== p.id);
-        reject(link.index, why);
-      } else {
-        linkSpouse(p.id, other.id);
-      }
-    } else if (p[link.kind] === link.target) {
-      if (!people.has(link.target)) {
-        p[link.kind] = null;
-        reject(link.index, `${link.kind}: no such person`);
-      } else {
-        // Check without this link, then decide whether to keep it.
-        p[link.kind] = null;
-        const why = parentProblem(p.id, link.target, link.kind);
-        if (why) reject(link.index, why);
-        else p[link.kind] = link.target;
+  /**
+   * Links that pointed at records created later in the batch are resolvable once those edits ran:
+   * checked from `from` on, then dropped from the list. At the end of the batch for all; at the end of
+   * an Undo for its own, so a refused one rolls the whole Undo back (rule 13; review 2).
+   */
+  function resolvePending(from: number) {
+    for (const link of pending.splice(from)) {
+      const p = people.get(link.personId);
+      if (!p) continue;
+      if (link.kind === 'familyId') {
+        if (p.familyId === link.target && !families.has(link.target)) {
+          p.familyId = null;
+          reject(link.index, 'familyId: no such family');
+        }
+      } else if (link.kind === 'joinedFamilyId') {
+        if (p.joinedFamilyId === link.target && !families.has(link.target)) {
+          delete p.joinedFamilyId;
+          reject(link.index, 'joinedFamilyId: no such family');
+        }
+      } else if (link.kind === 'spouse') {
+        if (!p.spouseIds.includes(link.target)) continue;
+        const other = people.get(link.target);
+        if (!other) {
+          p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
+          reject(link.index, 'spouseIds: no such person');
+        } else if (spouseProblem(p.id, other.id)) {
+          const why = spouseProblem(p.id, other.id)!;
+          p.spouseIds = p.spouseIds.filter((s) => s !== link.target);
+          other.spouseIds = other.spouseIds.filter((s) => s !== p.id);
+          reject(link.index, why);
+        } else {
+          linkSpouse(p.id, other.id);
+        }
+      } else if (p[link.kind] === link.target) {
+        if (!people.has(link.target)) {
+          p[link.kind] = null;
+          reject(link.index, `${link.kind}: no such person`);
+        } else {
+          // Check without this link, then decide whether to keep it.
+          p[link.kind] = null;
+          const why = parentProblem(p.id, link.target, link.kind);
+          if (why) reject(link.index, why);
+          else p[link.kind] = link.target;
+        }
       }
     }
   }
+
+  rawEdits.forEach((raw, index) => applyOne(raw, index));
+
+  // End of batch: links that pointed at records created later in the batch are now resolvable.
+  resolvePending(0);
 
   // Safety net: no stored link may point at a missing person, and spouse links stay two-way.
   for (const p of people.values()) {

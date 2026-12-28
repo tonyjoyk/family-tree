@@ -43,6 +43,8 @@ export function mergeProblem(snapshot: Snap, index: TreeIndex, keepId: Id, copyI
   const keep = index.get(keepId);
   const copy = index.get(copyId);
   if (!keep || !copy || keep.id === copy.id) return { kind: 'other', sentence: 'They are the same person already.' };
+  // The quick answer first: the whole merge is run only when Man or Woman doesn't already say no (review 11).
+  if (keep.gender && copy.gender && keep.gender !== copy.gender) return { kind: 'gender', sentence: 'One is a man and one is a woman.' };
   const r = applyEditsResult(asSnapshot(snapshot), mergeEdits(keepId, copyId));
   const why = r.rejected[0]?.reason;
   if (!why) return null;
@@ -51,13 +53,17 @@ export function mergeProblem(snapshot: Snap, index: TreeIndex, keepId: Id, copyI
   if (/different fathers/.test(why)) return { kind: 'fathers', sentence: 'They have different fathers.' };
   if (/different mothers/.test(why)) return { kind: 'mothers', sentence: 'They have different mothers.' };
   if (/man and one is a woman/.test(why)) return { kind: 'gender', sentence: 'One is a man and one is a woman.' };
+  if (/father and one is a mother/.test(why)) return { kind: 'gender', sentence: 'One is a father and one is a mother.' };
   if (/husband and wife/.test(why)) return { kind: 'loop', sentence: `${cap(c)} is ${k}'s ${spouseWord(copy)}.` };
   const kin = lineageWord(index, keep, copy);
   if (kin) return { kind: 'loop', sentence: `${cap(c)} is ${k}'s ${kin}.` };
   if (/loop/.test(why)) return { kind: 'loop', sentence: 'It would make someone their own ancestor.' };
   if (/brother or sister/.test(why)) return { kind: 'other', sentence: 'It would make a brother and sister husband and wife.' };
   if (/husband or wife/.test(why)) return { kind: 'other', sentence: "It would make someone's husband or wife their father or mother." };
-  return { kind: 'other', sentence: "They can't be one person." };
+  if (/a woman cannot be a father|a man cannot be a mother/.test(why)) return { kind: 'gender', sentence: 'One is a father and one is a mother.' };
+  if (/no name/.test(why)) return { kind: 'other', sentence: `${cap(k)} has no name yet.` };
+  if (/removed|no such person/.test(why)) return { kind: 'other', sentence: 'One of them is no longer in the tree.' };
+  return { kind: 'other', sentence: 'Their families in the tree do not match.' };
 }
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -169,7 +175,10 @@ export function mergeCopy(index: TreeIndex, keep: Person, copy: Person): MergeCo
       { person: keep, line: whoLine(index, keep) },
       { person: copy, line: whoLine(index, copy) },
     ],
-    body: what ? `${cap(c)}'s ${what} ${plural ? 'move' : 'moves'} to ${k}.` : `${cap(k)}'s details are kept.`,
+    // Both have a photo: the kept one's stays and the copy's goes with the copy (code review 5).
+    body:
+      (what ? `${cap(c)}'s ${what} ${plural ? 'move' : 'moves'} to ${k}.` : `${cap(k)}'s details are kept.`) +
+      (keep.photo && copy.photo ? ` ${cap(c)}'s photo is not kept.` : ''),
     keep: 'Keep both',
     keepLabel: `Keep ${k} and ${c} as two people`,
     merge: 'Make one person',

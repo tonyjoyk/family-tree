@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { rejectedMessage, takeBatches } from '@/remote/RemoteTreeStore';
 
-import { applyEdits, linkExisting } from '../edits';
+import { applyEdits, applyEditsResult, genderChangeProblem, linkExisting } from '../edits';
 import { TreeIndex } from '../graph';
 import { likelyNamed, mergeCopy, mergeEdits, mergeGuesses, mergeProblem, nowParentText, placeholderChildren, refusedCopy, removeOffer, unnamedPartners } from '../merge';
 import { undoEdits, undoOp } from '../undo';
@@ -93,13 +93,60 @@ describe('case (b): two named copies', () => {
     expect(back.get('chechi')!.birthDate ?? null).toBeNull();
   });
 
-  it("the copy's photo fills the kept one's empty place, and Undo takes it off again", () => {
+  it("the copy's photo fills the kept one's empty place, and stays there after Undo (never deleted; review 1)", () => {
     const before = rosas();
     before.people.find((p) => p.id === 'rosa')!.photo = { id: 'ph1', hash: 'h', w: 512 };
     const after = applyEdits(before, mergeEdits('chechi', 'rosa'));
     expect(after.people.find((p) => p.id === 'chechi')!.photo).toEqual({ id: 'ph1', hash: 'h', w: 512 });
-    const back = applyEdits(after, undoOp(undoEdits(before, after, after)!, 'chechi'));
-    expect(back.people.find((p) => p.id === 'chechi')!.photo ?? null).toBeNull();
+    const inverse = undoEdits(before, after, after)!;
+    expect(JSON.stringify(inverse)).not.toMatch(/"photo":null/);
+    const back = applyEdits(after, undoOp(inverse, 'chechi'));
+    expect(back.people.find((p) => p.id === 'chechi')!.photo).toEqual({ id: 'ph1', hash: 'h', w: 512 });
+  });
+
+  it('both have a photo: the confirm sheet says the copy\'s is not kept (review 5)', () => {
+    const s = rosas();
+    s.people.find((p) => p.id === 'rosa')!.photo = { id: 'ph1', hash: 'h', w: 512 };
+    s.people.find((p) => p.id === 'chechi')!.photo = { id: 'ph2', hash: 'h', w: 512 };
+    const index = new TreeIndex(s);
+    expect(mergeCopy(index, index.get('chechi')!, index.get('rosa')!).body).toBe("Rosa's husband and 3 children move to Rosa chechi. Rosa's photo is not kept.");
+  });
+
+  it('Undo gives the copy back its "Name not added" mother, shared with her brother (review 2, S2)', () => {
+    const before = rosas();
+    before.people.push(person('ph', '', { gender: 'f', isPlaceholder: true }), person('bro', 'Bro', { gender: 'm', motherId: 'ph' }));
+    before.people.find((p) => p.id === 'rosa')!.motherId = 'ph';
+    const after = applyEdits(before, mergeEdits('chechi', 'rosa'));
+    expect(after.people.find((p) => p.id === 'bro')!.motherId).toBe('lucy');
+    const r = applyEditsResult(after, undoOp(undoEdits(before, after, after)!, 'chechi'));
+    expect(r.rejected).toEqual([]);
+    const back = new TreeIndex(r.snapshot);
+    const rosa = back.people.find((p) => p.calledName === 'Rosa')!;
+    const mother = back.mother(rosa)!;
+    expect(mother.isPlaceholder).toBe(true);
+    expect(back.get('bro')!.motherId).toBe(mother.id);
+    expect(back.children(rosa).map((c) => c.id)).toEqual(['appu', 'sanu', 'sapna']);
+  });
+
+  it('Undo gives the copy back its second mother (review 2, S14)', () => {
+    const before = rosas();
+    before.people.push(person('step', 'Step', { gender: 'f' }));
+    before.people.find((p) => p.id === 'rosa')!.extraMotherIds = ['step'];
+    before.people.find((p) => p.id === 'rosa')!.motherId = 'lucy';
+    const after = applyEdits(before, mergeEdits('chechi', 'rosa'));
+    const r = applyEditsResult(after, undoOp(undoEdits(before, after, after)!, 'chechi'));
+    expect(r.rejected).toEqual([]);
+    const rosa = r.snapshot.people.find((p) => p.calledName === 'Rosa')!;
+    expect(rosa.extraMotherIds).toEqual(['step']);
+    expect(rosa.motherId).toBe('lucy');
+    expect(r.snapshot.people.find((p) => p.id === 'chechi')!.extraMotherIds ?? []).toEqual([]);
+  });
+
+  it('a father and a mother are never one person, whatever Man or Woman says (review 3)', () => {
+    const s = rosas();
+    s.people.push(person('kid', 'Kid', { gender: 'm', fatherId: 'chechi' }));
+    s.people.find((p) => p.id === 'chechi')!.gender = null;
+    expect(mergeProblem(s, new TreeIndex(s), 'chechi', 'rosa')!.sentence).toBe('One is a father and one is a mother.');
   });
 
   it('refused: a loop, different fathers, a man and a woman (the server decides)', () => {
@@ -184,5 +231,25 @@ describe('the Remove sheet offers the safe path first (M1)', () => {
   it('nobody likely: nothing extra', () => {
     const s = rosas();
     expect(removeOffer(s, new TreeIndex(s), 'thomas')).toBeNull();
+  });
+});
+
+describe('Man or Woman on the Edit form (review 4)', () => {
+  it('unknown before: any choice saves, and a father place moves to the mother place', () => {
+    const s = rosas();
+    s.people.push(person('kim', 'Kim'), person('kid', 'Kid', { gender: 'm', fatherId: 'kim' }));
+    const index = new TreeIndex(s);
+    expect(genderChangeProblem(index, index.get('kim')!, 'f')).toBeNull();
+  });
+  it('a known flip under a father place: what to change first, without "link"', () => {
+    const s = rosas();
+    const index = new TreeIndex(s);
+    expect(genderChangeProblem(index, index.get('thomas')!, 'f')).toBe("Thomas Gomez is Appu's father. Change that first in Appu's details.");
+  });
+  it('unknown before, but the mother place is taken: the same words', () => {
+    const s = rosas();
+    s.people.push(person('kim', 'Kim'), person('kid', 'Kid', { gender: 'm', fatherId: 'kim', motherId: 'lucy' }));
+    const index = new TreeIndex(s);
+    expect(genderChangeProblem(index, index.get('kim')!, 'f')).toBe("Kim is Kid's father. Change that first in Kid's details.");
   });
 });

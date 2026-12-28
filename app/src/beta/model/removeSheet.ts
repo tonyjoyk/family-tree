@@ -31,7 +31,11 @@ export function removeSheetText(snapshot: Pick<Snapshot, 'people' | 'families'>,
   const index = new TreeIndex(snapshot);
   const p = index.get(id);
   if (!p) return '';
-  if (!p.calledName.trim() || p.isPlaceholder) return 'This removes them for everyone and can\'t be undone.';
+  if (!p.calledName.trim() || p.isPlaceholder) {
+    // No name, but children who would have no father or mother: say what they lose (UX audit B1).
+    const lost = orphaned(index, p);
+    return lost ? `${lost} This can't be undone.` : 'This removes them for everyone and can\'t be undone.';
+  }
   const name = nameInLabel(p);
   const lost = orphaned(index, p);
   if (lost) return `${lost} Removing ${name} can't be undone.`;

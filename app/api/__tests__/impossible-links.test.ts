@@ -166,6 +166,24 @@ describe('the server is the source of truth: a stale or hand-made batch gets aro
       expect(r.rejected.map((x) => x.index)).toEqual([0]);
       expect(get(r.doc, 'tom').fatherId ?? null).toBeNull();
     });
+    it('unknown Man or Woman under a father place: Woman is saved, and the place moves to the mother place where it is empty (review 4)', () => {
+      const d = family();
+      d.people.push(person('kim', { gender: null }), person('k1', { fatherId: 'kim' }), person('k2', { fatherId: 'paul', extraFatherIds: ['kim'] }));
+      const r = applyEdits(d, [{ op: 'putPerson', person: { id: 'kim', gender: 'f', legalName: 'Kim P' } }], NOW);
+      expect(r.rejected).toEqual([]);
+      expect(get(r.doc, 'kim')).toMatchObject({ gender: 'f', legalName: 'Kim P' });
+      expect(get(r.doc, 'k1')).toMatchObject({ fatherId: null, motherId: 'kim' });
+      expect(get(r.doc, 'k2').extraFatherIds).toEqual([]);
+      expect(get(r.doc, 'k2').motherId).toBe('kim');
+    });
+    it('unknown Man or Woman, but the mother place holds someone: refused, nothing else changes', () => {
+      const d = family();
+      d.people.push(person('kim', { gender: null }), person('k1', { fatherId: 'kim', motherId: 'mary' }));
+      const r = applyEdits(d, [{ op: 'putPerson', person: { id: 'kim', gender: 'f', legalName: 'Kim P' } }], NOW);
+      expect(r.rejected.map((x) => x.reason)).toEqual(['gender: a father cannot be a woman']);
+      expect(get(r.doc, 'kim')).toMatchObject({ gender: null, legalName: 'Kim P' });
+      expect(get(r.doc, 'k1')).toMatchObject({ fatherId: 'kim', motherId: 'mary' });
+    });
     it("a father's Man or woman is not changed to woman while he is someone's father", () => {
       const r = applyEdits(family(), [{ op: 'putPerson', person: { id: 'joseph', gender: 'f', legalName: 'Joseph P' } }], NOW);
       expect(r.rejected.map((x) => x.reason)).toEqual(['gender: a father cannot be a woman']);
@@ -185,5 +203,19 @@ describe('the server is the source of truth: a stale or hand-made batch gets aro
     const r = applyEdits(d, [{ op: 'mergePerson', keep: 'keep', copy: 'copy' }], NOW);
     expect(r.rejected).toHaveLength(1);
     expect(r.doc.people).toEqual(d.people);
+  });
+});
+
+describe('an Undo is all or nothing, its links included (review 2)', () => {
+  it('a link inside the Undo that the end-of-save check refuses rolls the whole Undo back', () => {
+    const r = applyEdits(family(), [{ op: 'undo', who: 'tom', edits: [{ op: 'putPerson', person: { id: 'tom', legalName: 'Tom P' } }, { op: 'putPerson', person: { id: 'tom', fatherId: 'ghost' } }] }], NOW);
+    expect(r.rejected).toHaveLength(1);
+    expect(r.rejected[0].reason).toMatch(/^undo:/);
+    expect(get(r.doc, 'tom').legalName).toBeUndefined();
+  });
+  it('a person the Undo makes again can be linked to, inside it', () => {
+    const r = applyEdits(family(), [{ op: 'undo', edits: [{ op: 'putPerson', person: { id: 'tom', fatherId: 'newdad' } }, { op: 'putPerson', person: { id: 'newdad', calledName: 'Dad', gender: 'm' } }] }], NOW);
+    expect(r.rejected).toEqual([]);
+    expect(get(r.doc, 'tom').fatherId).toBe('newdad');
   });
 });

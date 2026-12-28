@@ -299,6 +299,8 @@ test('Remove sheet, unnamed wife with one likely person: "She is Leela" acts at 
   await u.tap("Edit this person's details");
   await u.tap('Remove this person from the tree');
   await u.expectText('She is Leela');
+  // UX audit B1: the sheet says what the children lose, even with no name.
+  await u.expectText("Binu will have no mother. This can't be undone.");
   await shot('remove-unnamed');
   await u.tap('She is Leela');
   await u.personPage('Leela');

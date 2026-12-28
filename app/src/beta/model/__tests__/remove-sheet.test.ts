@@ -166,8 +166,16 @@ describe('removeSheetText', () => {
   });
 
   it('no name: "This removes them…", never "this person" twice', () => {
-    const s = snap([person('x', { calledName: '', gender: 'm' }), person('tony', { gender: 'm', fatherId: 'x' })]);
+    const s = snap([person('x', { calledName: '', gender: 'm' }), person('tony', { gender: 'm', fatherId: 'x', extraFatherIds: [] }), person('dad', { gender: 'm' })]);
+    s.people.find((p) => p.id === 'tony')!.extraFatherIds = ['dad'];
     expect(removeSheetText(s, 'x')).toBe("This removes them for everyone and can't be undone.");
+  });
+
+  it('no name, with children who would have no father or mother: what they lose (UX audit B1)', () => {
+    const s = snap([person('x', { calledName: '', gender: 'f' }), ...['annie', 'ben', 'clara'].map((k) => person(k, { motherId: 'x' }))]);
+    expect(removeSheetText(s, 'x')).toBe("Annie and 2 others will have no mother. This can't be undone.");
+    const one = snap([person('x', { calledName: '', gender: 'f', isPlaceholder: true }), person('annie', { motherId: 'x' })]);
+    expect(removeSheetText(one, 'x')).toBe("Annie will have no mother. This can't be undone.");
   });
 
   it('never "but will no longer be linked", at most three sentences, straight apostrophes', () => {

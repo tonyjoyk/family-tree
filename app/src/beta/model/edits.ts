@@ -798,6 +798,24 @@ export function updatePersonEdits(
   return b.edits(baseUpdatedAt ? { [id]: baseUpdatedAt } : undefined);
 }
 
+/**
+ * Why Man or Woman can't change to `g` on the Edit form, in plain words, or null (server rule 15;
+ * code review 4). A known Man never becomes a Woman while he is someone's father (nor the reverse).
+ * From unknown it saves, and the server moves the father places to the mother places, unless a
+ * child's mother place already holds someone: "Mary is Annie's father. Change that first in Annie's details."
+ */
+export function genderChangeProblem(index: TreeIndex, p: Person, g: 'm' | 'f' | null): string | null {
+  if (!g || g === (p.gender ?? null)) return null;
+  const wrong: ParentSlot = g === 'f' ? 'fatherId' : 'motherId';
+  const right: ParentSlot = wrong === 'fatherId' ? 'motherId' : 'fatherId';
+  const kids = index.children(p).filter((c) => c[wrong] === p.id || extrasOf(c, wrong).includes(p.id));
+  const known = p.gender === 'm' || p.gender === 'f';
+  const kid = known ? kids[0] : kids.find((c) => c[wrong] === p.id && !!c[right] && c[right] !== p.id && !!index.get(c[right]));
+  if (!kid) return null;
+  const who = nameInLabel(p);
+  return `${who[0].toUpperCase()}${who.slice(1)} is ${kid.calledName}'s ${wrong === 'fatherId' ? 'father' : 'mother'}. Change that first in ${kid.calledName}'s details.`;
+}
+
 /** The form fields that differ between two versions of a person (for the conflict message). */
 export function changedFieldNames(a: Person | undefined, b: Person | undefined): string[] {
   if (!a || !b) return [];
