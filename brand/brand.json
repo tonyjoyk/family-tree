@@ -1,0 +1,30 @@
+{
+  "name": "Veedu",
+  "shortName": "Veedu",
+  "tagline": "One family tree that your whole family builds together.",
+  "description": "One family tree that your whole family builds together.",
+  "version": "A3 Unified Bond v0.3",
+  "status": "candidate v0.3, not production-cleared",
+  "siteUrl": "https://veedu-family.vercel.app",
+  "colours": {
+    "iconTile": "#005F59",
+    "iconMark": "#FFFFFF",
+    "previewBackground": "#FFFFFF",
+    "previewText": "#565A62"
+  },
+  "files": {
+    "mark": "marks/veedu-mark-colour.svg",
+    "lockup": "marks/veedu-lockup-colour.svg",
+    "appIcon": "icons/veedu-icon-deep-teal.svg",
+    "adaptiveForeground": "icons/veedu-adaptive-foreground.svg",
+    "favicon": "icons/veedu-favicon.svg",
+    "faviconPng": {
+      "16": "icons/veedu-favicon-16.png",
+      "32": "icons/veedu-favicon-32.png",
+      "48": "icons/veedu-favicon-48.png"
+    },
+    "preview": "sharing/veedu-preview-1200x630.png"
+  },
+  "topBar": { "show": "lockup", "height": 28 },
+  "preview": { "generate": true }
+}

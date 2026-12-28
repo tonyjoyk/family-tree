@@ -1,0 +1,220 @@
+{
+  "status": "review candidate",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1287,
+      "sha256": "55573bd35498e710f0da619147be50193ae22ebf5cbf66a16e748ead7aa68ee1"
+    },
+    {
+      "path": "candidate-tokens.json",
+      "bytes": 783,
+      "sha256": "4acfb90ec0f7ca3802cf463abfb96c7b8ed75802ccbab54147138dba276c23ee"
+    },
+    {
+      "path": "icons/veedu-adaptive-foreground-1024.png",
+      "bytes": 16502,
+      "sha256": "e669cf30198d35d27576679658c46bdd411c64d67f4540bc3849193ec20296e3",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-adaptive-foreground.svg",
+      "bytes": 490,
+      "sha256": "3e66d69c3d2e0973ac22f7a4465e3e245ec878bf2518dca8099d311579a01c39"
+    },
+    {
+      "path": "icons/veedu-app-icon-1024.png",
+      "bytes": 22458,
+      "sha256": "f2b4516f057d9bfd629c30884302394fbd9b2fa347835d76f0aa96d4d6344300",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        255,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon-16.png",
+      "bytes": 458,
+      "sha256": "0f44ac671740e9aab15d45329f900db7adf9d50ee888809c2cae4aae12fbb012",
+      "dimensions": [
+        16,
+        16
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon-24.png",
+      "bytes": 674,
+      "sha256": "981f3d551d9e05f3546a8895fe9b62534cebeda435c7d48e4a24228fd6fd8809",
+      "dimensions": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon-32.png",
+      "bytes": 684,
+      "sha256": "73c03bc581c7c83f02936adc1a6faeb5ceba3d5a90e8e0619d531c4e8605a5c5",
+      "dimensions": [
+        32,
+        32
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon-48.png",
+      "bytes": 1023,
+      "sha256": "9396d278515eb022f839864ace4f6f156c587da5e3755ff7872e0dfa3c37a9fc",
+      "dimensions": [
+        48,
+        48
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon-512.png",
+      "bytes": 10906,
+      "sha256": "32aff0407a87a364c7325dc22d79b20a66355a90036f63ea95bdfe9d3de65af2",
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon-64.png",
+      "bytes": 1283,
+      "sha256": "4f5bd20cffc54d02d34cd033daa2cc88c78f0c0c0bcdfe6324d21192e36e78f5",
+      "dimensions": [
+        64,
+        64
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon-96.png",
+      "bytes": 1901,
+      "sha256": "122af193c5521e05d84a60eb29b19d984b35f234a89c84165ac9e0e696b4e3c9",
+      "dimensions": [
+        96,
+        96
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "icons/veedu-favicon.svg",
+      "bytes": 439,
+      "sha256": "a94f86bedd12f90c92243182e87d1b998a7352123fdfbbbca552a8c38d974161"
+    },
+    {
+      "path": "icons/veedu-icon-deep-teal.svg",
+      "bytes": 542,
+      "sha256": "06985d33ebede1431dae2e60f3160fdeb4a8b2c694cda9b8b112b3f571a56eea"
+    },
+    {
+      "path": "icons/veedu-icon-teal.svg",
+      "bytes": 542,
+      "sha256": "42f06bd0664e1890cca71247f8f4a177d9d926e88ac4fcc87b7b5a45ad8e97e0"
+    },
+    {
+      "path": "icons/veedu-icon-white.svg",
+      "bytes": 661,
+      "sha256": "ed484772c515f6cb969c5265805fbe72cdc7b6b475d0fc7b72ea7f04f4f8ae34"
+    },
+    {
+      "path": "marks/veedu-lockup-black.svg",
+      "bytes": 2407,
+      "sha256": "33ccd5a55b4f066f8be69cedb2bef85af246ce5e4880101e47227fd2de591af1"
+    },
+    {
+      "path": "marks/veedu-lockup-colour.svg",
+      "bytes": 2526,
+      "sha256": "d44a50de2ce42b50c8ba83e5a406684cea583a6d8e117c6962cfd038457e0a15"
+    },
+    {
+      "path": "marks/veedu-lockup-white.svg",
+      "bytes": 2407,
+      "sha256": "30d513c20640f7ed8d6a4415159a29aed53859f59d245acd360074e98a3592bc"
+    },
+    {
+      "path": "marks/veedu-mark-black.svg",
+      "bytes": 439,
+      "sha256": "bc992c6cbd1fb2e89a6e55295c196c779b02e7da8743a4656a2c927c85080393"
+    },
+    {
+      "path": "marks/veedu-mark-colour-1024.png",
+      "bytes": 28258,
+      "sha256": "bfabb5f6ede2606ea96f224895579d2287155ba9d8052bc25e7f41eb6f584d9b",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "marks/veedu-mark-colour.svg",
+      "bytes": 558,
+      "sha256": "3e44fe094b825f64a4648e7f925fd14667e2cfaaa8ae63328d0fc350a0883376"
+    },
+    {
+      "path": "marks/veedu-mark-white.svg",
+      "bytes": 439,
+      "sha256": "d8ad9cdddb2ddee545c774ac733e25355af489c9edef892e0fb80f0ba06b2923"
+    },
+    {
+      "path": "marks/veedu-stacked.svg",
+      "bytes": 2563,
+      "sha256": "12e28f254a428c8da09ff7163608eda9682b2474881f66643414876293f8124d"
+    },
+    {
+      "path": "marks/veedu-wordmark.svg",
+      "bytes": 2063,
+      "sha256": "d3b5c15c5fe2d31e0187897eb88f1cb6ff5360327557ff927cf725e90577cd90"
+    }
+  ]
+}

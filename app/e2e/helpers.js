@@ -283,7 +283,9 @@ function ui(page) {
           if (hidden) continue;
           // Ages keep a non-breaking space ("age 31"); compare with a plain one.
           const plain = (x) => x.replace(/\u00a0/g, ' ');
-          out.push(el.getAttribute('role') === 'heading' ? { h: plain(el.textContent.trim()) } : { p: plain(el.getAttribute('aria-label')) });
+          // The top-bar brand is a picture with the name in aria-label ("Veedu"), so fall back to that.
+          const heading = el.textContent.trim() || (el.getAttribute('aria-label') ?? '').trim();
+          out.push(el.getAttribute('role') === 'heading' ? { h: plain(heading) } : { p: plain(el.getAttribute('aria-label')) });
         }
         return out;
       });

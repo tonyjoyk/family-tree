@@ -7,7 +7,8 @@ import { blurUri, PhotoBaseContext, photoUri } from '@/beta/photo/url';
 import { textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
 import { avatarMark, avatarPaint, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
-import { ICON_PATHS, MARK_SVG, type IconName } from './svgs';
+import { BRAND_NAME, BRAND_TOP_BAR } from './brand';
+import { ICON_PATHS, type IconName } from './svgs';
 
 /**
  * The Veedu UI kit, matched to design/veedu/comps (veedu.css). Every value
@@ -239,13 +240,14 @@ export function SvgPicture({ svg, width, height, label }: { svg: string; width: 
   return <SvgImg svg={svg} width={Math.round(width * k)} height={Math.round(height * k)} label={label} />;
 }
 
-/** The centred brand: mark plus "Veedu". */
+/**
+ * The centred brand: the colour lockup (mark plus "Veedu") from brand/, written into ./brand.ts by
+ * `npm run brand`. The picture is decorative; the header's name is "Veedu".
+ */
 export function Brand() {
-  const t = useVeedu();
   return (
-    <View style={styles.brand} accessibilityRole="header" aria-label="Veedu">
-      <SvgPicture svg={MARK_SVG} width={26} height={26} />
-      <Text style={[textStyle(t, 'heading'), { fontSize: 18, lineHeight: 24, letterSpacing: -0.36, color: t.color.ink }]}>Veedu</Text>
+    <View style={styles.brand} accessibilityRole="header" aria-label={BRAND_NAME}>
+      <SvgImg svg={BRAND_TOP_BAR.svg} width={BRAND_TOP_BAR.width} height={BRAND_TOP_BAR.height} />
     </View>
   );
 }

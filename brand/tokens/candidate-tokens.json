@@ -1,0 +1,34 @@
+{
+  "status": "candidate_not_approved",
+  "brand": {
+    "teal": "#008D80",
+    "markMint": "#54C5B5",
+    "mint": "#8ADDD1",
+    "deepTeal": "#005F59",
+    "aquaTint": "#E7F6F3",
+    "logoInk": "#172824"
+  },
+  "product": {
+    "background": "#FFFFFF",
+    "surface": "#F5F6F8",
+    "text": "#222222",
+    "secondaryText": "#565A62",
+    "actionCandidate": "#005F59",
+    "actionTextCandidate": "#FFFFFF",
+    "note": "Preserve existing buttons and links pending approval and full interaction-state audit"
+  },
+  "icon": {
+    "tileCandidate": "#005F59",
+    "foreground": "#FFFFFF"
+  },
+  "typography": {
+    "product": "Hanken Grotesk",
+    "weights": [
+      400,
+      500,
+      600,
+      700
+    ],
+    "wordmarkCandidate": "DM Sans Bold outlined; not a UI font change"
+  }
+}

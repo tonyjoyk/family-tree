@@ -45,6 +45,7 @@
     "screenshots": "node scripts/screenshot.js",
     "screenshots:beta": "node scripts/beta-screenshots.js",
     "icons": "node scripts/make-icons.js",
+    "brand": "node scripts/brand.js",
     "lint": "expo lint",
     "dev:api": "node scripts/dev-server.js --port 8787",
     "test:api": "vitest run api",
