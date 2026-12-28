@@ -115,7 +115,9 @@ test('Opening / again reopens the tree this browser opened last; /?new=1 always 
     await u.expectText('Kokkad family tree');
     assert.match(page.url(), new RegExp(`/t/${tree.key}$`));
     await page.goto(`${h.BASE}/?new=1`);
-    await u.expectText('One family tree that your whole family builds together.');
+    // Start, with this phone's trees listed above the two doors (many family trees).
+    await u.expectText('Your family trees');
+    await u.expectText('Join a family tree');
     // An unknown address goes to Start, which reopens the remembered tree.
     await page.goto(`${h.BASE}/no/such/page`);
     await u.expectText('Kokkad family tree');
