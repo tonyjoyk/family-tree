@@ -146,9 +146,9 @@ test('Header H1, in memory and no photo: name, relation · family, the camera ba
   assert.ok(fullName.y < ormma.y && ormma.y < add.y, 'Full name, then In memory · Ormma, then Add a relative');
   assert.ok(fullName.x < av.x + av.width, 'the facts start at the gutter, under the avatar');
   // One line through the phrase rule: "Memma Antony's husband ·" / "Kokkad family".
-  // A husband or wife is named by first name ("Memma's husband"; Tony, 28 Dec 2026).
-  const rel = await page.evaluate(() => [...document.querySelectorAll('div[dir]')].map((e) => e.textContent.replace(/\u00ad/g, '').replace(/\u00a0/g, ' ')).find((t) => /^Memma's husband/.test(t)));
-  assert.equal(rel, "Memma's husband · Kokkad family");
+  // A husband or wife is named by the whole called name ("Memma Antony's husband"; Tony, 28 Dec 2026).
+  const rel = await page.evaluate(() => [...document.querySelectorAll('div[dir]')].map((e) => e.textContent.replace(/\u00ad/g, '').replace(/\u00a0/g, ' ')).find((t) => /^Memma Antony's husband/.test(t)));
+  assert.equal(rel, "Memma Antony's husband · Kokkad family");
   // "In memory" sits with its date, hidden from screen readers (the heading says it).
   const chip = page.getByText('In memory', { exact: true }).filter({ visible: true });
   assert.equal(await chip.count(), 1);

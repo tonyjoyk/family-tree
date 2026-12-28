@@ -5,7 +5,7 @@
   "description": "One family tree that your whole family builds together.",
   "version": "A3 Unified Bond v0.3",
   "status": "candidate v0.3, not production-cleared",
-  "siteUrl": "https://veedu-family.vercel.app",
+  "siteUrl": "https://veeduapp.vercel.app",
   "colours": {
     "iconTile": "#005F59",
     "iconMark": "#FFFFFF",

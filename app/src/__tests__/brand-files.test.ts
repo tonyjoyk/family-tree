@@ -38,7 +38,7 @@ describe('brand files', () => {
     const meta = (attr: string, key: string) => html.match(new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`))?.[1];
     expect(meta('property', 'og:title')).toBe(brand.name);
     expect(meta('property', 'og:description')).toBe(brand.description);
-    expect(meta('property', 'og:image')).toBe('https://veedu-family.vercel.app/og-image.png');
+    expect(meta('property', 'og:image')).toBe('https://veeduapp.vercel.app/og-image.png');
     expect(meta('property', 'og:image:width')).toBe('1200');
     expect(meta('property', 'og:image:height')).toBe('630');
     expect(meta('name', 'twitter:card')).toBe('summary_large_image');

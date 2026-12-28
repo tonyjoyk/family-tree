@@ -13,7 +13,7 @@ import { ILLO_SUCCESS } from '../ui/svgs';
 import { TreeGate, useParam } from './common';
 
 export function treeLink(key: string): string {
-  const origin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://veedu-family.vercel.app';
+  const origin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://veeduapp.vercel.app';
   return `${origin}/t/${key}`;
 }
 

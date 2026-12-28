@@ -153,33 +153,16 @@ export function parentLine(index: TreeIndex, p: Person): string | null {
   return parent ? `${parent.calledName}'s ${childWord(p)}` : null;
 }
 
-const firstWord = (name: string) => name.trim().split(/\s+/)[0] ?? '';
-const firstWords = new WeakMap<TreeIndex, Map<string, number>>();
-
 /**
- * How a husband's or wife's phrase names their partner (Tony, 28 Dec 2026): the first word of the
- * called name, "Joji's wife" for Joji Antony; the whole called name when someone else in the tree
- * shares that first word. Never for a father or mother: "Antony Ittoop's son" keeps the whole name
- * (a first name alone reads as disrespectful to an elder). Never the real (legal) name.
+ * How a husband's or wife's phrase names their partner: always the whole called name, "Joji
+ * Antony's wife", "Antony Ittoop's wife" (Tony, 28 Dec 2026: a first name alone can read as
+ * disrespectful to an elder). Same rule as a father or mother. Never the real (legal) name.
  */
-export function firstName(index: TreeIndex, p: Pick<Person, 'calledName'>): string {
-  const full = (p.calledName ?? '').trim();
-  const first = firstWord(full);
-  if (first === full) return full;
-  let counts = firstWords.get(index);
-  if (!counts) {
-    counts = new Map();
-    for (const q of index.people) {
-      if (q.isPlaceholder) continue;
-      const k = firstWord(q.calledName ?? '').toLowerCase();
-      if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
-    }
-    firstWords.set(index, counts);
-  }
-  return (counts.get(first.toLowerCase()) ?? 0) > 1 ? full : first;
+export function firstName(_index: TreeIndex, p: Pick<Person, 'calledName'>): string {
+  return (p.calledName ?? '').trim();
 }
 
-/** "Joy's wife" for the first husband or wife who is a real person, by first name ("Joji's wife"). */
+/** "Joji Antony's wife": the first husband or wife who is a real person, by their whole called name. */
 export function spouseLine(index: TreeIndex, p: Person, partner?: Person): string | null {
   const s = partner ?? index.spouses(p).find((x) => !x.isPlaceholder);
   return s ? `${firstName(index, s)}'s ${spouseWord(p)}` : null;
