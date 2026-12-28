@@ -49,6 +49,7 @@ A model or agent knows only what is in its context window. Switching costs token
 
 - **Strategy-tier helpers don't commit.** Their sessions add their own model name to commit trailers, which breaks the "no model names in the repo" rule. They leave files uncommitted; the main chat commits them.
 - **Agents share one checkout and one git index.** Commit only your own files with an explicit pathspec (`git commit -m "…" -- <paths>`), never `git add` then a bare `git commit`, which sweeps in another agent's staged work.
+- **A failing test must stop the deploy.** Run checks as separate steps and look at the result (or use `set -e`), never `tests | grep … && deploy`, where grep succeeds even when tests fail.
 - **Deploy only a tested commit, from a clean checkout** (`git worktree add <dir> <commit>`, copy `.vercel/`, deploy from there). Never deploy the shared working folder: another agent's unfinished work may be in it.
 - **Never run `e2e/cleanup.js` while another live test run is going.** It deletes every open tree in the shared ledger, including trees a running suite still needs. QA agents clean up only after all other runs have finished.
 
