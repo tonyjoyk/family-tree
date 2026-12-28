@@ -1,6 +1,6 @@
 # Veedu brand kit
 
-**Status: A3 "Unified Bond", candidate v0.3, not production-cleared.** Installed locally for review only. The mark, colours and wordmark are not approved, not trademark-screened and not user-tested (Brand Playbook v0.3, sections 09 and 10). Do not deploy until Tony approves.
+**Status: A3 "Unified Bond", live since 28 Dec 2026 (Tony approved).** The brand playbook is [`playbook/Veedu-Brand-Playbook-v1.0.pdf`](playbook/Veedu-Brand-Playbook-v1.0.pdf) (v1.0, 28 Dec 2026); read it before any brand, icon, illustration or sharing work. Its colour values are reference candidates until matched to the shipped tokens (playbook p.12), and trademark screening is still open.
 
 Everything the app shows of the brand comes from this folder. To swap in a new version:
 
