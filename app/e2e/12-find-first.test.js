@@ -280,7 +280,10 @@ test('The find screen shows warnings only (no "Saved" from the page before); a g
   await u.fill("Thomas's mother. Type a name", 'Mari');
   assert.ok(await u.shown(page.getByRole('button', { name: /^Mariakutty, Thomas's grandmother\. / })), 'her line says "Thomas\'s grandmother" first');
   await u.shot('12-find-grandmother');
+  // A typed name is not lost to the browser's Back without asking (RULES 8.8).
   await page.goBack();
+  await u.expectText('Discard the name you typed?');
+  await u.tap('Discard');
   await u.personPage('Thomas');
 }));
 

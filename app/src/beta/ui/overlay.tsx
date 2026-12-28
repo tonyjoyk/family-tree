@@ -175,3 +175,22 @@ const styles = StyleSheet.create({
   close: { alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, paddingVertical: 10 },
 });
+
+/**
+ * "Discard your changes to Joy?" (QA walkthrough issue 3): asked before leaving with something typed
+ * and not saved, from the top-bar Back, the phone's Back or the browser's Back. Black "Keep editing"
+ * first (the choice that loses nothing, RULES 1.1); "Discard" a red link, last (2.4).
+ */
+export function DiscardSheet({ visible, title, onKeep, onDiscard }: { visible: boolean; title: string; onKeep: () => void; onDiscard: () => void }) {
+  return (
+    <Sheet visible={visible} title={title} onClose={onKeep}>
+      <Txt variant="body" style={{ marginTop: 4 }}>
+        {"What you typed here hasn't been saved."}
+      </Txt>
+      <View style={{ gap: 8, marginTop: 20 }}>
+        <Button label="Keep editing" onPress={onKeep} />
+        <Button kind="danger" label="Discard" onPress={onDiscard} />
+      </View>
+    </Sheet>
+  );
+}

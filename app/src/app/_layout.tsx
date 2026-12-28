@@ -1,4 +1,6 @@
 import '@/remote/setup';
+// First, before the router: the phone's and the browser's Back ask before typed work is lost (backGuard).
+import '@/beta/ui/backGuard';
 
 import { HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold, useFonts } from '@expo-google-fonts/hanken-grotesk';
 import { Stack } from 'expo-router';

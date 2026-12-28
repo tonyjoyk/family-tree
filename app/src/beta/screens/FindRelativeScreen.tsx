@@ -14,7 +14,8 @@ import { findRowLabel } from '../ui/avatar';
 import { MAX_WIDTH, Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
 import { Button, GroupHeader, Muted, NobodyYet, PersonRow, QuietAddRow, Txt } from '../ui/kit';
-import { Sheet, SheetRow } from '../ui/overlay';
+import { useBackGuard } from '../ui/backGuard';
+import { DiscardSheet, Sheet, SheetRow } from '../ui/overlay';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 import { SamePerson } from './SamePersonScreen';
 
@@ -72,6 +73,14 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
   // Set when the sheet's button opens another page: the sheet then closes with no fade.
   const [leaving, setLeaving] = useState(false);
   const field = useRef<ComponentRef<typeof TextInput>>(null);
+  // A name typed here is not lost to the phone's or the browser's Back without asking (backGuard).
+  const typedRef = useRef('');
+  typedRef.current = plainText(q).trim();
+  const [confirmLeave, setConfirmLeave] = useState<null | (() => void)>(null);
+  useBackGuard(
+    () => !!typedRef.current,
+    (leave) => setConfirmLeave(() => leave),
+  );
   const kb = useKeyboardHeight();
   const navigation = useNavigation();
   // Who can be linked, worked out once per person for this tree (code review M3: quick on big trees).
@@ -204,6 +213,17 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
         </>
       ) : null}
 
+      <DiscardSheet
+        visible={!!confirmLeave}
+        title="Discard the name you typed?"
+        onKeep={() => setConfirmLeave(null)}
+        onDiscard={() => {
+          const go = confirmLeave;
+          setConfirmLeave(null);
+          typedRef.current = '';
+          go?.();
+        }}
+      />
       <Sheet visible={!!explain} instant={leaving} title={explain?.cant.title ?? ''} onClose={() => setExplain(null)}>
         {explain ? (
           <View style={{ gap: 8, paddingBottom: 8 }}>

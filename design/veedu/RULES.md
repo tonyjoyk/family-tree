@@ -260,6 +260,9 @@ Why: elders often don't know a birth year, and a link to "type a rough age inste
 Do: on the Add and Edit form, "Age" and "Date of birth" side by side with "or" between, equal weight, both in view; the year says it is optional ("Year (if known)"). A year fills the age in; typing an age clears the year and keeps the day and month. An age and a day and month are kept together. No hint line under the pair.
 Don't: hide the age behind a link, or ask for Day, Month, Year with nothing else.
 
+**8.8 Nothing typed is lost to a Back.** (QA, 28 Dec 2026: an elder pressed the Android Back mid-way through adding a relative.)
+With unsaved changes on the Add or Edit form (a date still in its sheet counts), or a name typed on the find screen, the top-bar Back, the phone's Back and the browser's Back all ask first with the same sheet: "Discard your changes to Joy?" ("Discard this new person?", "Discard the name you typed?"), "What you typed here hasn't been saved.", the black "Keep editing" first and the red "Discard" last (1.1, 2.4). Closing the tab asks through the browser. Nothing typed: Back leaves at once. The keyboard's own first Back (it closes the keyboard) is not caught.
+
 ## 9. Process
 
 **9.1 Every new or changed screen is checked against this file before Tony sees it.**

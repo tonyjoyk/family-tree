@@ -39,7 +39,8 @@ import { getToday } from '../today';
 import { Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { AgeOrBirth, BirthSheet, ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
 import { Button, GroupHeader, Icon, PersonRow, Txt } from '../ui/kit';
-import { Confirm, Sheet, SheetRow } from '../ui/overlay';
+import { Confirm, DiscardSheet, Sheet, SheetRow } from '../ui/overlay';
+import { useBackGuard } from '../ui/backGuard';
 import { AddFamilySheet } from './HomeScreen';
 import { MergeConfirm } from './MergeSheets';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
@@ -170,10 +171,22 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const dirty = snapshotOf({ calledName, legalName, gender, birth, age, inMemory, death, familyId }) !== snapshotOf(initial);
 
   // Leaving with unsaved changes asks first (QA walkthrough issue 3): the top-bar Back, the phone's back, a tab.
-  const dirtyRef = useRef(dirty);
+  // A date typed in the date sheet and not yet kept with Done counts too.
+  const unsaved = dirty || (!!dateDraft && JSON.stringify(dateDraft) !== JSON.stringify(birth));
+  const dirtyRef = useRef(unsaved);
   useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
+    dirtyRef.current = unsaved;
+  }, [unsaved]);
+  // On the web the phone's Back and the browser's Back skip beforeRemove: they ask here (backGuard).
+  useBackGuard(
+    () => dirtyRef.current && !leaving.current,
+    (leave) =>
+      setConfirmLeave(() => () => {
+        leaving.current = true;
+        setDateDraft(null);
+        leave();
+      }),
+  );
   useEffect(() => {
     return navigation.addListener('beforeRemove', (e) => {
       if (leaving.current || !dirtyRef.current) return;
@@ -881,24 +894,16 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
           }}
         />
       ) : null}
-      <Sheet visible={!!confirmLeave} title={editing ? `Discard your changes to ${nameInLabel(editing)}?` : 'Discard this new person?'} onClose={() => setConfirmLeave(null)}>
-        <Txt variant="body" style={{ marginTop: 4 }}>
-          {"What you typed here hasn't been saved."}
-        </Txt>
-        <View style={{ gap: 8, marginTop: 20 }}>
-          <Button label="Keep editing" onPress={() => setConfirmLeave(null)} />
-          {/* The choice that loses what was typed: a red link, last (RULES.md 2.4, 8.4). */}
-          <Button
-            kind="danger"
-            label="Discard"
-            onPress={() => {
-              const go = confirmLeave;
-              setConfirmLeave(null);
-              go?.();
-            }}
-          />
-        </View>
-      </Sheet>
+      <DiscardSheet
+        visible={!!confirmLeave}
+        title={editing ? `Discard your changes to ${nameInLabel(editing)}?` : 'Discard this new person?'}
+        onKeep={() => setConfirmLeave(null)}
+        onDiscard={() => {
+          const go = confirmLeave;
+          setConfirmLeave(null);
+          go?.();
+        }}
+      />
     </Screen>
   );
 }
