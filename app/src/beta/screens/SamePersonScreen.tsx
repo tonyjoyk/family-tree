@@ -124,6 +124,7 @@ export function SamePerson({ treeKey: key, store, state, index }: TreeCtx) {
         value={q}
         onChangeText={(v) => setQ(plainText(v))}
         placeholder="Type a name"
+        autoCapitalize="words"
         // With guesses the keyboard waits for a tap, so the guesses show (as on the find screen at large text).
         autoFocus={guesses.length === 0}
         returnKeyType="done"

@@ -66,6 +66,8 @@ test('From a person page: guesses with a reason, a close spelling, an unlinkable
   assert.ok(await u.shown(page.getByRole('button', { name: jojy, exact: true })), 'Jojy is guessed, with his reason');
   // The field has focus at normal text size, so typing needs no tap.
   const field = u.vis(page.getByLabel("Joy's brother or sister. Type a name", { exact: true }));
+  // A name gets a capital at the start of each word from the keyboard's own Shift; nothing typed is rewritten.
+  assert.equal(await field.getAttribute('autocapitalize'), 'words');
   assert.ok(await field.evaluate((e) => document.activeElement === e), 'the name field has focus');
   // One announcement when the list settles.
   await page.waitForFunction(() => [...document.querySelectorAll('[aria-live=polite]')].some((e) => /2 people it could be\. Jojy first\./.test(e.textContent)), null, { timeout: 5000 });

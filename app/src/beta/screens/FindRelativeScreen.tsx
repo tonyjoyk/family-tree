@@ -13,7 +13,7 @@ import { getToday } from '../today';
 import { findRowLabel } from '../ui/avatar';
 import { MAX_WIDTH, Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
-import { Button, GroupHeader, Muted, PersonRow, QuietAddRow, Txt } from '../ui/kit';
+import { Button, GroupHeader, Muted, NobodyYet, PersonRow, QuietAddRow, Txt } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
 import { SamePerson } from './SamePersonScreen';
@@ -168,6 +168,8 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
         value={q}
         onChangeText={(v) => setQ(plainText(v))}
         placeholder="Type a name"
+        // A capital at the start of each word, by the keyboard's own Shift: nothing typed is rewritten (Tony, 28 Dec 2026).
+        autoCapitalize="words"
         // At 150% text and up, with guesses, the keyboard waits for a tap so the guesses show (round 2, B-req 12).
         autoFocus={!(large && suggestions.length > 0)}
         returnKeyType="done"
@@ -190,12 +192,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
           <View style={{ marginHorizontal: -t.space.gutter }}>{rows.map((r, i) => personRow(r, i))}</View>
         </>
       ) : null}
-      {nobody ? (
-        <View style={{ marginTop: 20 }}>
-          <Txt variant="body">{`No one called "${typed}" yet.`}</Txt>
-          <Button kind="secondary" label={`Add ${typed} as a new person`} accessibilityLabel={`Add ${typed} as a new person, as ${title}`} onPress={addNew} style={{ marginTop: 16 }} />
-        </View>
-      ) : null}
+      {nobody ? <NobodyYet name={typed} accessibilityLabel={`Add ${typed} as a new person, as ${title}`} onPress={addNew} /> : null}
       {!nobody && !held ? <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>{addRow}</View> : null}
       {held ? (
         <>

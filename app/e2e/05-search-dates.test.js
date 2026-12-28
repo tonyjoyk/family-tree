@@ -116,13 +116,31 @@ test('Search finds people by family name, and people in memory say so', T, h.gua
   assert.ok(r.includes('Appachan, man, in memory. Kokkad family.'), JSON.stringify(r));
 }));
 
-test('No match says so; "Can\'t find them? Add a person" opens the form', T, h.guard(() => page, 'search-none', async () => {
+test('RULES 5.8: nothing before typing; matches end with "Add a new person"; no match: "No one called…" and "Add zzz as a new person" with the name filled in', T, h.guard(() => page, 'search-none', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/search`);
+  // Names are typed with a capital at the start of each word, by the keyboard's own Shift (nothing is rewritten).
+  assert.equal(await u.vis(page.getByLabel('Search for a person', { exact: true })).getAttribute('autocapitalize'), 'words');
+  await u.expectText('Type a name or a family name.');
+  await u.expectNoText("Can't find them?");
+  assert.equal(await page.getByRole('button', { name: /new person/ }).filter({ visible: true }).count(), 0, 'no add control before typing');
+  await u.fill('Search for a person', 'tony');
+  await u.vis(page.getByRole('button', { name: /^Tony\./ })).waitFor();
+  const addRow = u.vis(page.getByRole('button', { name: 'Add a new person', exact: true }));
+  await addRow.waitFor();
+  const tony = await u.vis(page.getByRole('button', { name: /^Tony\./ })).boundingBox();
+  assert.ok((await addRow.boundingBox()).y > tony.y, 'the quiet add row ends the list');
   await u.fill('Search for a person', 'zzz');
   await u.expectText('No one called "zzz" yet.');
-  await u.expectText("Can't find them?");
-  await u.tap('Add a person', 'link');
+  await u.expectNoText("Can't find them?");
+  const add = u.vis(page.getByRole('button', { name: 'Add zzz as a new person', exact: true }));
+  const box = await add.boundingBox();
+  assert.ok(box.height >= 56 && box.width >= 330, `outlined, full width, 56 high: ${JSON.stringify(box)}`);
+  await add.click();
   await u.expectText('Name the family uses');
   assert.match(page.url(), /\/add/);
+  assert.equal(await u.vis(page.getByLabel('Name the family uses', { exact: true })).inputValue(), 'zzz', 'the typed name is filled in');
+  assert.equal(await u.vis(page.getByLabel('Name the family uses', { exact: true })).getAttribute('autocapitalize'), 'words');
+  assert.equal(await u.vis(page.getByLabel('Full name (if you know it)', { exact: true })).getAttribute('autocapitalize'), 'words');
 }));
 
 test('A search result opens the person with a fresh trail (Families › Tony)', T, h.guard(() => page, 'search-open', async () => {

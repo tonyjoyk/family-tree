@@ -14,7 +14,7 @@ import { dateRowLabel } from '../ui/avatar';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { Input } from '../ui/form';
 import { onSearchTabAgain, takeKeyboard } from '../ui/keyboard';
-import { GroupHeader, Icon, Muted, PersonRow, Phrases, TextLink, Txt } from '../ui/kit';
+import { GroupHeader, Icon, Muted, NobodyYet, PersonRow, Phrases, QuietAddRow, Txt } from '../ui/kit';
 import { TreeGate, type TreeCtx } from './common';
 
 /** Search tab: called names, full names and family names. The trail starts fresh. */
@@ -41,19 +41,24 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
       status={status}
       tabs={<TabBar treeKey={key} active="search" />}
       // As on the find screen: scrolling by hand closes the keyboard; a scroll the page makes itself never does.
-      onUserScroll={() => field.current?.isFocused() && field.current.blur()}
-      dock={
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, justifyContent: 'center' }}>
-          <Muted>{"Can't find them?"}</Muted>
-          <TextLink label="Add a person" onPress={() => router.push(addHref(key))} />
-        </View>
-      }>
+      onUserScroll={() => field.current?.isFocused() && field.current.blur()}>
       <Title>Search</Title>
       <View style={{ marginTop: 8 }}>
         <View style={{ position: 'absolute', left: 16, top: 8, bottom: 0, justifyContent: 'center', zIndex: 1 }} pointerEvents="none">
           <Icon name="search" size={22} />
         </View>
-        <Input ref={field} label="Search for a person" value={q} onChangeText={(v) => setQ(plainText(v))} autoFocus placeholder="Search for a person" style={{ paddingLeft: 50 }} returnKeyType="search" />
+        <Input
+          ref={field}
+          label="Search for a person"
+          value={q}
+          onChangeText={(v) => setQ(plainText(v))}
+          autoFocus
+          // A capital at the start of each word, by the keyboard's own Shift: nothing typed is rewritten (Tony, 28 Dec 2026).
+          autoCapitalize="words"
+          placeholder="Search for a person"
+          style={{ paddingLeft: 50 }}
+          returnKeyType="search"
+        />
       </View>
       <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }} accessibilityLiveRegion="polite">
         {results.map((p, i) => {
@@ -74,9 +79,9 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
           );
         })}
       </View>
-      {q.trim() && results.length === 0 ? (
-        <Txt variant="body" style={{ marginTop: 16 }}>{near.length ? `No one called "${q.trim()}". Did you mean:` : `No one called "${q.trim()}" yet.`}</Txt>
-      ) : null}
+      {/* RULES 5.8: one way to add a new person after a search, as on the find screen. Nothing before typing. */}
+      {q.trim() && results.length === 0 && !near.length ? <NobodyYet name={q.trim()} onPress={() => router.push(addHref(key, { name: q.trim() }))} /> : null}
+      {q.trim() && results.length === 0 && near.length ? <Txt variant="body" style={{ marginTop: 16 }}>{`No one called "${q.trim()}". Did you mean:`}</Txt> : null}
       {near.length ? (
         <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>
           {near.map((p, i) => {
@@ -96,6 +101,12 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
               />
             );
           })}
+        </View>
+      ) : null}
+      {/* The search found people: the list ends with the quiet add row (5.4, 5.8). */}
+      {q.trim() && (results.length || near.length) ? (
+        <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>
+          <QuietAddRow label="Add a new person" onPress={() => router.push(addHref(key))} />
         </View>
       ) : null}
       {!q.trim() ? <Muted style={{ marginTop: 16 }}>Type a name or a family name.</Muted> : null}

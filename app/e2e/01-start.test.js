@@ -31,6 +31,8 @@ test('a new visitor on / starts a tree: name, then a family code, and reaches "Y
   await u.expectText('Step 1 of 2');
   await u.tap('Choose a code'); // empty
   await u.expectText('Please type the family name.');
+  // Family names get a capital at the start of each word from the keyboard (autocapitalize="words").
+  assert.equal(await u.vis(page.getByLabel('What is your family called?', { exact: true })).getAttribute('autocapitalize'), 'words');
   await u.fill('What is your family called?', 'Kokkad'); // typing
   await u.tap('Choose a code'); // tap 2
   await u.expectText('Choose a family code');
@@ -128,6 +130,7 @@ test('Add a family from S1: the name is needed, then the new card shows', T, h.g
   await u.tap('Add a family');
   await u.tap('Add family');
   await u.expectText('Please type the family name.');
+  assert.equal(await u.vis(page.getByLabel('What is this family called?', { exact: true })).getAttribute('autocapitalize'), 'words');
   await u.fill('What is this family called?', 'Chiramel family'); // "family" is not doubled
   await u.tap('Add family');
   await u.expectText('Chiramel family');
