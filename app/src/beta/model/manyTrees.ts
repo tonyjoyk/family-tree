@@ -20,6 +20,9 @@ export const TOO_MANY_TRIES = 'Too many tries. Wait 15 minutes and try again.';
 export const JOIN_PAUSED = 'Joining by code is paused for an hour. Ask your family for the link.';
 export const TOO_MANY_SEARCHES = 'Too many searches. Wait a few minutes and try again.';
 export const TOO_MANY_TREES = 'Too many new family trees from here today. Try again tomorrow.';
+export const TOO_MANY_CHECKS = 'Too many tries. Wait a few minutes and try again.';
+export const SOMETHING_WRONG = 'Something went wrong. Try again.';
+export const TREE_GONE = 'This family tree is no longer here. Search again.';
 
 /** What the code field keeps from typing or pasting: numbers only, at most 5. */
 export const codeDigits = (text: string) => text.replace(/\D/g, '').slice(0, 5);
@@ -73,11 +76,12 @@ export type SearchStep =
 export function searchStep(typed: string, submitted: boolean, last: LastSearch | null): SearchStep {
   const q = normaliseName(typed);
   const short = q.length < 4;
+  // The answer already held for this very query (a short name submitted earlier, then Back): keep it.
+  if (last && last.q === q && q.length >= 2) return { kind: 'local', results: last.results };
   if (q.length < 2 || (short && !submitted)) return { kind: 'hint' };
   if (last && !short && last.q.length >= 4 && !last.more && q.startsWith(last.q)) {
     return { kind: 'local', results: last.results.filter((r) => normaliseName(r.name).startsWith(q)) };
   }
-  if (last && last.q === q) return { kind: 'local', results: last.results };
   return { kind: 'fetch', q };
 }
 
@@ -94,6 +98,8 @@ export function createErrorText(e: unknown): string {
   const code = codeOf(e);
   if (code === 'tree-cap') return TREE_CAP;
   if (code === 'create-limit') return TOO_MANY_TREES;
+  if (code === 'find-limit') return TOO_MANY_CHECKS;
+  if (code === 'bad-request') return SOMETHING_WRONG;
   if (code === 'weak-code') return CODE_WEAK;
   if (code === 'bad-code') return CODE_TOO_SHORT;
   const status = (e as ApiError).status;
@@ -109,6 +115,7 @@ export function joinErrorText(e: unknown): string {
   if (code === 'too-many-tries') return TOO_MANY_TRIES;
   if (code === 'join-paused') return JOIN_PAUSED;
   if (code === 'bad-code') return CODE_TOO_SHORT;
+  if (code === 'not-found') return TREE_GONE;
   return OFFLINE;
 }
 

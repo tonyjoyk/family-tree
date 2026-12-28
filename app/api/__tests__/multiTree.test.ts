@@ -638,4 +638,18 @@ describe('POST /api/trees/:key/code (owner only)', () => {
   it('an unknown or forged key is 404', async () => {
     expect((await setCode('AAAAAAAAAAAAAAAAAAAAAAAAAAA', '48291', 'x')).status).toBe(404);
   });
+
+  it('join reads the tree fresh: a code just set (or changed) works at once, even where reads are cached', async () => {
+    const t = await made('Parambil');
+    // A store whose cached reads still serve the tree from before the code (the public CDN copy).
+    const before = store.files.get(treePath(t.key))!;
+    const read = store.read.bind(store);
+    store.read = async (path, opts) => (!opts.fresh && path === treePath(t.key) ? { status: 200, body: before.body, etag: before.etag } : read(path, opts));
+    expect((await setCode(t.key, '48291', t.adminToken)).status).toBe(200);
+    const id = await idOf('Parambil');
+    expect((await (await joinWith(id, '48291')).json()).key).toBe(t.key);
+    expect((await setCode(t.key, '73019', t.adminToken)).status).toBe(200);
+    expect((await joinWith(id, '48291', '203.0.113.90')).status).toBe(403);
+    expect((await joinWith(id, '73019', '203.0.113.90')).status).toBe(200);
+  });
 });

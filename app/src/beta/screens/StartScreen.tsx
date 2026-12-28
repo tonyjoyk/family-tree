@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { LIMITS } from '../../../api/_lib/limits';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { chosenCodeProblem, createErrorText, sayName } from '@/beta/model/manyTrees';
 import type { MyTree } from '@/remote/myTrees';
@@ -144,6 +145,7 @@ function NameFamily({ name, setName, onBack, onDone }: { name: string; setName: 
           onSubmitEditing={next}
           invalid={!!error}
           placeholder="Family name"
+          maxLength={LIMITS.maxNameLength}
         />
       </FieldBlock>
     </Screen>

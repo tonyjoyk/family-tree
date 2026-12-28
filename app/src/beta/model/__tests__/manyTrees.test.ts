@@ -60,6 +60,10 @@ describe('the join search', () => {
     expect(searchStep('Kokkadan', false, last)).toEqual({ kind: 'local', results: [kokkadan] });
     expect(searchStep('Kokkx', false, last)).toEqual({ kind: 'local', results: [] });
   });
+  it('Back to a short name that was submitted keeps its results (no new submit needed)', () => {
+    const last = { q: 'roy', results: [{ id: 'r', name: 'Roy' }], more: false };
+    expect(searchStep('Roy', false, last)).toEqual({ kind: 'local', results: last.results });
+  });
   it('when there were more than 5, typing more asks the server again', () => {
     const last = { q: 'kokk', results: [kokkad], more: true };
     expect(searchStep('Kokka', false, last)).toEqual({ kind: 'fetch', q: 'kokka' });
@@ -81,12 +85,15 @@ describe('what each answer says', () => {
     expect(createErrorText(refused(403, 'tree-cap'))).toBe("Veedu can't take new family trees right now. Try again later.");
     expect(createErrorText(refused(400, 'weak-code'))).toBe('Pick numbers that are harder to guess.');
     expect(createErrorText(refused(503, 'busy'))).toBe("Couldn't reach Veedu. Check your connection and try again.");
+    expect(createErrorText(refused(429, 'find-limit'))).toBe('Too many tries. Wait a few minutes and try again.');
+    expect(createErrorText(refused(400, 'bad-request'))).toBe('Something went wrong. Try again.');
   });
   it('join', () => {
     expect(joinErrorText(refused(403, 'wrong-code'))).toBe("That code doesn't match. Check the numbers and try again.");
     expect(joinErrorText(refused(429, 'too-many-tries'))).toBe('Too many tries. Wait 15 minutes and try again.');
     expect(joinErrorText(refused(503, 'join-paused'))).toBe('Joining by code is paused for an hour. Ask your family for the link.');
     expect(joinErrorText(new TypeError('offline'))).toBe("Couldn't reach Veedu. Check your connection and try again.");
+    expect(joinErrorText(refused(404, 'not-found'))).toBe('This family tree is no longer here. Search again.');
     expect(findErrorText(refused(429, 'find-limit'))).toBe('Too many searches. Wait a few minutes and try again.');
   });
   it('Share: with a code, and for a tree made before codes', () => {

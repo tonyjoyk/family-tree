@@ -113,7 +113,8 @@ export async function joinTree(req: Request, deps: Deps): Promise<Response> {
       return paused();
     }
 
-    const res = await deps.store.read(treePath(key), { fresh: false });
+    // Fresh, never a cached copy: a code just set or changed must be the one compared (frontend review 4).
+    const res = await deps.store.read(treePath(key), { fresh: true });
     if (!res) return notFound();
     if (res.status !== 200) return unavailable();
     const doc = parseDoc(res.body);
