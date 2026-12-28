@@ -91,3 +91,13 @@ context:
 - `cd app && npx vitest run` -- all pass
 - `cd app && npx tsc --noEmit && npx tsc -p api --noEmit` -- clean
 - full local e2e on port 8801 from a fresh export dir -- all pass
+
+### Review round 1 (code review + built-screens UX check, 28 Dec 2026)
+
+- Stale view: main places are cleared with `unsetParent { ifParentId }` (refused if someone else is there); through a "Name not added" parent with the new `ifUnnamed` (refused once he has been named; server rule 13, tests in `conditional-undo.test.ts`). Refusal line: "Couldn't remove. Tony's father was changed."
+- "Not linked yet" is kept only for someone with no birth family who would be on no family page at all; everyone else drops off (tests for both sides).
+- Undo never clears a `joinedFamilyId` (not conditional); one left over is harmless.
+- Nothing left to remove: the form says nothing.
+- Several brothers and sisters: "He'll no longer be a brother to Ouseph and 2 others. No one is deleted."
+- Sheet title gets 12 above and below its words, so the body gap is the same under one line or two (every sheet).
+- Added screenshots: the unnamed-father row and after, the children row at 320 px / 200%, the line after Undo, a removal with a typed field unsaved.

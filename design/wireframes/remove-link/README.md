@@ -27,6 +27,7 @@ All of it follows the confirm pattern in `design/veedu/UX-COPY.md`: a one-line q
 | Father of several | Remove Joy as father? | He'll be removed from Tony and 4 others. No one is deleted. | Keep Joy | Remove as father | Joy is no longer father to Tony and 4 others. |
 | Wife or husband | Remove Rosamma as Tony's wife? | No one is deleted. | Keep Rosamma | Remove as wife | Rosamma is no longer Tony's wife. |
 | Brother through a "Name not added" parent | Remove Varghese as Ouseph's brother? | No one is deleted. | Keep as brother | Remove as brother | Varghese is no longer Ouseph's brother. |
+| Same, several brothers and sisters (built, code review 28 Dec 2026) | Remove Varghese as brother? | He'll no longer be a brother to Ouseph and 2 others. No one is deleted. | Keep as brother | Remove as brother | Varghese is no longer a brother to Ouseph and 2 others. |
 
 Mother, sister and daughter follow the same forms: "Remove Mini as mother?", "She'll be removed from…", "Remove as sister", and so on.
 
@@ -41,12 +42,12 @@ Mother, sister and daughter follow the same forms: "Remove Mini as mother?", "Sh
 
 | Link | Edit to send | Effect |
 |---|---|---|
-| Main father or mother (`fatherId` / `motherId`) | Clear the place (putPerson with `null`, allowed by rule 9) | Only this child changes. Other children keep the parent. |
+| Main father or mother (`fatherId` / `motherId`) | Clear the place with `unsetParent { ifParentId }` (as built, code review 28 Dec 2026: a phone that is behind never clears a father another phone put there; the line then says "Couldn't remove. Tony's father was changed.") | Only this child changes. Other children keep the parent. |
 | Second father or mother | `unlinkParent` (rule 12) | Same |
 | Wife or husband | `unlinkSpouse` (rule 8) | Removed on both people. Children keep both parents. |
 | Child (from the parent's page) | Clear the child's place | Same as the first row |
 | Brothers and sisters | none | Not stored. A brother or sister is anyone who shares a parent (`siblings()`). They stay brothers and sisters while they still share another parent, for example Tony and Tina through Mini. |
-| Brother through a "Name not added" parent | Clear this person's place only | The unnamed parent stays for the others. If no one is left, `deletePlaceholder` goes in the same batch (rule 11). |
+| Brother through a "Name not added" parent | Clear this person's place only (`unsetParent` with `ifUnnamed`: refused once he has been named) | The unnamed parent stays for the others. If no one is left, `deletePlaceholder` goes in the same batch (rule 11). |
 
 **Several children in one go.** Build the list of edits, one per child, as in the table above. Send them in one `store.apply(edits)` call: that is one batch and one save, applied as it arrives.
 
