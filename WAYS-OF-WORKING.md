@@ -59,6 +59,7 @@ Family members are adding people to the owner's tree through the app. What is ad
 - **Hold:** never load, swap, wipe, prune or edit that tree from scripts (the private repo's import tool included) until Tony lifts it.
 - The private family file stays as the reference and follows the app: fold app edits into the file, never the other way.
 - Fix problems in how people are added through the app; don't add people from the backend.
+- **Feedback notes** from Tony and the family live only in the private repo (`feedback-notes.md`), never in this public repo.
 
 ## Free plan budget: read before any live test
 
