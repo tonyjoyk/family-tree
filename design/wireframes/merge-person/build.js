@@ -7,6 +7,9 @@
 // ../backlog-batch-1/build.js, the find screen from ../search-first/build.js, the live avatar figures (v2, colours B2)
 // from ../avatar-v2/build.js. Nothing is copied.
 // Renders every frame at 375 px, 2x, one PNG each, plus one overview sheet at 1x (under 3000 x 7500) into png/.
+// Round 2 (_bmad-output/planning-artifacts/merge-person-wireframe-audit.md): M1 to M6 applied, the audit's final copy,
+// option A only (no option B, no "Switch which one is kept"), no avatars in the confirm sheet rows at 150% text and over,
+// the live A3 lockup in the top bar.
 // Usage: node design/wireframes/merge-person/build.js
 const fs = require('fs'), os = require('os'), path = require('path');
 let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_modules/playwright'); }
@@ -55,20 +58,22 @@ const PAGE_CSS = `<style>
 .lrow .ln{font-size:calc(17px*var(--k));line-height:1.4;font-weight:600}
 .lrow .lk{font-size:calc(16px*var(--k));line-height:1.4;color:var(--muted)}
 .rml{flex:none;display:flex;align-items:center;min-height:48px;padding:0 4px;margin-right:-4px;color:var(--muted);font-size:calc(16px*var(--k));font-weight:500;text-decoration:underline;text-underline-offset:3px}
-/* The new link in the Edit form: ink, underlined, one 48 target (RULES 2.3, 8.1) */
-.twice{display:flex;align-items:center;min-height:48px;margin-top:4px;padding:0 4px;margin-left:-4px;width:max-content;max-width:100%;font-size:calc(17px*var(--k));line-height:1.35;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;border-radius:6px}
-/* The confirm sheet: the two people, names first; "Kept" / "Removed" lead the second line in ink */
+/* The Edit form row (audit M5): the "Linked to" row shape, full width, hairlines above and below, 56 high, ink, chevron */
+.twrow{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:8px;padding:8px 0;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);font-size:calc(17px*var(--k));line-height:1.35;font-weight:500;color:var(--ink)}
+.twrow span{flex:1;min-width:0}
+.twrow .chev{flex:none;color:var(--border);width:20px;height:20px}
+/* The confirm sheet: the two people, name and one line; no tags (audit M2) */
 .sheet .mrows{margin-top:4px}
 .sheet .mrows .prow{min-height:72px}
-.sheet .mrows .rel b{color:var(--ink);font-weight:700}
-.swap{display:flex;align-items:center;min-height:48px;margin-top:8px;padding:0 4px;margin-left:-4px;width:max-content;max-width:100%;font-size:calc(16px*var(--k));line-height:1.35;font-weight:500;color:var(--muted);text-decoration:underline;text-underline-offset:3px;border-radius:6px}
+/* At 150% text and over the two rows lose their avatars and run the full width (audit, open question 2) */
+.frame[style*="--k:2"] .sheet .mrows .av{display:none}
+.frame[style*="--k:2"] .sheet .mrows .prow+.prow:before{left:var(--gutter)}
 /* The yellow panel in "Add the name": the one question to answer before typing (RULES 3.2) */
 .panel .q{font-size:calc(19px*var(--k));line-height:1.3;font-weight:700}
 .panel .who .nm{font-size:calc(17px*var(--k));font-weight:600;line-height:1.35}
 .panel .who .rel{font-size:calc(16px*var(--k));color:var(--muted);line-height:1.35}
 .panel .who .txt{min-width:0}
 .frame[style*="--k:2"] .choice2{grid-template-columns:1fr}
-.frame[style*="--k:2"] .sheet .mrows .prow{align-items:flex-start}
 </style>`;
 
 // ---------- page parts ----------
@@ -93,7 +98,7 @@ const addName = () => `${status}${topbar('back')}
   <p class="meta ovl">Add the name</p>
   <h1 class="title">Annie’s mother</h1>
   <div class="panel" style="margin-top:16px">
-    <p class="q">Is she Mary Joseph?</p>
+    <p class="q">Already in the tree?</p>
     <div class="who">${AV('Mary Joseph', '')}<div class="txt"><div class="nm">Mary Joseph</div><div class="rel">Joseph Parambil’s wife</div></div></div>
     <div class="btn secondary tapme">Yes, she is Mary Joseph</div>
   </div>
@@ -116,7 +121,7 @@ const editRosa = () => `${status}${topbar('back')}
   <div>${group('Linked to')}</div>
   <div class="lrows">${lrow('Paul Parambil', 'Father', "Remove Paul Parambil as Rosa chechi's father")}${lrow('Lucy Paul', 'Mother', "Remove Lucy Paul as Rosa chechi's mother")}</div>
   ${group('In the tree twice?')}
-  <a class="twice tgt tapme" role="button" aria-label="Rosa chechi is the same person as someone else in the tree. Choose who.">Rosa chechi is the same person as…</a>
+  <div class="twrow tgt tapme" role="button" aria-label="Rosa chechi is the same person as someone else in the tree. Choose who."><span>Rosa chechi is the same person as…</span>${ic('chev', 'chev')}</div>
   <div class="btn danger tgt" style="margin-top:32px">Remove Rosa chechi from the tree</div><div style="height:160px"></div>
 </div>`;
 const rosaPage = (o = {}) => `${status}${topbarEdit('Rosa chechi')}${o.line || ''}
@@ -140,12 +145,33 @@ const sheet = (title, inner) => `<div class="scrim"></div><div class="sheet"><di
 // The confirm sheet (UX-COPY: the title names the change; the two people, names first; one short line of what moves;
 // the choice that loses nothing first, in black; the action last, in red; RULES 1.1, 2.4).
 const merge = (keep, copy, moves) => sheet(`Make ${keep[0]} and ${copy[0]} one person?`, `
-  <div class="rows mrows">${P(keep[0], `<b>Kept</b> · ${T(keep[1])}`, '', { nochev: true })}${P(copy[0], `<b>Removed</b> · ${T(copy[1])}`, '', { nochev: true })}</div>
+  <div class="rows mrows">${P(keep[0], T(keep[1]), '', { nochev: true })}${P(copy[0], T(copy[1]), '', { nochev: true })}</div>
   <div class="sents"><p class="p">${T(moves)}</p></div>
-  <a class="swap tgt" role="button">Switch which one is kept</a>
   <div class="stack" style="margin-top:24px"><div class="btn primary">Keep both</div><div class="btn danger tgt">Make one person</div></div>`);
 const MERGE_A = merge(['Rosa chechi', "Paul Parambil's daughter"], ['Rosa', "Thomas Gomez's wife"], "Rosa's husband and 3 children move to Rosa chechi.");
-const MERGE_B = merge(['Rosa', "Thomas Gomez's wife"], ['Rosa chechi', 'Parambil family'], "Rosa chechi's father and mother move to Rosa.");
+// M1: the Remove sheet offers the safe path first: title and body as today, then one outlined full-width button,
+// then the black "Keep …", then the red link, last.
+const removeSheet = (who, body, safe) => sheet(`Remove ${who} from the tree?`, `<div class="sents"><p class="p">${T(body)}</p></div>
+  <div class="stack" style="margin-top:24px"><div class="btn secondary tapme">${T(safe)}</div><div class="btn primary">Keep ${who}</div><div class="btn danger tgt">Remove ${who}</div></div>`);
+// The imported Rosa's Edit form, scrolled to its foot (the background of the Remove sheet).
+const editRosaOld = () => `${status}${topbar('back')}
+<div class="body vs end24">
+  <h1 class="title" style="padding-top:12px">Edit Rosa’s details</h1>
+  ${field('Name the family uses', 'Rosa', { hint: 'The name everyone calls them, like Rosa or Ben.' })}
+  ${field('Full name (if you know it)', '', { ph: true })}
+  ${gender('f')}${birthday}
+  <div class="field" id="alive"><label>Alive or in memory</label><div class="choice2"><div class="choice on"><i></i>With us</div><div class="choice"><i></i>In memory</div></div></div>
+  <div class="btn primary" style="margin-top:32px">Save</div>
+  <div>${group('Linked to')}</div>
+  <div class="lrows">${lrow('Thomas Gomez', 'Husband', "Remove Thomas Gomez as Rosa's husband")}${lrow('Anu, Biju and Cini', 'Children · 3', 'Remove Rosa as mother of 3')}</div>
+  ${group('In the tree twice?')}
+  <div class="twrow tgt" role="button"><span>Rosa is the same person as…</span>${ic('chev', 'chev')}</div>
+  <div class="btn danger tgt" style="margin-top:32px">Remove Rosa from the tree</div><div style="height:160px"></div>
+</div>`;
+const ROSA_BODY = "Rosa's husband and 3 children stay in the tree. Removing Rosa can't be undone.";
+// A "Name not added" person, wherever she can be removed: today's body for no name ("this person").
+const unnamedBg = () => josephPage();
+
 // Refused (as "Thomas can't be Joy's brother"): what happened, then what to do; two outlined buttons, no black one.
 const refuse = (title, body, b2) => sheet(title, `<div class="sents"><p class="p">${T(body)}</p></div>
   <div class="stack" style="margin-top:24px"><div class="btn secondary">Choose someone else</div><div class="btn secondary">${T(b2)}</div></div>`);
@@ -154,30 +180,37 @@ const undo = (t) => okU(T(t), true);
 // ---------- frames ----------
 const ROWS = [
   { h: 'Two ways in', sub: 'the Edit form, for any two copies; the “Name not added” row, for the unnamed one', frames: [
-    { id: '01-entry-edit-form', tag: 'p', lbl: 'Edit form', html: editRosa(), scroll: 'alive', notab: true, note: 'New, under “Linked to”: “Rosa chechi is the same person as…”. It sits just above “Remove … from the tree”, so whoever came to remove a copy sees it first.' },
+    { id: '01-entry-edit-form', tag: 'p', lbl: 'Edit form', html: editRosa(), scroll: 'alive', notab: true, note: 'New, under “Linked to”: one full-width row, the “Linked to” shape, with a chevron. It sits above “Remove … from the tree”.' },
     { id: '02-entry-name-not-added', tag: 'p', lbl: '“Name not added” row', html: josephPage({ tap: true }), scroll: 'wife', note: 'Case (a). The unnamed wife now shows in the Wife group while she is a mother of his children: “Mother of Annie and 7 others”.' },
   ] },
   { h: 'Same person as…', sub: 'case (b): Rosa chechi, added later, and Rosa, imported with a husband and 3 children', frames: [
     { id: '03-pick', tag: 'p', lbl: 'Pick the other copy', html: pickGuess(true), note: 'The find screen. Guesses first: the same or a close name. No “Add a new person”: a copy is someone already in the tree.' },
-    { id: '04-confirm-a', tag: 'a', lbl: 'Confirm: the page you’re on is kept', html: pickGuess() + MERGE_A, note: 'Both people, names first. What moves in one line. “Keep both” in black first; “Make one person” in red, last.' },
-    { id: '05-confirm-b', tag: 'b', lbl: 'Confirm: the fuller copy is kept', html: pickGuess() + MERGE_B, note: 'The app keeps the copy with more links and details. Here that drops “Rosa chechi”, the name the family now uses.' },
+    { id: '04-confirm-a', tag: 'p', lbl: 'Confirm: the page you’re on is kept', html: pickGuess() + MERGE_A, note: 'Who the two are, names first, no tags. One line says what moves and who stays. “Keep both” in black; “Make one person” in red, last.' },
     { id: '06-result', tag: 'p', lbl: 'Result', html: rosaPage({ line: undo('Rosa chechi and Rosa are one person now.') }), note: 'One save. Her page now has her husband and 3 children; her empty details came from Rosa. One Undo puts both back.' },
-    { id: '07-confirm-200', tag: 'a', lbl: 'Confirm at 200% text', html: pickGuess() + MERGE_A, k: 2, h: 1530, note: 'Drawn taller to show the whole sheet; on a phone it scrolls. Second lines wrap; buttons stay stacked, full width.' },
+    { id: '07-confirm-200', tag: 'p', lbl: 'Confirm at 200% text', html: pickGuess() + MERGE_A, k: 2, h: 1180, note: 'Drawn taller to show the whole sheet; on a phone it scrolls. At 150% and over the rows lose their avatars and run the full width.' },
   ] },
   { h: 'A “Name not added” wife', sub: 'case (a): two taps, no confirm sheet (she has no name or details to lose)', frames: [
-    { id: '08-add-name-panel', tag: 'p', lbl: 'Add the name', html: addName(), notab: true, note: 'The row opens today’s “Add the name” form. New: the yellow panel names the likely one, his only named wife.' },
+    { id: '08-add-name-panel', tag: 'p', lbl: 'Add the name', html: addName(), notab: true, note: 'The row opens today’s “Add the name” form. New: the yellow panel, “Already in the tree?”, with the likely one, his only named wife.' },
     { id: '09-name-not-added-result', tag: 'p', lbl: 'Result', html: josephPage({ after: true, line: undo('Mary Joseph is now mother to Annie and 7 others.') }), scroll: 'wife', note: 'Back on his page. The unnamed row is gone; all 8 children have Mary Joseph as mother. One Undo.' },
     { id: '10-from-a-child', tag: 't', lbl: 'From a child’s page', html: findAnnie(), note: 'Already live: “Add Annie’s mother” suggests Mary Joseph first, and fills the place for all 8. Only its status line changes, to frame 9’s.' },
+  ] },
+  { h: 'From the Remove sheet', sub: 'where both breaks happened: the safe path comes first, as one outlined button', frames: [
+    { id: '14-remove-one-guess', tag: 'p', lbl: 'One guess', html: editRosaOld() + removeSheet('Rosa', ROSA_BODY, 'Same person as Rosa chechi'), scroll: 'alive', notab: true, note: 'Opens the confirm sheet with Rosa chechi kept (frame 4): Rosa is the one they came to remove.' },
+    { id: '15-remove-several', tag: 'p', lbl: 'Two or three guesses', html: editRosaOld() + removeSheet('Rosa', ROSA_BODY, 'Same person as someone else'), scroll: 'alive', notab: true, note: 'Opens the pick screen with the guesses first (frame 3).' },
+    { id: '16-remove-unnamed', tag: 'p', lbl: '“Name not added”, one likely person', html: unnamedBg() + removeSheet('this person', 'This removes them for everyone and can\'t be undone.', 'She is Mary Joseph'), scroll: 'wife', note: 'Acts at once, like the panel: the status line says “Mary Joseph is now mother to Annie and 7 others.” with Undo.' },
   ] },
   { h: 'Refused', sub: 'plain words, then what to do; the same sheet shape as “… can’t be … brother”', frames: [
     { id: '11-refused-row', tag: 'p', lbl: 'Typed: someone she can’t be', html: pickLucy({ tap: true }), note: 'Guesses never offer someone who would be refused. Typed, they show without a chevron.' },
     { id: '12-refused-loop', tag: 'p', lbl: 'Would make a loop', html: pickLucy({ kb: false }) + refuse('Lucy Paul and Rosa chechi can’t be one person', "Lucy Paul is Rosa chechi's mother.", "Open Lucy Paul's page"), note: 'Her own mother, child, grandparent or husband: one person can’t be both.' },
-    { id: '13-refused-parents', tag: 'p', lbl: 'Different fathers', html: pickRosamma() + refuse('Rosamma and Rosa chechi can’t be one person', 'They have different fathers. Remove the wrong one first.', "Edit Rosamma's details"), note: 'Both have a named father (or mother) and they differ. “Edit Rosamma’s details” opens her form at “Linked to”.' },
+    { id: '13-refused-parents', tag: 'p', lbl: 'Different fathers', html: pickRosamma() + refuse('Rosamma and Rosa chechi can’t be one person', 'They have different fathers.', "Edit Rosamma's details"), note: 'Both have a named father (or mother) and they differ. The body is the reason only; no “remove” after a failure.' },
   ] },
 ];
 const frames = ROWS.flatMap((r) => r.frames);
+// The top bar carries the live A3 lockup (brand/marks/veedu-lockup-colour.svg, 91 x 28, as app/src/beta/ui/brand.ts), not the kit's old logo.
+const LOCKUP = `<div class="brand"><img src="file://${path.join(root, 'brand/marks/veedu-lockup-colour.svg')}" alt="Veedu" style="width:91px;height:28px;display:block"></div>`;
+const withBrand = (h) => { const out = h.replace(/<div class="brand">[\s\S]*?<span>Veedu<\/span><\/div>/g, LOCKUP); if (out === h && h.includes('class="brand"')) throw new Error('top bar brand changed: not replaced'); return out; };
 const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${css}${PAGE_CSS}</head>
-<body style="margin:0"><main class="frame${f.notab ? '' : ' tabbed'}"${f.k || f.h ? ` style="${f.k ? `--k:${f.k};` : ''}${f.h ? `height:${f.h}px` : ''}"` : ''}>${f.html}</main></body></html>`;
+<body style="margin:0"><main class="frame${f.notab ? '' : ' tabbed'}"${f.k || f.h ? ` style="${f.k ? `--k:${f.k};` : ''}${f.h ? `height:${f.h}px` : ''}"` : ''}>${withBrand(f.html)}</main></body></html>`;
 
 // ---------- render ----------
 (async () => {
@@ -211,14 +244,15 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
     await p.locator('.frame').screenshot({ path: path.join(pngDir, f.id + '.png') });
   }
 
-  const logo = mark.replace('<svg', '<svg width="44" height="44"');
-  const TAG = { p: '<div class="rec">Proposed</div>', a: '<div class="rec">Option A · recommended</div>', b: '<div class="before">Option B</div>', t: '<div class="before">Live today</div>' };
+  const logo = `<img src="file://${path.join(root, 'brand/marks/veedu-mark-colour.svg')}" alt="" style="width:44px;height:44px">`;
+  const TAG = { p: '<div class="rec">Round 2</div>', t: '<div class="before">Live today</div>' };
   const figure = (f) => `<figure style="width:375px">${TAG[f.tag]}<div class="lbl">${f.lbl}</div><div class="cap">${f.note}</div>
     <div class="shot"><img style="width:375px" src="file://${path.join(pngDir, f.id + '.png')}"></div></figure>`;
-  const rec = `<div class="note" style="flex:none;width:1150px;align-self:flex-start;margin-top:64px"><b>Recommended: A.</b> The page you’re on is kept; “Switch which one is kept” covers starting from the wrong page. Predictable, and it keeps the name the family uses now.<br><br>
+  const rec = `<div class="note" style="flex:none;width:1150px;align-self:flex-start;margin-top:64px"><b>Decided: the page you’re on is kept</b> (from the Remove sheet: the one not being removed). No switch: whoever wants the other name starts from the other page.<br><br>
     <b>What happens:</b> every link of the copy (as father, mother, second father or mother, husband or wife) moves to the one kept; its empty details are filled from the copy; the copy is removed. One save, one Undo.<br><br>
     <b>A “Name not added” copy</b> asks nothing: she has no name or details to lose. Two taps, then Undo.<br><br>
-    <b>Refused</b> when one would become their own parent, child or husband, or when both have a different named father or mother.</div>`;
+    <b>The Remove sheet</b> offers it first, as one outlined button, whenever a copy is likely.<br><br>
+    <b>Refused</b> when one would become their own parent, child or husband, when both have a different named father or mother, or when one is a man and one a woman.</div>`;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${sheetCss}
 .row{gap:40px} figure .cap{min-height:96px} h2:first-of-type{margin-top:36px}</style></head><body>
 <header>${logo}<h1>Same person as…: make two copies of one person into one</h1></header>
