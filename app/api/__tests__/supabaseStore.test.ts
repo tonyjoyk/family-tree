@@ -113,6 +113,7 @@ describe('supabaseBlobApi', () => {
     expect(supabaseConfigFromEnv({})).toBeNull();
     expect(supabaseConfigFromEnv({ SUPABASE_URL: 'https://ref.supabase.co' })).toBeNull();
     expect(supabaseConfigFromEnv({ SUPABASE_URL: 'https://ref.supabase.co/', SUPABASE_SERVICE_KEY: 'k' })).toEqual({ url: 'https://ref.supabase.co', key: 'k', bucket: 'veedu' });
+    expect(supabaseConfigFromEnv({ SUPABASE_URL: 'https://ref.supabase.co', SUPERBASE_SERVICE_KEY: 'k2' })?.key).toBe('k2');
   });
 });
 

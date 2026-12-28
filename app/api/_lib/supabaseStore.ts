@@ -32,7 +32,8 @@ function isMissing(status: number, text = ''): boolean {
 
 export function supabaseConfigFromEnv(env: Record<string, string | undefined> = process.env): SupabaseConfig | null {
   const url = env.SUPABASE_URL?.trim().replace(/\/+$/, '');
-  const key = env.SUPABASE_SERVICE_KEY?.trim();
+  // The key was saved in Vercel as SUPERBASE_SERVICE_KEY (28 Dec 2026); both spellings work.
+  const key = (env.SUPABASE_SERVICE_KEY ?? env.SUPERBASE_SERVICE_KEY)?.trim();
   if (!url || !key || !/^https:\/\/[a-z0-9.-]+$/i.test(url)) return null;
   return { url, key, bucket: env.SUPABASE_BUCKET?.trim() || 'veedu' };
 }
