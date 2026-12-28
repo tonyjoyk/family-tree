@@ -392,28 +392,28 @@ export function Tag({ kind }: { kind: 'beta' | 'memory' }) {
 }
 
 /**
- * The beta banner. With `onClose`, a close × at its right (48 target, "Close this notice"); the
+ * The beta notice: "Beta: Anyone with the link…" in `meta` `inkMuted` on `surface`. With `onClose`, a close × at its right (48 target, "Close this notice"); the
  * screen decides how long it stays closed (Tony, 28 Dec 2026: until the page reloads).
  */
 export function Banner({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
   const t = useVeedu();
-  const large = t.textScale >= 1.5;
   return (
     <View style={[styles.banner, { backgroundColor: t.color.bannerBg, borderRadius: t.radius.card }]}>
-      <View style={[{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 12, alignItems: 'flex-start' }, large ? { flexDirection: 'column' } : null]}>
-        <Tag kind="beta" />
-        <Txt variant="meta" style={[{ color: t.color.ink }, large ? null : { flex: 1 }]}>
-          {children}
+      {/* Minimal (Tony, 28 Dec 2026): "Beta:" leads the sentence in the same grey, no black chip. */}
+      <Txt variant="meta" color={t.color.inkMuted} style={[{ flex: 1, minWidth: 0 }, styles.wrapAnywhere]}>
+        <Txt variant="meta" weight="semibold" color={t.color.inkMuted}>
+          {'Beta: '}
         </Txt>
-      </View>
+        {children}
+      </Txt>
       {onClose ? (
         // The 48 target grows into the banner's padding, so the banner keeps its size.
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close this notice"
           onPress={onClose}
-          style={({ pressed }) => ({ width: t.size.target, height: t.size.target, marginTop: -12, marginRight: -14, marginBottom: -12, marginLeft: -4, borderRadius: t.size.target / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.color.surfacePressed : 'transparent' })}>
-          <Icon name="close" size={20} color={t.color.ink} />
+          style={({ pressed }) => ({ width: t.size.target, height: t.size.target, marginTop: -13, marginRight: -12, marginBottom: -13, marginLeft: -4, borderRadius: t.size.target / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.color.surfacePressed : 'transparent' })}>
+          <Icon name="close" size={20} color={t.color.inkMuted} />
         </Pressable>
       ) : null}
     </View>
@@ -863,7 +863,7 @@ const styles = StyleSheet.create({
   wrapAnywhere: { overflowWrap: 'anywhere' } as object,
   tag: { justifyContent: 'center', paddingHorizontal: 8, alignSelf: 'flex-start' },
   tagMem: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingLeft: 8, paddingRight: 10 },
-  banner: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16 },
+  banner: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, paddingHorizontal: 14 },
   group: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 4, flexWrap: 'wrap' },
   groupRule: { flex: 1, height: 1, minWidth: 16 },
   prow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 12, position: 'relative' },
