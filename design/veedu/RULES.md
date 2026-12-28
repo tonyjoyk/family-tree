@@ -22,7 +22,7 @@ Why: an elder learns once where "the main thing" is.
 | Find or add a relative ("Joy's brother or sister") | None. Tapping a person links them at once. When a typed name finds nobody, one outlined "Add Jojy as a new person" |
 | "Father or mother?", "Thomas can't be Joy's brother" | None. Choice rows, or outlined buttons |
 | Photo crop ("Joy's photo") | Use this photo |
-| Photo sheet ("Joy's photo": Take photo, Choose photo, Delete photo) | None. Choice rows; "Delete photo" is the red link, last (2.4) |
+| Photo sheet ("Joy's photo": Take photo, Choose photo, Delete photo) | None. Choice rows; "Delete photo" is the last row, red, with a trash icon (the 2.4 exception below) |
 | Enlarged photo | None. The × closes it; so do the backdrop and Escape |
 | Confirmation sheet | The choice that loses nothing ("Keep Joy", "Keep editing") |
 | Other sheets | None, or one "Done" |
@@ -54,6 +54,7 @@ Do: "Edit photo", "Don't know the birthday? Type a rough age."
 Why: the hardest action to undo should be the hardest to hit by mistake.
 Do: "Remove Joy from the tree" at the foot of "Edit Joy's details", 32 below Save. Save sticks to the bottom of the screen while the form scrolls and comes to rest above the link at the end, so Save is read and tabbed to before Remove (4.5).
 Don't: a filled red button, or the destructive choice first in a sheet.
+Exception: in the photo sheet (WhatsApp's pattern, Tony 28 Dec 2026), "Delete photo" is a row like "Take photo" and "Choose photo": red text and trash icon, the last row. It still opens the safe-first confirmation, so it is never a one-tap loss.
 
 **2.5 Edit, link, remove and confirmation buttons name the person or family.**
 Why: the label must make sense read alone or by a screen reader.

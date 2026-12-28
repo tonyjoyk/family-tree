@@ -82,8 +82,26 @@ export function Sheet({
 }
 
 /** A row in a sheet: one line, an optional sub-line, a tick when chosen. `accessibilityLabel` when the spoken name says more than the row. */
-export function SheetRow({ title, sub, current, onPress, icon, accessibilityLabel }: { title: string; sub?: string; current?: boolean; onPress: () => void; icon?: IconName; accessibilityLabel?: string }) {
+export function SheetRow({
+  title,
+  sub,
+  current,
+  onPress,
+  icon,
+  accessibilityLabel,
+  danger,
+}: {
+  title: string;
+  sub?: string;
+  current?: boolean;
+  onPress: () => void;
+  icon?: IconName;
+  accessibilityLabel?: string;
+  /** The row that removes something: red text and icon, always the last row (RULES.md 2.4, photo sheet). */
+  danger?: boolean;
+}) {
   const t = useVeedu();
+  const color = danger ? t.color.danger : undefined;
   return (
     <Pressable
       accessibilityRole="button"
@@ -91,9 +109,9 @@ export function SheetRow({ title, sub, current, onPress, icon, accessibilityLabe
       accessibilityState={{ selected: !!current }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { borderTopColor: t.color.hairline, minHeight: t.size.button, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
-      {icon ? <Icon name={icon} size={20} /> : null}
+      {icon ? <Icon name={icon} size={20} color={color} /> : null}
       <View style={{ flex: 1 }}>
-        <Txt variant="body" weight={current ? 'bold' : 'medium'}>
+        <Txt variant="body" weight={current ? 'bold' : 'medium'} color={color}>
           {title}
         </Txt>
         {sub ? (

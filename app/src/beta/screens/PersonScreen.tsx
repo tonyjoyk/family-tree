@@ -344,18 +344,16 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         <SheetRow title="Take photo" icon="camera" accessibilityLabel={`Take a photo of ${who}`} onPress={() => fromSheet(true)} />
         <SheetRow title="Choose photo" icon="image" accessibilityLabel={`Choose a photo of ${who}`} onPress={() => fromSheet(false)} />
         {hasPhoto ? (
-          <View style={{ marginTop: 24, alignItems: 'flex-start' }}>
-            <Button
-              label="Delete photo"
-              accessibilityLabel={`Delete ${who}'s photo`}
-              kind="danger"
-              icon="trash"
-              onPress={() => {
-                setPhotoSheet(false);
-                setRemovingPhoto(true);
-              }}
-            />
-          </View>
+          <SheetRow
+            title="Delete photo"
+            icon="trash"
+            danger
+            accessibilityLabel={`Delete ${who}'s photo`}
+            onPress={() => {
+              setPhotoSheet(false);
+              setRemovingPhoto(true);
+            }}
+          />
         ) : null}
       </Sheet>
       <PhotoViewer photo={p.photo} who={cap(who)} visible={viewing} onClose={closeViewer} />
@@ -363,7 +361,7 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
       <Confirm
         visible={removingPhoto}
         title={`Delete ${who}'s photo?`}
-        body="The photo will be deleted for everyone in this family tree."
+        body="It will be deleted for everyone in the tree. This can't be undone."
         cancelLabel={`Keep ${who}'s photo`}
         confirmLabel={`Delete ${who}'s photo`}
         onCancel={() => setRemovingPhoto(false)}

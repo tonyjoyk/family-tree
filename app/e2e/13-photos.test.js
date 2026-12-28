@@ -410,16 +410,21 @@ test('Tapping the photo enlarges it: closed by ×, the backdrop and Escape; focu
   const close = viewer.getByRole('button', { name: 'Close', exact: true });
   const box = await close.boundingBox();
   assert.ok(box.width >= 47.5 && box.height >= 47.5, 'the × is a 48 px target');
+  const photoBox = await page.getByTestId('photo-viewer-image').boundingBox();
+  assert.ok(box.y + box.height <= photoBox.y, 'the × sits in its own band above the photo');
+  const bg = await viewer.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const alpha = Number((bg.match(/rgba\(0, 0, 0, ([0-9.]+)\)/) || [])[1] ?? 1);
+  assert.ok(alpha >= 0.94, `the backdrop is near-opaque (${bg})`);
   await page.waitForTimeout(400);
   await u.shot('13-photo-viewer');
   await close.click();
   await closed('×');
   await open();
-  await page.waitForTimeout(500); // the fade in
   await page.mouse.click(10, 700); // the backdrop, away from the photo and the ×
   await closed('a tap on the backdrop');
-  await open();
-  await page.waitForTimeout(500); // the fade in
+  // Escape at once, while it is still fading in.
+  await u.vis(avatar).click();
+  await viewer.waitFor({ state: 'attached' });
   await page.keyboard.press('Escape');
   await closed('Escape');
 }));
