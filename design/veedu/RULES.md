@@ -191,7 +191,7 @@ Do: "Add a child of Joy". Don't: "Add a child of Joy and Mini".
 **6.10 Short, but never at the cost of clear.**
 Test every label: would a 70-year-old know what tapping it does, and who it is about? If shortening makes that unclear, keep the longer words and shorten something else.
 
-**6.11 How copy is checked.** Every new screen's copy is checked against 6.1–6.10 in its UX audit. For longer text (help, notices, docs), also use BMAD's editorial review (`.claude/skills/bmad-review`, `references/editorial-common.md`), with these rules as the style guide.
+**6.11 How copy is checked.** Every new screen's copy is checked against 6.1–6.10 in its UX audit. For longer text (help, notices, docs), also use BMAD's editorial review (`.claude/skills/bmad-review`, `references/editorial-common.md`), with these rules as the style guide. Write and check all copy with `design/veedu/UX-COPY.md`.
 
 ## 7. Colour and type
 

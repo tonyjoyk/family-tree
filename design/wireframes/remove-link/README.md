@@ -7,7 +7,9 @@ Wireframes for the backlog item from 28 Dec 2026. Overview: `png/remove-link-ove
 The person's Edit form gets a **"Linked to"** section between Save and "Remove … from the tree".
 
 - It lists each stored link: father or fathers, mother or mothers, wife or husband, and children. Each row shows the name first, then the relation, then a quiet **"Remove link"** with a 48 target. Screen readers hear "Remove Joy as Tony's father".
-- A hint under the section says "Brothers and sisters come through the parents." Brothers and sisters are not stored, so the hint points to the parent link instead.
+- Children are one row: "Tony, Tina and 3 more", "Children · 5".
+- If the person has brothers or sisters, a hint goes under the rows: "Wrong brother or sister? Remove the father or mother they share."
+- If the person has no links, the section is not shown.
 
 Option B, not chosen, puts a "⋯" on every relation row of the person page. It was dropped for three reasons:
 
@@ -15,37 +17,25 @@ Option B, not chosen, puts a "⋯" on every relation row of the person page. It 
 - An unnamed parent has no row to put a "⋯" on.
 - It brings in a second removal pattern.
 
-## Flow (A)
+## Sheet copy (final; supersedes the audit's copy where they differ)
 
-1. Tap Edit, go to "Linked to", and tap "Remove link".
-2. A safe-first sheet opens. Title: "Remove Joy as Tony's father?" Body: "Joy stays in the tree. Only this link is removed." The first button is "Keep Joy as Tony's father", in black. The last is "Remove Joy as Tony's father", a red underlined link (RULES 2.4 and 2.5; the buttons name the person rather than say "the link").
-3. You return to the person page. The status line says "Joy is no longer Tony's father." with Undo (RULES 6.3).
+All of it follows the confirm pattern in `design/veedu/UX-COPY.md`: a one-line question that names the change, at most one short line of body, "Keep <name>" first in black, "Remove as <relation>" last in red, then a status line that says what changed, with Undo.
 
-For a wife or husband, the sheet works the same way. If the couple has children together, the body also says "Their children keep both of them as parents."
+| Case | Title | Body | Black | Red | Status line (+ Undo) |
+|---|---|---|---|---|---|
+| Father of one child | Remove Joy as Tony's father? | No one is deleted. | Keep Joy | Remove as father | Joy is no longer Tony's father. |
+| Father of several | Remove Joy as father? | He'll be removed from Tony and 4 others. No one is deleted. | Keep Joy | Remove as father | Joy is no longer father to Tony and 4 others. |
+| Wife or husband | Remove Rosamma as Tony's wife? | No one is deleted. | Keep Rosamma | Remove as wife | Rosamma is no longer Tony's wife. |
+| Brother through a "Name not added" parent | Remove Varghese as Ouseph's brother? | No one is deleted. | Keep as brother | Remove as brother | Varghese is no longer Ouseph's brother. |
 
-## A wrong father or mother of several children
+Mother, sister and daughter follow the same forms: "Remove Mini as mother?", "She'll be removed from…", "Remove as sister", and so on.
 
-When you add a parent, all the brothers and sisters get linked to him as well. So if the wrong father was linked, it is wrong for every one of them, and taking it back should not need one removal per child.
+## Rules
 
-**From the parent's page.** In Joy's Edit form, the children are one row: "Tony, Tina and 3 more", "Children · 5", with one "Remove link".
-- The sheet: "Remove Joy as father of 5 children?" / "Joy will no longer be the father of Tony, Tina, Biju, Anu and Rosy. They all stay in the tree."
-- The first button is "Keep Joy as their father", in black. The last is "Remove Joy as their father", in red.
-- The status line: "Joy is no longer the father of 5 children." One Undo puts all five back.
-
-**From a child's page.** The same plain two-choice sheet as for any link. Removing a father or mother always removes them from every child who shares them (Tony, 28 Dec 2026: keep it simple, with no "only this child" choice and no second red button).
-- Title: "Remove Joy as Tony's father?"
-- Body, one line on who else it affects: "Joy will no longer be the father of Tony and his 4 brothers and sisters. They all stay in the tree." If no one else has him as father: "Joy stays in the tree. Only this link is removed."
-- The first button is "Keep Joy as Tony's father", in black. The last is "Remove Joy as father", a red link.
-- The status line: "Joy is no longer the father of Tony and his 4 brothers and sisters." (or "Joy is no longer Tony's father."), with Undo. One Undo puts them all back.
-
-"Brothers and sisters" here means the children who have him as father (or mother). Brothers and sisters who share only the other parent are not counted.
-
-## Unnamed parent ("Name not added")
-
-On the person page, an unnamed parent shows only as an open place (RULES 5.6). The link to that parent shows up only as a brother or sister. In the form, it gets a row: "Name not added", "Father · also Ouseph's father".
-
-- The sheet: "Remove the link to Varghese's father?" / "His name isn't added yet. He is also Ouseph's father, so Varghese will no longer be Ouseph's brother." The buttons are "Keep the link" and "Remove the link", because there is no name to use.
-- The status line: "Varghese is no longer Ouseph's brother."
+- **One sheet for a parent link.** It is the same from the parent's page and from a child's page. Removing a father or mother removes them from every child who has them as father or mother, main or second. There is no "only this child" choice and never a second red button (Tony, 28 Dec 2026). "Others" counts those children. Brothers and sisters who share only the other parent are not counted.
+- **The one exception: a "Name not added" parent.** On the person page this parent shows only as an open place (RULES 5.6), so the link shows up as a brother or sister. In the form it is a row: "Ouseph", "Brother · father's name not added". Removing it removes only this person's link. The unnamed parent stays for the others, and is tidied away only when no one is left.
+- **Unsaved changes.** A removal is saved at once, on its own. It never waits for Save and never saves the typed fields. The form stays open: the row leaves the list, typed fields stay, and the status line with Undo shows under the form's top bar. Tapping Save later replaces the Undo line with "Saved". After a removal, refresh the form's starting values so that a later Save can't put the parent back. Add an e2e test: type a name, remove a link, Save.
+- **What a removal leaves.** Removing Joy as father doesn't take back Mini as his wife. Her row stays in "Linked to" (audit S4).
 
 ## What the model does (checked in `api/_lib/applyEdits.ts`, `app/src/beta/model/graph.ts`)
 
@@ -56,7 +46,7 @@ On the person page, an unnamed parent shows only as an open place (RULES 5.6). T
 | Wife or husband | `unlinkSpouse` (rule 8) | Removed on both people. Children keep both parents. |
 | Child (from the parent's page) | Clear the child's place | Same as the first row |
 | Brothers and sisters | none | Not stored. A brother or sister is anyone who shares a parent (`siblings()`). They stay brothers and sisters while they still share another parent, for example Tony and Tina through Mini. |
-| Unnamed parent left with no one linked | `deletePlaceholder` in the same batch (rule 11) | The empty parent is tidied away |
+| Brother through a "Name not added" parent | Clear this person's place only | The unnamed parent stays for the others. If no one is left, `deletePlaceholder` goes in the same batch (rule 11). |
 
 **Several children in one go.** Build the list of edits, one per child, as in the table above. Send them in one `store.apply(edits)` call: that is one batch and one save, applied as it arrives.
 
@@ -71,5 +61,5 @@ Before it is sent, a batch can still be withdrawn (`store.withdraw`).
 
 ## Open for the audit
 
-- **Unsaved changes in the form when a link is removed.** Proposal: the removal is saved on its own, and the form closes only if nothing else is unsaved.
-- **The "Linked to" hint wraps to two lines at 375.** Hints are not covered by the one-line rule (6.7), but it could be shorter.
+- A short second audit of the changed frames only: the child's page, the unnamed parent, the hint, and the form after a removal.
+- The "Linked to" row "Brother · father's name not added" wraps at 375, and "Remove link" drops under it. Check whether that is acceptable.
