@@ -43,7 +43,9 @@ A model or agent knows only what is in its context window. Switching costs token
 - **Deploy only a tested commit, from a clean checkout** (`git worktree add <dir> <commit>`, copy `.vercel/`, deploy from there). Never deploy the shared working folder: another agent's unfinished work may be in it.
 - **Never run `e2e/cleanup.js` while another live test run is going.** It deletes every open tree in the shared ledger, including trees a running suite still needs. QA agents clean up only after all other runs have finished.
 
-## Free plan budget (Vercel Hobby): read before any live test
+## Free plan budget: read before any live test
+
+**Since 28 Dec 2026 trees and photos are stored in Supabase (free plan), not Vercel Blob; the website stays on Vercel (free). Full record: `_bmad-output/planning-artifacts/hosting-decisions.md`.** Supabase free has no cap on storage actions but limits space (1 GB) and downloads (5 GB a month) and pauses after 7 idle days, so the rules below still apply.
 
 Veedu stays on Vercel's free plan for the beta (Tony's decision, 28 Dec 2026). Production storage (one Blob store) is shared by every family, and its monthly operation allowance is small. **On 27 Dec repeated full live test runs used it all up and Vercel suspended the store: every tree, Tony's included, went offline until the allowance reset.** Real family use is tiny next to the limit; only test traffic can break it, so:
 
