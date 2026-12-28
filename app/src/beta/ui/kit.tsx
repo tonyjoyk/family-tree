@@ -524,7 +524,7 @@ export const extraLineGap = (textScale: number, fontScale = 1) => (textScale * (
 
 /**
  * A person row: avatar, name (with NEW or In memory), the relation line, a
- * chevron. `thread` draws the 2px teal line joining a married-in partner to
+ * chevron. `thread` draws the 1px teal line joining a married-in partner to
  * their spouse above. The whole row is one target.
  */
 export function PersonRow({
@@ -598,7 +598,7 @@ export function PersonRow({
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
-      {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23, backgroundColor: t.color.accent }]} /> : null}
+      {thread ? <View style={[styles.thread, { left: t.space.gutter + indent + 23.5, backgroundColor: t.color.accent }]} /> : null}
       <Avatar name={name} tintIndex={tintIndex} placeholder={dashed} square={square} gender={square ? null : gender} photo={square || dashed ? null : photo} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.nameRow}>
@@ -809,7 +809,7 @@ const styles = StyleSheet.create({
   groupRule: { flex: 1, height: 1, minWidth: 16 },
   prow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 12, position: 'relative' },
   prowRule: { position: 'absolute', top: 0, height: 1 },
-  thread: { position: 'absolute', top: -14, height: 28, width: 2, borderRadius: 1 },
+  thread: { position: 'absolute', top: -14, height: 28, width: 1 },
   quiet: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 13, position: 'relative' },
   quietPlus: { width: 48, alignItems: 'center', justifyContent: 'center' },
   kids: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingBottom: 12, marginTop: -4 },

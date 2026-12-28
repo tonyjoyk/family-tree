@@ -340,7 +340,7 @@ function lineSpan(kind: LineMark['kind']): object {
 /**
  * One row with the thread lines that pass it: decorative, hidden from screen readers (each row's
  * second line says the relation). A line starts 8 below the parent's avatar (or the wife's under
- * him), runs on through the rows, and stops at the middle of the last child's row. One 2px
+ * him), runs on through the rows, and stops at the middle of the last child's row. One 1px
  * `border` stroke, square ends, no gaps (code review M2).
  */
 function ThreadLine({ tr, layout, children }: { tr: ThreadRow; layout: ReturnType<typeof useThreadLayout>; children: ReactNode }) {
@@ -355,7 +355,7 @@ function ThreadLine({ tr, layout, children }: { tr: ThreadRow; layout: ReturnTyp
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           pointerEvents="none"
-          style={[{ position: 'absolute', left: layout.lineX(l.level) - 1, width: 2, backgroundColor: t.color.border }, lineSpan(l.kind)]}
+          style={[{ position: 'absolute', left: layout.lineX(l.level) - 0.5, width: 1, backgroundColor: t.color.border }, lineSpan(l.kind)]}
         />
       ))}
       {children}

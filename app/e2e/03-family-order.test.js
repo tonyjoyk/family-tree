@@ -81,11 +81,11 @@ async function lefts() {
   });
 }
 
-/** Thread lines on screen: aria-hidden 2px-wide bars in the `border` grey (#868A93, code review M2). */
+/** Thread lines on screen: aria-hidden 1px-wide bars in the `border` grey (#868A93, code review M2). */
 async function lineCount() {
   return page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => {
     const r = e.getBoundingClientRect();
-    return r.width === 2 && r.height > 10 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
+    return r.width === 1 && r.height > 10 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
   }).length);
 }
 
@@ -102,7 +102,7 @@ async function lineUnder(parent, lastChild) {
     const pieces = [...document.querySelectorAll('[aria-hidden=true]')]
       .filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.width === 2 && Math.abs(r.left + 1 - cx) < 1.5 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
+        return r.width === 1 && Math.abs(r.left + 0.5 - cx) < 1.5 && getComputedStyle(e).backgroundColor === 'rgb(134, 138, 147)';
       })
       .map((e) => {
         const r = e.getBoundingClientRect();
@@ -170,7 +170,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   // A hairline divides separate lines: one above Kunjamma's line, none inside Mathew's.
   const rules = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => [...e.children].some((c) => { const r = c.getBoundingClientRect(); return r.height === 1 && getComputedStyle(c).position === 'absolute'; })).map((e) => e.getAttribute('aria-label').split(/[.,]/)[0]));
   assert.deepEqual(rules, [], 'no hairline inside a line, and the first row of a section has none');
-  const hidden = await page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => e.getBoundingClientRect().width === 2).every((e) => !e.textContent));
+  const hidden = await page.evaluate(() => [...document.querySelectorAll('[aria-hidden=true]')].filter((e) => e.getBoundingClientRect().width === 1).every((e) => !e.textContent));
   assert.ok(hidden, 'lines are empty and hidden from screen readers');
 }));
 
@@ -297,7 +297,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   let main = (await sections())[0].rows;
   const thomasA = main.find((r) => r.startsWith('Thomas'));
   assert.equal(main[main.indexOf(thomasA) + 1], "Annie. Thomas's wife.", 'case A: Annie straight under Thomas, the link alone');
-  const thread = await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 2).length);
+  const thread = await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 1).length);
   assert.equal(thread, 1, 'case A: the teal couple thread joins them');
   await u.shot('03-couple-case-a');
   // From A to B: link Mathew as Annie's father from her page. The status line names only the two.
@@ -317,7 +317,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   assert.ok(main.includes(`Annie. Mathew's daughter, age ${age(1971, 5, 1)}. Thomas's wife.`), JSON.stringify(main));
   assert.ok(main.indexOf(main.find((r) => r.startsWith('Annie'))) === main.indexOf(main.find((r) => r.startsWith('Mathew'))) + 1, 'Annie is in her father\'s line');
   const b = await page.evaluate(() => {
-    const thread = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 2).length;
+    const thread = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width === 1).length;
     const extra = [...document.querySelectorAll('div[dir]')].find((e) => e.textContent.replace(/\u00a0/g, ' ') === "Annie's husband");
     const line = extra.previousElementSibling;
     return { thread, gap: Math.round(extra.getBoundingClientRect().top - line.getBoundingClientRect().bottom), button: !!extra.closest('[role=button]') && extra.closest('[role=button]').getAttribute('aria-label').startsWith('Thomas') };
