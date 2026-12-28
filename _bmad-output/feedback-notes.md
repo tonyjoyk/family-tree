@@ -21,6 +21,16 @@ Word-for-word notes with real names are in the private data repo (`feedback-note
 12. **The birth year is not always known.**
 13. **Tapping "In memory" doesn't show the Ormma (death anniversary) date field**: it stays hidden.
 
+14. **"Pet name is the same as the full name"** (a tick or similar) to save typing the name twice.
+15. **Changing an age should be easier and faster.**
+16. **Update to item 7:** searching and adding someone already works when adding from inside a person's profile. The gap is only when starting elsewhere.
+17. **The phone's Back button (bottom of the screen) loses changes** while adding a person.
+18. **The keyboard is hidden when "Add a family" is chosen in the bottom sheet.**
+19. **Search: after a space, the next letter should be a capital automatically.** Useful for names.
+20. **The same person has a different pet name in different families.**
+21. **Where to draw the line between families?** We'll keep adding and going deeper and deeper.
+22. **Limit what one family sees of another.** When one family goes into another family's tree, maybe they see only the parents and the children, and nothing more, not even their husbands or wives.
+
 ## 28 Dec 2026 (morning)
 
 1. **Age matters for sorting. Find a way to capture it, and improve the date of birth field.**
