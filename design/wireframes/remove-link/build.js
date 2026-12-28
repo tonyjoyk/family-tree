@@ -110,10 +110,9 @@ const JOY = ["Remove Joy as Tony's father?", 'Joy stays in the tree. Only this l
 const ROS = ["Remove Rosamma as Tony's wife?", 'Rosamma stays in the tree. Only this link is removed.', "Keep Rosamma as Tony's wife", "Remove Rosamma as Tony's wife"];
 const VAR = ["Remove the link to Varghese's father?", "His name isn't added yet. He is also Ouseph's father, so Varghese will no longer be Ouseph's brother.", 'Keep Varghese linked to his father', 'Remove the link to his father'];
 const ALL5 = ['Remove Joy as father of 5 children?', 'Joy will no longer be the father of Tony, Tina, Biju, Anu and Rosy. They all stay in the tree.', 'Keep Joy as their father', 'Remove Joy as their father'];
-// From a child's page when brothers and sisters share him: keep first, then the usual case, then the narrow one.
-const confirm3 = `<div class="scrim"></div><div class="sheet"><div class="handle"></div>${shead(T("Remove Joy as Tony's father?"))}
-  <div class="sents"><p class="p">${T('Joy is also the father of Tina, Biju, Anu and Rosy. Everyone stays in the tree.')}</p></div>
-  <div class="stack" style="margin-top:24px"><div class="btn primary">${T("Keep Joy as Tony's father")}</div><div class="btn danger tgt">Remove Joy as father of all 5</div><div class="btn danger tgt">${T("Remove Joy as Tony's father only")}</div></div></div><div class="home-ind abs"></div>`;
+// From a child's page when brothers and sisters share him: the same two-choice sheet; one line says who else it affects
+// (Tony, 28 Dec 2026: removing a parent link always removes it from every child who shares that parent).
+const SIBS = ["Remove Joy as Tony's father?", 'Joy will no longer be the father of Tony and his 4 brothers and sisters. They all stay in the tree.', "Keep Joy as Tony's father", 'Remove Joy as father'];
 const JOY_LINKS = lrow('Ouseph', 'Father', "Remove Ouseph as Joy's father") + lrow('Mini', 'Wife', "Remove Mini as Joy's wife") + lrow('Tony, Tina and 3 more', 'Children · 5', 'Remove Joy as father of 5 children');
 const undo = (t) => okU(T(t), true);
 const A = 'a', B = 'b';
@@ -125,13 +124,12 @@ const ROWS = [
     { id: 'p4', tag: A, lbl: 'After', html: joyPage({ noKids: true, line: undo('Joy is no longer the father of 5 children.') }), note: 'One save, one Undo: Undo puts all five back, or none if one was changed meanwhile.' },
     { id: 'p5', tag: A, lbl: '320, 200%', html: editForm('Joy', 'm', JOY_LINKS).replace('<div style="height:160px"></div>', ''), scroll: 'end', w: 320, k: 2, note: 'The names wrap; “Remove link” drops under them; still a 48 target.' },
   ] },
-  { h: 'From a child’s page', sub: 'three choices when brothers and sisters share him; two when not', frames: [
+  { h: 'From a child’s page', sub: 'one removal for every child who shares him', frames: [
     { id: 'c1', tag: A, lbl: 'Linked to', html: editForm('Tony', 'm', TONY_LINKS), scroll: 'alive', note: 'Tony’s Edit form: each of his own links, with a quiet “Remove link”.' },
-    { id: 'c2', tag: A, lbl: 'Three choices', html: editForm('Tony', 'm', TONY_LINKS) + confirm3, scroll: 'alive', note: 'Keep first; then “all 5”, the usual case after a wrong link; the narrow “only” last.' },
-    { id: 'c3', tag: A, lbl: 'After: all 5', html: tonyPage({ noJoy: true, line: undo('Joy is no longer the father of 5 children.') }), note: 'Father is an open place; the four stay his brothers and sisters through Mini.' },
-    { id: 'c4', tag: A, lbl: 'After: only Tony', html: tonyPage({ noJoy: true, line: undo("Joy is no longer Tony's father.") }), note: 'Same page, the narrow line. Joy stays the father of the other four.' },
-    { id: 'c5', tag: A, lbl: '320, 200%', html: editForm('Tony', 'm', TONY_LINKS) + confirm3, scroll: 'links', w: 320, k: 2, note: 'The sheet grows to the top and scrolls; drawn at its end: three stacked choices, keep first, each 48 or more.' },
-    { id: 'c6', tag: A, lbl: 'No one shares him', html: editForm('Tony', 'm', TONY_LINKS) + confirm(...JOY), scroll: 'alive', note: 'If no brother or sister has him as father too: the plain two-choice sheet.' },
+    { id: 'c2', tag: A, lbl: 'Confirm', html: editForm('Tony', 'm', TONY_LINKS) + confirm(...SIBS), scroll: 'alive', note: 'Removing a father removes him from every child who shares him; one body line says who. Keep first, red last.' },
+    { id: 'c3', tag: A, lbl: 'After', html: tonyPage({ noJoy: true, line: undo('Joy is no longer the father of Tony and his 4 brothers and sisters.') }), note: 'One Undo puts all five back. Father is an open place; the four stay his brothers and sisters through Mini.' },
+    { id: 'c5', tag: A, lbl: '320, 200%', html: editForm('Tony', 'm', TONY_LINKS) + confirm(...SIBS), scroll: 'links', w: 320, k: 2, note: 'The sheet grows to the top and scrolls; drawn at its end. Two stacked choices, keep first.' },
+    { id: 'c6', tag: A, lbl: 'No one shares him', html: editForm('Tony', 'm', TONY_LINKS) + confirm(...JOY), scroll: 'alive', note: 'If Joy is father to Tony alone: “Joy stays in the tree. Only this link is removed.”' },
   ] },
   { h: 'Wife or husband, and a parent with no name', sub: 'unchanged from the first round, copy names the person', frames: [
     { id: 'a5', tag: A, lbl: 'Wrong wife', html: editForm('Tony', 'm', TONY_LINKS) + confirm(...ROS), scroll: 'alive', note: 'Removed on both. Children together keep both parents; then the body says so.' },
@@ -182,7 +180,7 @@ const page = (f) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <div class="shot"><img style="width:${f.w || 375}px" src="file://${path.join(tmp, f.id + '.png')}"></div></figure>`;
   const rec = `<div class="note" style="flex:none;width:1400px;margin-top:64px"><b>Chosen: A</b> (Tony, 28 Dec 2026), with one removal for a wrong father or mother of several children.<br><br>
     <b>From the father’s page:</b> his children are one row and one sheet; one save, one Undo.<br><br>
-    <b>From a child’s page:</b> when brothers and sisters share him, the sheet offers “all 5” (the usual case: adding a parent links them all) and “only Tony”; otherwise the plain two-choice sheet.<br><br>
+    <b>From a child’s page:</b> the same two-choice sheet; removing a father removes him from every child who shares him, and one line says so. No second red choice.<br><br>
     <b>Why not B:</b> a “⋯” on every row crowds the names, and a father with no name has no row to carry one.<br><br>
     <b>Open for the audit:</b> unsaved changes in the form when a link is removed (proposal: the removal is saved on its own; the form closes only if nothing else is unsaved).</div>`;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${sheetCss}

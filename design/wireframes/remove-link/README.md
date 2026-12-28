@@ -31,16 +31,14 @@ When you add a parent, all the brothers and sisters get linked to him as well. S
 - The sheet: "Remove Joy as father of 5 children?" / "Joy will no longer be the father of Tony, Tina, Biju, Anu and Rosy. They all stay in the tree."
 - The first button is "Keep Joy as their father", in black. The last is "Remove Joy as their father", in red.
 - The status line: "Joy is no longer the father of 5 children." One Undo puts all five back.
-- To take Joy away from just one child, go to that child's page.
 
-**From a child's page, when brothers and sisters share him.** Title: "Remove Joy as Tony's father?" Body: "Joy is also the father of Tina, Biju, Anu and Rosy. Everyone stays in the tree." The buttons, in order:
-1. "Keep Joy as Tony's father", in black.
-2. "Remove Joy as father of all 5", in red. This is the usual case.
-3. "Remove Joy as Tony's father only", in red.
+**From a child's page.** The same plain two-choice sheet as for any link. Removing a father or mother always removes them from every child who shares them (Tony, 28 Dec 2026: keep it simple, with no "only this child" choice and no second red button).
+- Title: "Remove Joy as Tony's father?"
+- Body, one line on who else it affects: "Joy will no longer be the father of Tony and his 4 brothers and sisters. They all stay in the tree." If no one else has him as father: "Joy stays in the tree. Only this link is removed."
+- The first button is "Keep Joy as Tony's father", in black. The last is "Remove Joy as father", a red link.
+- The status line: "Joy is no longer the father of Tony and his 4 brothers and sisters." (or "Joy is no longer Tony's father."), with Undo. One Undo puts them all back.
 
-The status line is "Joy is no longer the father of 5 children." or "Joy is no longer Tony's father." If no brother or sister shares him, the sheet has two choices, as before.
-
-The "all" choice and the children row count the children who have him as father (or mother). Brothers and sisters who share only the other parent are not counted.
+"Brothers and sisters" here means the children who have him as father (or mother). Brothers and sisters who share only the other parent are not counted.
 
 ## Unnamed parent ("Name not added")
 
