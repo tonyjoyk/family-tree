@@ -88,7 +88,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
           indent={indent}
           divider={dividerOf(tr, i)}
           hyphenate={hyphenate}
-          accessibilityLabel={`${NAME_NOT_ADDED}. ${line}. Add ${his} name.`}
+          accessibilityLabel={`${NAME_NOT_ADDED}. ${line.replace(/ · /g, ', ')}. Add ${his} name.`}
           onPress={() => router.push(editHref(key, row.person.id))}
         />
       );
@@ -234,6 +234,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
                 key={c.id}
                 name={c.calledName}
                 line={[`${kids!.parent.calledName}'s ${childWord(c)}`, fam ? familyLabel(fam.name) : null].filter(Boolean).join(' · ')}
+                realName={realName(c)}
                 gender={c.gender}
                 photo={c.photo}
                 lineNamesRelation

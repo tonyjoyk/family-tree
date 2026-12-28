@@ -48,6 +48,25 @@ describe('realName: which word', () => {
     expect(pet('Varkey', 'C T Varkey')).toBeNull();
   });
 
+  it('Malayalam: vowel signs and the virama stay (code review 1)', () => {
+    expect(pet('Kunju', 'ജോണി വർഗീസ്')).toBe('ജോണി');
+    expect(pet('Kunju', 'വർഗീസ്')).toBe('വർഗീസ്');
+    expect(pet('ജോണി', 'ജോണി വർഗീസ്')).toBeNull();
+  });
+
+  it('hyphens (code review 2): the whole pet name or a part of a hyphenated word counts as the same', () => {
+    expect(pet('Mary-Ann', 'Mary-Ann Joseph')).toBeNull();
+    expect(pet('Babu', 'Babu-Joseph Kokkad')).toBeNull();
+    expect(pet('Kunju', 'Babu-Joseph Kokkad')).toBe('Babu-Joseph');
+  });
+
+  it('titles and run-together initials are skipped (code review 4)', () => {
+    for (const legal of ['Fr Varkey Kokkad', 'Fr. Varkey Kokkad', 'Dr. C T Varkey', 'Rev Varkey', 'Mar Varkey', 'Mrs. Varkey', 'CT Varkey', 'C.T.Varkey', 'C.T. Varkey']) expect(pet('Achachen', legal), legal).toBe('Varkey');
+    // A name typed all in capitals keeps its short words.
+    expect(pet('Achachen', 'JOY VARKEY')).toBe('JOY');
+    expect(pet('Achachen', 'Mary Varkey')).toBe('Mary');
+  });
+
   it('long: the whole word, never shortened; a trailing comma is not part of it', () => {
     expect(pet('Kunju', 'Kunjoonjamma Chempakamattom')).toBe('Kunjoonjamma');
     expect(pet('Kunju', 'Kunjoonjamma, Chempakamattom')).toBe('Kunjoonjamma');

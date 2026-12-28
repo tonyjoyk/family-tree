@@ -137,7 +137,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
         inMemory={p.inMemory}
         divider={i > 0}
         noChevron={!!row.cant}
-        accessibilityLabel={findRowLabel({ name: p.calledName, realName: real, gender: p.gender, line: row.line, relation: row.relation, does })}
+        accessibilityLabel={findRowLabel({ name: p.calledName, realName: real, inMemory: p.inMemory, gender: p.gender, line: row.line, relation: row.relation, does })}
         onPress={() => choose(row)}
       />
     );

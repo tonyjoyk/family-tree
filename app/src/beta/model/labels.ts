@@ -15,32 +15,40 @@ export function displayName(p: Person): string {
   return p.isPlaceholder || !p.calledName.trim() ? NAME_NOT_ADDED : p.calledName;
 }
 
-/** A word for comparing names: lower case, no accents, letters and digits only. */
+/** A word for comparing names: lower case, no Latin accents, letters (with their vowel signs) and digits only. */
 const nameKey = (w: string) =>
   w
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, '');
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+
+/** Titles before a name, skipped when picking the given name (code review 4). */
+const NAME_TITLES = new Set(['fr', 'sr', 'dr', 'rev', 'mr', 'mrs', 'br', 'mar']);
 
 /**
  * The real given name a row shows before its second line (real names, option 3; audit F3):
- * "Monamma" for Peramachi, from the full name "Monamma Varkey". Leading initials are skipped
- * ("C T Varkey", "C. T. Varkey" and "C.T. Varkey" give "Varkey"): the first word of two or more
- * letters. Nothing when that word is any word of the pet name (case and accents ignored), when
- * there is no full name, or for "Name not added". Never shortened.
+ * "Monamma" for Peramachi, from the full name "Monamma Varkey". Titles ("Fr", "Dr.") and leading
+ * initials are skipped ("C T Varkey", "C. T. Varkey", "C.T.Varkey" and "CT Varkey" give "Varkey"):
+ * the first word of two or more letters. Nothing when that word, or a part of it between hyphens,
+ * is a word of the pet name or the whole pet name (case and accents ignored), when there is no full
+ * name, or for "Name not added". Never shortened; Malayalam vowel signs stay.
  */
 export function realName(p: Pick<Person, 'calledName' | 'legalName' | 'isPlaceholder'>): string | null {
   const called = (p.calledName ?? '').trim();
   const legal = plainText(p.legalName ?? '').trim();
   if (p.isPlaceholder || !called || !legal) return null;
+  const shouting = legal === legal.toUpperCase();
+  const initials = (w: string) => /^(\p{L}\.?)+$/u.test(w) && nameKey(w).length === 1 || /^(\p{L}\.)+\p{L}?\.?$/u.test(w) || (!shouting && /^\p{Lu}{1,3}$/u.test(w));
   const word = legal
+    .replace(/\.(?=\p{L})/gu, '. ')
     .split(/\s+/)
-    .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
-    .find((w) => nameKey(w).length >= 2 && !/^(\p{L}\.)+\p{L}?$/u.test(w));
+    .filter((w) => !initials(w) && !NAME_TITLES.has(w.replace(/\.$/, '').toLowerCase()))
+    .map((w) => w.replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu, ''))
+    .find((w) => nameKey(w).length >= 2);
   if (!word) return null;
-  const pet = called.split(/[\s-]+/).map(nameKey);
-  return pet.includes(nameKey(word)) ? null : word;
+  const pet = new Set([...called.split(/[\s-]+/).map(nameKey), nameKey(called)]);
+  return pet.has(nameKey(word)) || word.split('-').some((part) => pet.has(nameKey(part))) ? null : word;
 }
 
 /**

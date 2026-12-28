@@ -142,6 +142,8 @@ describe('row label: from the relation the line was built from, not its words', 
     expect(rowLabel({ name: 'Achachen', realName: 'Varkey', gender: 'm', line: 'Kokkad family · age 84' })).toBe('Achachen, Varkey, man. Kokkad family, age 84.');
     expect(rowLabel({ name: 'Tony', realName: null, gender: 'm', lineNamesRelation: true, line: "Joy's son" })).toBe("Tony. Joy's son.");
     expect(findRowLabel({ name: 'Peramachi', realName: 'Monamma', gender: 'f', line: "Achachen's wife", relation: true, does: "Links Peramachi as Joy's mother." })).toBe("Peramachi, Monamma, Achachen's wife. Links Peramachi as Joy's mother.");
+    // Code review 7: the find screen says "in memory" too.
+    expect(findRowLabel({ name: 'Ammachi', realName: 'Annamma', gender: 'f', inMemory: true, line: 'Kokkad family', relation: false, does: "Links Ammachi as Joy's mother." })).toBe("Ammachi, Annamma, woman, in memory, Kokkad family. Links Ammachi as Joy's mother.");
     expect(nameWithGender('Kiran', undefined, false)).toBe('Kiran');
     expect(nameWithGender('Joy', 'm', false)).toBe('Joy, man');
   });

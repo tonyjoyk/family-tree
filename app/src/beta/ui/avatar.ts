@@ -92,8 +92,8 @@ export function nameWithGender(name: string, gender: Gender, lineNamesRelation: 
  * A find-screen row's label (code review M2): the name and real name, the gender rule, then the line
  * as a pause ("Annie, woman, Kokkad family, not linked yet. Links Annie as Tina's mother.").
  */
-export function findRowLabel(o: { name: string; realName?: string | null; gender?: Gender; line: string; relation: boolean; does: string }): string {
-  return `${nameWithGender(withRealName(o.name, o.realName), o.gender, o.relation)}, ${spoken(o.line.replace(/ · can't be linked$/, ''))}. ${o.does}`;
+export function findRowLabel(o: { name: string; realName?: string | null; gender?: Gender; inMemory?: boolean; line: string; relation: boolean; does: string }): string {
+  return `${nameWithGender(withRealName(o.name, o.realName), o.gender, o.relation)}${o.inMemory ? ', in memory' : ''}, ${spoken(o.line.replace(/ · can't be linked$/, ''))}. ${o.does}`;
 }
 
 /** "Peramachi, Monamma": the real name is heard right after the name, in the same stop (real names audit F6). */

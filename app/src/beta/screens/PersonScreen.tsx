@@ -101,7 +101,9 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const crumbLabel = (c: Crumb) => (c.kind === 'f' ? (c.id === 'none' ? 'No family yet' : familyLabel(index.family(c.id)?.name ?? 'Family')) : index.get(c.id)?.calledName ?? '…');
   const items: TrailItem[] = trail.map((c, i) => ({ key: `${c.kind}${c.id}`, label: crumbLabel(c), onPress: () => nav.openCrumb(i) }));
 
-  const headingLabel = p.isPlaceholder || !p.calledName.trim() ? undefined : nameWithGender(name, p.gender, false) + (p.inMemory ? ', in memory' : '');
+  const named = p.isPlaceholder || !p.calledName.trim() ? undefined : nameWithGender(name, p.gender, false);
+  // "in memory" on the heading for everyone, "Name not added" too (code review 3): the tag is hidden from screen readers.
+  const headingLabel = p.inMemory ? `${named ?? name}, in memory` : named;
   const familyText = fam ? familyLabel(fam.name) : NO_FAMILY_YET;
   const ormma = details.find((d) => d.key === 'ormma');
 
