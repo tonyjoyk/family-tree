@@ -200,7 +200,7 @@ Contrast: `inkMuted` on `bg` 8.45:1, on `surfacePressed` 7.28:1, on `surface` 7.
 
 **Tab bar.** White, hairline on top, three tabs 56 high. Active: ink icon, 700 label and a 3px black bar above. Inactive: `inkMuted`.
 
-**Spot illustrations.** Three only: S0 hero, empty family, tree ready. Rules: at most 260 wide; 1.5px ink line with a 3px roof; a ground line; flat fills from teal, blue, yellow and coral, at most three fills per drawing; two or three sparkles (+, o, -). Subjects are ours: roofs, doors, circles for people, a dotted thread between them. No faces, no gradients, no shadows.
+**Spot illustrations.** Three only: S0 hero, empty family, tree ready. Rules: at most 260 wide; 1.5px ink line with a 3px roof; a ground line; flat fills from deep teal (`#005F59`), mint (`#54C5B5`) and aqua tint (`#E7F6F3`), with signature teal (`#008D80`) for a door or a tick, at most three fills per drawing (brand playbook p.17; recoloured 28 Dec 2026, no new drawings); two or three sparkles (+, o, -). Subjects are ours: roofs, doors, circles for people, a dotted thread between them. No faces, no gradients, no shadows.
 
 ## Do's and don'ts
 
