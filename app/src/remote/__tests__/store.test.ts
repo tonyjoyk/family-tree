@@ -72,6 +72,21 @@ describe('RemoteTreeStore', () => {
     expect(s.view!.families.map((f) => f.name)).toEqual(['Kokkad']);
   });
 
+  it('knows whether the tree was on this phone before this visit (your-families step 1, rules 4 and 5)', async () => {
+    const { make } = await setup();
+    const storage = memoryStorage();
+    const first = make(storage);
+    expect(first.wasOnPhone()).toBe(false);
+    await first.start();
+    expect(first.wasOnPhone()).toBe(false);
+    await first.settled();
+    first.stop();
+    const again = make(storage);
+    await again.start();
+    expect(again.wasOnPhone()).toBe(true);
+    again.stop();
+  });
+
   it('an unknown key is "not found"', async () => {
     const { api, timers } = await setup();
     const store = new RemoteTreeStore('nope', { api, storage: memoryStorage(), ...timers });

@@ -167,6 +167,8 @@ export class RemoteTreeStore {
   private listeners = new Set<() => void>();
   private state: TreeState;
   private started = false;
+  /** The tree was on this phone before this visit (a copy was kept, or it was started here); null until known. */
+  private onPhone: boolean | null = null;
   private cleanup: (() => void)[] = [];
   /** Photo jobs waiting, by person, and this phone's own copy of each photo it chose (by photo id). */
   private jobs = new Map<Id, PhotoJob>();
@@ -226,6 +228,11 @@ export class RemoteTreeStore {
 
   getState = () => this.state;
 
+  /** True when the tree was on this phone before this visit (your-families step 1, routing rules 4 and 5). */
+  wasOnPhone(): boolean {
+    return this.onPhone ?? false;
+  }
+
   private set(patch: Partial<TreeState>) {
     this.state = { ...this.state, ...patch };
     for (const l of this.listeners) l();
@@ -277,6 +284,7 @@ export class RemoteTreeStore {
     if (seed) this.server = seed;
     try {
       const raw = await this.opts.storage.getItem(cacheKey(this.key));
+      this.onPhone = !!raw || !!seed;
       if (raw) {
         const c = JSON.parse(raw) as Cached;
         if (c.server && (!this.server || c.server.version > this.server.version)) {
@@ -288,6 +296,7 @@ export class RemoteTreeStore {
       }
     } catch {
       // A broken cache is ignored; the server has the tree.
+      this.onPhone ??= !!seed;
     }
     await this.loadPhotoJobs();
     // Changes left unsent before a reload belong to the screen that opens now: its "Saved" is theirs.

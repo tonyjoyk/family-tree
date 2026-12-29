@@ -46,6 +46,9 @@ export function snapshotFromWire(raw: unknown): Snapshot {
     ...(typeof (raw as { photoBase?: unknown }).photoBase === 'string' ? { photoBase: (raw as { photoBase: string }).photoBase } : {}),
     ...((raw as { findable?: boolean }).findable ? { findable: true } : {}),
     ...(typeof (raw as { code?: unknown }).code === 'string' ? { code: (raw as { code: string }).code } : {}),
+    // Kept for "Your families" and sharing v3 (the starter's name, and the search id a result is matched by).
+    ...(typeof (raw as { startedBy?: unknown }).startedBy === 'string' ? { startedBy: (raw as { startedBy: string }).startedBy } : {}),
+    ...(typeof (raw as { findId?: unknown }).findId === 'string' ? { findId: (raw as { findId: string }).findId } : {}),
   };
 }
 
@@ -102,6 +105,8 @@ export interface FoundTree {
   name: string;
   /** 'YYYY-MM'. */
   started?: string;
+  /** The starter's name, when the tree was started with one (sharing v3, story 5). */
+  startedBy?: string;
 }
 
 export interface Api {
@@ -147,7 +152,7 @@ export function createApi(f: FetchLike = (...a) => globalThis.fetch(...a)): Api 
       const results: FoundTree[] = Array.isArray(j?.results)
         ? j.results
             .filter((r: unknown) => r && typeof (r as FoundTree).id === 'string' && typeof (r as FoundTree).name === 'string')
-            .map((r: FoundTree) => ({ id: r.id, name: r.name, ...(typeof r.started === 'string' ? { started: r.started } : {}) }))
+            .map((r: FoundTree) => ({ id: r.id, name: r.name, ...(typeof r.started === 'string' ? { started: r.started } : {}), ...(typeof r.startedBy === 'string' ? { startedBy: r.startedBy } : {}) }))
         : [];
       return { results, more: !!j?.more };
     },

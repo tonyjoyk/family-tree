@@ -1,6 +1,8 @@
 import '@/remote/setup';
 // First, before the router: the phone's and the browser's Back ask before typed work is lost (backGuard).
 import '@/beta/ui/backGuard';
+// Also first: a link's `#p=` (a link for one person) is read on the phone and taken out of the address bar (your-families step 1).
+import '@/beta/ui/entry';
 
 import { HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold, useFonts } from '@expo-google-fonts/hanken-grotesk';
 import { Stack } from 'expo-router';

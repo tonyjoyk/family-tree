@@ -1,3 +1,5 @@
+import { safeStore } from './safeStore';
+
 /**
  * Folded lines on the family page (F1, Tony 28 Dec 2026), remembered on this phone only: per tree,
  * per family, the lines the person folded or opened ("choices"), and when the page last unfolded the
@@ -15,25 +17,7 @@ export interface Opened {
   at: number;
 }
 
-const memory = new Map<string, string>();
-const store = {
-  get(k: string): string | null {
-    try {
-      if (typeof localStorage !== 'undefined') return localStorage.getItem(k);
-    } catch {
-      // Storage switched off: this session only.
-    }
-    return memory.get(k) ?? null;
-  },
-  set(k: string, v: string) {
-    try {
-      if (typeof localStorage !== 'undefined') return localStorage.setItem(k, v);
-    } catch {
-      // Storage full or switched off: this session only.
-    }
-    memory.set(k, v);
-  },
-};
+const store = safeStore;
 
 const foldKey = (tree: string, family: string) => `veedu.fold.${tree}.${family}`;
 const openedKey = (tree: string) => `veedu.opened.${tree}`;

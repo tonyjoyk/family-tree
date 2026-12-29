@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ApiError, createApi } from '../api';
+import { ApiError, createApi, snapshotFromWire } from '../api';
 import { MockServer } from '../mockServer';
 
 /** The client calls for many family trees, against the mock server (the same rules as the real one). */
@@ -56,5 +56,31 @@ describe('family API (client + mock)', () => {
     expect((await fails(api.joinTree(id, '48291'))).code).toBe('join-paused');
     server.maxTrees = 1;
     expect((await fails(api.createTree('Chiramel', '48291'))).code).toBe('tree-cap');
+  });
+});
+
+describe('the starter and the search id are kept when the app reads a tree (your-families step 1)', () => {
+  const wire = { tree: { key: 'k', name: 'Parambil', createdAt: '2026-12-01' }, version: 3, families: [], people: [], findable: true, code: '48291', startedBy: 'Elsa', findId: 'f1x2' };
+
+  it('snapshotFromWire keeps startedBy and findId, and leaves them out when missing or not text', () => {
+    expect(snapshotFromWire(wire)).toMatchObject({ startedBy: 'Elsa', findId: 'f1x2', code: '48291', findable: true });
+    const bare = snapshotFromWire({ ...wire, startedBy: undefined, findId: 7 });
+    expect('startedBy' in bare).toBe(false);
+    expect('findId' in bare).toBe(false);
+  });
+
+  it('getTree and the find results keep them', async () => {
+    const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const api = createApi(async (input) => (String(input).includes('/api/find') ? reply({ results: [{ id: 'f1x2', name: 'Parambil', startedBy: 'Elsa' }, { id: 'f9', name: 'Gomez', startedBy: 5 }] }) : reply(wire)));
+    const got = await api.getTree('k');
+    expect(got.notModified ? null : got.snapshot).toMatchObject({ startedBy: 'Elsa', findId: 'f1x2' });
+    expect((await api.findTrees('Para')).results).toEqual([{ id: 'f1x2', name: 'Parambil', startedBy: 'Elsa' }, { id: 'f9', name: 'Gomez' }]);
+  });
+
+  it('the mock server sends both, as the real one does', async () => {
+    const { api } = setup();
+    const { key } = await api.createTree('Parambil', '48291');
+    const got = await api.getTree(key);
+    expect(got.notModified ? null : typeof got.snapshot.findId).toBe('string');
   });
 });
