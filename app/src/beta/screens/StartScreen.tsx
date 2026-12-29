@@ -72,7 +72,7 @@ function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => v
   // The privacy note, one tap from Start (PRIVACY-NOTE.md).
   const privacy = (
     <View style={{ marginTop: 16, alignItems: 'flex-start' }}>
-      <TextLink label="How Veedu keeps your tree private" onPress={() => router.push('/privacy')} />
+      <TextLink label="Who can see your family tree" onPress={() => router.push('/privacy')} />
     </View>
   );
   if (trees.length) {

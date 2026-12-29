@@ -129,6 +129,17 @@ describe('myFamilies', () => {
     const man = idx(snap({ people: [...people(), person('vinu', { gender: 'm', familyId: null, spouseIds: ['jaya'] }), person('jaya', { gender: 'f', familyId: G, spouseIds: ['vinu'] }), person('kid', { familyId: G, fatherId: 'vinu', motherId: 'jaya' })] }));
     expect(marriedFamilyId(man, man.get('vinu')!)).toBeNull();
   });
+  it('remarriage: her children\'s father is "Name not added": her children\'s family wins over the later husband\'s', () => {
+    const list = [
+      ...people(),
+      person('ghostm', { calledName: '', isPlaceholder: true, gender: 'm', familyId: null, spouseIds: ['lucy'] }),
+      person('chacko', { gender: 'm', familyId: C, spouseIds: ['lucy'], birthDate: '1950' }),
+      person('lucy', { gender: 'f', familyId: G, spouseIds: ['ghostm', 'chacko'], birthDate: '1952' }),
+      person('jojo', { gender: 'm', fatherId: 'ghostm', motherId: 'lucy', birthDate: '1975' }),
+    ];
+    const i = idx(snap({ people: list }));
+    expect(marriedFamilyId(i, i.get('lucy')!)).toBe(P);
+  });
   it('a family removed is left out', () => {
     const i = idx(snap({ families: [{ id: P, name: 'Parambil' }] }));
     expect(names(myFamilies(i, i.get('elsa')!, 'Parambil'))).toEqual(['Parambil']);
@@ -149,6 +160,15 @@ describe('landingFamily', () => {
     const lone = idx(snap({ people: people().map((p) => (p.id === 'rosa' ? { ...p, spouseIds: [] } : p)) }));
     expect(landingFamily(lone, 'Parambil', { id: 'rosa', asked: true, last: null })).toBe(P);
     expect(landingFamily(idx(snap({ families: [] })), 'Parambil', { id: 'rosa', asked: true, last: null })).toBeNull();
+  });
+});
+
+describe('landingFamily for a man who married in with no family of his own', () => {
+  it('lands on his wife\'s family, where "Which one is you?" lists him, not on the home family', () => {
+    const list = [...people(), person('sunny', { gender: 'm', familyId: null, spouseIds: ['liz'] }), person('liz', { gender: 'f', familyId: G, spouseIds: ['sunny'] })];
+    const i = idx(snap({ people: list }));
+    expect(myFamilies(i, i.get('sunny')!, 'Parambil')).toEqual([]);
+    expect(landingFamily(i, 'Parambil', { id: 'sunny', asked: true, last: null })).toBe(G);
   });
 });
 

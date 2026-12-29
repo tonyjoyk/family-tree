@@ -7,7 +7,7 @@ import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
-import { afterWelcome, entryStep, landingFamily, type EntryStep } from '@/beta/model/me';
+import { afterWelcome, entryStep, landingFamily, type EntryStep, type Me } from '@/beta/model/me';
 
 import { familyHref, searchHref, whoHref } from '../nav';
 import { takeEntry, treeShown } from '../ui/entry';
@@ -30,6 +30,8 @@ const opened = new Set<string>();
 
 /** What each Home took from its opening, by navigation key, so a second render never decides again. */
 const decided = new Map<string, EntryStep | null>();
+/** Who she is as the opening left it (rule 7 clears a removed person), written in an effect, not while rendering. */
+const toWrite = new Map<string, Me>();
 
 /**
  * Opening the tree (section 4): decided once, when the tree is first ready, before Home is painted.
@@ -42,7 +44,7 @@ function decideEntry({ treeKey: key, store, index, state }: TreeCtx, page: strin
   if (opening) {
     const kept = readMe(key);
     const r = entryStep(index, state.view!.tree.name, { path: 'home', named: opening.named, me: kept, newToPhone: !store.wasOnPhone() && !treeShown(key) });
-    if (r.me && JSON.stringify(r.me) !== JSON.stringify(kept)) writeMe(key, r.me);
+    if (r.me && JSON.stringify(r.me) !== JSON.stringify(kept)) toWrite.set(page, r.me);
     step = r.step;
     // Joined with the name and code (rule 9): "Which one is you?" with no welcome, unless she is known.
     if (opening.ask && !r.me?.id) step = afterWelcome(index, state.view!.tree.name);
@@ -59,6 +61,12 @@ function HomeEntry(ctx: TreeCtx) {
   /** 'blank' until the page we move on to covers Home, so Home never shows first. */
   const [view, setView] = useState<'home' | 'blank' | 'welcome'>(() => (first?.kind === 'welcome' ? 'welcome' : first && stepHref(key, index, treeName, first) ? 'blank' : 'home'));
   useEffect(() => {
+    // Writing notifies the screens that show "You": never during a render (code review of E, 4).
+    const me = toWrite.get(page);
+    if (me) {
+      toWrite.delete(page);
+      writeMe(key, me);
+    }
     const href = first && first.kind !== 'welcome' ? stepHref(key, index, treeName, first) : null;
     // Pushed over Home, so Back (and the browser's Back) reaches Home.
     if (href) router.push(href);
@@ -128,7 +136,7 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
       <Title>{`${familyLabel(state.view!.tree.name)}\u00A0tree`}</Title>
       {bannerOpen ? (
         <View style={{ marginTop: 16 }}>
-          <Banner onClose={closeBanner} onMore={() => router.push('/privacy')}>
+          <Banner onClose={closeBanner} onMore={() => router.push('/privacy')} moreLabel="Read more about privacy">
             {state.view!.code
               ? 'Anyone with the link, or the name and code, can see and change this tree. Please share it only with family.'
               : 'Anyone with the link can see and change this tree. Please share it only with family.'}

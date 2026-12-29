@@ -38,7 +38,12 @@ export function PrivacyScreen() {
   const linkStyle = { color: t.color.link, textDecorationLine: 'underline' as const, fontWeight: '600' as const };
   const email =
     Platform.OS === 'web'
-      ? createElement('a', { href: `mailto:${SUPPORT_EMAIL}`, style: { ...linkStyle, textDecoration: 'underline', fontFamily: 'inherit', userSelect: 'text', WebkitUserSelect: 'text', WebkitTouchCallout: 'default', overflowWrap: 'anywhere' } }, SUPPORT_EMAIL)
+      ? // When it wraps (200% text) it breaks after "@", never inside "gmail": a <wbr>, no hidden character in the copied text.
+        createElement(
+          'a',
+          { href: `mailto:${SUPPORT_EMAIL}`, style: { ...linkStyle, textDecoration: 'underline', fontFamily: 'inherit', userSelect: 'text', WebkitUserSelect: 'text', WebkitTouchCallout: 'default', overflowWrap: 'break-word' } },
+          ...SUPPORT_EMAIL.split('@').flatMap((part, i) => (i === 0 ? [`${part}@`, createElement('wbr', { key: 'wbr' })] : [part])),
+        )
       : (
         <Text accessibilityRole="link" style={linkStyle} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}>
           {SUPPORT_EMAIL}

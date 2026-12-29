@@ -1,5 +1,5 @@
 import type { TreeIndex } from './graph';
-import { birthFamilyId, cleanFamilyName } from './labels';
+import { birthFamilyId, cleanFamilyName, otherFamilies } from './labels';
 import type { Family, Id, Person } from './types';
 
 /**
@@ -48,7 +48,8 @@ export function homeFamily(index: TreeIndex, treeName: string): Family | null {
  * 1. her husband's birth family. With two husbands born in other families (a remarriage), the one
  *    she has children with; if both or neither, the one linked last, the most recent marriage;
  * 2. else a child's birth family, as `otherFamilies` (rule 3): a widow whose husband is not in the
- *    tree, or is "Name not added". With children in two families, the one most were born in, the
+ *    tree, or is "Name not added"; this also wins over a later husband when her children's father is
+ *    "Name not added". With children in two families, the one most were born in, the
  *    youngest child's on a tie;
  * 3. else, for anyone, the family they were added from and not linked to yet (`joinedFamilyId`).
  * Never her own birth family. A man whose wife married in has one family, his own (section 8).
@@ -64,7 +65,9 @@ export function marriedFamilyId(index: TreeIndex, p: Person): Id | null {
       .filter((s) => !s.isPlaceholder && (s.gender === 'm' || (p.gender == null && s.gender !== 'f')) && other(birthFamilyId(index, s)))
       .reverse();
     const withKids = husbands.find((s) => kids.some((c) => index.parents(c).some((x) => x.id === s.id)));
-    const husband = withKids ?? husbands[0];
+    // Her children's father is "Name not added": the children's family (rule 2) wins over a later husband's.
+    const unnamedFather = !withKids && kids.some((c) => index.parents(c).some((x) => x.isPlaceholder && x.id !== p.id));
+    const husband = withKids ?? (unnamedFather ? undefined : husbands[0]);
     if (husband) return birthFamilyId(index, husband);
     // Youngest first, so the youngest's family wins a tie.
     const counts = new Map<Id, number>();
@@ -103,7 +106,10 @@ export function landingFamily(index: TreeIndex, treeName: string, me: Me): Id | 
   const p = choosable(index, me.id);
   const mine = p ? myFamilies(index, p, treeName) : [];
   if (me.last && mine.some((f) => f.id === me.last)) return me.last;
-  return mine[0]?.id ?? homeFamily(index, treeName)?.id ?? null;
+  // No family of his own (a man who married in, his family not set): where a family page shows him,
+  // the group "Which one is you?" lists him under (code review of E, 1).
+  const placed = p && !mine.length ? (otherFamilies(index, p).linked[0] ?? otherFamilies(index, p).notLinked) : null;
+  return mine[0]?.id ?? placed ?? homeFamily(index, treeName)?.id ?? null;
 }
 
 /** What opening a tree shows (section 4). */

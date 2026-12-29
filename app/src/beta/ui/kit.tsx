@@ -431,7 +431,7 @@ export function Tag({ kind }: { kind: 'beta' | 'memory' | 'you' }) {
  * The beta notice: "Beta: Anyone with the link…" in `meta` `inkMuted` on `surface`. With `onClose`, a close × at its right (48 target, "Close this notice"); the
  * screen decides how long it stays closed (Tony, 28 Dec 2026: until the page reloads).
  */
-export function Banner({ children, onClose, onMore }: { children: ReactNode; onClose?: () => void; onMore?: () => void }) {
+export function Banner({ children, onClose, onMore, moreLabel }: { children: ReactNode; onClose?: () => void; onMore?: () => void; moreLabel?: string }) {
   const t = useVeedu();
   return (
     <View style={[styles.banner, { backgroundColor: t.color.bannerBg, borderRadius: t.radius.card }]}>
@@ -444,7 +444,7 @@ export function Banner({ children, onClose, onMore }: { children: ReactNode; onC
           {children}
         </Txt>
         {/* The privacy note, one tap (PRIVACY-NOTE.md); its 48 target grows into the banner's padding. */}
-        {onMore ? <TextLink label="Read more" onPress={onMore} style={{ marginBottom: -10 }} /> : null}
+        {onMore ? <TextLink label="Read more" accessibilityLabel={moreLabel} onPress={onMore} style={{ marginBottom: -10 }} /> : null}
       </View>
       {onClose ? (
         // The 48 target grows into the banner's padding, so the banner keeps its size.

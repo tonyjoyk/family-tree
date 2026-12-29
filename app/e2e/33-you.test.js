@@ -48,6 +48,19 @@ after(async () => {
   await h.cleanupTrees();
 });
 
+test('the control: with nobody chosen, Joseph\'s line (his wife Elsa and Tom) starts folded', T, async () => {
+  const { context, page, u } = await newPhone();
+  await h.seedMe(context, tree.key, { id: null, asked: true });
+  await h.guard(() => page, 'you-control', async () => {
+    await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.P}`);
+    await heading(page, 'Parambil family').waitFor();
+    assert.ok(await u.shown(page.getByRole('button', { name: /^Joseph's wife and children: / }).filter({ visible: true })), 'folded: "Show" row');
+    assert.equal(await page.getByRole('button', { name: /^Elsa[,.]/ }).filter({ visible: true }).count(), 0, 'no Elsa row while folded');
+    assert.equal(await youTags(page).count(), 0);
+  })();
+  await context.close();
+});
+
 test('the tag on the family page, Search, a relative row and her own page; heard as "Elsa, you."; her household opens once, then her Hide wins', T, async () => {
   const { context, page, u, errors } = await newPhone();
   await h.seedMe(context, tree.key, { id: 'elsa', asked: true });
