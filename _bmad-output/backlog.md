@@ -12,6 +12,21 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Family page folds as text rows (owner approved, 29 Dec 2026; start after the sharing and privacy work, to avoid conflicts).**
+  - Remove the round fold button.
+  - Every fold, the top one included, is a full-width text row in ink with a muted chevron at the right, sitting right under its person.
+  - **Copy:**
+    - "Show wife and 2 children" / "Hide wife and 2 children";
+    - "Show husband and 1 child";
+    - "Show wife";
+    - top fold: "Show 4 children" / "Hide 4 children".
+  - **The open household keeps today's indent and thread,** so it's clear who belongs to whom. No "WIFE" or "CHILDREN" headers on the family page, and the second lines stay as today ("Thomas's wife · age 58").
+  - **Accepted cost:** a folded row gives a count, not the children's names.
+  - **Accessibility:** one button with `aria-expanded`; the tapped row doesn't move, and focus stays on it. At 200% text the row wraps, with the chevron on the first line.
+  - **Test with an elder** (questions in the private note). If she misses names when folded, bring them back.
+  - **Rules to reword:** RULES.md 5.5 and UX-COPY.md's fold rows.
+  - **Design:** the private repo's `design-notes/family-page-fold-opinion.md` and `family-page-fold-recommended.png`.
+
 - [ ] **After beta: check the starter's number with an SMS OTP.** (Tony, 29 Dec 2026)
   - **In the beta,** starting a family tree asks for the starter's full name, their mobile number and the family code, with no OTP. The number is required but not checked, kept on the server outside the tree file and never shown.
   - **After beta,** "Send OTP" sends a one-time code by SMS (Twilio Verify; Tony chose SMS over WhatsApp because auto-fill works there). Then comes one screen: "Enter the OTP sent to +91…".
