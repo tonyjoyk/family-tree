@@ -9,7 +9,7 @@ import { type BackupStorage, type Entry, type Manifest, runBackup } from '../_li
 import { mintKey, photoDir } from '../_lib/keys';
 import { checkEvents, EVENT_NAMES, fileStorage, ingest, newIngestState, privateStorageFromEnv, type PrivateStorage, statsAuthorized, treeNumber } from '../_lib/metrics';
 import { median, type StatsFile, sumEvents, treeRow } from '../_lib/rollup';
-import { buildStats, flowsOf, statsRequest, weekOf } from '../_lib/stats';
+import { buildStats, fixList, flowsOf, statsRequest, weekly, weekOf } from '../_lib/stats';
 
 const SECRET = 'test-tree-key-secret-0123456789';
 const KEY = mintKey(SECRET);
@@ -332,6 +332,27 @@ describe('roll-up', () => {
     expect(JSON.parse(st.backup.get('stats/2026-12-29.json')!)).toMatchObject({ capped: true });
   });
 
+  it('no event name counts more than 500 a day: held to 500, and the day is marked capped', async () => {
+    const st = seed();
+    for (let i = 0; i < 12; i++) st.backup.set(`events/2026-12-28/s${i}.json`, '{"c":{"save_failed":50}}');
+    await runBackup(st.s, { now: RUN, metricsSecret: SECRET });
+    expect(JSON.parse(st.backup.get('stats/2026-12-29.json')!)).toMatchObject({ capped: true, events: { save_failed: 500 } });
+  });
+
+  it('raw files of a day that can\'t be summed in time go after 7 days anyway', async () => {
+    const st = seed();
+    st.backup.set('events/2026-12-01/old.json', '{"c":{"join_open":1}}');
+    st.backup.set('events/2026-12-26/new.json', '{"c":{"join_open":1}}');
+    // Out of time once yesterday is summed: the filling-in can't run.
+    let calls = 0;
+    const man = await runBackup(st.s, { now: RUN, metricsSecret: SECRET, clock: () => (st.backup.has('stats/2026-12-29.json') ? 1_000_000 + calls++ : 0) });
+    expect(man.metrics?.ok).toBe(false);
+    expect(st.backup.has('events/2026-12-01/old.json')).toBe(false);
+    expect(st.backup.has('events/2026-12-10/5.json')).toBe(false);
+    // Within 7 days: kept, to be summed next time.
+    expect(st.backup.has('events/2026-12-26/new.json')).toBe(true);
+  });
+
   it('a count over 50 in a stored file is held to 50', () => {
     expect(sumEvents([{ c: { save_failed: 5000 } as Record<string, number> }]).events).toEqual({ save_failed: 50 });
   });
@@ -456,16 +477,19 @@ describe('stats for the page', () => {
       return file(day, { growth: g(2, 4, 30 + i), opened: { aaaaaaaaaaaa: 1, bbbbbbbbbbbb: 1 }, ...f(day, i) });
     });
 
-  it('12 weeks, Monday to Sunday, this week last; running totals and weekly gain', () => {
+  it('12 complete weeks, Monday to Sunday, ending on the last complete week; running totals and weekly gain', () => {
+    // Today is Tuesday 5 January 2027: the judged week is 28 December to 3 January.
     const files = [
       file('2026-12-13', { growth: g(2, 4, 30) }),
       file('2026-12-22', { growth: g(2, 5, 40), phones: { active: 12, back: 0 } }),
       file('2026-12-23', { growth: g(3, 6, 52), opened: { aaaaaaaaaaaa: 2, bbbbbbbbbbbb: 1 }, changed: ['aaaaaaaaaaaa'], phones: { active: 3, back: 2 } }),
       file('2026-12-29', { growth: g(3, 7, 60, 1), opened: { aaaaaaaaaaaa: 1 }, phones: { active: 5, back: 4 }, events: { save_failed: 1, join_open: 4, join_noresult: 2, join_pick: 1, join_done: 1, join_wrongcode: 3 } }),
       file('2026-12-30', { opened: { aaaaaaaaaaaa: 1, cccccccccccc: 1 } }),
+      // The unfinished week: only in `soFar`.
+      file('2027-01-05', { growth: g(4, 9, 75), phones: { active: 2, back: 1 }, events: { save_failed: 9 } }),
     ];
-    const d = buildStats(files, '2026-12-30', 12);
-    expect(weekOf('2026-12-30')).toBe('2026-12-28');
+    const d = buildStats(files, '2027-01-05', 12);
+    expect(weekOf('2027-01-05')).toBe('2027-01-04');
     expect(d.weeks).toHaveLength(12);
     expect(d.weeks[11]).toBe('2026-12-28');
     expect(d.weeks[0]).toBe('2026-10-12');
@@ -484,64 +508,87 @@ describe('stats for the page', () => {
     expect(d.flows.join.percent.thisWeek).toBeNull();
     expect(d.health.savesFailed.thisWeek).toBe(1);
     expect(d.health.nearLimit).toBe(1);
+    expect(d.soFar).toEqual({ from: '2027-01-04', to: '2027-01-05', people: 75, trees: 4, phones: 2 });
+    // "Fix this" judges the same week as everything else: the 9 failed saves of this unfinished week are not in it.
+    expect(d.fix[0]).toMatchObject({ broken: true, t: '1 save failed.' });
+  });
+
+  it('came back is judged against the phones of the week before', () => {
+    const files = [file('2026-12-22', { phones: { active: 20, back: 0 } }), file('2026-12-30', { phones: { active: 6, back: 3 } })];
+    const d = buildStats(files, '2027-01-05', 12);
+    expect(d.use.cameBack.thisWeek).toBe(3);
+    expect(d.use.phones.lastWeek).toBe(20);
+    expect(fixList(weekly(files, '2027-01-05', 12)).map((f) => f.t)).toContain('Only 3 of the 20 phones from the week before came back.');
   });
 
   it('the first week of numbers has no gain, not the whole total', () => {
-    const d = buildStats([file('2026-12-29', { growth: g(2, 5, 96) })], '2026-12-30', 12);
+    const d = buildStats([file('2026-12-29', { growth: g(2, 5, 96) })], '2027-01-05', 12);
     expect(d.growth.people.total.thisWeek).toBe(96);
     expect(d.growth.people.gain.thisWeek).toBeNull();
-    expect(d.recent.growth.people.gain).toBeNull();
     expect(d.lead).toMatch(/^These are Veedu’s first numbers\./);
   });
 
-  it('the lead and "Fix this" judge the last 7 complete days, not the week just begun', () => {
-    // Monday 4 January 2027: the calendar week has barely begun; the 7 days before hold the news.
+  it('the lead and "Fix this" judge the last complete week, not the week just begun', () => {
+    // Monday 4 January 2027: the week of 28 December to 3 January holds the news.
     const files = daily('2027-01-04', 20, (day) => ({
       phones: { active: 3, back: 2 },
       events: (day === '2027-01-01' ? { save_failed: 2, start_open: 4, start_code_step: 4, start_done: 1, start_refused: 1 } : {}) as Record<string, number>,
     }));
     const d = buildStats(files, '2027-01-04', 12);
-    expect(d.recent).toMatchObject({ from: '2026-12-28', to: '2027-01-03' });
-    expect(d.recent.growth.people.gain).toBe(7);
-    expect(d.fix[0]).toMatchObject({ broken: true, t: '2 saves failed in the last 7 days.' });
+    expect(d.weeks[11]).toBe('2026-12-28');
+    expect(d.growth.people.gain.thisWeek).toBe(7);
+    expect(d.fix[0]).toMatchObject({ broken: true, t: '2 saves failed.' });
     expect(d.fix.map((f) => f.t)).toContain('Starting a family tree: 3 of 4 stopped at the family code.');
     expect(d.lead).toBe('Veedu is growing. Two things need fixing.');
   });
 
-  it('backups: from the manifests; a failed day in the last 7 is named', () => {
+  it('a refused code that is then fixed and finished is not a stop', () => {
+    // 3 starts, 3 trees made, 2 of them after a refused code (an older phone that still counted them).
+    const f = flowsOf({ start_open: 3, start_code_step: 3, start_done: 3, start_refused: 2 });
+    expect(f.start).toMatchObject({ started: 3, finished: 3, refused: 0, stops: { atName: 0, atCode: 0 }, inconsistent: false });
+    // One refused and gave up, one left at the code: both stopped at the code.
+    const g2 = flowsOf({ start_open: 3, start_code_step: 3, start_done: 1, start_refused: 1 });
+    expect(g2.start).toMatchObject({ refused: 1, stops: { atCode: 1 } });
+    const d = buildStats(daily('2027-01-04', 10, (day) => (day === '2027-01-01' ? { events: { start_open: 3, start_code_step: 3, start_done: 3, start_refused: 2 } } : {})), '2027-01-04', 12);
+    expect(d.fix.filter((x) => x.flow === 'start')).toEqual([]);
+  });
+
+  it('backups: from the manifests; a failed day in the judged week is named', () => {
     const files = daily('2027-01-04', 20);
     const manifests = { '2026-12-31': false, '2027-01-01': true, '2027-01-02': true };
     const d = buildStats(files, '2027-01-04', 12, manifests);
-    expect(d.recent.backups.failed).toEqual(['2026-12-31']);
+    expect(d.health.backups.failed).toEqual(['2026-12-31']);
     expect(d.fix[0]).toMatchObject({ broken: true, t: 'The backup failed on 31 Dec.' });
-    // A stats file says nothing over its manifest; a day with neither is a failed backup.
-    expect(buildStats(daily('2027-01-04', 3), '2027-01-04', 12).recent.backups.failed).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
-    // The weekly series: run days up to yesterday.
-    expect(d.health.backups.days).toMatchObject({ thisWeek: 0, lastWeek: 7 });
-    expect(d.health.backups.complete.lastWeek).toBe(6);
+    expect(d.health.backups.complete).toMatchObject({ thisWeek: 6, lastWeek: 7 });
+    expect(d.health.backups.days.thisWeek).toBe(7);
+    // A day with neither a manifest nor a stats file is a failed backup.
+    expect(buildStats(daily('2027-01-04', 3), '2027-01-04', 12).health.backups.failed).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
   });
 
-  it('days whose counts hit the cap are listed', () => {
-    const files = daily('2027-01-04', 10, (day) => ({ capped: day === '2027-01-03' }));
-    expect(buildStats(files, '2027-01-04', 12).recent.capped).toEqual(['2027-01-02']);
+  it('a capped day: the lead and "Fix this" say so, and no flow rule fires from that week', () => {
+    const files = daily('2027-01-04', 10, (day) => ({
+      capped: day === '2027-01-03',
+      events: (day === '2027-01-01' ? { start_open: 4, start_code_step: 4, start_done: 1, join_open: 4, join_noresult: 3 } : {}) as Record<string, number>,
+    }));
+    const d = buildStats(files, '2027-01-04', 12);
+    expect(d.health.capped).toEqual(['2027-01-02']);
+    expect(d.fix[0]).toMatchObject({ broken: true, t: 'Counts were capped on 2 Jan, so some numbers may be wrong.' });
+    expect(d.fix.filter((x) => x.flow)).toEqual([]);
+    expect(d.lead).toBe('Veedu is growing. Some counts may be incomplete. One thing needs fixing.');
   });
 
-  it('a refusal at the name step is not counted as stopping at the code; counts that don\'t add up are flagged', () => {
-    // 5 opened, all stopped at the name (no code step): nothing at the code.
-    const f = flowsOf({ start_open: 5 });
-    expect(f.start.stops).toEqual({ atName: 5, atCode: 0 });
-    expect(f.start.inconsistent).toBe(false);
-    // More code steps than opens: shown as 0, and flagged.
+  it('counts that don\'t add up are flagged', () => {
     const bad = flowsOf({ start_open: 1, start_code_step: 3, share_open: 1, share_whatsapp: 1, share_copy: 1 });
     expect(bad.start.stops.atName).toBe(0);
     expect(bad.start.inconsistent).toBe(true);
     expect(bad.share.inconsistent).toBe(true);
-    const d = buildStats(daily('2026-12-30', 3, (day) => (day === '2026-12-30' ? { events: { start_open: 1, start_code_step: 3 } } : {})), '2026-12-30', 12);
+    expect(flowsOf({ start_open: 5 }).start.stops).toEqual({ atName: 5, atCode: 0 });
+    const d = buildStats(daily('2027-01-04', 10, (day) => (day === '2027-01-01' ? { events: { start_open: 1, start_code_step: 3 } } : {})), '2027-01-04', 12);
     expect(d.flows.start.inconsistent.thisWeek).toBe(true);
   });
 
   it('a quiet good week: nothing to fix', () => {
-    const d = buildStats(daily('2026-12-30', 20), '2026-12-30', 12, Object.fromEntries(Array.from({ length: 20 }, (_, i) => [new Date(Date.parse('2026-12-30T00:00:00Z') - i * 86_400_000).toISOString().slice(0, 10), true])));
+    const d = buildStats(daily('2027-01-04', 20), '2027-01-04', 12, Object.fromEntries(Array.from({ length: 20 }, (_, i) => [new Date(Date.parse('2027-01-04T00:00:00Z') - i * 86_400_000).toISOString().slice(0, 10), true])));
     expect(d.fix).toEqual([]);
     expect(d.lead).toBe('Veedu is growing and working well.');
   });
@@ -549,11 +596,11 @@ describe('stats for the page', () => {
   it('reads the manifests from storage for the backups', async () => {
     const S = 'a-stats-secret-of-at-least-32-chars!!';
     const { s, backup } = mapStorage();
-    for (const f of daily('2027-01-04', 10)) backup.set(`stats/${f.day}.json`, JSON.stringify(f));
+    for (const f of daily('2027-01-04', 12)) backup.set(`stats/${f.day}.json`, JSON.stringify(f));
     backup.set('2027-01-02/manifest.json', JSON.stringify({ complete: false }));
     backup.set('2027-01-03/manifest.json', JSON.stringify({ complete: true }));
     const res = await statsRequest(new Request('https://x.test/api/stats', { headers: { authorization: `Bearer ${S}` } }), { STATS_SECRET: S }, s, new Date('2027-01-04T10:00:00Z'));
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect((await res.json()).recent.backups.failed).toEqual(['2027-01-02']);
+    expect((await res.json()).health.backups.failed).toEqual(['2027-01-02']);
   });
 });

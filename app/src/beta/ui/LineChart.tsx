@@ -4,7 +4,7 @@ import type { ChartView } from '../model/adminView';
 
 /**
  * One line, one colour, 12 weeks (metrics-dashboard-audit.md section 3): zero-based, three gridlines,
- * the first week and "This week" on the axis; the end dot is the big number above it. Touch or point
+ * the first week and the last complete week on the axis; the end dot is the big number above it. Touch or point
  * to read any week (every value is also in "See every week's numbers"). Web only: plain SVG, no library.
  */
 export const LINE = '#008D80';
@@ -63,7 +63,7 @@ export function LineChart({ chart, textScale = 1 }: { chart: ChartView; textScal
           {labels[0]}
         </text>
         <text x={W - R} y={H - 4} textAnchor="end" fontSize={font}>
-          This week
+          {labels[n - 1]}
         </text>
       </svg>
       {at !== null ? (

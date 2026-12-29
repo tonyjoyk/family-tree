@@ -2,7 +2,9 @@ import type { buildStats, Metric } from '../../../api/_lib/stats';
 
 /**
  * The owner's page at /admin, as words and numbers (metrics-dashboard-mock-v2.html and
- * metrics-dashboard-audit.md sections 3 and 4). Pure: GET /api/stats in, what each part of the
+ * metrics-dashboard-audit.md sections 3 and 4). Everything on it judges one week, the last complete
+ * Monday-to-Sunday week, which the header names (dashboard-review.md): so no line says "this week".
+ * Pure: GET /api/stats in, what each part of the
  * page says out. No React here.
  */
 export type Stats = ReturnType<typeof buildStats>;
@@ -12,7 +14,7 @@ export interface Trend {
   dir: Dir;
   text: string;
 }
-/** A run of text, bold or not ("**43 people** and **2 trees** were added this week."). */
+/** A run of text, bold or not ("**43 people** and **2 trees** were added."). */
 export interface Run {
   text: string;
   bold?: boolean;
@@ -63,6 +65,8 @@ export interface Dashboard {
   checks: CheckView[];
   table: { head: string[]; rows: { name: string; cells: string[] }[] };
   updated: string;
+  /** "This week so far: 75 people in 4 trees. 2 phones opened Veedu." Empty when there is nothing yet. */
+  soFar: string;
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -100,29 +104,29 @@ export function percent(done: number, of: number): number | null {
   return of >= 20 ? Math.round((done / of) * 100) : null;
 }
 
-/** "↑ 2 new this week", as one line (the page draws the arrow as an icon beside the text). */
+/** "↑ 2 new", as one line (the page draws the arrow as an icon beside the text). */
 export function trendLine(t: Trend | null): string {
   if (!t) return '';
   return `${{ up: '↑', down: '↓', same: '–' }[t.dir]} ${t.text}`;
 }
 
 /**
- * The weekly gain of a running total: "2 new this week", "None new this week", "1 fewer this week".
- * In the first week of numbers there is nothing to compare with: "First week", never the whole total.
+ * The week's gain of a running total: "2 new", "None new", "1 fewer". In the first week of numbers
+ * there is nothing to compare with: "First week", never the whole total.
  */
 export function gainTrend(gain: number | null, total: number | null = null): Trend | null {
   if (gain === null) return total === null ? null : { dir: 'same', text: 'First week' };
-  if (gain > 0) return { dir: 'up', text: `${gain} new this week` };
-  if (gain < 0) return { dir: 'down', text: `${-gain} fewer this week` };
-  return { dir: 'same', text: 'None new this week' };
+  if (gain > 0) return { dir: 'up', text: `${gain} new` };
+  if (gain < 0) return { dir: 'down', text: `${-gain} fewer` };
+  return { dir: 'same', text: 'None new' };
 }
 
-/** Against last week: "Up from 7 last week", "Down from 7 last week", "Same as last week". */
+/** Against the week before: "Up from 7 the week before", "Down from 7 …", "Same as the week before". */
 export function versus(now: number | null, was: number | null): Trend | null {
   if (now === null || was === null) return null;
-  if (now > was) return { dir: 'up', text: `Up from ${was} last week` };
-  if (now < was) return { dir: 'down', text: `Down from ${was} last week` };
-  return { dir: 'same', text: 'Same as last week' };
+  if (now > was) return { dir: 'up', text: `Up from ${was} the week before` };
+  if (now < was) return { dir: 'down', text: `Down from ${was} the week before` };
+  return { dir: 'same', text: 'Same as the week before' };
 }
 
 /** The line to draw, from the first week with a number. Null when it would be flat or a single point. */
@@ -143,8 +147,8 @@ export function stopped(n: number, stops: [number, string][]): Run[] {
   return [{ text: `${n} stopped:`, bold: true }, { text: ` ${ps.map((x) => `${x[0]} ${x[1]}`).join(', ')}.` }];
 }
 
-/** Said under a flow whose counts don't add up this week (going back and forward, a late save). */
-export const INCONSISTENT_TEXT = 'Some of these counts don\u2019t add up this week.';
+/** Said under a flow whose counts don't add up (going back and forward, a late save). */
+export const INCONSISTENT_TEXT = 'Some of these counts don\u2019t add up.';
 
 /** One "Can people finish what they start?" row: "43 of 61 finished (70%)", last week, where people stopped. */
 export function flowRow(o: { id: FlowView['id']; name: string; verb: string; flagged: boolean; started: Metric; finished: Metric; stops: [number, string][]; after?: string; inconsistent?: boolean }): FlowView {
@@ -160,9 +164,9 @@ export function flowRow(o: { id: FlowView['id']; name: string; verb: string; fla
     name: o.name,
     flagged: o.flagged,
     count: of ? `${done} of ${of}` : 'No one',
-    rest: of ? `${o.verb}${p === null ? '' : ` (${p}%)`}` : 'started this week',
+    rest: of ? `${o.verb}${p === null ? '' : ` (${p}%)`}` : 'started',
     share: of ? done / of : 0,
-    last: lastOf ? `Last week: ${Math.min(lastOf, o.finished.lastWeek ?? 0)} of ${lastOf}` : 'Last week: no one started.',
+    last: lastOf ? `The week before: ${Math.min(lastOf, o.finished.lastWeek ?? 0)} of ${lastOf}` : 'The week before: no one started.',
     where,
   };
 }
@@ -173,6 +177,9 @@ export function isEmpty(d: Stats | null | undefined): boolean {
 }
 
 export const EMPTY_TEXT = "No numbers yet. The first ones arrive after tonight's backup.";
+
+/** A setup error on the server (`/api/stats` answers 500 not-configured, e.g. the stats key is the cron secret). */
+export const SETUP_TEXT = "The dashboard isn't set up on the server yet.";
 
 export function dashboard(d: Stats): Dashboard {
   const g = d.growth;
@@ -187,32 +194,33 @@ export function dashboard(d: Stats): Dashboard {
   const about = (n: number | null, of: number | null, what: string) => (n !== null && of ? ` About ${Math.round(n / of)} ${what}.` : '');
   const join = (...xs: string[]) => xs.filter(Boolean).join(' ').trim();
 
-  // The facts line, about the last 7 complete days like the lead and "Fix this":
-  // "43 people and 2 trees were added in the last 7 days. 31 phones opened Veedu, up from 26."
-  const r = d.recent;
-  const rPeople = r.growth.people.gain;
-  const rTrees = r.growth.trees.gain;
-  const phones = r.phones;
-  const lastPhones = r.phonesBefore;
+  // The facts line, about the judged week: "43 people and 2 trees were added. 31 phones opened Veedu, up from 26 the week before."
+  const newPeople = g.people.gain.thisWeek;
+  const newTrees = g.trees.gain.thisWeek;
+  const phones = tw(u.phones);
+  const lastPhones = u.phones.lastWeek;
   const added: Run[] =
-    rPeople === null || rTrees === null
-      ? [
-          { text: 'First week of numbers: ' },
-          { text: s(r.growth.people.total ?? 0, 'person', 'people'), bold: true },
-          { text: ' in ' },
-          { text: s(r.growth.trees.total ?? 0, 'tree', 'trees'), bold: true },
-          { text: '. ' },
-        ]
+    newPeople === null || newTrees === null
+      ? [{ text: 'First week of numbers: ' }, { text: s(people ?? 0, 'person', 'people'), bold: true }, { text: ' in ' }, { text: s(trees ?? 0, 'tree', 'trees'), bold: true }, { text: '. ' }]
       : [
-          { text: s(Math.max(0, rPeople), 'person', 'people'), bold: true },
+          { text: s(Math.max(0, newPeople), 'person', 'people'), bold: true },
           { text: ' and ' },
-          { text: s(Math.max(0, rTrees), 'tree', 'trees'), bold: true },
-          { text: ` ${Math.max(0, rPeople) + Math.max(0, rTrees) === 1 ? 'was' : 'were'} added in the last 7 days. ` },
+          { text: s(Math.max(0, newTrees), 'tree', 'trees'), bold: true },
+          { text: ` ${Math.max(0, newPeople) + Math.max(0, newTrees) === 1 ? 'was' : 'were'} added. ` },
         ];
   const facts: Run[] = [
     ...added,
     { text: s(phones, 'phone', 'phones'), bold: true },
-    { text: phones > lastPhones ? ` opened Veedu, up from ${lastPhones}.` : phones < lastPhones ? ` opened Veedu, down from ${lastPhones}.` : ' opened Veedu, the same as the 7 days before.' },
+    {
+      text:
+        lastPhones === null
+          ? ' opened Veedu.'
+          : phones > lastPhones
+            ? ` opened Veedu, up from ${lastPhones} the week before.`
+            : phones < lastPhones
+              ? ` opened Veedu, down from ${lastPhones} the week before.`
+              : ' opened Veedu, the same as the week before.',
+    },
   ];
 
   const avgPerFamily = g.perFamily.average.thisWeek;
@@ -274,9 +282,10 @@ export function dashboard(d: Stats): Dashboard {
       id: 'back',
       question: 'Do people come back?',
       big: String(growthBack),
-      unit: `of last week\u2019s ${s(lastPhones ?? 0, 'phone', 'phones')} came back`,
+      // Came back in the week, of the phones of the week before.
+      unit: `of the ${s(lastPhones ?? 0, 'phone', 'phones')} from the week before came back`,
       trend: versus(u.cameBack.thisWeek, u.cameBack.lastWeek),
-      note: `${s(tw(u.newPhones), 'phone was', 'phones were')} new this week.`,
+      note: `${s(tw(u.newPhones), 'phone was', 'phones were')} new.`,
       chart: chartOf(u.cameBack.series, mondays, 'Phones that came back'),
     },
   ];
@@ -353,34 +362,36 @@ export function dashboard(d: Stats): Dashboard {
     }),
   ];
 
-  // "Is anything broken?", over the last 7 complete days like "Fix this".
+  // "Is anything broken?", about the judged week like everything else.
   const h = d.health;
-  const failed = r.savesFailed;
-  const failedBefore = r.savesFailedBefore;
-  const bFailed = r.backups.failed;
+  const failed = tw(h.savesFailed);
+  const failedBefore = h.savesFailed.lastWeek ?? 0;
   const days = (xs: string[]) => {
     const x = xs.map(weekLabel);
     return x.length < 2 ? (x[0] ?? '') : `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}`;
   };
   const checks: CheckView[] = [
+    { ok: failed === 0, text: failed === 0 ? 'Every save worked.' : `${s(failed, 'save', 'saves')} failed.`, small: `The week before: ${failedBefore ? `${failedBefore} failed` : 'none failed'}.` },
     {
-      ok: failed === 0,
-      text: failed === 0 ? 'Every save worked in the last 7 days.' : `${s(failed, 'save', 'saves')} failed in the last 7 days.`,
-      small: `The 7 days before: ${failedBefore ? `${failedBefore} failed` : 'none failed'}.`,
-    },
-    {
-      ok: bFailed.length === 0,
-      text: bFailed.length === 0 ? 'The backup ran every day for the last 7 days.' : `The backup failed on ${days(bFailed)}.`,
-      small: bFailed.length ? 'Check the backup today.' : '',
+      ok: h.backups.failed.length === 0,
+      text: h.backups.failed.length === 0 ? 'The backup ran all 7 days.' : `The backup failed on ${days(h.backups.failed)}.`,
+      small: h.backups.failed.length ? 'Check the backup today.' : '',
     },
     {
       ok: h.nearLimit === 0,
       text: h.nearLimit === 0 ? 'No tree is close to the monthly limit.' : `${s(h.nearLimit, 'tree is', 'trees are')} close to the monthly limit.`,
       small: h.nearLimit ? 'Raise the limit, or that family won\u2019t be able to add people.' : '',
     },
-    // Only when it happened: a day's counts stopped at the cap, so some are missing.
-    ...(r.capped.length ? [{ ok: false, text: `Counts were capped on ${days(r.capped)}; some may be missing.`, small: '' }] : []),
+    // Only when it happened: a day's counts stopped at a cap, so some are missing or held back.
+    ...(h.capped.length ? [{ ok: false, text: `Counts were capped on ${days(h.capped)}; some may be missing.`, small: '' }] : []),
   ];
+
+  // One small line on the unfinished week, so the first days after launch are not blank.
+  const sf = d.soFar;
+  const soFar =
+    sf && (sf.people !== null || sf.phones > 0)
+      ? `This week so far: ${sf.people !== null ? `${s(sf.people, 'person', 'people')} in ${s(sf.trees ?? 0, 'tree', 'trees')}. ` : ''}${s(sf.phones, 'phone', 'phones')} opened Veedu.`
+      : '';
 
   const row = (name: string, series: (number | null)[]) => ({ name, cells: series.map(num) });
   const table = {
@@ -408,5 +419,6 @@ export function dashboard(d: Stats): Dashboard {
     checks,
     table,
     updated: d.updated ? `Last updated ${longDate(d.updated)}.` : '',
+    soFar,
   };
 }

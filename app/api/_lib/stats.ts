@@ -6,11 +6,12 @@ import { addDays, type StatsFile } from './rollup';
 /**
  * `GET /api/stats?weeks=12` for the owner's page (success-metrics.md sections 2 and 3; the v2 layout
  * in metrics-dashboard-audit.md sections 3 to 5). Needs `Authorization: Bearer <STATS_SECRET>`; the
- * secret is never read from the address. Weeks run Monday to Sunday (UTC); the last week is this
- * one, so far. Every metric is `{ thisWeek, lastWeek, series }` with the series oldest first.
+ * secret is never read from the address. Weeks run Monday to Sunday (UTC).
  *
- * The lead sentence, "Fix this" and `recent` judge the last 7 complete days (yesterday and the 6
- * before), never a week that has only just begun. Backups are judged from the backup's own
+ * Everything judges the last COMPLETE week (dashboard-review.md): the series end on it, and in every
+ * metric `{ thisWeek, lastWeek, series }` `thisWeek` is that week and `lastWeek` the one before it.
+ * The unfinished current week is only in `soFar`. Each phone and tree reports once per calendar
+ * week, so whole weeks never count one phone twice. Backups are judged from the backup's own
  * manifests (`<day>/manifest.json`, kept 30 days); older days fall back to the stats files.
  */
 
@@ -114,7 +115,11 @@ export function flowsOf(e: Record<string, number>) {
   const addStarted = Math.max(ev('add_find_open'), linked + form);
   const add = { started: addStarted, finished: linked + saved, failed, linked, added: saved, stops: { atFind: addStarted - linked - form, atForm: step(form - saved - failed, 'add') } };
   const st = { open: ev('start_open'), code: ev('start_code_step'), done: ev('start_done'), refused: ev('start_refused') };
-  const start = { started: st.open, finished: st.done, refused: st.refused, stops: { atName: step(st.open - st.code, 'start'), atCode: step(st.code - st.done - st.refused, 'start') } };
+  // Of those who reached the code and did not finish, how many had a code refused. The phone counts a
+  // refusal only for a visit that did not finish; `min` also keeps an older count from going below zero.
+  const notFinished = step(st.code - st.done, 'start');
+  const refusedStops = Math.min(st.refused, notFinished);
+  const start = { started: st.open, finished: st.done, refused: refusedStops, stops: { atName: step(st.open - st.code, 'start'), atCode: notFinished - refusedStops } };
   const j = { open: ev('join_open'), none: ev('join_noresult'), pick: ev('join_pick'), done: ev('join_done') };
   const join = { started: j.open, finished: j.done, wrongCodes: ev('join_wrongcode'), stops: { noResult: j.none, beforeCode: step(j.open - j.none - j.pick, 'join'), atCode: step(j.pick - j.done, 'join') } };
   const w = { shown: ev('who_shown'), answered: ev('who_answered'), notNow: ev('who_notnow') };
@@ -141,8 +146,9 @@ const backupOk = (day: string, manifests: BackupDays, byDay: Map<string, StatsFi
 /** Every week's numbers, and the last 7 complete days, before the "Fix this" rules. */
 export function weekly(files: StatsFile[], today: string, weeks: number, manifests: BackupDays = {}) {
   const thisMonday = weekOf(today);
-  const yesterday = addDays(today, -1);
-  const mondays = Array.from({ length: weeks }, (_, i) => addDays(thisMonday, -7 * (weeks - 1 - i)));
+  // The last complete week: the series end on it.
+  const lastMonday = addDays(thisMonday, -7);
+  const mondays = Array.from({ length: weeks }, (_, i) => addDays(lastMonday, -7 * (weeks - 1 - i)));
   const sorted = [...files].filter((f) => f && typeof f.day === 'string').sort((a, b) => (a.day < b.day ? -1 : 1));
   const byDay = new Map(sorted.map((f) => [f.day, f]));
 
@@ -160,8 +166,9 @@ export function weekly(files: StatsFile[], today: string, weeks: number, manifes
   const sums = mondays.map((d) => sumDays(sorted, d, addDays(d, 6)));
   const flows = sums.map((x) => flowsOf(x.events));
   const ev = (name: string) => sums.map((x) => x.events[name] ?? 0);
-  // Backups: each run day of the week up to yesterday (today's runs late at night).
-  const runDays = mondays.map((d) => Array.from({ length: 7 }, (_, i) => addDays(d, i)).filter((x) => x <= yesterday));
+  // Backups: the 7 run days of each week, all over by now.
+  const runDays = mondays.map((d) => Array.from({ length: 7 }, (_, i) => addDays(d, i)));
+  const failedDays = runDays.map((ds) => ds.filter((d) => !backupOk(d, manifests, byDay)));
   const trees = total('trees');
 
   const add = flows.map((x) => x.add);
@@ -216,96 +223,89 @@ export function weekly(files: StatsFile[], today: string, weeks: number, manifes
     },
     health: {
       savesFailed: m(ev('save_failed')),
-      /** Run days of each week up to yesterday whose backup was complete, of those days. */
-      backups: { complete: m(runDays.map((ds) => ds.filter((d) => backupOk(d, manifests, byDay)).length)), days: m(runDays.map((ds) => ds.length)) },
+      /** Run days of each week whose backup was complete, of 7; and the days of the judged week that failed. */
+      backups: { complete: m(runDays.map((ds, w) => ds.length - failedDays[w].length)), days: m(runDays.map((ds) => ds.length)), failed: failedDays[weeks - 1] },
       nearLimit: snap[weeks - 1]?.nearLimit ?? 0,
+      /** Days of the judged week whose counts stopped at a cap: some numbers may be wrong. */
+      capped: sums[weeks - 1].capped,
     },
-    recent: recentDays(sorted, byDay, today, manifests),
+    soFar: soFar(sorted, thisMonday, today),
   };
 }
 
-/** The last 7 complete days (yesterday and the 6 before) and the 7 before them: what the lead and "Fix this" judge. */
-function recentDays(sorted: StatsFile[], byDay: Map<string, StatsFile>, today: string, manifests: BackupDays) {
-  const to = addDays(today, -1);
-  const from = addDays(today, -7);
-  const now = sumDays(sorted, from, to);
-  const prev = sumDays(sorted, addDays(today, -14), addDays(today, -8));
-  const monthAgo = sumDays(sorted, addDays(today, -35), addDays(today, -29));
-  const end = snapshotAt(sorted, to);
-  const start = snapshotAt(sorted, addDays(from, -1));
-  const gain = (k: 'trees' | 'families' | 'people') => (end && start ? end[k] - start[k] : null);
-  const runDays = Array.from({ length: 7 }, (_, i) => addDays(from, i));
-  return {
-    from,
-    to,
-    growth: {
-      trees: { total: end?.trees ?? null, gain: gain('trees') },
-      families: { total: end?.families ?? null, gain: gain('families') },
-      people: { total: end?.people ?? null, gain: gain('people') },
-    },
-    phones: now.phones,
-    phonesBefore: prev.phones,
-    phonesMonthAgo: monthAgo.phones,
-    /** Of the phones of the 7 days before, how many came back (each phone says so once a calendar week). */
-    cameBack: now.back,
-    newPhones: Math.max(0, now.phones - now.back),
-    shared: [...now.opened.values()].filter((n) => n >= 2).length,
-    opened: now.opened.size,
-    changed: now.changed.size,
-    savesFailed: now.events.save_failed ?? 0,
-    savesFailedBefore: prev.events.save_failed ?? 0,
-    /** The run days of the stretch and the ones whose backup failed or did not run. */
-    backups: { days: runDays, failed: runDays.filter((d) => !backupOk(d, manifests, byDay)) },
-    /** Days whose counts stopped at the day's cap: some counts may be missing. */
-    capped: now.capped,
-    nearLimit: end?.nearLimit ?? 0,
-    flows: flowsOf(now.events),
-  };
+/** The unfinished current week, for one small line only: the latest totals (if taken this week) and the phones so far. */
+function soFar(sorted: StatsFile[], from: string, today: string) {
+  const latest = [...sorted].reverse().find((f) => f.growth);
+  const g = latest && latest.day >= from ? latest.growth : null;
+  return { from, to: today, people: g ? g.people : null, trees: g ? g.trees : null, phones: sumDays(sorted, from, today).phones };
 }
 
 type Built = ReturnType<typeof weekly>;
-type Recent = Built['recent'];
 
 /** The JSON for the page: every metric, the lead sentence and at most 3 "Fix this" items, broken things first. */
 export function buildStats(files: StatsFile[], today: string, weeks: number, manifests: BackupDays = {}) {
   const out = weekly(files, today, weeks, manifests);
-  const fix = fixList(out.recent);
+  const fix = fixList(out);
   /** The newest night the numbers were rolled up ("Last updated" on the page); null before the first. */
   const updated = files.reduce<string | null>((a, f) => (typeof f?.day === 'string' && (!a || f.day > a) ? f.day : a), null);
-  return { ...out, updated, lead: lead(out.recent, fix), fix: fix.slice(0, 3) };
+  return { ...out, updated, lead: lead(out, fix), fix: fix.slice(0, 3) };
 }
 
-/** The "Fix this" rules (the v2 mock's), on the last 7 complete days, worst first: broken things, then flows, then use. */
-export function fixList(r: Recent): FixItem[] {
+const tw = (x: Metric) => x.thisWeek ?? 0;
+const lw = (x: Metric) => x.lastWeek ?? 0;
+
+/**
+ * The "Fix this" rules (the v2 mock's), on the last complete week, worst first: broken things, then
+ * flows, then use. In a week with a capped day the flow rules are held back: their counts may be wrong.
+ */
+export function fixList(d: Built): FixItem[] {
   const p: FixItem[] = [];
-  const { add, start, join } = r.flows;
-  if (r.savesFailed > 0) p.push({ broken: true, t: `${s(r.savesFailed, 'save', 'saves')} failed in the last 7 days.`, d: 'Find the cause before anything else. A lost change loses trust.' });
-  if (r.backups.failed.length) p.push({ broken: true, t: `The backup failed on ${dayList(r.backups.failed)}.`, d: 'Check the backup today.' });
-  if (r.nearLimit > 0) p.push({ broken: true, t: `${s(r.nearLimit, 'tree is', 'trees are')} close to the monthly limit.`, d: 'Raise the limit, or that family won\u2019t be able to add people.' });
-  const stopCode = start.stops.atCode + start.refused;
-  if (start.started >= 3 && stopCode >= start.started / 2) p.push({ broken: false, flow: 'start', t: `Starting a family tree: ${stopCode} of ${start.started} stopped at the family code.`, d: 'Look at that screen, and at the message when a code is refused.' });
-  const forms = add.failed + add.added + add.stops.atForm;
-  if (forms >= 10 && add.stops.atForm >= forms / 4) p.push({ broken: false, flow: 'add', t: `Adding a family member: ${add.stops.atForm} of ${forms} left at the form.`, d: 'Watch one person fill it in. Cut what slows them.' });
-  if (join.stops.noResult >= 2 && join.stops.noResult >= join.started / 4) p.push({ broken: false, flow: 'join', t: `Joining: ${join.stops.noResult} of ${join.started} found no family.`, d: 'Check that close spellings find the family.' });
-  const trees = r.growth.trees.total ?? 0;
-  if (trees >= 2 && r.shared < trees / 2) p.push({ broken: false, t: `Only ${r.shared} of ${trees} trees are open on 2 or more phones.`, d: 'Help families share before building anything new.' });
-  if (r.phonesBefore >= 10 && r.cameBack < r.phonesBefore / 2) p.push({ broken: false, t: `Only ${r.cameBack} of the ${r.phonesBefore} phones from the week before came back.`, d: 'Ask two families why. Give them a reason to open Veedu again.' });
+  const { add, start, join } = d.flows;
+  const h = d.health;
+  const capped = h.capped.length > 0;
+  const failed = tw(h.savesFailed);
+  if (failed > 0) p.push({ broken: true, t: `${s(failed, 'save', 'saves')} failed.`, d: 'Find the cause before anything else. A lost change loses trust.' });
+  if (h.backups.failed.length) p.push({ broken: true, t: `The backup failed on ${dayList(h.backups.failed)}.`, d: 'Check the backup today.' });
+  if (capped) p.push({ broken: true, t: `Counts were capped on ${dayList(h.capped)}, so some numbers may be wrong.`, d: 'Check those days before acting on the numbers.' });
+  if (h.nearLimit > 0) p.push({ broken: true, t: `${s(h.nearLimit, 'tree is', 'trees are')} close to the monthly limit.`, d: 'Raise the limit, or that family won\u2019t be able to add people.' });
+  if (!capped) {
+    const started = tw(start.started);
+    const stopCode = tw(start.stops.atCode) + tw(start.refused);
+    if (started >= 3 && stopCode >= started / 2) p.push({ broken: false, flow: 'start', t: `Starting a family tree: ${stopCode} of ${started} stopped at the family code.`, d: 'Look at that screen, and at the message when a code is refused.' });
+    const leftForm = tw(add.stops.atForm);
+    const forms = tw(add.failed) + tw(add.added) + leftForm;
+    if (forms >= 10 && leftForm >= forms / 4) p.push({ broken: false, flow: 'add', t: `Adding a family member: ${leftForm} of ${forms} left at the form.`, d: 'Watch one person fill it in. Cut what slows them.' });
+    const none = tw(join.stops.noResult);
+    const jOpen = tw(join.started);
+    if (none >= 2 && none >= jOpen / 4) p.push({ broken: false, flow: 'join', t: `Joining: ${none} of ${jOpen} found no family.`, d: 'Check that close spellings find the family.' });
+  }
+  const trees = tw(d.use.shared.of);
+  const shared = tw(d.use.shared.trees);
+  if (trees >= 2 && shared < trees / 2) p.push({ broken: false, t: `Only ${shared} of ${trees} trees are open on 2 or more phones.`, d: 'Help families share before building anything new.' });
+  // Came back in the week, of the phones of the week before.
+  const before = lw(d.use.phones);
+  const back = tw(d.use.cameBack);
+  if (before >= 10 && back < before / 2) p.push({ broken: false, t: `Only ${back} of the ${before} phones from the week before came back.`, d: 'Ask two families why. Give them a reason to open Veedu again.' });
   return p;
 }
 
-/** The lead sentence, about the last 7 days: "Veedu is growing. Two things need fixing." */
-export function lead(r: Recent, fix: FixItem[]): string {
-  const newPeople = r.growth.people.gain;
+/** The lead sentence, about the last complete week: "Veedu is growing. Two things need fixing." */
+export function lead(d: Built, fix: FixItem[]): string {
+  const newPeople = d.growth.people.gain.thisWeek;
+  const ph = d.use.phones.series;
+  const now = ph[ph.length - 1] ?? 0;
+  const monthAgo = ph[ph.length - 5] ?? 0;
   const grow =
     newPeople === null
       ? 'These are Veedu\u2019s first numbers'
-      : newPeople > 0 && r.phones >= r.phonesMonthAgo
+      : newPeople > 0 && now >= monthAgo
         ? 'Veedu is growing'
         : newPeople > 0
           ? 'Veedu is growing, but fewer people open it'
-          : 'Veedu did not grow in the last 7 days';
+          : 'Veedu did not grow';
+  const capped = d.health.capped.length ? ' Some counts may be incomplete.' : '';
   const n = Math.min(3, fix.length);
-  if (n) return `${grow}. ${['No', 'One', 'Two', 'Three'][n]} ${n === 1 ? 'thing needs' : 'things need'} fixing.`;
+  if (n) return `${grow}.${capped} ${['No', 'One', 'Two', 'Three'][n]} ${n === 1 ? 'thing needs' : 'things need'} fixing.`;
   return grow === 'Veedu is growing' ? 'Veedu is growing and working well.' : `${grow}. Nothing needs fixing.`;
 }
 

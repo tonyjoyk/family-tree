@@ -109,10 +109,26 @@ function sender(): Sender | null {
 export function setMetricsForTests(o: Partial<Env> & { send: Sender | null }) {
   Object.assign(env, o);
   resolved = true;
+  held.clear();
   counts = {};
   phone = null;
   opened = [];
   timer = null;
+}
+
+/** Counts that go only if the visit ends without the thing that cancels them (see `hold`). */
+const held = new Set<{ name: EventName }>();
+
+/** The page is going away: held counts become real, then everything is sent. */
+/** Exported for tests: what happens when the page is hidden or closed. */
+export function leaving() {
+  try {
+    for (const h of held) counts[h.name] = Math.min(MAX, (counts[h.name] ?? 0) + 1);
+    held.clear();
+  } catch {
+    // Dropped.
+  }
+  flushMetrics();
 }
 
 function listen() {
@@ -120,9 +136,9 @@ function listen() {
   listening = true;
   try {
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushMetrics();
+      if (document.visibilityState === 'hidden') leaving();
     });
-    window.addEventListener('pagehide', () => flushMetrics());
+    window.addEventListener('pagehide', () => leaving());
   } catch {
     // No page events: the timer still sends.
   }
@@ -154,6 +170,38 @@ export function track(name: EventName): void {
   } catch {
     // Counting never gets in the way.
   }
+}
+
+export interface Held {
+  /** The visit went on to finish: the count never goes. */
+  drop(): void;
+  /** The visit ended without finishing (the screen closed): the count goes now. */
+  keep(): void;
+}
+
+/**
+ * A count that goes only if the visit doesn't finish: "a code was refused" is a stop only when that
+ * person never started the tree (dashboard-review.md, item 4). It goes on `keep()`, or when the page is
+ * hidden or closed; `drop()` takes it back. Never throws.
+ */
+export function hold(name: EventName): Held {
+  const h = { name };
+  try {
+    if (sender()) {
+      listen();
+      held.add(h);
+    }
+  } catch {
+    // Dropped.
+  }
+  return {
+    drop: () => {
+      held.delete(h);
+    },
+    keep: () => {
+      if (held.delete(h)) track(name);
+    },
+  };
 }
 
 /** Sends what is waiting: one body with the counts and the phone's note; each tree opened in a body of its own. */

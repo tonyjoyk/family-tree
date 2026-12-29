@@ -27,6 +27,8 @@ const T = { timeout: 120_000, skip };
 
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const today = new Date().toISOString().slice(0, 10);
+/** Sunday of the last complete week: the week the page judges. */
+const lastSunday = addDays(today, -(((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7) + 1));
 
 /** One sample file a day for 12 weeks and a bit, ending today: a small beta that grows. Sample data only. */
 function sampleFiles() {
@@ -77,8 +79,8 @@ function sampleFiles() {
         share_open: 3,
         share_whatsapp: 2,
         share_copy: n % 5 === 0 ? 1 : 0,
-        // Today's file (yesterday's counts): one save failed in the last 7 days (a "Fix this" item and a warning under "Is anything broken?").
-        ...(i === 0 ? { save_failed: 1 } : {}),
+        // The judged week's Sunday file: one save failed (a "Fix this" item and a warning under "Is anything broken?").
+        ...(day === lastSunday ? { save_failed: 1 } : {}),
       },
       phones: { active: 1 + Math.floor(n / 12), back: Math.floor(n / 25) },
       opened,
@@ -202,19 +204,23 @@ test('the dashboard shows every section; Sign out forgets the key; the key is on
     async () => {
       await openWithKey(page, u, SECRET);
       await page.locator('.vadm h1').waitFor();
-      // The answer first: the lead and the facts, then "Fix this" (3 at most, the failed save first), about the last 7 complete days.
+      // The answer first: the lead and the facts, then "Fix this" (3 at most, the failed save first), all about the last complete week, which the header names.
       assert.match(await page.locator('.vadm h1').innerText(), /^Veedu (is growing|did not grow)/);
-      assert.match(await page.locator('.facts').innerText(), /were added in the last 7 days\. \d+ phones? opened Veedu/);
+      assert.match(await page.locator('.facts').innerText(), /were added\. \d+ phones? opened Veedu/);
       const fix = await page.locator('.fix li').allInnerTexts();
       assert.ok(fix.length >= 1 && fix.length <= 3, fix.join(' | '));
-      assert.match(fix[0], /^1 save failed in the last 7 days\./);
+      assert.match(fix[0], /^1 save failed\./);
       for (const name of ['Fix this', 'Is Veedu growing?', 'Are families using it?', 'Can people finish what they start?', 'Is anything broken?']) {
         assert.equal(await page.getByRole('heading', { name, exact: true }).count(), 1, name);
       }
       assert.equal(await page.locator('.card').count(), 6);
       assert.equal(await page.locator('.card .chart svg').count(), 6, 'a 12-week line on every card');
       assert.equal(await page.locator('.chart polyline').first().getAttribute('stroke'), '#008D80');
-      assert.match(await page.locator('[data-card=trees] .trend').innerText(), /new this week|None new this week/);
+      assert.match(await page.locator('[data-card=trees] .trend').innerText(), /(\d+ new|None new|\d+ fewer|First week)$/);
+      // One week everywhere: the header names the last complete week, and no line speaks of an unfinished "this week".
+      const all = await page.locator('.vadm').innerText();
+      assert.match(all, new RegExp(`Week of [^\\n]* to ${Number(lastSunday.slice(8))} `));
+      assert.doesNotMatch(all, /this week|last 7 days/);
       assert.equal(await page.locator('.flow').count(), 5);
       assert.match(await page.locator('[data-flow=add] .res').innerText(), /^\d+ of \d+ finished/);
       // The tag only where a rule fires: each tagged row is named in "Fix this".
@@ -226,7 +232,7 @@ test('the dashboard shows every section; Sign out forgets the key; the key is on
       }
       const checks = await page.locator('.checks li').allInnerTexts();
       assert.equal(checks.length, 3);
-      assert.match(checks[0], /^1 save failed in the last 7 days\./);
+      assert.match(checks[0], /^1 save failed\./);
       assert.match(await page.locator('footer').innerText(), new RegExp(`Last updated ${Number(today.slice(8))} \\w+ ${today.slice(0, 4)}\\.`));
       // 375 px: nothing sideways, every control 48 px or more.
       assert.deepEqual(await h.sideways(page), []);

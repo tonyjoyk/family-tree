@@ -4,7 +4,7 @@ import { Platform, View } from 'react-native';
 import { API_BASE } from '@/remote/api';
 import { useVeedu, type VeeduTheme } from '@/theme/veedu';
 
-import { dashboard, EMPTY_TEXT, isEmpty, weekTitle, type CardView, type Dashboard, type Dir, type FlowView, type Run, type Stats } from '../model/adminView';
+import { dashboard, EMPTY_TEXT, isEmpty, SETUP_TEXT, weekTitle, type CardView, type Dashboard, type Dir, type FlowView, type Run, type Stats } from '../model/adminView';
 import { Screen, Title, TopBar, useDocumentTitle } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { Button, Muted, Txt } from '../ui/kit';
@@ -69,6 +69,11 @@ export function AdminScreen() {
         if (!live) return;
         if (res.status === 401) return signOut("That key didn't work.");
         if (res.status === 503) return setLoad({ state: 'failed', message: "Counting isn't set up on this server." });
+        // A setup error on the server (500 not-configured): not a connection problem.
+        if (res.status === 500) {
+          const body = (await res.json().catch(() => null)) as { error?: string } | null;
+          if (body?.error === 'not-configured') return setLoad({ state: 'failed', message: SETUP_TEXT });
+        }
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as Stats;
         if (live) setLoad({ state: 'ready', data });
@@ -261,6 +266,7 @@ function Page({ v, onSignOut }: { v: Dashboard; onSignOut: () => void }) {
           <p className="facts">
             <Runs runs={v.facts} />
           </p>
+          {v.soFar ? <p className="sofar">{v.soFar}</p> : null}
         </div>
         <div className="fix">
           <h2>Fix this</h2>
@@ -276,7 +282,7 @@ function Page({ v, onSignOut }: { v: Dashboard; onSignOut: () => void }) {
           ) : (
             <p className="none">
               {OK}
-              Nothing to fix this week.
+              Nothing to fix.
             </p>
           )}
         </div>
@@ -383,6 +389,7 @@ function css(t: VeeduTheme): string {
 .vadm .answer { display: grid; gap: 20px; margin-top: 20px; }
 .vadm h1 { font-size: ${px(32)}; line-height: ${px(38)}; letter-spacing: -.6px; margin: 0; overflow-wrap: anywhere; }
 .vadm .answer .facts { margin-top: 10px; color: ${c.inkMuted}; }
+.vadm .answer .sofar { margin-top: 6px; color: ${c.inkMuted}; font-size: ${px(15)}; line-height: ${px(21)}; }
 .vadm .answer .facts b { color: ${c.ink}; font-family: ${face(f.semibold)}; font-weight: 600; }
 .vadm .fix { border: 1px solid ${c.hairline}; border-radius: 12px; background: ${c.surface}; padding: 16px 18px; }
 .vadm .fix h2 { font-size: ${px(20)}; line-height: ${px(26)}; letter-spacing: -.2px; margin: 0 0 4px; }

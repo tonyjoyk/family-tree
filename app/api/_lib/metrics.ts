@@ -66,6 +66,10 @@ export const METRICS = {
    */
   perAddress: { max: 600, windowMs: 10 * 60_000 },
   treeNumberLength: 12,
+  /** At roll-up, no event name counts more than this a day; anything above is held to it and the day marked capped. */
+  maxPerNamePerDay: 500,
+  /** Raw files of a day whose roll-up keeps failing are deleted after this many days regardless (summed first if possible). */
+  keepRawDays: 7,
   /** Daily stats files are kept this long (13 months). */
   keepStatsDays: 396,
   /** Tree rows at or over this many of the monthly writes are "near the limit" (of 1,500). */

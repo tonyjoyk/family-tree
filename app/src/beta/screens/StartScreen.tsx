@@ -11,7 +11,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { ApiError } from '@/remote/api';
 
-import { track } from '../metrics';
+import { hold, type Held, track } from '../metrics';
 import { goBack, shareHref, treeHref } from '../nav';
 import { openTreeEntry } from '../ui/entry';
 import { Screen, Title, TopBar } from '../ui/chrome';
@@ -57,7 +57,10 @@ export function StartScreen() {
 
   // Usage counts (success-metrics.md, flow 9): Start tapped and the code step reached, each once a visit
   // (Back and forward again is the same start), and the end.
-  const counted = useRef({ start_open: false, start_code_step: false, start_refused: false });
+  const counted = useRef({ start_open: false, start_code_step: false });
+  // A refused code counts as a stop only if this visit never starts the tree: held until Start is left.
+  const refused = useRef<Held | null>(null);
+  useEffect(() => () => refused.current?.keep(), []);
   const once = (k: keyof typeof counted.current) => {
     if (counted.current[k]) return;
     counted.current[k] = true;
@@ -76,7 +79,7 @@ export function StartScreen() {
         }}
       />
     );
-  if (step === 'code') return <ChooseCode name={cleanFamilyName(name)} onBack={() => setStep('name')} onRefused={() => once('start_refused')} />;
+  if (step === 'code') return <ChooseCode name={cleanFamilyName(name)} onBack={() => setStep('name')} onRefused={() => (refused.current ??= hold('start_refused'))} onFinished={() => refused.current?.drop()} />;
   return <Welcome trees={trees} onBack={from ? () => goBack(treeHref(from)) : undefined} onStart={() => {
         once('start_open');
         setStep('name');
@@ -196,7 +199,7 @@ function NameFamily({ name, setName, onBack, onDone }: { name: string; setName: 
 }
 
 /** Step 2: the family code. Nothing is suggested or filled in; only two patterns are refused. */
-function ChooseCode({ name, onBack, onRefused }: { name: string; onBack: () => void; onRefused: () => void }) {
+function ChooseCode({ name, onBack, onRefused, onFinished }: { name: string; onBack: () => void; onRefused: () => void; onFinished: () => void }) {
   const t = useVeedu();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -216,12 +219,13 @@ function ChooseCode({ name, onBack, onRefused }: { name: string; onBack: () => v
     try {
       const { key, snapshot } = await api.createTree(name, code);
       track('start_done');
+      onFinished();
       getStore(key, snapshot);
       await rememberTree(key);
       await noteTree(key, snapshot.tree.name);
       router.replace(shareHref(key, true));
     } catch (e) {
-      // The server said no (not a lost connection): counted once a visit.
+      // The server said no (not a lost connection): a stop only if this visit doesn't go on to finish.
       if (e instanceof ApiError) onRefused();
       setBusy(false);
       setError(createErrorText(e));

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { flushMetrics, phoneActive, setMetricsForTests, track, treeOpened, weekId } from '../metrics';
+import { flushMetrics, hold, leaving, phoneActive, setMetricsForTests, track, treeOpened, weekId } from '../metrics';
 import { safeStore } from '../ui/safeStore';
 
 const KEY = 'AbCdEfGhIjKlMnOpQrStUvWxYz0';
@@ -89,6 +89,40 @@ describe('track', () => {
     phoneActive();
     treeOpened(KEY);
     flushMetrics();
+  });
+});
+
+describe('held counts: a refused code counts only if the visit never finishes', () => {
+  it('dropped when the visit finishes: nothing is sent', () => {
+    const t = setup();
+    const h = hold('start_refused');
+    track('start_done');
+    h.drop();
+    h.keep();
+    leaving();
+    expect(t.sent).toEqual([{ c: { start_done: 1 } }]);
+  });
+
+  it('kept when Start is left without finishing', () => {
+    const t = setup();
+    hold('start_refused').keep();
+    flushMetrics();
+    expect(t.sent).toEqual([{ c: { start_refused: 1 } }]);
+  });
+
+  it('sent when the page is hidden or closed mid-visit, and not on a timer flush before that', () => {
+    const t = setup();
+    hold('start_refused');
+    track('start_code_step');
+    t.run();
+    expect(t.sent).toEqual([{ c: { start_code_step: 1 } }]);
+    leaving();
+    expect(t.sent[1]).toEqual({ c: { start_refused: 1 } });
+  });
+
+  it('never throws, and holds nothing when counting is off', () => {
+    setMetricsForTests({ send: null });
+    expect(() => hold('start_refused').keep()).not.toThrow();
   });
 });
 
