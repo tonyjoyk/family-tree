@@ -198,3 +198,15 @@ Spec 2.1. A setting, after story 6 has been live for one release.
 ## Not in these stories
 
 See spec section 5. The OTP by SMS is in the backlog for after the beta; story 5 leaves it what it needs (the number and the "not yet confirmed" mark).
+
+## Owner's decisions (29 Dec 2026)
+
+| # | Decision |
+|---|---|
+| D1 | No link: one black button "Find your family"; "Start the <name> family tree" is offered at the end of a search that finds nothing |
+| D2 | Home's other items stay, under the "Related families" row (default) |
+| D3 | Trees made before have no starter and are **not asked in the app**. The owner fills starters in from the backend; for the owner's own tree, the owner's details, written once after story 5 ships (read the tree before and after; the owner approves the exact command first). Families inside a tree stay families inside that tree; they have no tree of their own yet |
+| D4 | The number is kept as typed; no country guess (default) |
+| D5 | Share beside the name on the home family's page only; Home keeps Share in its top bar (default) |
+| D6 | Everyone lands on their home family page on every visit; Home is one tap back |
+| D7 | The limit stays at 50 trees; storage is checked before each release, and the owner is told when there are more than 35 trees |
