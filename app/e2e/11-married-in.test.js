@@ -324,8 +324,7 @@ test('A family with only people added from it (not born in it) can be removed; t
     { id: 'rita', calledName: 'Rita', gender: 'f', familyId: null, joinedFamilyId: che },
   ]);
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.che}`);
-  await u.tapPerson('Rita'); // on the page, under "Not linked yet"
-  await u.tap('Back');
+  await u.personRow('Rita').waitFor(); // on the page, under "Not linked yet"
   await u.tap('Edit the Chempakamattom family');
   await u.expectNoText('You can remove the Chempakamattom family once no one is in it.');
   await u.tap('Remove the Chempakamattom family');

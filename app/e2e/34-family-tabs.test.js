@@ -54,7 +54,8 @@ after(async () => {
 test('Elsa sees both families as tabs, each with its count pill; Share and Edit in the top bar; no "Eldest first"; the H1 stays for screen readers', T, async () => {
   const { context, page, u, errors } = await asElsa();
   await h.guard(() => page, 'f-tabs', async () => {
-    await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.P}`);
+    // Normal text: the tabs side by side (the 200% test below checks them stacked).
+    await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.P}?textScale=1`);
     await nav(page).waitFor();
     const labels = await tabLinks(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
     assert.deepEqual(labels, ['Parambil family, 7 people', 'Gomez family, 3 people'], 'the tree\'s family first; heard with the count');
