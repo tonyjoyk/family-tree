@@ -20,24 +20,25 @@ Sample names: Parambil (the tree Elsa is sent), Gomez (the family she was born i
 
 | | |
 |---|---|
-| Path | `keepers/<32 chars of HMAC(secret, "keeper:<key>")>.json`, written create-only |
+| Path | `keepers/<32 chars of HMAC(secret, "keeper:<key>")>.json`. Create-only at create; the admin route (below) rewrites it. Always written with no cache lifetime (`cacheMaxAge: 0`), so a correction or a delete leaves no older sealed copy readable |
 | Body | `{v: 1, iv, data}`: AES-256-GCM of `{fullName, phone, phoneConfirmed: false, createdAt}`, a fresh random `iv` each time, with the tree key as the extra checked data, so one tree's file cannot be put in place of another's |
 | Key | 32 bytes of HMAC-SHA256(`TREE_KEY_SECRET`, `"keeper-key-v1"`), `node:crypto` only |
-| Written | In `createTree`, with the count mark, before the answer. If it fails, the tree is taken back, as for the other marks |
+| Written | In `createTree`, with the count mark, before the answer. If it fails, the tree is taken back, as for the other marks; the take-back deletes the keeper on its own first, so it is never left with no tree. Also by the admin route `POST /api/trees/:key/starter`, which always rewrites it (never compares against a read, which could be a cached copy) |
 | Read | By nothing in the beta. The later OTP reads it. `deleteTree` deletes it |
 | The mark | `phoneConfirmed: false` is the "number not yet confirmed" mark. A tree with a starter and no confirmation is unconfirmed; the tree file needs no flag now |
 
 - **Why encrypted:** the bucket is public by path. A secret folder name hides the file; encryption means a leaked listing or storage key still shows no numbers.
 - **Why not a private bucket:** it needs a second bucket and a new setting on the live project. Noted as a later hardening step.
-- **The number as stored:** spaces, dashes and brackets dropped; one leading `+` kept; 8 to 15 digits. No country is guessed (owner decision D4).
+- **The number as stored:** spaces, dashes and brackets dropped; a leading `00` written as `+`; one leading `+` kept (never `+0`); 8 to 15 digits. No country is guessed (owner decision D4).
 - New file: `api/_lib/keeper.ts` (path, seal, open, phone and name checks). Pure functions, so the browser mock server uses the same checks.
 
 ### 1.2 The starter's name: shown, so it travels with the tree
 
 - `TreeDoc.startedBy?: string` beside `code` and `findId`. `Snapshot.startedBy?` carries it to people who hold the key.
 - **Search shows it to anyone who types 4 letters** (owner's decision 5: the found card says "Started by Jacob Gomez"). It rides in the search entry's file name as a last part: `<name>.<YYYYMM>.<findId>.<base64url startedBy>`. Old three-part entries still parse. If the server is rolled back, old code does not match four-part names, so new trees drop out of search until it rolls forward; nothing wrong is shown.
-- **Name rule:** trimmed, spaces collapsed, 2 to 60 characters, letters and marks of any script plus space, dot, hyphen and apostrophe. **No digits**, so the field cannot carry a number or a link to strangers.
-- It cannot be changed in the beta (no edit op). A typing mistake stays until the OTP step adds a way (section 5).
+- **Name rule:** trimmed, spaces collapsed, 2 to 60 characters, letters and marks of any script plus space, dot, hyphen and apostrophe, with at least 2 letters. **No digits**, so the field cannot carry a number. **A dot between two letters only for initials** ("C. T. Mary", "C.T. Mary"; not "scamsite.com", "bit.ly"), so it cannot carry a link. At most 4 combining marks in a row. ZWNJ and ZWJ only straight after a letter or mark (Malayalam chillus and conjunct breaks: `അവന്‍`, `ശ്രീ‌കുമാർ`).
+- **Changing it:** there is no edit op in the app. The owner can set or correct a tree's starter with the admin route `POST /api/trees/:key/starter {starter: {name, phone}}` and the tree's admin token (owner decision D3). It works on any tree, **with a code or without one** (trees made before codes); create still needs a code with a starter. It rewrites the keeper file, sets `startedBy` (people and families untouched), and rewrites the search entry when the tree is findable. The same starter again changes only the keeper file.
+- A rename removes every search entry with the tree's search id, not only the one it expects, so a half-failed update never shows a tree twice.
 
 ### 1.3 What the snapshot gains
 
@@ -171,7 +172,7 @@ No new service and no new setting except `REQUIRE_STARTER`. Tests run locally; a
 
 - An OTP, SMS, Twilio, or any check of the number. Any message sent by Veedu. A WhatsApp business account.
 - A request to join, an inbox, "Let Ben in".
-- Accounts, an admin role, a second keeper, changing the starter's name or number.
+- Accounts, an admin role, a second keeper, changing the starter's name or number **in the app** (the owner's admin route can, section 1.2).
 - Moving people between trees, keeping two trees in step, or one profile shared by trees. A copy is a copy on the day it is made.
 - Names-only copies, hidden details or locks. The line "Only Joseph's name is in this tree" is not built: the owner's answer replaced it.
 - A copy-in into a tree that already exists.

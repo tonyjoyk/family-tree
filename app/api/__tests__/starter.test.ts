@@ -70,9 +70,11 @@ describe('starter checks', () => {
     ['9876543210', '9876543210'],
     ['(0484) 123-4567', '04841234567'],
     ['+1 555 123 4567', '+15551234567'],
+    ['0091 98470 12345', '+919847012345'],
+    ['00 1 555 123 4567', '+15551234567'],
   ])('number %s is kept as %s', (typed, kept) => expect(cleanPhone(typed)).toBe(kept));
 
-  it.each(['1234567', '+1234567', '1234567890123456', '98765abc10', '++919876543210', '91+9876543210', '', 12345678, null])('number %s is refused', (typed) => {
+  it.each(['1234567', '+1234567', '1234567890123456', '98765abc10', '++919876543210', '91+9876543210', '+0091 98470 12345', '001234567', '', 12345678, null])('number %s is refused', (typed) => {
     expect(cleanPhone(typed)).toBeNull();
   });
 
@@ -83,9 +85,27 @@ describe('starter checks', () => {
     ["Mary O'Brien-Gomez", "Mary O'Brien-Gomez"],
     ['എൽസ പറമ്പിൽ', 'എൽസ പറമ്പിൽ'],
     ['x'.repeat(60), 'x'.repeat(60)],
+    // Malayalam joiners: an old-style chillu (virama + ZWJ) and a ZWNJ that breaks a conjunct.
+    ['അവന്\u200D', 'അവന്\u200D'],
+    ['ശ്രീ\u200Cകുമാർ', 'ശ്രീ\u200Cകുമാർ'],
+    ['അവന്\u200D Parambil', 'അവന്\u200D Parambil'],
+    // Initials, with or without a space; a dot after a word is fine.
+    ['C. T. Mary', 'C. T. Mary'],
+    ['C.T. Mary', 'C.T. Mary'],
+    ['J.R.R. Gomez', 'J.R.R. Gomez'],
+    ['Dr. Elsa Gomez', 'Dr. Elsa Gomez'],
+    ['കെ.ജെ. തോമസ്', 'കെ.ജെ. തോമസ്'],
+    // Four combining marks in a row is the most allowed.
+    ['Elsa\u0336\u0336\u0336\u0336', 'Elsa\u0336\u0336\u0336\u0336'],
   ])('name %s is kept as %s', (typed, kept) => expect(cleanStarterName(typed)).toBe(kept));
 
-  it.each(['Elsa 2', 'https://veedu.test', 'x'.repeat(61), 'E', '..', '', 'Elsa_Parambil', 'Elsa@home', 42, null])('name %s is refused', (typed) => {
+  it.each(['Elsa 2', 'https://veedu.test', 'x'.repeat(61), 'E', '..', '', 'Elsa_Parambil', 'Elsa@home', 42, null,
+    // Links: a dot between letters that does not end an initial.
+    'scamsite.com', 'Visit scamsite.com', 'bit.ly', 't.co', 'a.b.com', 'Elsa www.gomez',
+    // Five or more combining marks in a row (stacked text).
+    'Elsa\u0336\u0336\u0336\u0336\u0336', 'ab' + '\u0301'.repeat(58),
+    // Joiners anywhere but straight after a letter or mark.
+    '\u200DElsa', 'Elsa \u200DGomez', 'El\u200D\u200Dsa', 'Elsa.\u200CGomez', '\u200C\u200D'])('name %j is refused', (typed) => {
     expect(cleanStarterName(typed)).toBeNull();
   });
 
@@ -219,6 +239,35 @@ describe('POST /api/trees with a starter', () => {
     for (const l of logs) expectNoNumber(l);
   });
 
+  it('keeper files are written with no cache lifetime, at create and from the admin route', async () => {
+    const seen: (number | undefined)[] = [];
+    const write = store.write.bind(store);
+    store.write = async (path, body, opts) => {
+      if (path.startsWith('keepers/')) seen.push(opts.cacheMaxAge);
+      return write(path, body, opts);
+    };
+    const t = await made();
+    expect((await setStarterCall(t.key, t.adminToken, { starter: ELSA })).status).toBe(200);
+    expect(seen).toEqual([0, 0]);
+  });
+
+  it('a failed search entry write never leaves a keeper behind, even when the batch undo fails', async () => {
+    const write = store.write.bind(store);
+    const remove = store.delete.bind(store);
+    store.write = async (path, body, opts) => {
+      if (path.startsWith(findFolder(SECRET))) throw new Error('name too long');
+      return write(path, body, opts);
+    };
+    // As the file store does with a name too long: a delete that includes the entry fails.
+    store.delete = async (paths) => {
+      if (paths.some((p) => p.startsWith(findFolder(SECRET)))) throw new Error('name too long');
+      return remove(paths);
+    };
+    const res = await create({ code: '48291', starter: ELSA });
+    expect(res.status).toBe(503);
+    expect([...store.files.keys()].filter((p) => p.startsWith('keepers/'))).toEqual([]);
+  });
+
   it('an old client (code and no starter) still works, and is counted in the log', async () => {
     const t = await made({ code: '48291' });
     expect(store.files.size).toBe(4);
@@ -286,6 +335,22 @@ describe('search and rename keep the starter', () => {
     const entries = [...store.files.keys()].filter((p) => p.startsWith(findFolder(SECRET))).map(parseEntry);
     expect(entries).toEqual([expect.objectContaining({ name: 'Parambil House', startedBy: 'Elsa Parambil' })]);
   });
+
+  it('a rename removes every search entry of the tree, not only the one it expects', async () => {
+    const t = await made();
+    const findId = stored(t.key).findId!;
+    // As after a starter whose search step failed: the tree has a starter, its entry still has 3 parts.
+    const four = entryPath(SECRET, { findId, name: 'Parambil', month: '2026-12', startedBy: 'Elsa Parambil' });
+    const three = entryPath(SECRET, { findId, name: 'Parambil', month: '2026-12' });
+    await store.delete([four]);
+    await store.write(three, '{}', { createOnly: true });
+    const res = await postEdits(post(`/api/trees/${t.key}/edits`, { baseVersion: 1, edits: [{ op: 'renameTree', name: 'Parambil House' }] }), deps);
+    expect(res.status).toBe(200);
+    await Promise.all(deferred);
+    const entries = [...store.files.keys()].filter((p) => p.startsWith(findFolder(SECRET)));
+    expect(entries.map(parseEntry)).toEqual([{ name: 'Parambil House', month: '2026-12', findId, startedBy: 'Elsa Parambil' }]);
+    expect((await found('Parambil')).results).toHaveLength(1);
+  });
 });
 
 describe('POST /api/trees/:key/starter (admin)', () => {
@@ -311,14 +376,18 @@ describe('POST /api/trees/:key/starter (admin)', () => {
     expect((await found('Parambil')).results[0].startedBy).toBe('Jacob Gomez');
     expect([...store.files.keys()].filter((p) => p.startsWith(findFolder(SECRET)))).toHaveLength(1);
 
-    // Again with the same starter: nothing is written.
+    // Again with the same starter: the keeper is written again (never compared against a cached read),
+    // and nothing else is: the tree keeps its version and the search entry stays.
     const writes = store.counters.writes;
     const keeperBody = store.files.get(keeperPath(SECRET, t.key))!.body;
+    const entries = [...store.files.keys()].filter((p) => p.startsWith(findFolder(SECRET)));
     const again = await setStarterCall(t.key, t.adminToken, { starter: { name: 'Jacob Gomez', phone: '+1 555 123 4567' } });
     expect(again.status).toBe(200);
-    expect(store.counters.writes).toBe(writes);
+    expect(store.counters.writes).toBe(writes + 1);
     expect(stored(t.key).version).toBe(after.version);
-    expect(store.files.get(keeperPath(SECRET, t.key))!.body).toBe(keeperBody);
+    expect(store.files.get(keeperPath(SECRET, t.key))!.body).not.toBe(keeperBody);
+    expect(openKeeper(SECRET, t.key, store.files.get(keeperPath(SECRET, t.key))!.body)).toMatchObject({ fullName: 'Jacob Gomez', phone: '+15551234567', phoneConfirmed: false });
+    expect([...store.files.keys()].filter((p) => p.startsWith(findFolder(SECRET)))).toEqual(entries);
     for (const l of logs) {
       expect(l).not.toContain('5551234567');
       expect(l).not.toContain('Jacob Gomez');

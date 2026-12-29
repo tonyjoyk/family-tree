@@ -97,6 +97,7 @@ Spec 1.1, 1.2, 1.3, 2.1, 2.2. Server only; no screen changes.
 - `GET /api/find` results carry `startedBy`. Entries written before still parse. A rename keeps the starter. A delete removes the keeper file.
 - A create with a code and no starter still works (until story 11) and is counted in the log.
 - The mock server follows the same rules.
+- **For the UI story that shows the starter:** the phone must keep `startedBy` and `findId`. Today `snapshotFromWire` (`app/src/remote/api.ts:37-49`) and the find results mapper (`api.ts:150`) drop both. Update both mappers, with mock server parity tests.
 
 **Tests.** vitest in `api/__tests__/starter.test.ts`: seal and open; a wrong key cannot open; one tree's keeper file does not open as another's; number forms ("+91 98765 43210", "9876543210", too short, too long, letters); name forms (digits, a link, 61 characters, another script, "K. J. Thomas"); create writes 5 files; take-back; the whole answer and every log line searched for the number; find with `startedBy`; both entry shapes; rename; delete. `fuzzyFind.test.ts`: `startedBy` passes through all three match kinds. e2e `10-api`: one create with a starter, read back.
 **Screenshots.** None.

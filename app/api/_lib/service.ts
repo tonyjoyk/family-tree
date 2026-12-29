@@ -10,7 +10,7 @@ import { checkCreateRequest, checkEditsRequest, checkPhotoFields } from './valid
 import { readWebp } from './webp';
 import { clientAddress, entryPath, type FindCache, findFolder, findIdPath, guardFolder, instanceFindCache, instanceLimiters, keeperPath, type Limiters, listFiles, mintFindId, parseEntry, treeMarkFolder, treeMarkPath } from './directory';
 import { cleanCode, normaliseName, weakCode } from './familyCode';
-import { openKeeper, sealKeeper } from './keeper';
+import { sealKeeper } from './keeper';
 import { checkStarter, STARTER_NEEDED_MESSAGE } from './starter';
 
 /**
@@ -42,6 +42,8 @@ export interface Deps {
 }
 
 const CACHE_MAX_AGE = 60;
+/** Keeper files are never cached: a correction or a delete must not leave an older sealed copy readable. */
+const KEEPER_CACHE_MAX_AGE = 0;
 const monthOf = (d: Date) => d.toISOString().slice(0, 7);
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -254,12 +256,17 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
   const mark = treeMarkPath(deps.secret, key);
   const extra = findId ? [findIdPath(deps.secret, findId), entryPath(deps.secret, { findId, name: doc.tree.name, month: ts.slice(0, 7), startedBy: doc.startedBy })] : [];
   const keeper = starter ? keeperPath(deps.secret, key) : null;
-  const takeBack = () => deps.store.delete([treePath(key), mark, ...extra, ...(keeper ? [keeper] : [])]).catch((e) => deps.log?.('create undo failed', { err: String(e) }));
+  // The keeper on its own first: a batch that fails (a search entry path the store refuses) must never
+  // leave a starter's sealed number with no tree.
+  const takeBack = async () => {
+    if (keeper) await deps.store.delete([keeper]).catch((e) => deps.log?.('create undo failed', { keeper: true, err: String(e) }));
+    await deps.store.delete([treePath(key), mark, ...extra]).catch((e) => deps.log?.('create undo failed', { err: String(e) }));
+  };
   try {
     await deps.store.write(mark, JSON.stringify(findId ? { findId } : {}), { createOnly: true });
     if (keeper && starter) {
       const record = { fullName: starter.name, phone: starter.phone, phoneConfirmed: false, createdAt: ts };
-      await deps.store.write(keeper, sealKeeper(deps.secret, key, record), { createOnly: true });
+      await deps.store.write(keeper, sealKeeper(deps.secret, key, record), { createOnly: true, cacheMaxAge: KEEPER_CACHE_MAX_AGE });
     }
     if (findId) {
       await deps.store.write(extra[0], JSON.stringify({ key }), { createOnly: true });
@@ -420,7 +427,12 @@ async function casSave(deps: Deps, key: string, versionHint: number | undefined,
   return unavailable();
 }
 
-/** After a rename: the search entry follows the tree's new name. Best effort, after the response, logged. */
+/**
+ * After a rename: the search entry follows the tree's new name. Every other entry with the tree's
+ * search id goes, as setTreeCode and setStarter do, so an entry left by a half-failed update is not
+ * shown twice (code review 5). If the folder cannot be listed, the entry it expects is still removed.
+ * Best effort, after the response, logged.
+ */
 function reindex(deps: Deps, findId: string, before: TreeDoc, after: TreeDoc) {
   const month = after.tree.createdAt.slice(0, 7);
   const old = entryPath(deps.secret, { findId, name: before.tree.name, month, startedBy: before.startedBy });
@@ -430,7 +442,13 @@ function reindex(deps: Deps, findId: string, before: TreeDoc, after: TreeDoc) {
     await deps.store.write(neu, '{}', { createOnly: true }).catch((err) => {
       if (!(err instanceof AlreadyExistsError)) throw err;
     });
-    await deps.store.delete([old]);
+    let stale = [old];
+    try {
+      stale = [...new Set([old, ...(await findEntries(deps, true)).filter((p) => p !== neu && parseEntry(p)?.findId === findId)])];
+    } catch (err) {
+      deps.log?.('find entry list failed', { err: String(err) });
+    }
+    await deps.store.delete(stale);
   })()
     .catch((err) => deps.log?.('find entry rename failed', { err: String(err) }))
     .finally(() => dropFindCache(deps));
@@ -714,7 +732,9 @@ export async function setTreeCode(req: Request, deps: Deps): Promise<Response> {
  * (owner only; no screen; owner decision D3): gives a tree made before starters its starter, or
  * corrects one. The keeper file first (sealed, as at create), then `startedBy` in the tree file, then
  * the search entry when the tree is findable. Only `startedBy` changes in the tree: never people or
- * families. Idempotent: the same starter again writes nothing. The number is in no answer and no log.
+ * families. Idempotent: the same starter again rewrites only the keeper file (always rewritten, never
+ * compared against a possibly cached read); the tree and search are left as they are. The number is
+ * in no answer and no log. Works on any tree, with a code or not (trees made before codes, D3).
  * -> 200 {snapshot} | 400 bad-request | bad-starter-name | bad-phone | 403 forbidden | 404 | 503
  */
 export async function setStarter(req: Request, deps: Deps): Promise<Response> {
@@ -741,14 +761,11 @@ export async function setStarter(req: Request, deps: Deps): Promise<Response> {
   if (!initial) return notFound();
   if (initial.status !== 200) return unavailable();
 
-  const kPath = keeperPath(deps.secret, key);
+  // Always rewritten, never compared: a read of a public path can be a stale cached copy (code review 3).
+  // Nothing confirms numbers in the beta, so the mark is always false.
   try {
-    const cur = await deps.store.read(kPath, { fresh: true });
-    const was = cur?.status === 200 ? openKeeper(deps.secret, key, cur.body) : null;
-    if (!was || was.fullName !== name || was.phone !== phone) {
-      const record = { fullName: name, phone, phoneConfirmed: was?.phone === phone ? was.phoneConfirmed : false, createdAt: was?.createdAt ?? (deps.now ?? (() => new Date()))().toISOString() };
-      await deps.store.write(kPath, sealKeeper(deps.secret, key, record), {});
-    }
+    const record = { fullName: name, phone, phoneConfirmed: false, createdAt: (deps.now ?? (() => new Date()))().toISOString() };
+    await deps.store.write(keeperPath(deps.secret, key), sealKeeper(deps.secret, key, record), { cacheMaxAge: KEEPER_CACHE_MAX_AGE });
   } catch (err) {
     deps.log?.('keeper write failed', { err: String(err) });
     return unavailable();
