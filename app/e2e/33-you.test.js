@@ -54,7 +54,7 @@ test('the control: with nobody chosen, Joseph\'s line (his wife Elsa and Tom) st
   await h.guard(() => page, 'you-control', async () => {
     await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.P}`);
     await heading(page, 'Parambil family').waitFor();
-    assert.ok(await u.shown(page.getByRole('button', { name: /^Joseph's wife and children: / }).filter({ visible: true })), 'folded: "Show" row');
+    assert.ok(await u.shown(page.getByRole('button', { name: /^Show wife and 1 child\. Joseph's: / }).filter({ visible: true })), 'folded: "Show" row');
     assert.equal(await page.getByRole('button', { name: /^Elsa[,.]/ }).filter({ visible: true }).count(), 0, 'no Elsa row while folded');
     assert.equal(await youTags(page).count(), 0);
   })();
@@ -78,7 +78,7 @@ test('the tag on the family page, Search, a relative row and her own page; heard
     assert.deepEqual(await h.smallTargets(page), []);
     await u.shot('yf-e-family');
     // After that, her own choice wins: Hide stays hidden on the next visit.
-    await u.tap("Hide Joseph's wife and children");
+    await u.tap("Hide wife and 1 child. Joseph's: Elsa and Tom.");
     await page.waitForTimeout(300);
     assert.equal(await youRow(page, 'Elsa').count(), 0, 'folded by her');
     await page.reload();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { childNames, familyAddRows, familyCount, FOLD_DEFAULT_OVER, isMember, lineFolded, threadView, type ThreadRow } from '../familyPage';
+import { childNames, familyAddRows, familyCount, FOLD_DEFAULT_OVER, foldText, isMember, lineFolded, threadView, type FoldRow, type PageMember, type ThreadRow } from '../familyPage';
 import { TreeIndex } from '../graph';
 import type { Person, Snapshot } from '../types';
 
@@ -69,10 +69,13 @@ describe('threadView with folding', () => {
   it('13 people: Achachen\'s line open; each married child\'s wife or husband and children folded into one row under them (2A)', () => {
     const rows = view(kokkad())[0].rows;
     // Married-in partner option 2A (Tony 28 Dec 2026): Kunju, Thankachan and Mini fold with the children.
-    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
-    // The top couple keeps the round button on its line: Peramachi under Achachen.
-    const at = (id: string) => rows.find((r) => isMember(r.row) && r.row.person.id === id)!;
-    expect(at('peramachi').toggle).toMatchObject({ key: 'achachen', open: true, level: 0 });
+    // The top fold is a text row too, right under the couple (owner, 29 Dec 2026): "Hide 3 children".
+    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'open:achachen', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
+    const top = rows.find((r) => r.row.kind === 'fold' && r.row.key === 'achachen')!;
+    expect(top.depth).toBe(0);
+    expect(top.row.kind === 'fold' && foldText(top.row)).toEqual({ words: 'Hide 3 children', label: "Hide 3 children. Achachen's: Memachan, Baby and Joy." });
+    // The line passes the row.
+    expect(top.lines.map((l) => [l.level, l.kind])).toEqual([[0, 'pass']]);
     const joy = rows.find((r) => r.row.kind === 'fold' && r.row.key === 'joy')!;
     expect(joy.row.kind === 'fold' && joy.row.children.map((c) => c.id)).toEqual(['rosy']);
     // The fold row sits right under the married child, at their step; no line runs below a folded line.
@@ -87,8 +90,7 @@ describe('threadView with folding', () => {
     const s = kokkad();
     s.people = s.people.filter((p) => p.id !== 'mathew');
     const rows = view(s)[0].rows;
-    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
-    expect(rows.find((r) => isMember(r.row) && r.row.person.id === 'peramachi')!.toggle).toMatchObject({ key: 'achachen', open: true });
+    expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'open:achachen', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
   });
 
   it('a choice opens or folds a line; folding a head hides every generation under it', () => {
@@ -104,17 +106,38 @@ describe('threadView with folding', () => {
     expect(after.get(2)?.label).toBe('Add a child of Achachen');
   });
 
-  it('150% text and over (no steps): the summary row when folded, "Hide" as a row when open; no round buttons', () => {
+  it('150% text and over (no steps): the same rows, in the same places', () => {
     const rows = view(kokkad(), { flat: true })[0].rows;
     expect(rows.map(label)).toEqual(['achachen', 'peramachi', 'open:achachen', 'memachan', 'folded:memachan', 'baby', 'folded:baby', 'joy', 'folded:joy']);
-    expect(rows.every((r) => !r.toggle)).toBe(true);
+    expect(rows.every((r) => r.depth === 0)).toBe(true);
+  });
+
+  it('the row stays in place: folded and open, it is the row right under the couple', () => {
+    const at = (choices: Record<string, boolean>) => view(kokkad(), { choices })[0].rows.findIndex((r) => r.row.kind === 'fold' && r.row.key === 'achachen');
+    expect(at({ achachen: true })).toBe(2);
+    expect(at({ achachen: false })).toBe(2);
+  });
+
+  it('the words: "Show 4 children", "Show 1 child", "Show wife and 2 children", "Show husband and 1 child", "Show wife"; "Hide" when open', () => {
+    const p = (id: string, over: Partial<Person> = {}) => person(id, over);
+    const fold = (row: Partial<FoldRow>): FoldRow => ({ kind: 'fold', key: 'k', state: 'folded', parent: p('paul'), children: [], ...row });
+    const kids = (n: number) => Array.from({ length: n }, (_, i) => p(`k${i}`));
+    expect(foldText(fold({ children: kids(4) })).words).toBe('Show 4 children');
+    expect(foldText(fold({ children: kids(1) })).words).toBe('Show 1 child');
+    expect(foldText(fold({ children: kids(4), state: 'open' })).words).toBe('Hide 4 children');
+    const wife = { kind: 'spouse', person: p('elsa', { gender: 'f' }) } as PageMember;
+    const husband = { kind: 'spouse', person: p('peter', { gender: 'm' }) } as PageMember;
+    expect(foldText(fold({ parent: p('thomas'), partners: [wife], children: [p('jose'), p('mary')] }))).toEqual({ words: 'Show wife and 2 children', label: "Show wife and 2 children. Thomas's: Elsa, Jose and Mary." });
+    expect(foldText(fold({ partners: [wife], children: [p('jose'), p('mary')], state: 'open' })).words).toBe('Hide wife and 2 children');
+    expect(foldText(fold({ partners: [husband], children: [p('ben')] })).words).toBe('Show husband and 1 child');
+    expect(foldText(fold({ partners: [wife] })).words).toBe('Show wife');
   });
 
   it('"Not linked yet" never folds', () => {
     const extra = [person('jojy', { gender: 'm', familyId: null, joinedFamilyId: 'kok', birthDate: '1980', spouseIds: ['jaya'] }), person('jaya', { gender: 'f', familyId: null, joinedFamilyId: 'kok', birthDate: '1982', spouseIds: ['jojy'] }), person('kiran', { gender: 'm', familyId: null, joinedFamilyId: 'kok', birthDate: '2008', fatherId: 'jojy', motherId: 'jaya' }), person('kavya', { gender: 'f', familyId: null, joinedFamilyId: 'kok', birthDate: '2010', fatherId: 'jojy', motherId: 'jaya' })];
     const secs = view(kokkad(extra));
     const loose = secs.find((s) => s.key === 'loose');
-    if (loose) expect(loose.rows.some((r) => r.row.kind === 'fold' || r.toggle)).toBe(false);
+    if (loose) expect(loose.rows.some((r) => r.row.kind === 'fold')).toBe(false);
   });
 
   it('onPath: each person with the lines they hang in, folded ones included (to unfold them)', () => {

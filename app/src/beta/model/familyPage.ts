@@ -243,10 +243,10 @@ export function childrenFamilies(index: TreeIndex, row: ChildrenRow): string {
 export const isMember = (r: PageRow | UnnamedRow | FoldRow): r is PageMember => r.kind !== 'children' && r.kind !== 'unnamed' && r.kind !== 'fold';
 
 /**
- * Folding a line (F1, Tony 28 Dec 2026; fold-lines-check.md). `folded`: the summary row in place of
- * the children, "Children: Tony, Tina and 2 more" (the whole row unfolds them). `open`, only where no
- * line can carry the round button (the flat list at 150% text and over, or a parent at the last
- * step): the row "Hide Memachan's children" above the children.
+ * Folding a line (F1, Tony 28 Dec 2026; as text rows, owner 29 Dec 2026, RULES 5.5). Every fold is one
+ * full-width text row right under its person, at their step, in the same place folded and open:
+ * "Show 4 children" / "Hide 4 children" for a head's children, "Show wife and 2 children" for a married
+ * son or daughter (2A). Open, the children follow it on their line.
  */
 export interface FoldRow {
   kind: 'fold';
@@ -257,27 +257,12 @@ export interface FoldRow {
   parent: Person;
   /** Their children on the line, eldest first. */
   children: Person[];
-  /** A round button on the line points at this row (so the row needs no arrow of its own). */
-  onLine: boolean;
   /**
    * Option 2A (married-in partner, RULES 5.5): the husband or wife (or the other parent of their
    * child) folded together with the children, in a full-width row right under a married son or
    * daughter, at their step. Unset for every other fold.
    */
   partners?: PageMember[];
-}
-
-/**
- * The round fold button on a line (F1): on the row the line starts from (the parent's, or the wife's
- * under him), at the line's step. Open: a named button ("Hide Memachan's children"); folded: it only
- * points at the summary row, which is the one named target.
- */
-export interface FoldToggle {
-  key: string;
-  open: boolean;
-  level: number;
-  parent: Person;
-  children: Person[];
 }
 
 /**
@@ -304,38 +289,22 @@ export function lineFolded(choice: boolean | undefined, treeDepth: number, count
 }
 
 /**
- * The words of an option 2A fold row (married-in partner round 2, RULES 5.5). Folded: "Children: " +
- * "Jose and Mary", or with no children "Wife: " + "Elsa". Open: "Hide wife and children", "Hide wife".
- * Screen readers hear the full relation: "Thomas's wife and children: Elsa, Jose and Mary. Show all 3."
- * and "Hide Thomas's wife and children".
+ * The words of a fold row and what screen readers hear (owner, 29 Dec 2026; RULES 5.5, UX-COPY):
+ * "Show wife and 2 children", "Show husband and 1 child", "Show wife", and for a head's children
+ * "Show 4 children"; "Hide" when open. Digits, never words; no names on screen (the count is what
+ * decides whether to open it). Screen readers hear the words, then whose and the names:
+ * "Show wife and 2 children. Thomas's: Elsa, Jose and Mary."
  */
-export function partnerFold(row: FoldRow): { lead: string; names: string; hide: string; showLabel: string; hideLabel: string } {
+export function foldText(row: FoldRow): { words: string; label: string } {
+  const verb = row.state === 'folded' ? 'Show' : 'Hide';
   const partners = row.partners ?? [];
-  const pnames = partners.map((m) => displayName(m.person));
-  const knames = row.children.map(displayName);
-  const kids = knames.length > 0;
-  const who = nameInLabel(row.parent);
+  const n = row.children.length;
+  const kids = n ? `${n} ${n === 1 ? 'child' : 'children'}` : '';
   // One husband or wife: "wife"; the other parent of a child, or more than one: their names.
-  const word = partners.length === 1 && partners[0].kind === 'spouse' ? spouseWord(partners[0].person) : null;
-  const all = [...pnames, ...knames];
-  const show = all.length === 1 ? `Show ${all[0]}.` : `Show all ${all.length}.`;
-  if (word) {
-    return {
-      lead: kids ? 'Children: ' : `${word[0].toUpperCase()}${word.slice(1)}: `,
-      names: kids ? childNames(knames) : pnames[0],
-      hide: `Hide ${word}${kids ? ' and children' : ''}`,
-      showLabel: `${who}'s ${word}${kids ? ' and children' : ''}: ${childNames(all)}. ${show}`,
-      hideLabel: `Hide ${who}'s ${word}${kids ? ' and children' : ''}`,
-    };
-  }
-  const partnerNames = childNames(pnames);
-  return {
-    lead: kids ? 'Children: ' : `${partners[0] ? spouseWord(partners[0].person).replace(/^./, (c) => c.toUpperCase()) : 'Husband or wife'}: `,
-    names: kids ? childNames(knames) : partnerNames,
-    hide: `Hide ${partnerNames}${kids ? ' and the children' : ''}`,
-    showLabel: `${who}'s family: ${childNames(all)}. ${show}`,
-    hideLabel: `Hide ${partnerNames}${kids ? ` and ${who}'s children` : ''}`,
-  };
+  const who = partners.length === 1 && partners[0].kind === 'spouse' ? spouseWord(partners[0].person) : childNames(partners.map((m) => displayName(m.person)));
+  const words = partners.length ? `${verb} ${who}${kids ? ` and ${kids}` : ''}` : `${verb} ${kids}`;
+  const names = childNames([...partners.map((m) => displayName(m.person)), ...row.children.map(displayName)]);
+  return { words, label: `${words}. ${nameInLabel(row.parent)}'s: ${names}.` };
 }
 
 /**
@@ -373,8 +342,6 @@ export interface ThreadRow {
    * for the household's group ("Jojy, Jaya and Kiran. Not linked to the rest of the family yet.").
    */
   household?: { label: string; sentence: string };
-  /** The round fold button on this row's line (F1). */
-  toggle?: FoldToggle;
   /** Option 2A: the married son or daughter's extra line, "Married to Elsa" (RULES 5.3, 5.5). */
   married?: string;
   /** Option 2A: this married son or daughter's fold row is open (the couple thread runs on down through it). */
@@ -589,7 +556,7 @@ export function threadView(
         const shut = opts.folded!(n.key, treeDepth, true);
         rows[rows.length - 1].marriedOpen = !shut;
         const children = [...n.kids.map((k) => k.head.person), ...(off?.children ?? [])];
-        rows.push({ row: { kind: 'fold', key: n.key, state: shut ? 'folded' : 'open', parent: n.head.person, children, onLine: false, partners: n.under }, depth, lines: [] });
+        rows.push({ row: { kind: 'fold', key: n.key, state: shut ? 'folded' : 'open', parent: n.head.person, children, partners: n.under }, depth, lines: [] });
         if (shut) {
           for (const k of n.kids) hidden(k, [...path, n.key]);
           return;
@@ -618,15 +585,13 @@ export function threadView(
       // Every line with a child can fold, a single child with no children too (Tony, 28 Dec 2026).
       const canFold = fold && !!opts.folded && n.kids.length > 0;
       const folded = canFold && opts.folded!(n.key, treeDepth, false);
-      // The round button needs a line to sit on; with none (flat list, last step) a full-width row does its job.
       const onLine = kidDepth > depth;
-      if (canFold && onLine) rows[lineFrom].toggle = { key: n.key, open: !folded, level: depth, parent: n.head.person, children: kidPeople };
+      // One text row, right under the couple, at their step: "Show 4 children" or "Hide 4 children".
+      if (canFold) rows.push({ row: { kind: 'fold', key: n.key, state: folded ? 'folded' : 'open', parent: n.head.person, children: kidPeople }, depth, lines: [] });
       if (folded) {
-        rows.push({ row: { kind: 'fold', key: n.key, state: 'folded', parent: n.head.person, children: kidPeople, onLine }, depth: kidDepth, lines: [] });
         for (const k of n.kids) hidden(k, [...path, n.key]);
         return;
       }
-      if (canFold && !onLine) rows.push({ row: { kind: 'fold', key: n.key, state: 'open', parent: n.head.person, children: kidPeople, onLine }, depth, lines: [] });
       const childRows: number[] = [];
       for (const k of n.kids) {
         childRows.push(rows.length);

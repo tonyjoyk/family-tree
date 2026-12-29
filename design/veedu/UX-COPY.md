@@ -66,7 +66,7 @@ Every line passes four tests, in this order. They come from Google's UX writing 
 | Link made | "Linked <name> as <name>'s <relation>." + Undo | Linked Jojy as Joy's brother. |
 | Add row | "Add <relation> of <one name>" | Add a child of Joy |
 | Error | What happened, then what to do | Couldn't save. Check your connection and try again. |
-| Folded line (family page) | "Children: " + names, as the household label · screen readers: "<parent>'s children: <names>. Show all <n>." | Children: Tony, Tina and 2 more |
+| Fold row (family page; owner, 29 Dec 2026) | "Show"/"Hide" + who is behind it, with digits: a head's children "Show <n> children"; a married son or daughter "Show wife and <n> children", "Show husband and 1 child", "Show wife" · no names on screen · screen readers: the words, then "<parent>'s: <names>." | Show wife and 2 children / Hide 4 children |
 | Age or date of birth (form, RULES 8.7) | "Age" (placeholder "Years") · "or" · "Date of birth" (placeholder "Day, month") · no hint line · sheet "<name>'s date of birth": Day, Month, "Year (if known)", the line the person page will read, Done | Annie's date of birth / Birthday 14 August / Done |
 | Asking who she is (your-families step 1) | Title "Which one is you?" · field "Type your name" · top bar "Not now" · pinned "Not here? Add your name" · nothing found: `No one called "<typed>" in this tree yet.` and the pinned button reads "Add yourself as <typed>" | Which one is you? / Not here? Add your name / Not now |
 | Adding yourself (your-families step 1) | Title "Add yourself" · "Family you were born in" · the typed name carried into Name · after Save "Added <name>." on her own page | Add yourself / Family you were born in / Added Maria. |
@@ -74,7 +74,7 @@ Every line passes four tests, in this order. They come from Google's UX writing 
 | Home, your families first (owner, 29 Dec 2026) | Header "Your families" · one row "Related families" + the first two names and "and <n> more" · its page: title "Related families" + "Families added to this tree by your relatives." | Related families · Thomas, Chiramel and 2 more |
 | Greeting (your-families step 1) | "Hello <name>." + "I'm not <name>" where Undo sits | Hello Elsa. · I'm not Elsa |
 | A link for one person (your-families step 1) | Above the title "For <name>" · under it who she is, two phrases at most · link "I'm not <name>" · on the sheet that sends it "This link is for <name> only." | For Rosa / Parambil family tree / George's wife · Annie's mother / I'm not Rosa |
-| Open line, its button or row | "Hide <parent>'s children" (Show and Hide, never Fold or Collapse) | Hide Memachan's children |
+| Open line, its row | The same row with "Hide" (Show and Hide, never Fold or Collapse) | Hide wife and 2 children |
 
 ## Sample names
 Use the sample family names Parambil and Gomez in copy, wireframes and screenshots; never a real family's name (e.g. Kokkad). Veedu is a generic app (Tony, 28 Dec 2026).

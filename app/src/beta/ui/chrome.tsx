@@ -213,6 +213,30 @@ export function TopBar({
   const [room, setRoom] = useState(0);
   if (actions?.length) {
     const iconsOnly = width < 280;
+    if (title && large) {
+      // At 150% text and over the sticky name has no room between Back and the two actions: it takes its own line under them, wrapping, never cut (6.6).
+      return (
+        <View style={{ borderBottomWidth: 1, borderBottomColor: t.color.hairline, paddingBottom: 4 }}>
+          <View style={[styles.topbar, { minHeight: t.size.topBar }]}>
+            <Slot icon={left} label={leftLabel ?? (left === 'close' ? 'Close' : 'Back')} onPress={onLeft} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {actions.map((a) => (
+                <Slot key={a.label} icon={a.icon} label={a.label} onPress={a.onPress} text={iconsOnly ? undefined : a.text} />
+              ))}
+            </View>
+          </View>
+          <Txt
+            testID="bar-title"
+            variant="heading"
+            aria-hidden
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[{ paddingHorizontal: t.space.gutter, paddingBottom: 4 }, { overflowWrap: 'anywhere' } as object]}>
+            {title}
+          </Txt>
+        </View>
+      );
+    }
     return (
       <View style={[styles.topbar, { minHeight: t.size.topBar }, title ? { borderBottomWidth: 1, borderBottomColor: t.color.hairline } : null]}>
         <Slot icon={left} label={leftLabel ?? (left === 'close' ? 'Close' : 'Back')} onPress={onLeft} />

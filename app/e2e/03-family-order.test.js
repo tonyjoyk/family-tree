@@ -63,7 +63,7 @@ async function sections() {
       // The family's title starts the top of the list (there is no "Eldest first" header since story F).
       cur = { h: /^(Kokkad family|Chiramel family|No family yet)/.test(x.h) ? 'top' : x.h, rows: [] };
       out.push(cur);
-    } else if (cur && /\. /.test(x.p) && !/^(Add |Edit the )/.test(x.p)) cur.rows.push(x.p);
+    } else if (cur && /\. /.test(x.p) && !/^(Add |Edit the |Share the |Show |Hide )/.test(x.p)) cur.rows.push(x.p);
   }
   return out.filter((x) => x.h !== 'top' || x.rows.length);
 }
@@ -129,8 +129,8 @@ test('S1 counts born-in people plus married-in husbands and wives (Chiramel: Min
 test('One fixed order, no switch: grandfather at the top, his sons one step in, eldest first and no age last; the wife under her husband; grandson two steps in', T, h.guard(() => page, 'thread-order', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
   await u.familyPage();
-  // Married-in partner 2A: Joy's wife and son start folded under "Children: Appu"; open them to read the whole order.
-  await u.vis(page.getByRole('button', { name: "Joy's wife and children: Mini and Appu. Show all 2.", exact: true })).waitFor();
+  // Married-in partner 2A: Joy's wife and son start folded under "Show wife and 1 child"; open them to read the whole order.
+  await u.vis(page.getByRole('button', { name: "Show wife and 1 child. Joy's: Mini and Appu.", exact: true })).waitFor();
   await u.openPartners();
   await u.shot('03-thread-lines');
   assert.equal(await page.getByRole('radio', { name: 'By seniority' }).count(), 0, 'no sort switch');
@@ -300,13 +300,13 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=1`);
   await u.familyPage();
   await u.expectText('4 people');
-  // Case A sits under Thomas like a wife who married in, so (2A) she folds under him: "Wife: Annie".
-  assert.match(await u.vis(page.getByRole('button', { name: "Thomas's wife: Annie. Show Annie.", exact: true })).textContent(), /^Wife: Annie$/);
+  // Case A sits under Thomas like a wife who married in, so (2A) she folds under him: "Show wife".
+  assert.equal((await u.vis(page.getByRole('button', { name: "Show wife. Thomas's: Annie.", exact: true })).textContent()).trim(), 'Show wife');
   await u.openPartners();
   let main = (await sections())[0].rows;
   const thomasA = main.find((r) => r.startsWith('Thomas'));
   assert.match(thomasA, /Married to Annie\.$/);
-  assert.equal(await page.getByRole('button', { name: "Hide Thomas's wife", exact: true }).filter({ visible: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: "Hide wife. Thomas's: Annie.", exact: true }).filter({ visible: true }).count(), 1);
   assert.equal(main[main.indexOf(thomasA) + 1], "Annie. Thomas's wife.", 'case A: Annie straight under Thomas (after the Hide row), the link alone');
   const thread = await page.evaluate(() => [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).backgroundColor === 'rgb(20, 184, 166)' && d.getBoundingClientRect().width > 0 && d.getBoundingClientRect().width <= 1).length);
   assert.equal(thread, 3, 'case A: the teal couple thread joins them, down from Thomas, through the fold row, up to Annie');

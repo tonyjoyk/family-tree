@@ -2,9 +2,8 @@ import { router, useFocusEffect, useRoute } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
-import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyBornCount, familyCount, familyRemoval, lineFolded, memberInfo, pagePeople, partnerFold, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type FoldToggle, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
-import { birthFamilyId, childWord, cleanFamilyName, displayName, familyLabel, NAME_NOT_ADDED, nameInLabel, realName } from '@/beta/model/labels';
-import type { Person } from '@/beta/model/types';
+import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyBornCount, familyCount, familyRemoval, foldText, lineFolded, memberInfo, pagePeople, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { birthFamilyId, childWord, cleanFamilyName, familyLabel, NAME_NOT_ADDED, realName } from '@/beta/model/labels';
 import { shareTitle } from '@/beta/model/share';
 import { useVeedu } from '@/theme/veedu';
 
@@ -18,7 +17,7 @@ import { Screen, TabBar, Title, TopBar, useDocumentTitle, useStickyName, type Ba
 import { FieldBlock, Input } from '../ui/form';
 import { chooseFold, readFold, readOpened, writeFold } from '../ui/fold';
 import { noteFamilyVisit } from '../ui/me';
-import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PartnerFoldRow, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt, useYou } from '../ui/kit';
+import { Breakable, Button, ChildrenRow, FoldRow, GroupHeader, Icon, Muted, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt, useYou } from '../ui/kit';
 import { Confirm, Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
@@ -105,12 +104,12 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const [, setFoldTick] = useState(0);
   // Back from a person's page: read the phone's memory again (they may have opened someone elsewhere).
   useFocusEffect(useCallback(() => setFoldTick((n) => n + 1), []));
-  /** Fold or open a line; focus stays on its control (the summary row, the round button or the Hide row). */
+  /** Fold or open a line; focus stays on its row, which does not move. */
   const toggleFold = (foldKey: string, fold: boolean) => {
     chooseFold(key, famKey, foldKey, fold);
     setFoldTick((n) => n + 1);
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      requestAnimationFrame(() => (document.getElementById(`fold-row-${foldKey}`) ?? document.getElementById(`fold-btn-${foldKey}`))?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => document.getElementById(`fold-row-${foldKey}`)?.focus({ preventScroll: true }));
     }
   };
   if (familyId && !family) return <BadLink text="This family is no longer in the tree." />;
@@ -131,31 +130,23 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       const fams = childrenFamilies(index, row);
       return <ChildrenRow names={names} family={fams} indent={indent} hyphenate={hyphenate} accessibilityLabel={`Children: ${names}. ${fams}. Opens ${row.parent.calledName}'s children.`} onPress={() => setKids(row)} />;
     }
-    if (row.kind === 'fold' && row.partners) {
-      // Option 2A (married-in partner round 2, RULES 5.5): the husband or wife and the children fold together, one row under the son or daughter.
-      const w = partnerFold(row);
+    if (row.kind === 'fold') {
+      // Every fold is one text row right under its person (owner, 29 Dec 2026): "Show wife and 2 children", "Hide 4 children".
       const open = row.state === 'open';
+      const text = foldText(row);
       return (
-        <PartnerFoldRow
+        <FoldRow
           nativeID={`fold-row-${row.key}`}
           open={open}
-          lead={w.lead}
-          names={w.names}
-          hide={w.hide}
-          accessibilityLabel={open ? w.hideLabel : w.showLabel}
+          words={text.words}
+          accessibilityLabel={text.label}
           indent={indent}
-          hyphenate={hyphenate}
-          thread={open && !layout.flat && !loose}
+          // 2A, open: the couple thread runs on through the row to the husband or wife below.
+          thread={open && !!row.partners && !layout.flat && !loose}
           divider={layout.flat && i > 0}
           onPress={() => toggleFold(row.key, open)}
         />
       );
-    }
-    if (row.kind === 'fold') {
-      // F1: a folded line is one row, "Children: Tony, Tina and 2 more"; open, where no line carries the round button, "Hide Memachan's children".
-      if (row.state === 'open') return <HideChildrenRow nativeID={`fold-row-${row.key}`} label={hideLabel(row.parent)} indent={indent} onPress={() => toggleFold(row.key, true)} />;
-      const names = childNames(row.children.map(displayName));
-      return <ChildrenRow fold noArrow={row.onLine} nativeID={`fold-row-${row.key}`} names={names} indent={indent} hyphenate={hyphenate} accessibilityLabel={showLabel(row.parent, row.children)} onPress={() => toggleFold(row.key, false)} />;
     }
     if (row.kind === 'unnamed') {
       // Brothers and sisters added without their parent's name: the row heads their line and opens "Add the name".
@@ -320,7 +311,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
                     const above = adds.before.get(i);
                     const below = adds.after.get(i);
                     const row = (
-                      <ThreadLine key={`${si}-${rowKey(tr)}`} tr={tr} layout={layout} onToggle={toggleFold}>
+                      <ThreadLine key={`${si}-${rowKey(tr)}`} tr={tr} layout={layout}>
                         {/* Under a parent row, the head has no hairline of its own (the flat list keeps one on every row). */}
                         {renderRow(above ? { ...tr, start: false } : tr, above ? (layout.flat ? 1 : 0) : i)}
                       </ThreadLine>
@@ -448,14 +439,6 @@ function Household({ label, sentence, first, children }: { label?: string; sente
 const rowKey = (tr: ThreadRow) =>
   tr.row.kind === 'children' ? `kids-${tr.row.parent.id}` : tr.row.kind === 'unnamed' ? `unnamed-${tr.row.person.id}-${tr.row.children[0]?.id}` : tr.row.kind === 'fold' ? `fold-${tr.row.key}` : tr.row.person.id;
 
-/** "Hide Memachan's children" (fold-lines-check 3: "Show" and "Hide", the father named). */
-const hideLabel = (parent: Person) => `Hide ${nameInLabel(parent)}'s children`;
-/** "Memachan's children: Tony, Tina and Anu. Show all 3." */
-const showLabel = (parent: Person, children: Person[]) => {
-  const names = childNames(children.map(displayName));
-  return `${nameInLabel(parent)}'s children: ${names}. ${children.length === 1 ? `Show ${names}` : `Show all ${children.length}`}.`;
-};
-
 /** Half the avatar (48) plus 8: a line starts this far below the middle of the parent's row. */
 const LINE_START_BELOW_MIDDLE = 24 + 8;
 
@@ -472,12 +455,11 @@ function lineSpan(kind: LineMark['kind']): object {
  * him), runs on through the rows, and stops at the middle of the last child's row. One thin
  * `border` stroke (threadStyle: one device pixel), square ends, no gaps (code review M2).
  */
-function ThreadLine({ tr, layout, onToggle, children }: { tr: ThreadRow; layout: ReturnType<typeof useThreadLayout>; onToggle: (key: string, fold: boolean) => void; children: ReactNode }) {
+function ThreadLine({ tr, layout, children }: { tr: ThreadRow; layout: ReturnType<typeof useThreadLayout>; children: ReactNode }) {
   const t = useVeedu();
-  if (layout.flat || (tr.lines.length === 0 && !tr.toggle)) return <>{children}</>;
+  if (layout.flat || tr.lines.length === 0) return <>{children}</>;
   return (
-    // Above the rows after it (every view is its own layer on the web): the fold button reaches into the next row.
-    <View style={{ position: 'relative', zIndex: tr.toggle ? 1 : 0 }}>
+    <View style={{ position: 'relative' }}>
       {tr.lines.map((l) => (
         <View
           key={l.level}
@@ -489,41 +471,7 @@ function ThreadLine({ tr, layout, onToggle, children }: { tr: ThreadRow; layout:
         />
       ))}
       {children}
-      {tr.toggle ? <FoldButton toggle={tr.toggle} layout={layout} onToggle={onToggle} /> : null}
     </View>
-  );
-}
-
-/**
- * The round fold button on a line (F1; fold-lines-check 4): 24 across, white, a 1px `border` ring (as dark as the line),
- * a chevron in `inkMuted` (down when folded, up when open; never a plus, which means add). It sits on
- * the line 8 under the avatar the line starts from. Its 48 target ends at the left edge of the
- * children's avatars, so a tap on a child's photo never folds the line. Open, it is the named control
- * ("Hide Memachan's children"); folded, the summary row under it is, and the circle is only a picture
- * that also unfolds.
- */
-function FoldButton({ toggle, layout, onToggle }: { toggle: FoldToggle; layout: ReturnType<typeof useThreadLayout>; onToggle: (key: string, fold: boolean) => void }) {
-  const t = useVeedu();
-  const size = t.size.target;
-  const x = layout.lineX(toggle.level);
-  const left = t.space.gutter + (toggle.level + 1) * layout.step - size;
-  const named = toggle.open
-    ? { nativeID: `fold-btn-${toggle.key}`, accessibilityRole: 'button' as const, accessibilityLabel: hideLabel(toggle.parent), 'aria-expanded': true }
-    : { focusable: false, accessible: false, 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const };
-  return (
-    <Pressable
-      {...named}
-      testID="fold-button"
-      onPress={() => onToggle(toggle.key, toggle.open)}
-      style={{ position: 'absolute', left, top: '50%', marginTop: LINE_START_BELOW_MIDDLE + 12 - size / 2, width: size, height: size, zIndex: 2 }}>
-      {({ pressed }) => (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', left: x - 12 - left, top: size / 2 - 12, width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: t.color.border, backgroundColor: pressed ? t.color.surfacePressed : t.color.bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="down" size={16} color={t.color.inkMuted} style={toggle.open ? { transform: [{ rotate: '180deg' }] } : undefined} />
-        </View>
-      )}
-    </Pressable>
   );
 }
 

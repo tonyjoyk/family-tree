@@ -264,7 +264,7 @@ function ui(page) {
      */
     async openPartners() {
       for (let i = 0; i < 20; i++) {
-        const shut = page.locator('[data-testid="partner-fold"][aria-expanded="false"]').filter({ visible: true });
+        const shut = page.locator('[data-testid="fold-row"][aria-expanded="false"]').filter({ visible: true });
         if (!(await shut.count())) return;
         await shut.first().click();
         await page.waitForTimeout(50);

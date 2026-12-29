@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { familyAddRows, familyCount, isMember, lineFolded, partnerFold, threadView, type FoldRow, type ThreadRow } from '../familyPage';
+import { familyAddRows, familyCount, isMember, lineFolded, foldText, threadView, type FoldRow, type ThreadRow } from '../familyPage';
 import { TreeIndex } from '../graph';
 import type { Person, Snapshot } from '../types';
 
@@ -56,9 +56,9 @@ const fold = (rows: ThreadRow[], key: string) => rows.find((r) => r.row.kind ===
 describe('2A: a married child\'s partner and children fold together', () => {
   it('on arrival: only the family\'s own children; each married child has one fold row right under them', () => {
     const rows = view(parambil())[0].rows;
-    expect(rows.map(label)).toEqual(['paul', 'lucy', 'thomas', 'folded:thomas', 'annie', 'folded:annie', 'ben', 'david', 'clara', 'folded:clara']);
-    // The top couple stays as before: Lucy under Paul, the round button on Paul's line.
-    expect(at(rows, 'lucy').toggle).toMatchObject({ key: 'paul', open: true, level: 0 });
+    expect(rows.map(label)).toEqual(['paul', 'lucy', 'open:paul', 'thomas', 'folded:thomas', 'annie', 'folded:annie', 'ben', 'david', 'clara', 'folded:clara']);
+    // The top couple: Lucy under Paul, then the top fold as a text row, "Hide 5 children" (owner, 29 Dec 2026).
+    expect(foldText(fold(rows, 'paul').row as FoldRow).words).toBe('Hide 5 children');
     // The fold row is at the child's own step, not one in.
     expect(fold(rows, 'thomas').depth).toBe(at(rows, 'thomas').depth);
     const row = fold(rows, 'thomas').row as FoldRow;
@@ -77,36 +77,25 @@ describe('2A: a married child\'s partner and children fold together', () => {
     expect(at(rows, 'ben').married).toBeUndefined();
   });
 
-  it('the words: "Children: Jose and Mary" / "Hide wife and children"; no children: "Husband: Peter" / "Hide husband"', () => {
+  it('the words: "Show wife and 2 children" / "Hide wife and 2 children"; no children: "Show husband"; heard with the names', () => {
     const rows = view(parambil())[0].rows;
-    expect(partnerFold(fold(rows, 'thomas').row as FoldRow)).toEqual({
-      lead: 'Children: ',
-      names: 'Jose and Mary',
-      hide: 'Hide wife and children',
-      showLabel: "Thomas's wife and children: Elsa, Jose and Mary. Show all 3.",
-      hideLabel: "Hide Thomas's wife and children",
-    });
-    expect(partnerFold(fold(rows, 'clara').row as FoldRow)).toEqual({
-      lead: 'Husband: ',
-      names: 'Peter',
-      hide: 'Hide husband',
-      showLabel: "Clara's husband: Peter. Show Peter.",
-      hideLabel: "Hide Clara's husband",
-    });
+    expect(foldText(fold(rows, 'thomas').row as FoldRow)).toEqual({ words: 'Show wife and 2 children', label: "Show wife and 2 children. Thomas's: Elsa, Jose and Mary." });
+    expect(foldText(fold(rows, 'clara').row as FoldRow)).toEqual({ words: 'Show husband', label: "Show husband. Clara's: Peter." });
+    const open = view(parambil(), { choices: { thomas: false } })[0].rows;
+    expect(foldText(fold(open, 'thomas').row as FoldRow).words).toBe('Hide wife and 2 children');
   });
 
   it('open: the Hide row, then the partner (at the child\'s step), then the children one step in, their line from the partner', () => {
     const rows = view(parambil(), { choices: { thomas: false } })[0].rows;
-    expect(rows.map(label)).toEqual(['paul', 'lucy', 'thomas', 'open:thomas', 'elsa', 'jose', 'mary', 'annie', 'folded:annie', 'ben', 'david', 'clara', 'folded:clara']);
+    expect(rows.map(label)).toEqual(['paul', 'lucy', 'open:paul', 'thomas', 'open:thomas', 'elsa', 'jose', 'mary', 'annie', 'folded:annie', 'ben', 'david', 'clara', 'folded:clara']);
     expect(at(rows, 'elsa').depth).toBe(1);
     expect(at(rows, 'jose').depth).toBe(2);
     expect(at(rows, 'elsa').lines).toEqual([
       { level: 0, kind: 'pass' },
       { level: 1, kind: 'start' },
     ]);
-    // Paul's line passes the fold row; the fold row carries no round button of the old kind.
+    // Paul's line passes the fold row.
     expect(fold(rows, 'thomas').lines).toEqual([{ level: 0, kind: 'pass' }]);
-    expect(at(rows, 'elsa').toggle).toBeUndefined();
   });
 
   it('every married line starts folded, on a small page too; the phone\'s choice wins', () => {
@@ -116,7 +105,7 @@ describe('2A: a married child\'s partner and children fold together', () => {
     expect(lineFolded(undefined, 1, 5)).toBe(false);
     const small = parambil();
     small.people = small.people.filter((p) => !['ben', 'david'].includes(p.id));
-    expect(view(small)[0].rows.map(label)).toEqual(['paul', 'lucy', 'thomas', 'folded:thomas', 'annie', 'folded:annie', 'clara', 'folded:clara']);
+    expect(view(small)[0].rows.map(label)).toEqual(['paul', 'lucy', 'open:paul', 'thomas', 'folded:thomas', 'annie', 'folded:annie', 'clara', 'folded:clara']);
   });
 
   it('150% text and over: the same fold row in the flat list', () => {

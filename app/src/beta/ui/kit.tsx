@@ -823,94 +823,54 @@ export function ChildrenRow({ names, family, fold, noArrow, onPress, accessibili
 }
 
 /**
- * An open line's "Hide Memachan's children" (F1) where no line can carry the round button: the flat
- * list at 150% text and over, and a parent at the last step. `meta` in `inkMuted`, an up chevron,
- * aligned with the names, the whole row one 48 target; it wraps.
+ * A fold row (owner, 29 Dec 2026; RULES 5.5, DESIGN.md "Fold row"): full width, right under its
+ * person, at their step; the words in their name column in `body` (17/400) ink, "Show wife and 2
+ * children" / "Hide 4 children"; a 20 chevron in `inkMuted` in the row chevrons' column, down folded,
+ * up open. The whole row is one 48 target, one button with `aria-expanded`; it stays where it is when
+ * tapped (the people open below it) and wraps at large text with the chevron on its first line.
+ * Open under a married son or daughter (2A), the teal couple thread runs through its empty avatar column.
  */
-export function HideChildrenRow({ label, onPress, indent = 0, nativeID }: { label: string; onPress: () => void; indent?: number; nativeID?: string }) {
-  const t = useVeedu();
-  return (
-    <Pressable
-      nativeID={nativeID}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      aria-expanded
-      onPress={onPress}
-      style={({ pressed }) => [styles.kids, { paddingLeft: t.space.gutter + indent + 62, paddingRight: t.space.gutter, minHeight: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
-      <Txt variant="meta" color={t.color.inkMuted} style={[{ flex: 1, minWidth: 0 }, styles.wrapAnywhere]}>
-        {label}
-      </Txt>
-      <Icon name="down" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5, transform: [{ rotate: '180deg' }] }} />
-    </Pressable>
-  );
-}
-
-/**
- * Option 2A's fold row (married-in partner round 2, RULES 5.5): full width, right under a married son
- * or daughter, at their step. A 24 round button (the line's circle: 1px `border` ring, chevron in
- * `inkMuted`, down folded, up open) centred in their avatar column, the words in their name column:
- * "Children: Jose and Mary" ("Wife: Elsa") folded, "Hide wife and children" open. The whole row is one
- * 48 target and says its state in words and to screen readers (aria-expanded). Open, the teal couple
- * thread runs through it, behind the circle, from the son or daughter to their husband or wife below.
- */
-export function PartnerFoldRow({
+export function FoldRow({
   open,
-  lead,
-  names,
-  hide,
+  words,
   accessibilityLabel,
   onPress,
   indent = 0,
-  hyphenate,
   nativeID,
   thread,
   divider,
 }: {
   open: boolean;
-  lead: string;
-  names: string;
-  hide: string;
+  words: string;
   accessibilityLabel: string;
   onPress: () => void;
   indent?: number;
-  hyphenate?: boolean;
   nativeID?: string;
   thread?: boolean;
   divider?: boolean;
 }) {
   const t = useVeedu();
+  const body = textStyle(t, 'body');
   return (
     <Pressable
       nativeID={nativeID}
-      testID="partner-fold"
+      testID="fold-row"
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       aria-expanded={open}
       onPress={onPress}
       style={({ pressed }) => [
-        { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: t.size.target, paddingVertical: 6, position: 'relative' },
-        { paddingLeft: t.space.gutter + indent, paddingRight: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' },
+        { flexDirection: 'row', alignItems: 'flex-start', gap: 8, minHeight: t.size.target, paddingVertical: Math.max(0, Math.round((t.size.target - (body.lineHeight ?? 26)) / 2)), position: 'relative' },
+        { paddingLeft: t.space.gutter + indent + 62, paddingRight: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' },
       ]}>
       {divider ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
       {thread ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, ...threadStyle(t.space.gutter + indent + 24), backgroundColor: t.color.accent }} /> : null}
-      <View style={{ width: 48, alignItems: 'center' }} aria-hidden>
-        <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: t.color.border, backgroundColor: t.color.bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="down" size={16} color={t.color.inkMuted} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
-        </View>
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        {open ? (
-          <Txt variant="meta" color={t.color.inkMuted} style={styles.wrapAnywhere}>
-            {hide}
-          </Txt>
-        ) : (
-          <Txt variant="meta" weight="semibold">
-            <Txt variant="meta" color={t.color.inkMuted}>
-              {lead}
-            </Txt>
-            <Breakable always={hyphenate}>{names}</Breakable>
-          </Txt>
-        )}
+      <Txt variant="body" style={[{ flex: 1, minWidth: 0 }, styles.wrapAnywhere]}>
+        {words}
+      </Txt>
+      {/* Centred on the first line, so at 200% text the chevron stays by the first words. */}
+      <View style={{ height: body.lineHeight ?? 26, justifyContent: 'center' }}>
+        <Icon name="down" color={t.color.inkMuted} size={20} style={[{ marginLeft: -6, marginRight: -5 }, open ? { transform: [{ rotate: '180deg' }] } : null]} />
       </View>
     </Pressable>
   );

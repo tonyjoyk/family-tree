@@ -2,8 +2,8 @@
 /**
  * Suite 20: married-in partners on the family page, option 2A (design/wireframes/married-in-partner/,
  * "Round 2"; Tony 28 Dec 2026; RULES.md 5.5). A married son or daughter's row says "Married to Elsa";
- * their husband or wife and their children fold together under one full-width row right under them
- * ("Children: Jose and Mary", "Hide wife and children"). Every such line starts folded, on every page;
+ * their husband or wife and their children fold together under one full-width text row right under them
+ * ("Show wife and 2 children", "Hide wife and 2 children"; owner, 29 Dec 2026). Every such line starts folded, on every page;
  * the phone remembers a choice; opening someone inside a fold opens it. Seeded through the API; sample
  * names only (Parambil, Gomez). Screenshots: artifacts/local-family-2a-*.png (375 wide, 2x).
  */
@@ -15,8 +15,8 @@ let browser, context, page, u, errors, tree;
 const T = { timeout: 120_000 };
 const familyUrl = (extra = '') => `${h.BASE}/t/${tree.key}/family/${tree.familyId}${extra}`;
 const visibleRow = async (name) => (await page.getByRole('button', { name: new RegExp(`^${name}(, [^.]+)?\\.`) }).filter({ visible: true }).count()) > 0;
-const thomasFold = () => page.getByRole('button', { name: "Thomas's wife and children: Elsa, Jose and Mary. Show all 3.", exact: true }).filter({ visible: true });
-const thomasHide = () => page.getByRole('button', { name: "Hide Thomas's wife and children", exact: true }).filter({ visible: true });
+const thomasFold = () => page.getByRole('button', { name: "Show wife and 2 children. Thomas's: Elsa, Jose and Mary.", exact: true }).filter({ visible: true });
+const thomasHide = () => page.getByRole('button', { name: "Hide wife and 2 children. Thomas's: Elsa, Jose and Mary.", exact: true }).filter({ visible: true });
 const settle = async () => {
   await page.waitForTimeout(400);
   await page.evaluate(() => document.fonts?.ready).catch(() => undefined);
@@ -63,27 +63,28 @@ test('On arrival (11 people): the family\'s own children; "Married to Elsa"; par
   for (const name of ['Elsa', 'George', 'Jose', 'Mary', 'Rosy']) assert.equal(await visibleRow(name), false, `${name} is folded away`);
   // Thomas's row says who he married; screen readers hear it too.
   await u.vis(page.getByRole('button', { name: /^Thomas\. .*Married to Elsa/ })).waitFor();
-  assert.match(await thomasFold().textContent(), /^Children: Jose and Mary$/);
+  assert.equal((await thomasFold().textContent()).trim(), 'Show wife and 2 children');
   assert.equal(await thomasFold().getAttribute('aria-expanded'), 'false');
-  // One full-width row: one line at 375, a 48 target, the circle in Thomas's avatar column.
+  // One full-width row: one line at 375, a 48 target.
   const fold = await thomasFold().boundingBox();
   const thomas = await u.personRow('Thomas').boundingBox();
   assert.ok(fold.height >= 48 && fold.height < 64, `one line, 48 target: ${fold.height}`);
   assert.ok(fold.y >= thomas.y + thomas.height - 1 && fold.y < thomas.y + thomas.height + 2, 'right under Thomas');
   assert.ok(Math.abs(fold.x - thomas.x) < 1 && Math.abs(fold.width - thomas.width) < 1, 'full width, at his step');
-  // The top couple stays as before: Lucy under Paul, the round button on Paul's line.
-  assert.equal(await page.getByRole('button', { name: "Hide Paul Parambil's children", exact: true }).filter({ visible: true }).count(), 1);
-  await page.getByRole('button', { name: "Annie's husband and children: George and Rosy. Show all 2.", exact: true }).filter({ visible: true }).waitFor();
+  // The top couple: Lucy under Paul, then the top fold as a text row; no round button.
+  assert.equal(await page.getByRole('button', { name: /^Hide 4 children\. Paul Parambil's: /, exact: false }).filter({ visible: true }).count(), 1);
+  assert.equal(await page.getByTestId('fold-button').count(), 0);
+  await page.getByRole('button', { name: "Show husband and 1 child. Annie's: George and Rosy.", exact: true }).filter({ visible: true }).waitFor();
   await settle();
   await u.shot('family-2a-folded');
 }));
 
-test('Open: "Hide wife and children", then Elsa (the couple thread), then Jose and Mary; the phone remembers; Hide folds again', T, h.guard(() => page, '2a-open', async () => {
+test('Open: "Hide wife and 2 children", then Elsa (the couple thread), then Jose and Mary; the phone remembers; Hide folds again', T, h.guard(() => page, '2a-open', async () => {
   await page.goto(familyUrl('?textScale=1'));
   await thomasFold().click();
   await thomasHide().waitFor({ state: 'visible' });
   assert.equal(await thomasHide().getAttribute('aria-expanded'), 'true');
-  assert.match(await thomasHide().textContent(), /^Hide wife and children$/);
+  assert.equal((await thomasHide().textContent()).trim(), 'Hide wife and 2 children');
   for (const name of ['Elsa', 'Jose', 'Mary']) assert.ok(await visibleRow(name), `${name} shows`);
   // Page order: Thomas, the Hide row, Elsa, Jose, Mary, then Annie.
   const ys = [];
@@ -109,7 +110,7 @@ test('Opening someone inside a fold (Elsa\'s page) opens Thomas\'s line on the w
   await thomasFold().waitFor({ state: 'visible' });
 }));
 
-test('200% text: the flat list keeps the fold row, button in the avatar column, between hairlines; nothing sideways', T, h.guard(() => page, '2a-200', async () => {
+test('200% text: the flat list keeps the fold row, between hairlines; nothing sideways', T, h.guard(() => page, '2a-200', async () => {
   await page.goto(familyUrl('?textScale=2'));
   await thomasFold().waitFor({ state: 'visible' });
   assert.ok(await noSideways(), 'no sideways scroll');
