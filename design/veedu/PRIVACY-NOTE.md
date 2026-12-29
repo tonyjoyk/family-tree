@@ -10,7 +10,7 @@
 - What you add is used only for your family tree. We never sell it or share it, and there are no ads.
 - The number of the person who started the tree is locked away and never shown.
 - A copy is saved every day, so mistakes can be undone.
-- To remove someone, open them and tap Edit.
+- To remove someone, open them and tap Edit. To remove a whole tree, write to veedusupport@gmail.com.
 
 ---
 
@@ -18,7 +18,7 @@
 
 - No "securely" or "safe": the brand playbook says Veedu never implies protection it hasn't verified, and anyone with the link can see the tree.
 - About 55 words. At 375 px it fits one screen with the title, with no scrolling at normal text size. There is no "Accept" button: it's something to read, not to agree to.
-- No contact line for now (owner, 29 Dec 2026: no support email yet). Add one when a support email exists; never publish the owner's own email or number without their OK.
+- Support email: veedusupport@gmail.com (owner, 29 Dec 2026). Show it as text that can be selected and copied, and also as a mailto link, since a mailto link fails in some in-app browsers.
 - "Every day" and "can be undone" match the daily backup that is live (29 Dec 2026, kept 30 days). Change these lines if the backup changes.
 - Linked from the Start page ("How Veedu keeps your tree private"), a quiet line in the Share sheet ("Privacy"), and the beta notice ("Read more").
 - A fuller policy for India's DPDP Act 2023 comes before Veedu leaves beta. This short note covers what people need to know now.
