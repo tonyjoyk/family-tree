@@ -12,6 +12,8 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Bring back "Read more" in the beta notice.** (Owner, 29 Dec 2026) Hidden for now behind a flag; it links the beta notice to the privacy page (`/privacy`). The page is still reachable from the Start page and the Share sheet. Turn the flag on when the owner asks.
+
 - [ ] **Family page folds as text rows (owner approved, 29 Dec 2026; start after the sharing and privacy work, to avoid conflicts).**
   - Remove the round fold button.
   - Every fold, the top one included, is a full-width text row in ink with a muted chevron at the right, sitting right under its person.
