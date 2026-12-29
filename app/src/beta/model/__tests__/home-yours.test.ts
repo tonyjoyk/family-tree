@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { TreeIndex } from '../graph';
-import { homeSections, relatedNames } from '../me';
+import { homeSections, relatedNames, relatedPage } from '../me';
 import type { Person, Snapshot } from '../types';
 
 /**
@@ -69,7 +69,25 @@ describe('relatedNames', () => {
     expect(relatedNames([card('Gomez')])).toBe('Gomez');
     expect(relatedNames([card('Gomez'), card('Thomas')])).toBe('Gomez and Thomas');
     expect(relatedNames([card('Gomez'), card('Thomas'), card('Mathew')])).toBe('Gomez, Thomas and 1 more');
-    expect(relatedNames([card('Gomez family'), card('Thomas'), card('Mathew'), card(null)])).toBe('Gomez, Thomas and 2 more');
+  });
+  it('"No family yet" is not a family: never in the names or the count, unless it is all there is', () => {
+    expect(relatedNames([card('Gomez family'), card('Thomas'), card('Mathew'), card(null)])).toBe('Gomez, Thomas and 1 more');
+    expect(relatedNames([card('Gomez'), card(null)])).toBe('Gomez');
+    expect(relatedNames([card('Gomez'), card('Thomas'), card(null)])).toBe('Gomez and Thomas');
     expect(relatedNames([card(null)])).toBe('No family yet');
+  });
+});
+
+describe('relatedPage', () => {
+  const card = (name: string | null) => ({ family: name ? { id: name, name } : null, count: 1 });
+  it('the families, then "No family yet" on its own, last', () => {
+    const r = relatedPage({ yours: [], related: [card(null), card('Gomez'), card('Thomas')] })!;
+    expect(names(r.families)).toEqual(['Gomez', 'Thomas']);
+    expect(r.none?.family).toBeNull();
+    expect(relatedPage({ yours: [], related: [card('Gomez')] })).toEqual({ families: [card('Gomez')], none: null });
+  });
+  it('nobody chosen, or nothing related: null (the page shows Home instead)', () => {
+    expect(relatedPage(null)).toBeNull();
+    expect(relatedPage({ yours: [card('Parambil')], related: [] })).toBeNull();
   });
 });

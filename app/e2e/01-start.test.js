@@ -165,7 +165,7 @@ test('"Edit" on the family page opens one sheet: rename, then remove an empty fa
   await u.expectText('No one added yet');
   await u.expectNoText('Rename');
   assert.equal(await page.getByRole('button', { name: 'Remove the Chiramel family', exact: true }).filter({ visible: true }).count(), 0, 'the empty page has no Remove button of its own');
-  await u.tap('Edit the Chiramel family');
+  await u.tap("Edit Chiramel family's details");
   let sheet = await sheetState();
   assert.equal(sheet.title, 'Edit the Chiramel family');
   assert.deepEqual(sheet.controls, ['What is this family called?', 'Save', 'Remove the Chiramel family'], 'name, Save, then Remove last');
@@ -176,13 +176,13 @@ test('"Edit" on the family page opens one sheet: rename, then remove an empty fa
   await u.expectText('Renamed to Chiramel House family.');
   // A blank name is refused; the error is gone when the sheet opens again, and saving the same name
   // changes nothing (no edit sent).
-  await u.tap('Edit the Chiramel House family');
+  await u.tap("Edit Chiramel House family's details");
   await u.fill('What is this family called?', '');
   await u.tap('Save');
   await u.expectText('Please type the family name.');
   await u.tap('Close');
   await page.waitForTimeout(400);
-  await u.tap('Edit the Chiramel House family');
+  await u.tap("Edit Chiramel House family's details");
   await page.waitForTimeout(300);
   assert.ok(!(await sheetState()).text.includes('Please type the family name.'), 'the error is gone on reopening');
   assert.equal(await page.getByLabel('What is this family called?', { exact: true }).filter({ visible: true }).inputValue(), 'Chiramel House');
@@ -191,7 +191,7 @@ test('"Edit" on the family page opens one sheet: rename, then remove an empty fa
   await page.waitForTimeout(2500);
   assert.equal(await sheetState(), null, 'Save with the same name closes the sheet');
   assert.equal((await h.getTree(key)).version, version, 'the same name sends no edit');
-  await u.tap('Edit the Chiramel House family');
+  await u.tap("Edit Chiramel House family's details");
   await u.tap('Remove the Chiramel House family');
   sheet = await sheetState();
   assert.equal(sheet.title, 'Remove the Chiramel House family?');
@@ -200,7 +200,7 @@ test('"Edit" on the family page opens one sheet: rename, then remove an empty fa
   await u.tap('Keep the Chiramel House family');
   await page.waitForTimeout(800); // the sheet fades out
   assert.equal(await sheetState(), null, 'Keep closes the sheet');
-  await u.tap('Edit the Chiramel House family');
+  await u.tap("Edit Chiramel House family's details");
   await u.tap('Remove the Chiramel House family');
   await u.tap('Remove the Chiramel House family');
   await u.expectText('Removed the Chiramel House family.');
@@ -210,7 +210,7 @@ test('"Edit" on the family page opens one sheet: rename, then remove an empty fa
   // The only family: no Remove link and no line, empty or not.
   await u.tapPerson('Kokkad family');
   await u.expectText('No one has been added to the Kokkad family yet.');
-  await u.tap('Edit the Kokkad family');
+  await u.tap("Edit Kokkad family's details");
   sheet = await sheetState();
   assert.deepEqual(sheet.controls, ['What is this family called?', 'Save'], 'the only family: name and Save only');
   assert.ok(!/remove/i.test(sheet.text), 'no remove line either');
@@ -236,7 +236,7 @@ test('A family with people: a plain grey line says when it can be removed; it is
     if (await u.shown(page.getByText('1 person', { exact: true }), 5_000)) break;
     if (Date.now() > end) assert.fail('Joy never reached the family page');
   }
-  await u.tap('Edit the Kokkad family');
+  await u.tap("Edit Kokkad family's details");
   const sheet = await sheetState();
   assert.deepEqual(sheet.controls, ['What is this family called?', 'Save'], 'no Remove control while people are in it');
   assert.ok(sheet.text.includes('You can remove the Kokkad family once no one is in it.'), sheet.text);
@@ -244,7 +244,7 @@ test('A family with people: a plain grey line says when it can be removed; it is
   // 320 px with 200% text, typing: the field and Save stay in view (built audit fix 5).
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(`${h.BASE}/t/${key}/family/${kokkad}?textScale=2`);
-  await u.tap('Edit the Kokkad family');
+  await u.tap("Edit Kokkad family's details");
   const field = u.vis(page.getByLabel('What is this family called?', { exact: true }));
   await field.click();
   await page.keyboard.type(' House');

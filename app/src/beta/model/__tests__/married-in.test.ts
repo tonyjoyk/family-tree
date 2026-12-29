@@ -145,7 +145,7 @@ describe('the four placement rules', () => {
       person('ammu', { gender: 'f', spouseIds: ['bro'] }),
     ]);
     const sections = threadView(new TreeIndex(s), 'kok');
-    expect(sections.map((sec) => sec.title)).toEqual(['Eldest first', 'Not linked yet']);
+    expect(sections.map((sec) => sec.title)).toEqual(['Main lines', 'Not linked yet']);
     expect(ids(plain(sections[1]))).toEqual(['mini']);
   });
 
@@ -459,7 +459,7 @@ describe('code review M2: someone with no birth family linked as a daughter stay
     expect(page.joined).toEqual([]);
     expect(page.childOf.map((m) => m.person.id)).toEqual(['anu']);
     const sections = threadView(index, 'kok');
-    expect(sections.map((sec) => sec.title)).toEqual(['Eldest first']);
+    expect(sections.map((sec) => sec.title)).toEqual(['Main lines']);
     expect(ids(plain(sections[0]))).toEqual(['ouseph', 'tina', 'anu']);
     expect(sections[0].rows.map((r) => r.depth)).toEqual([0, 1, 2]);
     expect(memberLine(index, plain(sections[0])[2] as PageMember, 'kok', today)).toBe("Tina's daughter · age\u00A036");

@@ -293,11 +293,18 @@ export function TopBar({
  * The sticky name (RULES.md 8.10; edit-and-sticky option A): `shown` once the body has scrolled past
  * `bottom`, the foot of the big name in the scroll content. `part(key)` is an onLayout that records
  * one offset; the bottom is their sum, so a name nested in a row adds the row's y, its column's y and
- * its own y and height.
+ * its own y and height. `mode` names how the name is drawn (a family page's title or its tabs): when
+ * it changes, the parts recorded for the old one are dropped, so none of them is added to the new.
  */
-export function useStickyName(): { shown: boolean; onScrollY: (y: number) => void; part: (key: string, withHeight?: boolean) => (e: { nativeEvent: { layout: { y: number; height: number } } }) => void } {
+export function useStickyName(mode = ''): { shown: boolean; onScrollY: (y: number) => void; part: (key: string, withHeight?: boolean) => (e: { nativeEvent: { layout: { y: number; height: number } } }) => void } {
   const [shown, setShown] = useState(false);
   const parts = useRef<Record<string, number>>({});
+  const lastMode = useRef(mode);
+  if (lastMode.current !== mode) {
+    // Before the new layout is drawn, so its onLayout calls fill an empty record (code review 4).
+    lastMode.current = mode;
+    parts.current = {};
+  }
   const lastY = useRef(0);
   const bottom = () => {
     const v = Object.values(parts.current);
@@ -337,28 +344,16 @@ export function Title({
   children,
   sub,
   overline,
-  aside,
-  asideBelow,
   onLayout,
   onHeadingLayout,
 }: {
   children: ReactNode;
   sub?: ReactNode;
   overline?: string;
-  /** A quiet action beside the name ("Share" on every family page): level with its first line, the name wrapping beside it. */
-  aside?: ReactNode;
-  /** At 150% text and up: the aside on its own line under `sub` (DESIGN.md "Share beside the family name"). */
-  asideBelow?: boolean;
   onLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void;
   onHeadingLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void;
 }) {
   const t = useVeedu();
-  const inline = !!aside && !asideBelow;
-  const heading = (
-    <Txt variant="title" accessibilityRole="header" aria-level={1} style={[{ overflowWrap: 'anywhere' } as object, inline ? { flex: 1, minWidth: 0 } : null]} onLayout={inline ? undefined : onHeadingLayout}>
-      {children}
-    </Txt>
-  );
   return (
     <View style={{ marginTop: 8 }} onLayout={onLayout}>
       {overline ? (
@@ -366,17 +361,10 @@ export function Title({
           {overline}
         </Txt>
       ) : null}
-      {inline ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }} onLayout={onHeadingLayout}>
-          {heading}
-          {/* Centred on the name's first line; the target's padding reaches into the gutter. */}
-          <View style={{ marginTop: Math.min(0, (t.font.scale.title.lineHeight - t.size.target) / 2), marginRight: -12 }}>{aside}</View>
-        </View>
-      ) : (
-        heading
-      )}
+      <Txt variant="title" accessibilityRole="header" aria-level={1} style={{ overflowWrap: 'anywhere' } as object} onLayout={onHeadingLayout}>
+        {children}
+      </Txt>
       {sub ? <View style={{ marginTop: 4 }}>{sub}</View> : null}
-      {aside && asideBelow ? <View style={{ marginTop: 8, marginLeft: -12, alignSelf: 'flex-start' }}>{aside}</View> : null}
     </View>
   );
 }

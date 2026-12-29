@@ -113,12 +113,25 @@ export function homeSections(index: TreeIndex, treeName: string, meId: Id | null
   return { yours, related: all.filter((c) => !mine.some((f) => f.id === c.family?.id)) };
 }
 
-/** The related row's second part: "Gomez and Thomas", "Gomez, Thomas and 3 more" (names without "family"). */
+/**
+ * The related row's second part: "Gomez and Thomas", "Gomez, Thomas and 3 more" (names without
+ * "family"). "No family yet" is not a family: it is never named or counted, unless it is all there is.
+ */
 export function relatedNames(cards: { family: Family | null }[]): string {
-  const names = cards.map((c) => (c.family ? cleanFamilyName(c.family.name) : 'No family yet'));
-  if (names.length <= 1) return names[0] ?? '';
+  const names = cards.flatMap((c) => (c.family ? [cleanFamilyName(c.family.name)] : []));
+  if (!names.length) return cards.length ? 'No family yet' : '';
+  if (names.length === 1) return names[0];
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
   return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+/**
+ * The "Related families" page: the families, then "No family yet" on its own, last (it is not a
+ * family). Null with nobody chosen or nothing related: the page shows Home instead.
+ */
+export function relatedPage<C extends { family: Family | null }>(split: { yours: C[]; related: C[] } | null): { families: C[]; none: C | null } | null {
+  if (!split?.related.length) return null;
+  return { families: split.related.filter((c) => c.family), none: split.related.find((c) => !c.family) ?? null };
 }
 
 /**

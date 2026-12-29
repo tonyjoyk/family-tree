@@ -4,8 +4,11 @@
  * phone knows who she is, Home shows her own families (born into and married into) as the big cards
  * under "Your families", and every other family under one quiet row "Related families", which opens
  * a page of them; Back returns to Home. With nobody chosen, Home lists every family as before. Search,
- * the beta notice, "Add a family" and "Which one is you?" stay where they are. Sample names only
- * (Parambil, Gomez, Thomas, Chiramel, Mathew). Screenshots: artifacts/local-home-yours-*.png.
+ * the beta notice, "Add a family" and "Which one is you?" stay where they are. "No family yet" is not
+ * a family: it is not named or counted in the row, and comes last on the page under its own line. A
+ * family added from Home opens its own page. Sample names only (Parambil, Gomez, Thomas, Chiramel,
+ * Mathew, Rivera). Screenshots: artifacts/local-home-yours-*.png, at normal text (`?textScale=1`, so
+ * an E2E_TEXT_SCALE run never draws them at another size).
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -51,17 +54,18 @@ after(async () => {
   await h.cleanupTrees();
 });
 
-test('Elsa: "Your families" first, her two families as the big cards; one quiet row "Related families · Thomas, Chiramel and 2 more"; the rest of Home as before', T, async () => {
+test('Elsa: "Your families" first, her two families as the big cards; one quiet row "Related families · Thomas, Chiramel and 1 more"; the rest of Home as before', T, async () => {
   const { context, page, u, errors } = await newPhone();
   await h.seedMe(context, tree.key, { id: 'elsa', asked: true });
   await h.guard(() => page, 'home-yours', async () => {
-    await h.openHome(page, tree.key);
+    await h.openHome(page, tree.key, '?textScale=1');
     await heading(page, 'Your families').waitFor();
     assert.deepEqual(await cards(page), ['Parambil family', 'Gomez family'], 'only her families, the tree\'s family first');
     const row = page.getByRole('button', { name: RELATED }).filter({ visible: true });
-    assert.equal(await row.getAttribute('aria-label'), 'Related families: Thomas, Chiramel and 2 more');
+    // Rosa's "No family yet" is behind the row too, but it is not a family: not named, not counted.
+    assert.equal(await row.getAttribute('aria-label'), 'Related families: Thomas, Chiramel and 1 more');
     await u.expectText('Related families');
-    await u.expectText('Thomas, Chiramel and 2 more');
+    await u.expectText('Thomas, Chiramel and 1 more');
     // Under her cards, a 48 target or more.
     const rb = await row.boundingBox();
     const last = await button(page, 'Gomez family. 3 people').boundingBox();
@@ -79,15 +83,22 @@ test('Elsa: "Your families" first, her two families as the big cards; one quiet 
   await context.close();
 });
 
-test('"Related families" opens a page of the other families, with one line; a card opens its family; Back returns to Home', T, async () => {
+test('"Related families" opens a page of the other families, with one line, and "No family yet" last under its own line; a card opens its family; Back returns to Home', T, async () => {
   const { context, page, u, errors } = await newPhone();
   await h.seedMe(context, tree.key, { id: 'elsa', asked: true });
   await h.guard(() => page, 'home-related', async () => {
-    await h.openHome(page, tree.key);
+    await h.openHome(page, tree.key, '?textScale=1');
     await page.getByRole('button', { name: RELATED }).filter({ visible: true }).click();
     await heading(page, 'Related families').waitFor();
     await u.expectText('Families added to this tree by your relatives.');
-    assert.deepEqual(await cards(page), ['Thomas family', 'Chiramel family', 'Mathew family', 'No family yet'], 'Rosa has no family yet: that card is here too');
+    assert.deepEqual(await cards(page), ['Thomas family', 'Chiramel family', 'Mathew family', 'No family yet'], 'Rosa has no family yet: that card is here too, last');
+    // "No family yet" under its own line, below the families' line and the last family.
+    const line = page.getByText('People not in a family yet.', { exact: true }).filter({ visible: true });
+    const families = page.getByText('Families added to this tree by your relatives.', { exact: true }).filter({ visible: true });
+    const lb = await line.boundingBox();
+    assert.ok(lb.y > (await button(page, 'Mathew family. 1 person').boundingBox()).y, 'its line comes after the families');
+    assert.ok(lb.y < (await page.getByRole('button', { name: /^No family yet\. / }).filter({ visible: true }).boundingBox()).y, 'and right above its card');
+    assert.ok((await families.boundingBox()).y < lb.y);
     assert.equal(await page.title(), 'Related families');
     assert.deepEqual(await h.smallTargets(page), []);
     await u.shot('home-yours-related');
@@ -111,7 +122,7 @@ test('Tom, born in one family: one card under "Your families", every other famil
     await h.openHome(page, tree.key);
     await heading(page, 'Your families').waitFor();
     assert.deepEqual(await cards(page), ['Parambil family']);
-    assert.equal(await page.getByRole('button', { name: RELATED }).filter({ visible: true }).getAttribute('aria-label'), 'Related families: Gomez, Thomas and 3 more');
+    assert.equal(await page.getByRole('button', { name: RELATED }).filter({ visible: true }).getAttribute('aria-label'), 'Related families: Gomez, Thomas and 2 more');
   })();
   await context.close();
 });
@@ -120,7 +131,7 @@ test('nobody chosen ("Not now"): Home lists every family as before, with "Which 
   const { context, page, u } = await newPhone();
   await h.seedMe(context, tree.key, { id: null, asked: true });
   await h.guard(() => page, 'home-yours-none', async () => {
-    await h.openHome(page, tree.key);
+    await h.openHome(page, tree.key, '?textScale=1');
     await u.expectText('Families');
     assert.deepEqual(await cards(page), ['Parambil family', 'Gomez family', 'Thomas family', 'Chiramel family', 'Mathew family', 'No family yet']);
     assert.equal(await page.getByRole('button', { name: RELATED }).count(), 0);
@@ -154,4 +165,43 @@ test('at 320 wide and at 200% text: Home and "Related families" wrap, nothing cu
     })();
     await context.close();
   }
+});
+
+test('"Related families" with nobody chosen: Home instead, never a list of every family under the wrong line', T, async () => {
+  const { context, page, u } = await newPhone();
+  await h.seedMe(context, tree.key, { id: null, asked: true });
+  await h.guard(() => page, 'home-related-nobody', async () => {
+    await page.goto(`${h.BASE}/t/${tree.key}/related`);
+    await u.expectHome();
+    await u.expectText('Families');
+    assert.equal(await heading(page, 'Related families').count(), 0);
+    await u.expectNoText('Families added to this tree by your relatives.');
+  })();
+  await context.close();
+});
+
+// Last: it adds a family to the shared tree.
+test('a family added from Home opens its own page, with "Add the first person"; it is not lost behind "Related families"', T, async () => {
+  const { context, page, u, errors } = await newPhone();
+  await h.seedMe(context, tree.key, { id: 'elsa', asked: true });
+  await h.guard(() => page, 'home-add-family', async () => {
+    await h.openHome(page, tree.key, '?textScale=1');
+    await heading(page, 'Your families').waitFor();
+    await u.tap('Add a family');
+    await u.fill('What is this family called?', 'Rivera');
+    await u.tap('Add family');
+    await heading(page, 'Rivera family').waitFor();
+    // The sheet fades out over the new page, and is gone.
+    await page.getByLabel('What is this family called?', { exact: true }).filter({ visible: true }).first().waitFor({ state: 'detached', timeout: 3000 });
+    await u.expectText('Added the Rivera family.');
+    assert.ok(await u.shown(button(page, 'Add the first person')));
+    await u.shot('home-add-family-opens');
+    // Back is Home, where the new family waits behind "Related families".
+    await u.tap('Back');
+    await u.expectHome();
+    assert.deepEqual(await cards(page), ['Parambil family', 'Gomez family']);
+    assert.match(await page.getByRole('button', { name: RELATED }).filter({ visible: true }).getAttribute('aria-label'), /and 2 more$/);
+    assert.deepEqual(errors, []);
+  })();
+  await context.close();
 });

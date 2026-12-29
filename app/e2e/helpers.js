@@ -24,7 +24,12 @@ fs.mkdirSync(ARTIFACTS, { recursive: true });
 const SYNC_TIMEOUT = LIVE ? 150_000 : 90_000;
 
 const uid = () => randomUUID();
-const runTag = LIVE ? 'live' : 'local';
+/**
+ * `local-` or `live-`; with E2E_TEXT_SCALE also `ts<scale>-`, so a run at another text size never
+ * writes over the normal-text screenshots of the same names (UX audit of 29 Dec 2026: three Home
+ * captures were left at 200% by an E2E_TEXT_SCALE=2 run).
+ */
+const runTag = `${LIVE ? 'live' : 'local'}${process.env.E2E_TEXT_SCALE ? `-ts${String(process.env.E2E_TEXT_SCALE).replace(/[^0-9]+/g, '')}` : ''}`;
 const shotPath = (name) => path.join(ARTIFACTS, `${runTag}-${name.replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}.png`);
 
 /** Live runs are never counted as use (success-metrics.md): the phone's counting is switched off. */

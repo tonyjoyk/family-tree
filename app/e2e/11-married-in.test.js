@@ -42,7 +42,7 @@ async function kokkad(people = []) {
 
 /** Headings and row labels of the family page, after the top bar. */
 async function rows() {
-  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Edit the |Add )/.test(x.p)));
+  return (await u.outline()).filter((x) => x.h || (x.p && !/^(Back|Families|Search|Dates|Edit [^.]+ family's details|Add )/.test(x.p)));
 }
 
 /** The background colour of the visible button with this label. */
@@ -325,7 +325,7 @@ test('A family with only people added from it (not born in it) can be removed; t
   ]);
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.che}`);
   await u.personRow('Rita').waitFor(); // on the page, under "Not linked yet"
-  await u.tap('Edit the Chempakamattom family');
+  await u.tap("Edit Chempakamattom family's details");
   await u.expectNoText('You can remove the Chempakamattom family once no one is in it.');
   await u.tap('Remove the Chempakamattom family');
   await u.expectText("No one was born in it. The person not linked yet stays in the tree. Removing it can't be undone.");

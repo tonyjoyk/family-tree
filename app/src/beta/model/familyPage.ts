@@ -614,7 +614,8 @@ export function threadView(
 
   const sections: ThreadSection[] = [];
   const main = flatten(forest(false), Number.isFinite(maxDepth) ? maxDepth : Number.MAX_SAFE_INTEGER, true);
-  if (main.length) sections.push({ key: 'main', title: 'Eldest first', rows: main });
+  // The main lines have no header on screen (owner v2, 2): the title is never shown.
+  if (main.length) sections.push({ key: 'main', title: 'Main lines', rows: main });
   // "Not linked yet" never has steps or lines (RULES 5.5): each household is a short list of its own.
   const rest = flatten(forest(true), 0, false);
   if (rest.length) {
@@ -666,7 +667,7 @@ export interface FamilyAddRow {
 /**
  * Which lines of the family page get add rows: this one function, so the fallback in the round-2
  * audit (a child row on more lines) is a small change here (B-req 30). Today, for each top line
- * in "Eldest first" whose head was born here (not a "Name not added" parent, not someone who
+ * in the main lines whose head was born here (not a "Name not added" parent, not someone who
  * married in):
  * - "Add Ouseph's father or mother" just above the head, when the head has no father or mother;
  * - "Add a child of Ouseph" closing the line, one step in.

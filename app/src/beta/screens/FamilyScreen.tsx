@@ -11,7 +11,7 @@ import { showTabs } from '@/beta/model/me';
 import type { Family as FamilyData } from '@/beta/model/types';
 import { useLargeText } from '@/theme/veedu';
 
-import { addHref, addRelativeHref, editHref, familyHref, goBack, goFamilies, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
+import { addHref, addRelativeHref, editHref, familyHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
 import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar, useDocumentTitle, useStickyName, type BarAction } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
@@ -67,8 +67,12 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   }, [claim, page, store]);
 
   const title = family ? familyLabel(family.name) : 'No family yet';
-  // The sticky name (RULES.md 8.10) and the tab's title.
-  const sticky = useStickyName();
+  const you = useYou();
+  // Her two families (story F): tabs in the title's place on either of their pages.
+  const tabs = showTabs(index, state.view!.tree.name, you, familyId);
+  // The sticky name (RULES.md 8.10) and the tab's title. The page can gain or lose its tabs while
+  // open (she links her husband): the name's parts are then measured afresh (code review 4).
+  const sticky = useStickyName(tabs ? 'tabs' : 'title');
   useDocumentTitle(title);
   const count = familyCount(index, familyId);
   const maxDepth = layout.flat ? 0 : undefined;
@@ -79,7 +83,6 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const changed = [state.undo?.reveal ? { id: state.undo.reveal, at: state.undo.at } : null, state.flash?.reveal ? { id: state.flash.reveal, at: state.flash.at } : null];
   const pending = [...readOpened(key), ...changed].filter((o): o is { id: string; at: number } => !!o && o.at > memory.seen);
   // "You" (5.7): the first time this page shows after she is known, her household is open; then her own Show and Hide win.
-  const you = useYou();
   const openYou = !!you && memory.you !== you;
   const unfold = new Set<string>();
   if (pending.length || openYou) {
@@ -205,10 +208,9 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
     />
   );
 
-  // Her two families (story F): tabs in the title's place on either of their pages.
-  const tabs = showTabs(index, state.view!.tree.name, you, familyId);
-  // From a tabbed page Back is Home, whichever tab was last (switching tabs replaces the page).
-  const back = () => (tabs ? goFamilies(key) : goBack(treeHref(key)));
+  // Back is the screen below, as the phone's Back (code review 2). Switching tabs replaces the page,
+  // so from a tab Back goes where the first tab was opened from: Home, Search, a person's page.
+  const back = () => goBack(treeHref(key));
   // Only people born in the family keep it; anyone only "added from" it stays in the tree (as the server does).
   const removal = familyRemoval(familyBornCount(index, familyId), index.families.length);
   // Share sends the whole tree; it shows on every family page, in the top bar beside Edit (owner, v3 12).
@@ -218,7 +220,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
         { icon: 'share', text: 'Share', label: shareTitle(treeName), onPress: () => setSharing(true) },
         // "Edit" as on a person's page (R2): one sheet to rename the family, or remove it when no one was born in it.
         // Not in a read-only month: nothing on the sheet could be saved.
-        ...(state.sync !== 'readonly' ? [{ icon: 'edit' as const, text: 'Edit', label: `Edit the ${title}`, onPress: () => setEditing(true) }] : []),
+        ...(state.sync !== 'readonly' ? [{ icon: 'edit' as const, text: 'Edit', label: `Edit ${title}'s details`, onPress: () => setEditing(true) }] : []),
       ]
     : [];
   /** Someone may have been added on another phone while the sheet was open: say so calmly, remove nothing. */
@@ -281,7 +283,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
           {sections.map((sec, si) => {
             const [head, ...rest] = sec.title.split(' · ');
             const adds = familyAddRows(index, sec);
-            // Only "Not linked yet" has a hint ("Tap a person to link them."); the one under ELDEST FIRST
+            // Only "Not linked yet" has a hint ("Tap a person to link them."); the one under the main lines
             // was removed at Tony's request (27 Dec 2026).
             const hint = sec.hint;
             if (sec.key === 'loose') {

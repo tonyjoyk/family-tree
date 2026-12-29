@@ -7,10 +7,10 @@ import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
-import { afterWelcome, entryStep, homeSections, landingFamily, relatedNames, type EntryStep, type Me } from '@/beta/model/me';
+import { afterWelcome, entryStep, homeSections, landingFamily, relatedNames, relatedPage, type EntryStep, type Me } from '@/beta/model/me';
 import type { FamilyCardData } from '@/beta/model/familyPage';
 
-import { familyHref, goBack, relatedHref, searchHref, treeHref, whoHref } from '../nav';
+import { familyHref, goBack, goFamilies, relatedHref, searchHref, treeHref, whoHref } from '../nav';
 import { takeEntry, treeShown } from '../ui/entry';
 import { chooseMe, readMe, useMe, writeMe } from '../ui/me';
 import { Screen, TabBar, Title, TopBar, useDocumentTitle } from '../ui/chrome';
@@ -179,6 +179,9 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
           store.apply([edit]);
           store.showFlash(`Added the ${familyLabel(family.name)}.`);
           setAdding(false);
+          // With her families first, a new family would sit behind "Related families" (code review 1):
+          // open its page, where "Add the first person" waits.
+          if (split) router.push(familyHref(key, family.id));
         }}
       />
       {SHOW_TEXT_SIZE ? (
@@ -250,7 +253,11 @@ function RelatedRow({ names, onPress }: { names: string; onPress: () => void }) 
   );
 }
 
-/** "Related families" (frame `j2-related`): every family that is not one of hers, as Home's cards. Back is Home. */
+/**
+ * "Related families" (frame `j2-related`): every family that is not one of hers, as Home's cards,
+ * then "No family yet" on its own, last (it is not a family). Back is Home. With nobody chosen or
+ * nothing related (a link, or a change on another phone), Home itself.
+ */
 export function RelatedScreen() {
   return <TreeGate>{(ctx) => <Related {...ctx} />}</TreeGate>;
 }
@@ -258,16 +265,31 @@ export function RelatedScreen() {
 function Related({ treeKey: key, index, state, status }: TreeCtx) {
   const you = useYou();
   useDocumentTitle('Related families');
-  const split = homeSections(index, state.view!.tree.name, you);
-  // Nobody chosen (a link opened straight here): every family.
-  const cards = split ? split.related : familyCards(index);
+  const page = relatedPage(homeSections(index, state.view!.tree.name, you));
+  useEffect(() => {
+    // Back to Home if it is below, else Home in this page's place.
+    if (!page) goFamilies(key);
+  }, [page, key]);
+  if (!page) return <Screen top={<TopBar />} scroll={false}>{null}</Screen>;
   return (
     <Screen top={<TopBar left="back" onLeft={() => goBack(treeHref(key))} />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
       <Title>Related families</Title>
-      <Muted style={{ marginTop: 4 }}>Families added to this tree by your relatives.</Muted>
-      <View style={{ marginTop: 8 }}>
-        <FamilyCards treeKey={key} index={index} cards={cards} />
-      </View>
+      {page.families.length ? (
+        <>
+          <Muted style={{ marginTop: 4 }}>Families added to this tree by your relatives.</Muted>
+          <View style={{ marginTop: 8 }}>
+            <FamilyCards treeKey={key} index={index} cards={page.families} />
+          </View>
+        </>
+      ) : null}
+      {page.none ? (
+        <View style={{ marginTop: page.families.length ? 24 : 4 }}>
+          <Muted>People not in a family yet.</Muted>
+          <View style={{ marginTop: 8 }}>
+            <FamilyCards treeKey={key} index={index} cards={[page.none]} />
+          </View>
+        </View>
+      ) : null}
       <View style={{ height: 24 }} />
     </Screen>
   );

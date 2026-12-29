@@ -120,7 +120,7 @@ describe('family page thread lines, one fixed order (Concept 4, 27 Dec 2026)', (
   it('grandfather at the top, his wife under him, children one step in, grandchildren two; the wife under her husband', () => {
     const index = new TreeIndex(kokkad());
     const secs = threadView(index, 'kok');
-    expect(secs.map((sec) => sec.title)).toEqual(['Eldest first']);
+    expect(secs.map((sec) => sec.title)).toEqual(['Main lines']);
     expect(shape(secs)).toEqual([['mathew@0', 'annamma@0', 'joy@1', 'mini@1', 'tony@2', 'tina@2']]);
     const mini = secs[0].rows[3].row as PageMember;
     expect(mini.partner?.id).toBe('joy');

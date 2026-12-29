@@ -4,7 +4,8 @@
  * v2 and v3). On a family page that is one of her two families the tabs take the title's place,
  * each with its count pill; Share and Edit are in the top bar on every family page; "Eldest first"
  * is gone; a page without tabs shows the count as a pill beside the title; switching tabs replaces
- * the history entry and Back goes to Home; the sticky name on scroll; from 150% text the tabs stack;
+ * the history entry and Back goes where the first tab was opened from (Home, a person's page), as
+ * the phone's Back does; the sticky name on scroll; from 150% text the tabs stack;
  * a long name wraps and is never cut. Sample names only (Parambil, Gomez, Thomas, Puthenpurackal).
  * Screenshots: artifacts/local-f-*.png.
  */
@@ -72,7 +73,7 @@ test('Elsa sees both families as tabs, each with its count pill; Share and Edit 
     assert.equal(await page.getByText('7 people', { exact: true }).count(), 0, 'no "7 people" line');
     // Share and Edit in the top bar, one tap each, 48 high.
     const share = button(page, 'Share the Parambil tree');
-    const edit = button(page, 'Edit the Parambil family');
+    const edit = button(page, "Edit Parambil family's details");
     const sb = await share.boundingBox();
     const eb = await edit.boundingBox();
     assert.ok(sb.y < 80 && eb.y < 80 && sb.x < eb.x, 'Share then Edit, at the top');
@@ -113,6 +114,32 @@ test('switching tabs shows the other family at once and replaces the history ent
     await page.waitForFunction(() => /^Parambil family/.test(document.querySelector('nav[aria-label="Your families"] [aria-current="page"]')?.getAttribute('aria-label') ?? ''));
     await u.tap('Back');
     await u.expectHome();
+  })();
+  await context.close();
+});
+
+test('Back from a tabbed page opened from a person\'s page returns to that page, after a tab switch too (as the phone\'s Back)', T, async () => {
+  const { context, page, u, errors } = await asElsa();
+  await h.guard(() => page, 'f-back-person', async () => {
+    await page.goto(`${h.BASE}/t/${tree.key}/person/elsa?textScale=1`);
+    const onElsa = h.personMarker('Elsa')(page).filter({ visible: true });
+    await onElsa.waitFor();
+    // Her family link, under FAMILIES on her page.
+    await page.getByRole('button', { name: /^Gomez family\b/ }).filter({ visible: true }).last().click();
+    await nav(page).waitFor();
+    assert.match(await current(page).getAttribute('aria-label'), /^Gomez family/);
+    await u.tap('Back');
+    await onElsa.waitFor();
+    assert.equal(await nav(page).count(), 0);
+    // Again, switching to the Parambil tab first: Back still reaches her page, not Home.
+    await page.getByRole('button', { name: /^Gomez family\b/ }).filter({ visible: true }).last().click();
+    await nav(page).waitFor();
+    await tabLinks(page).nth(0).click();
+    await page.waitForFunction(() => /^Parambil family/.test(document.querySelector('nav[aria-label="Your families"] [aria-current="page"]')?.getAttribute('aria-label') ?? ''));
+    await u.tap('Back');
+    await onElsa.waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Add a family', exact: true }).filter({ visible: true }).count(), 0, 'not Home');
+    assert.deepEqual(errors, []);
   })();
   await context.close();
 });
@@ -158,7 +185,7 @@ test('no tabs on another family\'s page, for someone born in the family, or with
       assert.ok(pb.y >= tb.y && pb.y + pb.height <= tb.y + tb.height + 1, 'inside the title');
       await u.expectNoText('Eldest first');
       assert.ok(await u.shown(button(page, 'Share the Parambil tree')));
-      assert.ok(await u.shown(button(page, `Edit the ${name}`)));
+      assert.ok(await u.shown(button(page, `Edit ${name}'s details`)));
       assert.ok((await button(page, 'Share the Parambil tree').boundingBox()).y < 80, 'Share in the top bar');
       if (shot) await u.shot(shot);
     })();
@@ -178,7 +205,7 @@ test('the sticky name: once the tabs have gone under the bar, the family\'s name
     assert.equal((await bar.textContent()).trim(), 'Parambil family');
     // Share and Edit stay in the bar.
     assert.ok(await u.shown(button(page, 'Share the Parambil tree')));
-    assert.ok(await u.shown(button(page, 'Edit the Parambil family')));
+    assert.ok(await u.shown(button(page, "Edit Parambil family's details")));
     await u.shot('f-scrolled');
     await scrollBy(page, 0);
     await bar.waitFor({ state: 'hidden' });
@@ -220,7 +247,7 @@ test('at 200% text the tabs stack, full width: the bar at the left of the one on
     assert.ok(b.y >= a.y + a.height - 1, 'stacked');
     assert.ok(a.width > 300 && Math.abs(a.width - b.width) < 1, 'full width');
     assert.ok(await u.shown(button(page, 'Share the Parambil tree')));
-    assert.ok(await u.shown(button(page, 'Edit the Parambil family')));
+    assert.ok(await u.shown(button(page, "Edit Parambil family's details")));
     const brand = page.getByRole('heading', { name: 'Veedu', exact: true }).filter({ visible: true });
     assert.ok((await brand.boundingBox()).width <= 40, 'the mark alone');
     assert.deepEqual(await h.sideways(page), []);

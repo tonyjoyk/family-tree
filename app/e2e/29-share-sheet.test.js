@@ -61,7 +61,7 @@ test('A family page has "Share" then "Edit" in the top bar, 48 high (owner v3 12
   const btn = shareBeside();
   await btn.waitFor();
   const b = await btn.boundingBox();
-  const edit = await page.getByRole('button', { name: 'Edit the Parambil family', exact: true }).filter({ visible: true }).boundingBox();
+  const edit = await page.getByRole('button', { name: "Edit Parambil family's details", exact: true }).filter({ visible: true }).boundingBox();
   const name = await page.getByRole('heading', { name: 'Parambil family', exact: true }).filter({ visible: true }).boundingBox();
   assert.ok(b.height >= 47.5 && b.width >= 72, `a 48 target, 72 wide: ${JSON.stringify(b)}`);
   assert.ok(b.y + b.height <= name.y, `in the top bar, above the name: ${JSON.stringify({ b, name })}`);

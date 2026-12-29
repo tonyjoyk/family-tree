@@ -63,7 +63,7 @@ async function sections() {
       // The family's title starts the top of the list (there is no "Eldest first" header since story F).
       cur = { h: /^(Kokkad family|Chiramel family|No family yet)/.test(x.h) ? 'top' : x.h, rows: [] };
       out.push(cur);
-    } else if (cur && /\. /.test(x.p) && !/^(Add |Edit the |Share the |Show |Hide )/.test(x.p)) cur.rows.push(x.p);
+    } else if (cur && /\. /.test(x.p) && !/^(Add |Edit [^.]+ family's details|Share the |Show |Hide )/.test(x.p)) cur.rows.push(x.p);
   }
   return out.filter((x) => x.h !== 'top' || x.rows.length);
 }

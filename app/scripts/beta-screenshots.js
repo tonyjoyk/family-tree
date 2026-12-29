@@ -918,7 +918,7 @@ const check = (ok, what) => {
   console.log('Family Edit sheet');
   await toFamily();
   check((await page.getByRole('link', { name: 'Rename the Kokkad family', exact: true }).count()) === 0, 'family page: no Rename link');
-  await tap('Edit the Kokkad family');
+  await tap("Edit Kokkad family's details");
   check(await see('You can remove the Kokkad family once no one is in it.'), 'Edit sheet with people: the plain line in place of Remove');
   check(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) !== 'What is this family called?', 'Edit sheet: the field is not focused on opening');
   await shot('r2-edit-sheet');
@@ -926,7 +926,7 @@ const check = (ok, what) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${page.url().split('?')[0]}?textScale=2`);
   await page.waitForTimeout(800);
-  await tap('Edit the Kokkad family');
+  await tap("Edit Kokkad family's details");
   await page.waitForTimeout(400);
   check(!(await wideOrSideways()), 'Edit sheet at 200% on 320px: nothing scrolls sideways');
   const smallR = await smallTargets();
@@ -943,7 +943,7 @@ const check = (ok, what) => {
   await tap('Add family');
   await tapPerson('Chiramel family');
   check((await page.getByRole('button', { name: 'Remove the Chiramel family', exact: true }).filter({ visible: true }).count()) === 0, 'the empty page has no Remove button of its own');
-  await tap('Edit the Chiramel family');
+  await tap("Edit Chiramel family's details");
   await shot('r2-edit-sheet-empty');
   await tap('Remove the Chiramel family');
   check(await see("No one is in it. Removing it can't be undone."), 'the remove confirm says why it is safe');
@@ -960,7 +960,7 @@ const check = (ok, what) => {
   await tap('Start', 'button', phone3);
   await tap('Open the tree', 'button', phone3);
   check(await see('No one has been added to the Chiramel family yet.', phone3), 'a new tree opens on its only family');
-  await tap('Edit the Chiramel family', 'button', phone3);
+  await tap("Edit Chiramel family's details", 'button', phone3);
   check((await phone3.getByText(/remove/i).filter({ visible: true }).count()) === 0, 'the only family: no Remove link and no line');
   await shot('r2-edit-sheet-only-family', false, phone3);
   await ctx3.close();

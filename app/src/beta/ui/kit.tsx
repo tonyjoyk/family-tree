@@ -788,19 +788,15 @@ export function QuietAddRow({ label, accessibilityLabel, onPress, indent = 0, di
 
 /**
  * The one Children row (RULES 5.3, 5.5; fold-lines-check M1): "Children: Bibin and Binu", names 600
- * `ink` after "Children: " in `inkMuted`, the whole row one 48 target. Two jobs, told apart by the
- * chevron: right, with the family line under it, opens the sheet of children who belong to another
- * family; down (`fold`) opens a folded line in place. `noArrow`: the round button on the line already
- * points at a folded row, so it has no arrow of its own (Tony, 28 Dec 2026: one arrow, not two).
+ * `ink` after "Children: " in `inkMuted`, the family line under it and a right chevron; the whole
+ * row one 48 target that opens the sheet of children who belong to another family.
  */
-export function ChildrenRow({ names, family, fold, noArrow, onPress, accessibilityLabel, indent = 0, hyphenate, nativeID }: { names: string; family?: string; fold?: boolean; noArrow?: boolean; onPress: () => void; accessibilityLabel: string; indent?: number; hyphenate?: boolean; nativeID?: string }) {
+export function ChildrenRow({ names, family, onPress, accessibilityLabel, indent = 0, hyphenate }: { names: string; family?: string; onPress: () => void; accessibilityLabel: string; indent?: number; hyphenate?: boolean }) {
   const t = useVeedu();
   return (
     <Pressable
-      nativeID={nativeID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      {...(fold ? { 'aria-expanded': false } : {})}
       onPress={onPress}
       style={({ pressed }) => [styles.kids, { paddingLeft: t.space.gutter + indent + 62, paddingRight: t.space.gutter, minHeight: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -817,7 +813,7 @@ export function ChildrenRow({ names, family, fold, noArrow, onPress, accessibili
           </Txt>
         ) : null}
       </View>
-      {noArrow ? null : fold ? <Icon name="down" color={t.color.border} size={20} style={{ marginLeft: -6, marginRight: -5 }} /> : <RowChevron />}
+      <RowChevron />
     </Pressable>
   );
 }
@@ -825,8 +821,8 @@ export function ChildrenRow({ names, family, fold, noArrow, onPress, accessibili
 /**
  * A fold row (owner, 29 Dec 2026; RULES 5.5, DESIGN.md "Fold row"): full width, right under its
  * person, at their step; the words in their name column in `body` (17/400) ink, "Show wife and 2
- * children" / "Hide 4 children"; a 20 chevron in `inkMuted` in the row chevrons' column, down folded,
- * up open. The whole row is one 48 target, one button with `aria-expanded`; it stays where it is when
+ * children" / "Hide 4 children"; a chevron in `inkMuted` in the row chevrons' column, down folded,
+ * up open, 20 at normal text and growing with it to 32, as the add row's plus does (UX audit 4). The whole row is one 48 target, one button with `aria-expanded`; it stays where it is when
  * tapped (the people open below it) and wraps at large text with the chevron on its first line.
  * Open under a married son or daughter (2A), the teal couple thread runs through its empty avatar column.
  */
@@ -851,6 +847,7 @@ export function FoldRow({
 }) {
   const t = useVeedu();
   const body = textStyle(t, 'body');
+  const chev = signSize(t.textScale);
   return (
     <Pressable
       nativeID={nativeID}
@@ -870,7 +867,7 @@ export function FoldRow({
       </Txt>
       {/* Centred on the first line, so at 200% text the chevron stays by the first words. */}
       <View style={{ height: body.lineHeight ?? 26, justifyContent: 'center' }}>
-        <Icon name="down" color={t.color.inkMuted} size={20} style={[{ marginLeft: -6, marginRight: -5 }, open ? { transform: [{ rotate: '180deg' }] } : null]} />
+        <Icon name="down" color={t.color.inkMuted} size={chev} style={[{ marginLeft: -Math.round((6 * chev) / 20), marginRight: -Math.round((5 * chev) / 20) }, open ? { transform: [{ rotate: '180deg' }] } : null]} />
       </View>
     </Pressable>
   );

@@ -223,7 +223,7 @@ describe('the split fix (code review C1): the part with a born-here head of a li
     const s = beta12();
     const after = applyEdits(s, removePersonEdits(s, 'joy'));
     expect(sections(after)).toEqual([
-      { key: 'main', title: 'Eldest first', ids: ['ouseph', 'mariakutty'], labels: [] },
+      { key: 'main', title: 'Main lines', ids: ['ouseph', 'mariakutty'], labels: [] },
       { key: 'loose', title: 'Not linked yet · 3 people', ids: ['mini', 'tony', 'tina'], labels: ['Mini, Tony and Tina'] },
     ]);
     // The sheet says what the children lose (audit L1).
