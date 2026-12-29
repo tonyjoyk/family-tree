@@ -157,12 +157,13 @@ export function SelectButton({ label, value, placeholder, onPress, compact }: { 
       onPress={onPress}
       style={[
         styles.select,
-        { minHeight: t.size.field, borderRadius: t.radius.field, borderWidth: t.border.control, borderColor: t.color.border, paddingHorizontal: compact ? 12 : 16, backgroundColor: t.color.bg },
+        // 12 above and below the text, as a Text field: the same height at every text size (UX audit F2).
+        { minHeight: t.size.field, paddingVertical: 12, borderRadius: t.radius.field, borderWidth: t.border.control, borderColor: t.color.border, paddingHorizontal: compact ? 12 : 16, backgroundColor: t.color.bg },
       ]}>
       <Txt variant="body" color={value ? t.color.ink : t.color.inkPlaceholder} style={{ flex: 1, fontSize: Math.round(18 * t.textScale), lineHeight: Math.round(24 * t.textScale) }} numberOfLines={2}>
         {value ?? placeholder ?? ''}
       </Txt>
-      <Icon name="down" size={20} />
+      <Icon name="down" size={Math.round(20 * t.textScale)} />
     </Pressable>
   );
 }

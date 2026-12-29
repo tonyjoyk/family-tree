@@ -269,6 +269,9 @@ test(
       const day = await u.vis(page.getByLabel('Date of birth: day', { exact: true })).boundingBox();
       const year = await u.vis(page.getByLabel('Date of birth: year (if known)', { exact: true })).boundingBox();
       assert.ok(year.y > day.y + day.height, 'Day, Month, Year stack');
+      // UX audit F2: the Month box is as tall as Day and Year at every text size.
+      const month = await u.vis(page.getByRole('button', { name: /^Date of birth: month/ })).boundingBox();
+      assert.ok(Math.abs(month.height - day.height) <= 2, `Month ${month.height} high, Day ${day.height}`);
       await u.vis(page.getByRole('button', { name: 'Done', exact: true })).scrollIntoViewIfNeeded();
       await shot('7-sheet-text200');
       await u.tap('Close');
