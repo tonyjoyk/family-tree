@@ -345,29 +345,7 @@ export function AgeOrBirth({
   );
   const dateBox = (
     <View style={half}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Date of birth: ${dateText ? dateWords : 'not added'}. ${dateText ? 'Change' : 'Add'}`}
-        onPress={onOpenDate}
-        style={({ pressed }) => [
-          styles.select,
-          {
-            minHeight: t.size.field,
-            borderRadius: t.radius.field,
-            borderWidth: t.border.control,
-            borderColor: t.color.border,
-            paddingLeft: 16,
-            paddingRight: 12,
-            paddingVertical: 8,
-            gap: 6,
-            backgroundColor: pressed ? t.color.surface : t.color.bg,
-          },
-        ]}>
-        <Txt variant="body" color={dateText ? t.color.ink : t.color.inkPlaceholder} style={{ flex: 1, fontSize, lineHeight }}>
-          {dateText ?? 'Day, month'}
-        </Txt>
-        {dateText ? null : <Icon name="cal" size={20} color={t.color.ink} />}
-      </Pressable>
+      <DateBox label="Date of birth" text={dateText} words={dateWords} placeholder="Day, month" onPress={onOpenDate} />
     </View>
   );
   if (stack) {
@@ -411,7 +389,10 @@ export function BirthSheet({
   error,
   onDone,
   onClose,
+  field = 'Date of birth',
 }: {
+  /** The date's name for screen readers on its boxes ("Ormma day: day"). */
+  field?: string;
   visible: boolean;
   title: string;
   value: DateInput;
@@ -423,12 +404,46 @@ export function BirthSheet({
 }) {
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
-      <DateFields label="Date of birth" value={value} onChange={onChange} invalid={!!error} yearLabel="Year (if known)" stackUnder={360} />
+      <DateFields label={field} value={value} onChange={onChange} invalid={!!error} yearLabel="Year (if known)" stackUnder={360} />
       {error ? <ErrorText text={error} /> : echo ? <Echo text={echo} /> : null}
       <View style={{ marginTop: 24, marginBottom: 8 }}>
         <Button label="Done" onPress={onDone} />
       </View>
     </Sheet>
+  );
+}
+
+/**
+ * A date shown in a box that looks like a Text field but is a button, opening the date sheet
+ * (Date of birth, age-dob A; Ormma day, RULES 8.11). Screen readers hear "Ormma day: 1 October 2019.
+ * Change" or "…: not added. Add".
+ */
+export function DateBox({ label, text, words, placeholder, onPress, invalid }: { label: string; text: string | null; words: string; placeholder: string; onPress: () => void; invalid?: boolean }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${text ? words : 'not added'}. ${text ? 'Change' : 'Add'}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.select,
+        {
+          minHeight: t.size.field,
+          borderRadius: t.radius.field,
+          borderWidth: invalid ? t.border.selected : t.border.control,
+          borderColor: invalid ? t.color.danger : t.color.border,
+          paddingLeft: 16,
+          paddingRight: 12,
+          paddingVertical: 8,
+          gap: 6,
+          backgroundColor: pressed ? t.color.surface : t.color.bg,
+        },
+      ]}>
+      <Txt variant="body" color={text ? t.color.ink : t.color.inkPlaceholder} style={{ flex: 1, fontSize: Math.round(18 * t.textScale), lineHeight: Math.round(24 * t.textScale) }}>
+        {text ?? placeholder}
+      </Txt>
+      {text ? null : <Icon name="cal" size={20} color={t.color.ink} />}
+    </Pressable>
   );
 }
 

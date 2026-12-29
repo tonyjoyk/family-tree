@@ -1,8 +1,8 @@
 import { router, useNavigation, useRoute } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Platform, Pressable, View } from 'react-native';
 
-import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, birthWords, ageBoxLocked, settleAge, shownAge, toInput, toParts, typeAge } from '@/beta/model/ageBirth';
+import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, birthWords, ageBoxLocked, ormmaEcho, settleAge, shownAge, toInput, toParts, typeAge } from '@/beta/model/ageBirth';
 import { dateProblem, formatDateWords, formatPartial } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
 import { sameNameTwice, startsAsFull } from '@/beta/model/names';
@@ -38,7 +38,7 @@ import { mergeWithUndo } from '../merging';
 import { familyHref, goBack, howHref, personHref, sameHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { getToday } from '../today';
 import { Screen, StatusLine, Title, TopBar } from '../ui/chrome';
-import { AgeOrBirth, BirthSheet, ChoicePair, DateFields, Echo, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
+import { AgeOrBirth, BirthSheet, ChoicePair, DateBox, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
 import { Button, GroupHeader, Icon, PersonRow, Txt } from '../ui/kit';
 import { Confirm, DiscardSheet, Sheet, SheetRow } from '../ui/overlay';
 import { useBackGuard } from '../ui/backGuard';
@@ -56,6 +56,14 @@ export function EditPersonScreen() {
 }
 
 type NavRoute = { name?: string; params?: Record<string, unknown> };
+
+/** Glide a revealed field into view (a jump with Reduce Motion), without moving focus (RULES 8.11). */
+function revealInView(node: unknown) {
+  const el = node as { scrollIntoView?: (o: ScrollIntoViewOptions) => void } | null;
+  if (Platform.OS !== 'web' || !el?.scrollIntoView) return;
+  const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
+}
 
 /** A screen in the tree's stack that is about this person: their page, their Edit form, a question about them or a form adding their relative. */
 const isAbout = (r: NavRoute | undefined, id: string): boolean => {
@@ -170,6 +178,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const [dateDraftError, setDateDraftError] = useState<string | null>(null);
   const [inMemory, setInMemory] = useState(initial.inMemory);
   const [death, setDeath] = useState<DateInput>(initial.death);
+  /** The Ormma day sheet (RULES 8.11): open with a copy of the date, kept by Done, left by Close. */
+  const [deathDraft, setDeathDraft] = useState<DateInput | null>(null);
+  const [deathDraftError, setDeathDraftError] = useState<string | null>(null);
+  /** The Ormma day field, brought into view when "In memory" reveals it. */
+  const ormmaRef = useRef<ComponentRef<typeof View>>(null);
   const [familyId, setFamilyId] = useState<string | null>(initial.familyId);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [dups, setDups] = useState<Person[]>([]);
@@ -194,7 +207,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   // Leaving with unsaved changes asks first (QA walkthrough issue 3): the top-bar Back, the phone's back, a tab.
   // A date typed in the date sheet and not yet kept with Done counts too.
-  const unsaved = dirty || (!!dateDraft && JSON.stringify(dateDraft) !== JSON.stringify(birth));
+  const unsaved = dirty || (!!dateDraft && JSON.stringify(dateDraft) !== JSON.stringify(birth)) || (!!deathDraft && JSON.stringify(deathDraft) !== JSON.stringify(death));
   const dirtyRef = useRef(unsaved);
   useEffect(() => {
     dirtyRef.current = unsaved;
@@ -207,6 +220,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       setConfirmLeave(() => () => {
         leaving.current = true;
         setDateDraft(null);
+        setDeathDraft(null);
         leave();
       }),
   );
@@ -272,7 +286,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const ageShown = ageLocked ? '' : age;
   const deathParts = toParts(death);
   const deathProblem = inMemory ? dateProblem(deathParts, today) : null;
-  const deathEcho = inMemory && !deathProblem && (deathParts.year || deathParts.month) ? formatDateWords(formatPartial(deathParts)) : null;
 
   /** The relation to save: given, or from Man or Woman for "son or daughter" and "father or mother". */
   const relationFor = (g: 'm' | 'f' | null | undefined): Relation | undefined =>
@@ -852,19 +865,55 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             setInMemory(v === 'mem');
             // Back to "With us": the year fills the age in again.
             if (v === 'alive' && birth.year) setAge(shownAge('', birth, false, today));
+            // "In memory" reveals the Ormma day box: the page brings it into view; focus stays on the tile (RULES 8.11).
+            if (v === 'mem' && !inMemory) setTimeout(() => revealInView(ormmaRef.current), 50);
           }}
           options={[
             { value: 'alive', label: 'With us' },
             { value: 'mem', label: 'In memory' },
           ]}
         />
+        {inMemory ? (
+          <View ref={ormmaRef} style={{ marginTop: 16 }}>
+            <Txt variant="label">Ormma day (the day they passed)</Txt>
+            <View style={{ marginTop: 8 }}>
+              <DateBox
+                label="Ormma day"
+                text={birthBoxText(death)}
+                words={birthWords(death)}
+                placeholder="Day, month, year"
+                invalid={!!errors.death}
+                onPress={() => {
+                  setDeathDraftError(null);
+                  setDeathDraft(death);
+                }}
+              />
+            </View>
+            {errors.death ? <ErrorText text={errors.death} /> : null}
+          </View>
+        ) : null}
       </FieldBlock>
-      {inMemory ? (
-        <FieldBlock label="Ormma day (the day they passed)" hint="Leave the year empty if you don't know it." error={errors.death}>
-          <DateFields label="Ormma day" value={death} onChange={setDeath} invalid={!!errors.death} />
-          {deathEcho ? <Echo text={deathEcho} /> : null}
-        </FieldBlock>
-      ) : null}
+      <BirthSheet
+        visible={!!deathDraft}
+        field="Ormma day"
+        title={plainText(calledName).trim() ? `${plainText(calledName).trim()}'s Ormma day` : 'Ormma day'}
+        value={deathDraft ?? death}
+        onChange={(v) => {
+          setDeathDraft(v);
+          if (deathDraftError) setDeathDraftError(null);
+        }}
+        echo={deathDraft ? ormmaEcho(deathDraft, today) : null}
+        error={deathDraftError}
+        onDone={() => {
+          if (!deathDraft) return;
+          const why = birthSheetProblem(deathDraft, today);
+          if (why) return setDeathDraftError(why);
+          setDeath(deathDraft);
+          setDeathDraft(null);
+          if (errors.death) setErrors({ ...errors, death: null });
+        }}
+        onClose={() => setDeathDraft(null)}
+      />
 
       {mode === 'edit' ? familyBlock : null}
       {Object.values(errors).some(Boolean) ? <ErrorText text="Please check the fields above." /> : null}

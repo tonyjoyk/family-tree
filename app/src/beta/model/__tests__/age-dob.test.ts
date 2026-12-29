@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, emptyDate, settleAge, ageBoxLocked, shownAge, typeAge, type DateInput } from '../ageBirth';
+import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, emptyDate, ormmaEcho, settleAge, ageBoxLocked, shownAge, typeAge, type DateInput } from '../ageBirth';
 import { compareElder } from '../dates';
 import { addPersonEdits, applyEdits, updatePersonEdits, type PersonFields } from '../edits';
 import { personDetails } from '../labels';
@@ -284,5 +284,18 @@ describe('person page: a birthday with a rough age', () => {
     ]);
     expect(personDetails({ ...annie, inMemory: true }, today)).toEqual([{ key: 'birth', icon: 'cake', label: 'Birthday', value: '14 August' }]);
     expect(personDetails({ ...annie, birthDate: null }, today)).toEqual([{ key: 'birth', icon: 'cake', label: 'Age', value: 'About 70 years old' }]);
+  });
+});
+
+describe('the Ormma day box and sheet (edit-and-sticky "mem" option B)', () => {
+  it('the sheet reads the line the person page will read', () => {
+    expect(ormmaEcho(d('1', 10, '2019'), today)).toBe('Ormma day 1 October 2019');
+    expect(ormmaEcho(d('1', 10, ''), today)).toBe('Ormma day 1 October');
+    expect(ormmaEcho(emptyDate, today)).toBeNull();
+    // A month alone asks for the day, as Date of birth does.
+    expect(ormmaEcho(d('', 10, ''), today)).toBeNull();
+  });
+  it('the box reads the short date', () => {
+    expect(birthBoxText(d('1', 10, '2019'))).toBe('1 Oct 2019');
   });
 });

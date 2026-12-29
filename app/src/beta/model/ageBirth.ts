@@ -146,3 +146,10 @@ export function birthEcho(birth: DateInput, inMemory: boolean, today: Date): str
   const age = inMemory ? null : ageFromYear(birth, today);
   return `${parts.day != null ? 'Birthday' : 'Born'} ${words}${age != null ? ` · age ${age}` : ''}`;
 }
+
+/** The Ormma day sheet's line, as the person page will read it: "Ormma day 1 October 2019" (RULES 8.11). */
+export function ormmaEcho(death: DateInput, today: Date): string | null {
+  if (birthSheetProblem(death, today)) return null;
+  const words = formatDateWords(formatPartial(toParts(death)));
+  return words ? `Ormma day ${words}` : null;
+}

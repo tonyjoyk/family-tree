@@ -271,6 +271,10 @@ Don't: change the tile while she types, or guess on the Edit form.
 **8.10 The name stays in view.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, sticky A)
 On the person page and the family page, once the big name scrolls under the top bar it shows, smaller, in the bar in place of the mark; Back stays on the left. At 150% text and over it sits after Back and wraps to two lines, never cut. Screen readers hear the page's H1 and the document title, never the bar title twice.
 
+**8.11 A choice that reveals a field shows it.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, "mem" option B)
+Tapping "In memory" reveals one box, "Ormma day (the day they passed)", 16 under the tiles inside the same field, and the page glides it into view (a jump with Reduce Motion). It opens the same sheet as Date of birth ("Annie's Ormma day": Day, Month, "Year (if known)", Done). Focus stays on the tile.
+Don't: add a field below the fold or behind the keyboard and leave it there.
+
 ## 9. Process
 
 **9.1 Every new or changed screen is checked against this file before Tony sees it.**

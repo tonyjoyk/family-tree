@@ -111,7 +111,7 @@ test('Mother: in memory with an ormma day; family defaults to "Not sure yet"', T
   await u.fill('Name', 'Mariakutty');
   await u.tap('In memory', 'radio');
   await u.birthday('2', 'March', '2015', 'Ormma day');
-  await u.expectText('2 March 2015');
+  await u.expectText('2 Mar 2015');
   await u.tap('Save');
   await u.expectText("Added Mariakutty as Joy's mother.");
   await expectRow('Mariakutty, in memory. Mother.');
