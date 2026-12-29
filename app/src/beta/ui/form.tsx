@@ -282,9 +282,15 @@ export function AgeOrBirth({
   dateWords,
   onOpenDate,
   invalid,
+  onAgeBlur,
+  ageLocked,
 }: {
   age: string;
   onAgeChange: (raw: string) => void;
+  /** Leaving the box: the form decides then whether a different age clears the year (code review M1). */
+  onAgeBlur?: () => void;
+  /** In memory with a birth year: the age comes from the date and can't be typed (code review M1). */
+  ageLocked?: boolean;
   /** The short date in the box ("14 Aug 1956"), or null for none. */
   dateText: string | null;
   /** The same date in full words, for screen readers ("14 August 1956"). */
@@ -316,11 +322,14 @@ export function AgeOrBirth({
         label="Age in years"
         value={age}
         onChangeText={onAgeChange}
+        onBlur={onAgeBlur}
+        editable={!ageLocked}
+        aria-disabled={ageLocked || undefined}
         keyboardType="number-pad"
         inputMode="numeric"
         maxLength={3}
         invalid={invalid}
-        placeholder="Years"
+        placeholder={ageLocked ? 'From the date' : 'Years'}
         style={{ marginTop: 0, paddingRight: age ? Math.round(64 * t.textScale) : 16 }}
       />
       {age ? (

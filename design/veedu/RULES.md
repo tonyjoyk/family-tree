@@ -257,7 +257,7 @@ Do: "Peramachi, Monamma. Achachen's wife, age 80.", "Ammachi, Annamma, in memory
 
 **8.7 Never make a date the only way to say how old someone is.** (Tony, 28 Dec 2026; `design/wireframes/age-dob/`, option A)
 Why: elders often don't know a birth year, and a link to "type a rough age instead" was not found.
-Do: on the Add and Edit form, "Age" and "Date of birth" side by side with "or" between, equal weight, both in view; the year says it is optional ("Year (if known)"). A year fills the age in; typing an age clears the year and keeps the day and month. An age and a day and month are kept together. No hint line under the pair.
+Do: on the Add and Edit form, "Age" and "Date of birth" side by side with "or" between, equal weight, both in view; the year says it is optional ("Year (if known)"). A year fills the age in. An age that differs from the one the year gives clears the year when she leaves the Age box or saves, and keeps the day and month (a month with no day goes too); the same age typed back keeps the year (code review M1, 29 Dec 2026). For someone in memory with a birth year the Age box reads "From the date" and can't be typed in. An age and a day and month are kept together. No hint line under the pair.
 Don't: hide the age behind a link, or ask for Day, Month, Year with nothing else.
 
 **8.8 Nothing typed is lost to a Back.** (QA, 28 Dec 2026: an elder pressed the Android Back mid-way through adding a relative.)

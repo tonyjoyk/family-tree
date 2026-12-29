@@ -5,7 +5,7 @@ import type { Person } from './types';
  * The Age or date of birth field of the Add and Edit form (option A, design/wireframes/age-dob/,
  * Tony 28 Dec 2026; RULES.md 8.7): "Age" | or | "Date of birth". It saves into the same fields as
  * before (dates.ts): `birthDate` ('1956-08-14', '1956', '--08-14') and a rough age (`ageRecorded`,
- * kept only when there is no birth year). A year fills the age in; typing an age clears the year; an
+ * kept only when there is no birth year). A year fills the age in; a different age typed clears the year; an
  * age and a day and month are kept together.
  */
 
@@ -67,12 +67,31 @@ export function applyBirth(birth: DateInput, age: string, inMemory: boolean, tod
   };
 }
 
-/** Typing in the Age box: numbers only, 3 at most. An age typed over a year clears the year (the day and month stay). */
+/**
+ * Typing in the Age box: numbers only, 3 at most. It never clears the year by itself (code review
+ * M1: a per-keystroke clear lost a known year even when the same age was typed back); `settleAge`
+ * decides when she leaves the box or saves.
+ */
 export function typeAge(raw: string, birth: DateInput): { age: string; birth: DateInput } {
-  return {
-    age: raw.replace(/\D/g, '').slice(0, 3),
-    birth: birth.year ? { ...birth, year: '' } : birth,
-  };
+  return { age: raw.replace(/\D/g, '').slice(0, 3), birth };
+}
+
+/** For someone in memory with a birth year, the Age box can't be typed in: the year is kept (code review M1). */
+export function ageBoxLocked(birth: DateInput, inMemory: boolean): boolean {
+  return inMemory && !!birth.year;
+}
+
+/**
+ * Leaving the Age box, and Save: an age that differs from the age the year gives clears the year
+ * and keeps the day and month (RULES 8.7); a month left with no day goes too, so Save never asks
+ * for a day she didn't type. The same age, or an empty box, keeps the year. In memory, never.
+ */
+export function settleAge(age: string, birth: DateInput, inMemory: boolean, today: Date): { age: string; birth: DateInput } {
+  if (!birth.year) return { age, birth };
+  if (inMemory) return { age: '', birth };
+  const fromYear = ageFromYear(birth, today);
+  if (age.trim() === '' || fromYear == null || Number(age) === fromYear) return { age: fromYear != null ? String(fromYear) : age, birth };
+  return { age, birth: birth.day ? { ...birth, year: '' } : emptyDate };
 }
 
 /** The fields to save. With a year the age is worked out, so only a rough age without one is kept. */

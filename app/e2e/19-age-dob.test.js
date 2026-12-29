@@ -187,7 +187,7 @@ test(
 );
 
 test(
-  'A year fills the age in; typing an age clears the year and keeps the day and month',
+  'A year fills the age in; a different age clears the year on leaving the box and keeps the day and month; the same age keeps it',
   T,
   h.guard(
     () => page,
@@ -210,7 +210,12 @@ test(
       await u.expectText(`14 August 1956 · age ${age}`);
       // Changing the age clears the year; the day and month stay.
       await page.goto(editUrl('annie'));
+      // The same age typed back keeps the year (code review M1).
+      await u.fill('Age in years', age);
+      await ageBox().blur();
+      assert.equal(await dateBox().getAttribute('aria-label'), 'Date of birth: 14 August 1956. Change');
       await u.fill('Age in years', '72');
+      await ageBox().blur();
       assert.equal(await dateBox().getAttribute('aria-label'), 'Date of birth: 14 August. Change');
       await u.tap('Save');
       await u.expectText("Saved Annie's details.");

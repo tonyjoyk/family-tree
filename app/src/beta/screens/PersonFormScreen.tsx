@@ -2,7 +2,7 @@ import { router, useNavigation, useRoute } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, birthWords, shownAge, toInput, toParts, typeAge } from '@/beta/model/ageBirth';
+import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, birthWords, ageBoxLocked, settleAge, shownAge, toInput, toParts, typeAge } from '@/beta/model/ageBirth';
 import { dateProblem, formatDateWords, formatPartial } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
 import { sameNameTwice, startsAsFull } from '@/beta/model/names';
@@ -265,8 +265,9 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const fallback = editing ? personHref(key, editing.isPlaceholder && placeholderChild ? placeholderChild.id : editing.id) : anchor ? personHref(key, anchor.id) : familyParam ? familyHref(key, familyParam) : treeHref(key);
 
   // The date is checked in its sheet; checked again here in case "today" moved on while the form was open.
-  const birthProblem = birthSheetProblem(birth, today);
-  const ageShown = shownAge(age, birth, inMemory, today);
+  /** In memory with a birth year the Age box can't be typed in (code review M1). */
+  const ageLocked = ageBoxLocked(birth, inMemory);
+  const ageShown = ageLocked ? '' : age;
   const deathParts = toParts(death);
   const deathProblem = inMemory ? dateProblem(deathParts, today) : null;
   const deathEcho = inMemory && !deathProblem && (deathParts.year || deathParts.month) ? formatDateWords(formatPartial(deathParts)) : null;
@@ -317,6 +318,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   };
 
   const save = () => {
+    // A different age typed clears the year here, not per keystroke (code review M1).
+    const settled = settleAge(age, birth, inMemory, today);
+    const birthProblem = birthSheetProblem(settled.birth, today);
+    if (settled.age !== age) setAge(settled.age);
+    if (settled.birth !== birth) setBirth(settled.birth);
     const e: Record<string, string | null> = {};
     if (!plainText(calledName).trim()) e.name = 'Please enter a name.';
     const g = impliedGender ?? gender;
@@ -327,7 +333,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       const why = genderChangeProblem(index, editing, g);
       if (why) e.gender = why;
     }
-    e.birth = ageProblem(age) ?? birthProblem;
+    e.birth = ageProblem(settled.age) ?? birthProblem;
     if (deathProblem) e.death = deathProblem;
     setErrors(e);
     if (Object.values(e).some(Boolean)) return;
@@ -339,7 +345,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       legalName: plainText(legalName).trim() || null,
       mainIsFull,
       gender: g,
-      ...ageBirthFields(age, birth),
+      ...ageBirthFields(settled.age, settled.birth),
       inMemory,
       deathDate: inMemory ? formatPartial(deathParts) ?? null : null,
       familyId,
@@ -795,11 +801,15 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       <AgeOrBirth
         age={ageShown}
         onAgeChange={(raw) => {
-          const next = typeAge(raw, birth);
-          setAge(next.age);
-          if (next.birth !== birth) setBirth(next.birth);
+          setAge(typeAge(raw, birth).age);
           if (errors.birth) setErrors({ ...errors, birth: null });
         }}
+        onAgeBlur={() => {
+          const next = settleAge(age, birth, inMemory, today);
+          if (next.age !== age) setAge(next.age);
+          if (next.birth !== birth) setBirth(next.birth);
+        }}
+        ageLocked={ageLocked}
         dateText={birthBoxText(birth)}
         dateWords={birthWords(birth)}
         onOpenDate={() => {
@@ -836,7 +846,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         <ChoicePair
           label="Alive or in memory"
           value={inMemory ? 'mem' : 'alive'}
-          onChange={(v) => setInMemory(v === 'mem')}
+          onChange={(v) => {
+            setInMemory(v === 'mem');
+            // Back to "With us": the year fills the age in again.
+            if (v === 'alive' && birth.year) setAge(shownAge('', birth, false, today));
+          }}
           options={[
             { value: 'alive', label: 'With us' },
             { value: 'mem', label: 'In memory' },

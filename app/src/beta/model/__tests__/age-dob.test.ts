@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, emptyDate, shownAge, typeAge, type DateInput } from '../ageBirth';
+import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, emptyDate, settleAge, ageBoxLocked, shownAge, typeAge, type DateInput } from '../ageBirth';
 import { compareElder } from '../dates';
 import { addPersonEdits, applyEdits, updatePersonEdits, type PersonFields } from '../edits';
 import { personDetails } from '../labels';
@@ -117,17 +117,38 @@ describe('age or date of birth: what the form saves', () => {
     expect([younger, p].sort(compareElder).map((x) => x.calledName)).toEqual(['Annie', 'Ben']);
   });
 
-  it('typing an age clears the year and keeps the day and month', () => {
-    expect(typeAge('72', d('14', 8, '1956'))).toEqual({
-      age: '72',
-      birth: d('14', 8, ''),
-    });
+  it('typing an age never clears the year by itself: numbers only, 3 at most (code review M1)', () => {
+    expect(typeAge('72', d('14', 8, '1956'))).toEqual({ age: '72', birth: d('14', 8, '1956') });
     expect(typeAge('7a2x', emptyDate)).toEqual({ age: '72', birth: emptyDate });
     expect(typeAge('1234', emptyDate).age).toBe('123');
-    expect(typeAge('', d('14', 8, ''))).toEqual({
-      age: '',
-      birth: d('14', 8, ''),
-    });
+    expect(typeAge('', d('14', 8, ''))).toEqual({ age: '', birth: d('14', 8, '') });
+  });
+
+  it('on leaving the Age box (or Save) a different age clears the year and keeps the day and month', () => {
+    expect(settleAge('72', d('14', 8, '1956'), false, today)).toEqual({ age: '72', birth: d('14', 8, '') });
+  });
+
+  it('the same age typed back keeps the year (code review M1)', () => {
+    expect(settleAge('70', d('14', 8, '1956'), false, today)).toEqual({ age: '70', birth: d('14', 8, '1956') });
+    // An emptied Age box keeps the year too: the year still gives the age.
+    expect(settleAge('', d('14', 8, '1956'), false, today)).toEqual({ age: '70', birth: d('14', 8, '1956') });
+  });
+
+  it('a year and month with no day: a different age drops the lone month too, so Save is not blocked', () => {
+    const r = settleAge('72', d('', 8, '1956'), false, today);
+    expect(r).toEqual({ age: '72', birth: emptyDate });
+    expect(birthSheetProblem(r.birth, today)).toBeNull();
+  });
+
+  it('in memory: the Age box never clears a year', () => {
+    expect(settleAge('84', d('14', 8, '1956'), true, today)).toEqual({ age: '', birth: d('14', 8, '1956') });
+    expect(ageBoxLocked(d('', null, '1956'), true)).toBe(true);
+    expect(ageBoxLocked(d('14', 8, ''), true)).toBe(false);
+    expect(ageBoxLocked(d('', null, '1956'), false)).toBe(false);
+  });
+
+  it('no year: the typed age is kept as it is', () => {
+    expect(settleAge('70', d('14', 8, ''), false, today)).toEqual({ age: '70', birth: d('14', 8, '') });
   });
 
   it('an age is a whole number of years, 0 to 130; empty is fine', () => {
