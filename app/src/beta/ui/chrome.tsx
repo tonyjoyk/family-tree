@@ -109,9 +109,9 @@ export function Screen({
   );
 }
 
-function Slot({ icon, label, onPress, text }: { icon?: IconName; label?: string; onPress?: () => void; text?: string }) {
+function Slot({ icon, label, onPress, text, wordsOnly }: { icon?: IconName; label?: string; onPress?: () => void; text?: string; wordsOnly?: boolean }) {
   const t = useVeedu();
-  if (!icon || !onPress) return <View style={{ width: t.size.target, height: t.size.target }} />;
+  if ((!icon && !(text && wordsOnly)) || !onPress) return <View style={{ width: t.size.target, height: t.size.target }} />;
   return (
     <Pressable
       accessibilityRole="button"
@@ -123,7 +123,7 @@ function Slot({ icon, label, onPress, text }: { icon?: IconName; label?: string;
         // A word beside the icon ("Share", "Edit"): a text button, 48 high and at least 72 wide (DESIGN.md, Top bar).
         text ? { flexDirection: 'row', gap: 6, paddingHorizontal: 12, minWidth: 72 } : null,
       ]}>
-      <Icon name={icon} size={text ? 20 : 24} />
+      {icon ? <Icon name={icon} size={text ? 20 : 24} /> : null}
       {text ? (
         // Grows with the text size up to 135%, as the tab labels do, so at 200% it never runs into the centred mark.
         <Txt variant="button" numberOfLines={1} style={{ fontSize: Math.round(17 * Math.min(t.textScale, 1.35)), lineHeight: Math.round(24 * Math.min(t.textScale, 1.35)) }}>
@@ -142,6 +142,7 @@ export function TopBar({
   onRight,
   rightLabel,
   rightText,
+  rightWords,
   title,
 }: {
   /**
@@ -157,6 +158,8 @@ export function TopBar({
   rightLabel?: string;
   /** A word shown beside the right icon: "Share" on S1, "Edit" on S3. Its spoken name is `rightLabel`. */
   rightText?: string;
+  /** `rightText` alone, with no icon: "Not now" on "Which one is you?" (DESIGN.md, Top bar; your-families step 1). */
+  rightWords?: boolean;
 }) {
   const t = useVeedu();
   const large = useLargeText();
@@ -180,7 +183,7 @@ export function TopBar({
           {title}
         </Txt>
       ) : null}
-      <Slot icon={right} label={rightLabel} onPress={onRight} text={rightText} />
+      <Slot icon={right} label={rightLabel} onPress={onRight} text={rightText} wordsOnly={rightWords} />
     </View>
   );
 }
@@ -368,7 +371,7 @@ export function StatusLine({
         {...(onUndo ? enterPresses(onUndo) : {})}
         style={({ pressed }) => [styles.undoButton, { minHeight: t.size.target, minWidth: t.size.target, backgroundColor: pressed ? t.color.surface : 'transparent' }]}>
         <Txt variant="meta" weight="semibold" color={t.color.link} style={{ textDecorationLine: 'underline' }}>
-          Undo
+          {undo.action ?? 'Undo'}
         </Txt>
       </Pressable>
     </View>

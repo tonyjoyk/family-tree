@@ -41,7 +41,7 @@ test('The viewport lets the keyboard resize the page', T, h.guard(() => page, 'k
 
 test('"Add a family": with the keyboard open the sheet and its "Add family" button sit above it', T, h.guard(() => page, 'kb-sheet', async () => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(`${h.BASE}/t/${tree.key}?textScale=1`);
+  await h.openHome(page, tree.key, '?textScale=1');
   await u.tap('Add a family');
   const field = u.vis(page.getByLabel('What is this family called?', { exact: true }));
   await field.waitFor();

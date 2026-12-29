@@ -58,6 +58,11 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const [sharing, setSharing] = useState(false);
   const page = useRoute().key;
   const today = getToday();
+  // A line made for this page before it opened ("Hello Elsa." after "Which one is you?") is claimed on arrival.
+  const claim = useParam('claim');
+  useEffect(() => {
+    if (claim) store.claimUndo(claim, page);
+  }, [claim, page, store]);
 
   const title = family ? familyLabel(family.name) : 'No family yet';
   // The sticky name (RULES.md 8.10) and the tab's title.

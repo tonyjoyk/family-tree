@@ -34,9 +34,10 @@ after(async () => {
   await h.cleanupTrees();
 });
 
-test('The same link on a second phone shows the same families and people; no screen asks who you are', T, h.guard(() => B, 'second-phone', async () => {
-  await A.goto(`${h.BASE}/t/${tree.key}`);
-  await B.goto(`${h.BASE}/t/${tree.key}`);
+test('The same link on a second phone shows the same families and people; nothing but "Which one is you?" (passed) asks who you are', T, h.guard(() => B, 'second-phone', async () => {
+  // Opening the tree asks "Which one is you?" once, then lands on a family page (your-families step 1): pass it, then Home.
+  await h.openHome(A, tree.key);
+  await h.openHome(B, tree.key);
   for (const [p, u] of [[A, ua], [B, ub]]) {
     await u.expectText('Kokkad family tree');
     await u.vis(p.getByRole('button', { name: 'Kokkad family. 2 people' })).waitFor();

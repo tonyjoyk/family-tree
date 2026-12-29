@@ -150,7 +150,7 @@ test('Another family\'s page (Gomez) shows Share too, and it shares the whole Pa
 }));
 
 test('Home\'s top-bar Share opens the same sheet, in place', T, h.guard(() => page, 'share-home', async () => {
-  await page.goto(`${h.BASE}/t/${tree.key}?textScale=1`);
+  await h.openHome(page, tree.key, '?textScale=1');
   await u.expectText('Parambil family tree');
   await u.tap('Share');
   await sheet().waitFor();

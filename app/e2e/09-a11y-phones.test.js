@@ -194,7 +194,7 @@ test('Keyboard: Tab moves through the controls and the focused control shows a v
   const page = await context.newPage();
   const u = h.ui(page);
   try {
-    await page.goto(`${h.BASE}/t/${tree.key}`);
+    await h.openHome(page, tree.key);
     await u.expectText('Chempakamattom family tree');
     const seen = [];
     const noRing = [];
@@ -332,7 +332,7 @@ test('Every control has a spoken name; the status line is a live region', T, asy
       );
       if (bad.length) unnamed.push(`${name}: ${bad.join(' ')}`);
     }
-    await page.goto(`${h.BASE}/t/${tree.key}`);
+    await h.openHome(page, tree.key);
     await u.expectText('Chempakamattom family tree');
     assert.ok(await page.locator('[role=status][aria-live=polite]').count(), 'status line is role=status, aria-live=polite');
     assert.deepEqual(unnamed, []);

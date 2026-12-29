@@ -15,6 +15,7 @@ Why: an elder learns once where "the main thing" is.
 | Join a family tree (find by name) | None. Tapping a row chooses |
 | Join the Kokkad family tree | Open the tree |
 | Welcome (a tree opened for the first time on a phone, or a link for one person; your-families step 1, 5.1) | "Open the Parambil tree". For a link for one person, the link "I'm not Rosa" under it |
+| "Which one is you?" (your-families step 1, 5.2) | None. Tapping a person chooses, with no confirm. One outlined "Not here? Add your name" is pinned to the bottom while the field is empty (an Exception below); with matches it follows the results; when nothing is found, one outlined "Add yourself as Maria". "Not now" is the words at the right of the top bar |
 | Home | None. "Add a family" is outlined |
 | Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet"). On every family page, a teal "Share" sits beside the family name (DESIGN.md "Share beside the family name"); it is not a black button |
 | Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
@@ -57,6 +58,7 @@ Don't: black "Yes, it's the same Tony" above black Save.
 **2.2 Second-level actions are outlined: white fill, 1.5px ink border.**
 Do: "Link Mini to the Kokkad family".
 Don't: fill a button with yellow, grey, teal or red.
+Exception (owner, 29 Dec 2026): on "Which one is you?" the add-yourself buttons ("Not here? Add your name", "Add yourself as Maria") are outlined with a 1px `border` line, not 1.5px ink, so they are clear without pulling the eye from the names (DESIGN.md "Quiet outlined button"; recorded under Exceptions).
 
 **2.3 Low-emphasis actions are underlined links.**
 Do: "Add family", "Other family trees" (A photo is added or changed with the camera badge on the person's avatar, an icon control named "Add a photo of Joy" or "Edit Joy's photo", not words; Tony, 28 Dec 2026.)
@@ -105,7 +107,7 @@ Don't: four full-width buttons 8 to 20 apart (wireframe 09, audit 1).
 
 **4.3 Every group of rows or actions starts with a group header.**
 Why: an add row or a hint needs something to belong to.
-Do: `PARENTS`, `CHILDREN`, `RELATIVES` (a person page with no relatives yet, 5.6), `ELDEST FIRST`, `NOT LINKED YET`, and on the find screen `IS IT ONE OF THESE?` (guesses before typing) and `IN THE TREE` (people found by typing).
+Do: `PARENTS`, `CHILDREN`, `RELATIVES` (a person page with no relatives yet, 5.6), `ELDEST FIRST`, `NOT LINKED YET`, and on the find screen `IS IT ONE OF THESE?` (guesses before typing) and `IN THE TREE` (people found by typing). On "Which one is you?" each family's name heads its people (`PARAMBIL FAMILY`, `GOMEZ FAMILY`; your-families step 1).
 An add row belongs to the group above it and needs no header of its own. The person's own details under the heading (birthday, full name, ormma) are part of the heading and need no header either.
 
 **4.4 Stacked links keep normal line height, 4 apart. The tap area grows invisibly to 48.**
@@ -196,12 +198,14 @@ Why: toasts vanish before a slow reader finishes.
 The line is fixed under the top bar while the page scrolls. After a link to someone already in the tree it carries one "Undo" (a 48px target, 8 clear of Edit above it) and then has no timer: it stays until the person leaves the page, makes another change or taps Undo. Every such link gets it: from the find screen, and from "Yes, it's the same Tony" in the add form (built-screens audit m2). Undo takes back everything the link did; then "Undone. Jojy is not Joy's brother now." (the usual 10 seconds), or "Couldn't undo. Jojy's family was changed." Undo never clears what someone else changed meanwhile, even on a phone that has not caught up yet: the whole Undo is refused instead, with that line (search-first code review M1). If the link itself was refused (someone else added Joy's father first), the line with Undo goes and the refusal says what happened. Offline, the result line with Undo stays, and the offline line sits under it.
 Don't: mark the saved person with a badge as well (the old yellow "NEW" tag). The status line already says it, and a badge that lasts one visit only adds noise.
 
+After "Which one is you?" the line "Hello Elsa." carries "I'm not Elsa" where Undo sits (the same 48px target), with no timer: it goes when she leaves the page (your-families step 1, 5.3). It is not shown after a link for one person: the welcome page has just said "For Rosa".
+
 **6.4 A status line belongs to the screen where the action ended. It clears when the person leaves.**
 "Saved" shows only for a change made on that screen, or just before landing on it. The find screen shows warnings only (offline, read only, "Couldn't save"): never "Saved", "Saving…", "Updated just now." or a result line carried from the page before, because there they read as if the choice were already made (built-screens audit M2).
 Don't: "Removed Kunjamma from the tree." still showing on Search and Dates.
 An Add or Edit form shows only lines made since it opened, and warnings: an old "Saved Joy's details." never shows on a reopened form (QA, 28 Dec 2026).
 
-**6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now", "I'm not Rosa" (your-families step 1).
+**6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now", "I'm not Rosa", "You", "Which one is you?", "Not here? Add your name" (your-families step 1).
 Don't: "Unknown", "Late", "Deceased", "Skip".
 
 **6.6 Sentence case. Never truncate a name.**
@@ -297,6 +301,8 @@ Don't: a pencil on every row, or a second Edit button.
 |---|---|---|---|
 | 28 Dec 2026 | Edit form, "Linked to" | 5.2 (no buttons on rows) | Each row has a quiet "Remove link" (48 target). These are form rows, not a list of people to open; the person page itself gets no new controls. Option A, Tony 28 Dec 2026 (`design/wireframes/remove-link/`). |
 | 28 Dec 2026 | Edit form, "Linked to" | 2.4 (removal is red) | "Remove link" is grey (`inkMuted`, 8.6:1), not red: four red links above "Remove Joy from the tree" would frighten, and it removes no one. It opens the safe-first sheet, whose last choice is red ("Remove as father"). Same sign-off. |
+| 29 Dec 2026 | "Which one is you?" (your-families step 1) | 1.1 (Search has no pinned footer) | One outlined "Not here? Add your name" is pinned to the bottom while the field is empty: the list is every person in the tree, and the way out must not be at its end. The list keeps room at its foot so the last row clears it. Owner's decision v3, 14 (`your-families-step1.md`). |
+| 29 Dec 2026 | "Which one is you?" (your-families step 1) | 2.2 (1.5px ink outline) | "Not here? Add your name" and "Add yourself as Maria" take a 1px `border` (#868A93, 3.5:1) outline, so they are clear without pulling the eye from the names. Owner's decisions v2, 5 and v3, 14. |
 | 28 Dec 2026 | Photo: "Before the camera" step and the cropper | 8.1 / DESIGN.md button height 56 | "Open the camera" and "Use this photo" are 64 high (and the cropper's outlined "Take again" / "Choose another" with them): a senior holds the phone at arm's length right after the shutter. Only these two screens. Tony 28 Dec 2026 (`design/wireframes/photo-badge/`, "After the shutter", option 3 with 1). |
 
 ## Open deviations (live app, not yet fixed)

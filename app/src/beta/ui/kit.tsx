@@ -273,7 +273,8 @@ export function Brand() {
   );
 }
 
-export type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'text' | 'danger';
+/** 'thin': the Quiet outlined button, a 1px `border` line ("Which one is you?" only; RULES Exceptions, 29 Dec 2026). */
+export type ButtonKind = 'primary' | 'secondary' | 'thin' | 'quiet' | 'text' | 'danger';
 
 /** Buttons are verbs. Primary is black, 56 high, radius 8. One primary per screen. */
 export function Button({
@@ -310,10 +311,10 @@ export function Button({
           borderRadius: t.radius.button,
           backgroundColor:
             kind === 'primary' ? (disabled ? c.primaryDisabled : pressed ? c.primaryPressed : c.primary) : kind === 'quiet' ? (pressed ? c.surfacePressed : c.surface) : pressed ? c.surface : 'transparent',
-          borderWidth: kind === 'secondary' ? t.border.control : 0,
-          borderColor: c.ink,
+          borderWidth: kind === 'secondary' ? t.border.control : kind === 'thin' ? 1 : 0,
+          borderColor: kind === 'thin' ? c.border : c.ink,
         },
-        kind === 'secondary' && { backgroundColor: pressed ? c.surface : c.bg },
+        (kind === 'secondary' || kind === 'thin') && { backgroundColor: pressed ? c.surface : c.bg },
         style,
       ]}>
       {icon ? <Icon name={icon} color={fg} size={20} /> : null}

@@ -112,15 +112,17 @@ test('Opening / again reopens the tree this browser opened last; /?new=1 always 
     await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
     await u.personPage('Joy');
     await page.goto(`${h.BASE}/`);
-    await u.expectText('Kokkad family tree');
-    assert.match(page.url(), new RegExp(`/t/${tree.key}$`));
+    // Reopening the tree is opening it (your-families step 1): the phone has it and was not asked yet, so "Which one is you?".
+    await u.expectText('Which one is you?');
+    assert.match(page.url(), new RegExp(`/t/${tree.key}/who`));
     await page.goto(`${h.BASE}/?new=1`);
     // Start, with this phone's trees listed above the two doors (many family trees).
     await u.expectText('Your family trees');
     await u.expectText('Join a family tree');
     // An unknown address goes to Start, which reopens the remembered tree.
     await page.goto(`${h.BASE}/no/such/page`);
-    await u.expectText('Kokkad family tree');
+    await u.expectText('Which one is you?');
+    assert.match(page.url(), new RegExp(`/t/${tree.key}/who`));
   } finally {
     await context.close();
   }
@@ -252,7 +254,7 @@ test('Families › family › person › Edit, change a field, Remove: no Discar
   const errors = h.watch(page);
   const u = h.ui(page);
   try {
-    await page.goto(`${h.BASE}/t/${tree.key}`);
+    await h.openHome(page, tree.key);
     await u.tapPerson('Kokkad family');
     await u.tapPerson('Thomas');
     await u.personPage('Thomas');

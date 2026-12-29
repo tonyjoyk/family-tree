@@ -53,6 +53,8 @@ export interface UndoLine {
   text: string;
   /** What a screen reader hears for the button: "Undo linking Jojy as Joy's brother". */
   label: string;
+  /** The button's words when not "Undo": the greeting's "I'm not Elsa" (your-families step 1, 5.3). */
+  action?: string;
   at: number;
   page: string;
   /** The row to bring into view on landing. */

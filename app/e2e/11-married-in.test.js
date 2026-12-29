@@ -101,7 +101,7 @@ test("Tony's case: empty Kokkad, add Mini of Chempakamattom, she is someone's wi
   assert.equal(joy.familyId, tree.familyId);
   assert.ok(!mini.joinedFamilyId, 'the link cleared joinedFamilyId');
 
-  await page.goto(`${h.BASE}/t/${tree.key}`);
+  await h.openHome(page, tree.key);
   assert.ok(await u.shown(page.getByRole('button', { name: 'Kokkad family. 2 people', exact: true })), 'home card: Kokkad 2 people');
 }));
 

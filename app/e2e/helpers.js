@@ -447,7 +447,8 @@ async function rowLines(page, name) {
 /**
  * Your families (step 1): the sample tree. Parambil is the tree's family; Elsa was born in the Gomez
  * family and married Joseph; Rosa (born in the Thomas family, not in the tree) married George; Tom is
- * Elsa's son; Annie is Rosa's daughter; Mary is in memory. Returns ids and the two families.
+ * Elsa's son; Annie is Rosa's daughter; Mary is in memory. `more`: edits, or a function of the two
+ * family ids giving edits. Returns ids and the two families.
  */
 async function yourFamiliesTree(who, more = []) {
   const tree = await createTree('Parambil', who);
@@ -463,7 +464,7 @@ async function yourFamiliesTree(who, more = []) {
     put(person({ id: 'rosa', calledName: 'Rosa', gender: 'f', familyId: null, birthDate: '1972', spouseIds: ['george'] })),
     put(person({ id: 'annie', calledName: 'Annie', gender: 'f', familyId: P, fatherId: 'george', motherId: 'rosa', birthDate: '2000' })),
     put(person({ id: 'mary', calledName: 'Mary', gender: 'f', familyId: G, inMemory: true, birthDate: '1940' })),
-    ...more,
+    ...(typeof more === 'function' ? more({ P, G }) : more),
   ]);
   return { ...tree, P, G };
 }

@@ -117,7 +117,8 @@ async function lineUnder(parent, lastChild) {
 }
 
 test('S1 counts born-in people plus married-in husbands and wives (Chiramel: Mini and her husband Joy); most people first; "No family yet" last', T, h.guard(() => page, 's1-counts', async () => {
-  await page.goto(`${h.BASE}/t/${tree.key}`);
+  // Opening the tree lands on a family page now (your-families step 1): Home through the Families tab.
+  await h.openHome(page, tree.key);
   await u.expectText('Kokkad family tree');
   await u.expectText('8 people');
   const cards = (await u.outline()).filter((x) => x.p && /family|No family yet/.test(x.p) && !/Add a family/.test(x.p)).map((x) => x.p);

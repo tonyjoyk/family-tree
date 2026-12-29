@@ -40,10 +40,35 @@ export const shareHref = (key: string, isNew = false): Href => ({ pathname: '/t/
 export const searchHref = (key: string): Href => ({ pathname: '/t/[key]/search', params: { key } });
 export const datesHref = (key: string): Href => ({ pathname: '/t/[key]/dates', params: { key } });
 
-export function familyHref(key: string, id: Id | null, trail: Crumb[] = []): Href {
+export function familyHref(key: string, id: Id | null, trail: Crumb[] = [], claim?: string): Href {
   const params: Record<string, string> = { key, id: id ?? NO_FAMILY };
   if (trail.length) params.trail = trailParam(trail);
+  if (claim) params.claim = claim;
   return { pathname: '/t/[key]/family/[id]', params };
+}
+
+/**
+ * "Which one is you?" (your-families step 1, 5.2). `entry`: asked on opening the tree, with no page
+ * of hers before it, so Back is the same as "Not now".
+ */
+export const whoHref = (key: string, entry = false): Href => ({ pathname: '/t/[key]/who', params: entry ? { key, entry: '1' } : { key } });
+
+/**
+ * After "Which one is you?": her family page (or the tree's home family page) over Home, so Back
+ * from it reaches Home. Home is below: back to it, then the family page on top. Opened by a link
+ * with no Home below: the family page takes this screen's place. No family at all: Home.
+ */
+export function landOnFamily(navigation: { getState?: () => unknown }, key: string, familyId: Id | null, claim?: string) {
+  const state = navigation.getState?.() as { routes?: NavRoute[]; index?: number } | undefined;
+  const routes = state?.routes ?? [];
+  const top = state?.index ?? routes.length - 1;
+  const home = routes.findIndex((r) => r?.name === 'index');
+  const href = familyId ? familyHref(key, familyId, [], claim) : treeHref(key);
+  if (home < 0) return router.replace(href);
+  if (!familyId) return router.dismiss(top - home);
+  if (top - home === 1) return router.replace(href);
+  router.dismiss(top - home);
+  router.push(href);
 }
 
 export function personHref(key: string, id: Id, trail: Crumb[] = [], claim?: string): Href {

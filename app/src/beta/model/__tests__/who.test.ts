@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TreeIndex } from '../graph';
 import type { Person, Snapshot } from '../types';
-import { namedLine } from '../who';
+import { namedLine, whoList, whoSearch } from '../who';
 
 /** "Who you are": the words (your-families-step1.md, 5.1 and 5.2). Sample names: Parambil, Gomez. */
 const P = 'par';
@@ -58,5 +58,52 @@ describe('namedLine: who she is on the welcome page, at most two phrases', () =>
     const i = idx();
     expect(namedLine(i, i.get('lone')!)).toBeNull();
     expect(namedLine(i, i.get('maria')!)).toBeNull();
+  });
+});
+
+describe('whoList: "Which one is you?" before typing', () => {
+  const today = new Date('2026-12-29T12:00:00');
+  const groups = () => whoList(idx(), 'Parambil', today);
+  const view = () => groups().map((g) => [g.title, g.rows.map((r) => r.person.calledName)]);
+
+  it('one group per family, the tree\'s home family first; no family last', () => {
+    expect(view().map(([t]) => t)).toEqual(['Parambil family', 'Gomez family', 'No family yet']);
+  });
+  it('inside a family, as on its family page; a married-in wife once, under the family she married into', () => {
+    expect(view()[0]).toEqual(['Parambil family', ['Paul Parambil', 'Joseph', 'Elsa', 'Tom', 'George', 'Rosa', 'Annie']]);
+    expect(view()[1][1]).not.toContain('Elsa');
+  });
+  it('people in memory and "Name not added" parents are not listed; each person once', () => {
+    const all = groups().flatMap((g) => g.rows.map((r) => r.person.id));
+    expect(all).not.toContain('mary');
+    expect(all).not.toContain('ghost');
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.sort()).toEqual(['annie', 'elsa', 'george', 'joseph', 'lone', 'maria', 'paul', 'rosa', 'tom', 'vinu', 'wed']);
+  });
+  it('the second line names the parent or partner in full', () => {
+    const rows = Object.fromEntries(groups().flatMap((g) => g.rows.map((r) => [r.person.id, r.line.replace(/\u00a0/g, ' ')])));
+    expect(rows.elsa).toBe("Joseph's wife · age 58");
+    expect(rows.joseph).toBe("Paul Parambil's son · age 61");
+    expect(rows.paul).toBe('Age 92');
+    expect(rows.rosa).toBe("George's wife · age 54");
+    expect(rows.lone).toBe('No family yet');
+  });
+  it('a tree whose home family is not the first family still starts with it', () => {
+    expect(whoList(idx(), 'Gomez', today)[0].title).toBe('Gomez family');
+  });
+});
+
+describe('whoSearch: typing on "Which one is you?"', () => {
+  const groups = () => whoList(idx(), 'Parambil', new Date('2026-12-29T12:00:00'));
+  const names = (q: string) => whoSearch(groups(), q).map((r) => r.person.calledName);
+  it('the start of a name first, then inside a name, then close spellings', () => {
+    expect(names('El')).toEqual(['Elsa']);
+    expect(names('Parambil')).toEqual(['Paul Parambil']);
+    expect(names('Elza')).toEqual(['Elsa']);
+    expect(names('a')).toEqual(names('a').filter((n) => n !== 'Mary'));
+  });
+  it('nothing typed, nothing found', () => {
+    expect(names('  ')).toEqual([]);
+    expect(names('Maria Thomas')).toEqual([]);
   });
 });

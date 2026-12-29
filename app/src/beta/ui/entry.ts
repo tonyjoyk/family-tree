@@ -102,3 +102,8 @@ export function takeEntry(key: string, now = Date.now()): { named: string | null
   if (load.type === 'reload' || load.type === 'back_forward') return null;
   return { named: load.named };
 }
+
+/** Trees shown in this visit (joined, started, or opened by a deep link): no longer new to this phone. */
+const shown = new Set<string>();
+export const noteTreeShown = (key: string) => void shown.add(key);
+export const treeShown = (key: string) => shown.has(key);

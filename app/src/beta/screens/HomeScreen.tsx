@@ -7,12 +7,10 @@ import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
-import { afterWelcome, entryStep, homeFamily, landingFamily, type EntryStep } from '@/beta/model/me';
-import { TreeIndex } from '@/beta/model/graph';
-import { getStore } from '@/remote/useTree';
+import { afterWelcome, entryStep, landingFamily, type EntryStep } from '@/beta/model/me';
 
-import { familyHref, searchHref } from '../nav';
-import { takeEntry } from '../ui/entry';
+import { familyHref, searchHref, whoHref } from '../nav';
+import { takeEntry, treeShown } from '../ui/entry';
 import { chooseMe, readMe, writeMe } from '../ui/me';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
@@ -40,7 +38,7 @@ function decideEntry({ treeKey: key, store, index, state }: TreeCtx, page: strin
   const opening = takeEntry(key);
   if (opening) {
     const kept = readMe(key);
-    const r = entryStep(index, state.view!.tree.name, { path: 'home', named: opening.named, me: kept, newToPhone: !store.wasOnPhone() });
+    const r = entryStep(index, state.view!.tree.name, { path: 'home', named: opening.named, me: kept, newToPhone: !store.wasOnPhone() && !treeShown(key) });
     if (r.me && JSON.stringify(r.me) !== JSON.stringify(kept)) writeMe(key, r.me);
     step = r.step;
   }
@@ -219,11 +217,3 @@ export function AddFamilySheet({ visible, onClose, onAdd }: { visible: boolean; 
   );
 }
 
-/**
- * "Which one is you?" (story D). Until it is built: the tree's home family page, with nobody chosen.
- * `entry`: asked on opening the tree, so Back is the same as "Not now".
- */
-function whoHref(key: string, _entry = false): Href {
-  const view = getStore(key).getState().view;
-  return familyHref(key, view ? (homeFamily(new TreeIndex(view), view.tree.name)?.id ?? null) : null);
-}
