@@ -4,8 +4,10 @@
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
   "functions": {
+    "api/backup.ts": { "maxDuration": 60 },
     "api/*.ts": { "maxDuration": 10 }
   },
+  "crons": [{ "path": "/api/backup", "schedule": "30 21 * * *" }],
   "rewrites": [
     { "source": "/api/trees/:key/edits", "destination": "/api/edits?key=:key" },
     { "source": "/api/trees/:key/photos", "destination": "/api/photos?key=:key" },

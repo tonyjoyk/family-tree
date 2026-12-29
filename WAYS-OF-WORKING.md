@@ -61,6 +61,18 @@ Family members are adding people to the owner's tree through the app. What is ad
 - Fix problems in how people are added through the app; don't add people from the backend.
 - **Feedback notes** from Tony and the family live only in the private repo (`feedback-notes.md`), never in this public repo.
 
+## Daily backups and restoring a tree (29 Dec 2026)
+
+A Vercel cron (`app/vercel.json`, 21:30 UTC, about 03:00 in India) calls `GET /api/backup` with `Authorization: Bearer <CRON_SECRET>`. It copies the latest file of every tree and every keeper file (already sealed) into the **private** Supabase bucket `veedu-backups` (or `BACKUP_BUCKET`), under `YYYY-MM-DD/trees/<key>.json`, `YYYY-MM-DD/keepers/<name>.json` and `YYYY-MM-DD/manifest.json` (counts only). Photos are not copied. Folders older than 30 days are deleted. Code: `app/api/_lib/backup.ts`.
+
+**Restoring one tree is by hand and needs Tony's OK first.** For the owner's tree, the hold above applies too: what is in the app wins, so restore it only if Tony lifts the hold for that restore.
+1. In Supabase Storage, open `veedu-backups/<date>/manifest.json` and check the run was `complete` (or that the tree's file is there).
+2. Download `veedu-backups/<date>/trees/<key>.json`. Its `version` is the version it had that day.
+3. Find the tree's latest live file: the highest `<n>` in `veedu/trees/<key>/s/<n>.json`. Never overwrite or delete a live file.
+4. Set `version` in the downloaded file to `<n> + 1` and upload it as `veedu/trees/<key>/s/<n+1>.json`. Phones pick it up on their next poll; anyone who edits after that works on the restored copy. (Retention prunes old version files on later saves; the multiples of 50 stay.)
+5. For a lost keeper file, upload `<date>/keepers/<name>.json` back to `veedu/keepers/<name>.json` unchanged.
+6. Open the tree in the app and check it, then write what was restored, and why, in the private repo's notes (not here).
+
 ## Unattended runs (overnight): token limits
 
 When Tony is away and the work runs on its own, keep quality but cap spend (Tony, 28 Dec 2026):
