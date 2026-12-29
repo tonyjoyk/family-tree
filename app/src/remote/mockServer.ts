@@ -80,7 +80,10 @@ export class MockServer {
     let m: RegExpExecArray | null;
     if (method === 'POST' && path === '/api/trees' && /[?&]check=1/.test(url)) return this.check();
     if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string; code?: unknown });
-    if (method === 'GET' && path === '/api/find') return this.find(new URL(url, 'http://local').searchParams.get('q') ?? '');
+    if (method === 'GET' && path === '/api/find') {
+      const params = new URL(url, 'http://local').searchParams;
+      return this.find(params.get('q') ?? '', params.get('fuzzy') === '1');
+    }
     if (method === 'POST' && path === '/api/join') return this.join(body as { id?: unknown; code?: unknown });
     if (method === 'GET' && (m = /^\/api\/trees\/([^/]+)$/.exec(path))) return this.get(decodeURIComponent(m[1]), headers['if-none-match'] ?? headers['If-None-Match']);
     if (method === 'POST' && (m = /^\/api\/trees\/([^/]+)\/edits$/.exec(path))) return this.edits(decodeURIComponent(m[1]), body as { baseVersion: number; edits: Edit[] });
@@ -107,14 +110,14 @@ export class MockServer {
     return { status: 200, body: { snapshot: publicSnapshot(t, this.photoBase), overwritten: [], rejected: [] }, headers: { ETag: etagOf(t) } };
   }
 
-  /** The same rules as GET /api/find: 4 letters from the start of the name, or a shorter whole name; never a key or code. */
-  private find(q: string): MockResponse {
+  /** The same rules as GET /api/find: 4 letters from the start of the name, or a shorter whole name, and close spellings with fuzzy; never a key or code. */
+  private find(q: string, fuzzy = false): MockResponse {
     const norm = normaliseName(q);
     if (norm.length < LIMITS.findMinLetters) return { status: 400, body: { error: 'too-short', message: 'Type the first 4 letters of the family name.' } };
     const entries = Object.values(this.db.trees)
       .filter((t) => t.findId)
       .map((t) => ({ findId: t.findId!, name: t.tree.name, month: t.tree.createdAt.slice(0, 7) }));
-    return { status: 200, body: matchEntries(entries, norm) };
+    return { status: 200, body: matchEntries(entries, norm, { fuzzy }) };
   }
 
   private join(body: { id?: unknown; code?: unknown }): MockResponse {

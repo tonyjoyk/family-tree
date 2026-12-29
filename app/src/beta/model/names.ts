@@ -1,45 +1,7 @@
-/**
- * Close spellings (audit B-req 15): the ways elders spell one name differently.
- * Both names are folded the same way, then compared:
- * - names in any script are kept (Malayalam, Tamil, Latin…; code review M2): only letters and
- *   their marks count, so case, spaces, dots, hyphens, soft hyphens and joiners are dropped;
- * - accents on Latin letters go ("José" reads as "Jose"), and compatibility forms are unified;
- * - for Latin letters only: "ph" reads as "f", "th" as "t", "ck", "c" and "q" as "k", "w" as "v",
- *   "z" as "s", "y" and "ee" as "i", "oo" as "u", and a doubled letter as one ("Lissy" and "Lisy").
- * Two folded names match when one starts with the other, or when they are one letter apart
- * (names of three letters or more). So "Joji" finds "Jojy", "Ousep" finds "Ouseph", "Tomas"
- * finds "Thomas", and "Lisy" finds "Lissy".
- */
-export function foldName(s: string | null | undefined): string {
-  const key = s ?? '';
-  const hit = folded.get(key);
-  if (hit !== undefined) return hit;
-  let t = key.normalize('NFKD').toLowerCase();
-  t = t.replace(/([a-z])\p{M}+/gu, '$1');
-  t = t.replace(/[^\p{L}\p{M}]/gu, '').normalize('NFC');
-  t = t.replace(/[a-z]+/g, latinFold);
-  // Typing searches every name on each letter (code review M3): names repeat, so keep the answers.
-  if (folded.size >= 5000) folded.clear();
-  folded.set(key, t);
-  return t;
-}
+import { foldName, withinOneLetter } from '../../../api/_lib/nameFold';
 
-const folded = new Map<string, string>();
-
-/** The elders' spelling rules, for a run of Latin letters. */
-function latinFold(t: string): string {
-  return t
-    .replace(/ph/g, 'f')
-    .replace(/th/g, 't')
-    .replace(/ck/g, 'k')
-    .replace(/ee/g, 'i')
-    .replace(/oo/g, 'u')
-    .replace(/[cq]/g, 'k')
-    .replace(/y/g, 'i')
-    .replace(/w/g, 'v')
-    .replace(/z/g, 's')
-    .replace(/(.)\1+/g, '$1');
-}
+/** foldName (the elders' close spellings, audit B-req 15) and withinOneLetter live in api/_lib/nameFold.ts, shared with family-name search. */
+export { foldName, withinOneLetter };
 
 export type NameMatch = 'start' | 'contains' | 'close';
 
@@ -80,30 +42,6 @@ export function sameNameSpelling(a: string | null | undefined, b: string | null 
   if (!fa || !fb) return false;
   if (Math.min(fa.length, fb.length) <= 2) return fa === fb;
   return withinOneLetter(fa, fb);
-}
-
-/** True when a and b are equal or one edit (insert, delete, change) apart. */
-export function withinOneLetter(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  let j = 0;
-  let edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++;
-      j++;
-      continue;
-    }
-    if (++edits > 1) return false;
-    if (a.length > b.length) i++;
-    else if (b.length > a.length) j++;
-    else {
-      i++;
-      j++;
-    }
-  }
-  return edits + (a.length - i) + (b.length - j) <= 1;
 }
 
 /**

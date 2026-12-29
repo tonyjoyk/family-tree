@@ -15,16 +15,22 @@ const nowOf = (deps: Deps) => (deps.now ?? (() => new Date()))();
 const tooMany = (code: string, message: string, seconds: number) => error(429, code, message, { 'Retry-After': String(seconds) });
 
 /**
- * GET /api/find?q=<name> -> 200 {results: [{id, name, started?}], more}
+ * GET /api/find?q=<name>[&fuzzy=1] -> 200 {results: [{id, name, started?, match?}], more}
  * Names that start with the query (4 letters or more, ignoring capitals, spaces and punctuation), or a
  * shorter query that is a whole name. At most 5; `started` ('YYYY-MM') only when two share a name.
+ * With fuzzy=1 (_bmad-output/planning-artifacts/fuzzy-family-search.md): also close spellings
+ * ("Parampil" finds "Parambil"; matchEntries), at most 3 of them after the others; each result has
+ * `match` ('exact' | 'start' | 'close') and `more` counts exact and start results only. No score is
+ * returned, and the query is never logged. Without fuzzy=1 the answer is exactly as before.
  * 400 too-short (before any storage call) | 429 find-limit | 503 busy.
  */
 export async function findTrees(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'GET') return methodNotAllowed('GET');
   const bad = configured(deps);
   if (bad) return bad;
-  const raw = new URL(req.url).searchParams.get('q') ?? '';
+  const params = new URL(req.url).searchParams;
+  const raw = params.get('q') ?? '';
+  const fuzzy = params.get('fuzzy') === '1';
   const q = raw.length <= LIMITS.maxNameLength ? normaliseName(raw) : '';
   if (q.length < LIMITS.findMinLetters) return error(400, 'too-short', 'Type the first 4 letters of the family name.');
   const now = nowOf(deps).getTime();
@@ -33,7 +39,7 @@ export async function findTrees(req: Request, deps: Deps): Promise<Response> {
   const wait = addr ? limiters.find.wait(addr, now) : 0;
   if (wait) return tooMany('find-limit', 'Too many searches. Wait a few minutes and try again.', wait);
   if (addr) limiters.find.hit(addr, now);
-  const answer = (paths: string[]) => matchEntries(paths.map(parseEntry).filter((e): e is FindEntry => !!e), q);
+  const answer = (paths: string[]) => matchEntries(paths.map(parseEntry).filter((e): e is FindEntry => !!e), q, { fuzzy });
   try {
     const out = { listed: false };
     let found = answer(await findEntries(deps, false, out));

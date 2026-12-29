@@ -47,6 +47,8 @@ export const LIMITS = {
   /** Search: below this, refused before any storage call. */
   findMinLetters: 2,
   findResults: 5,
+  /** Fuzzy search (fuzzy=1): at most this many 'close' results inside findResults (plan R6). */
+  findCloseResults: 3,
   /** The search folder's listing is kept this long on a warm instance. */
   findCacheMs: 60_000,
   /** Characters of the tree name kept in its search entry. */

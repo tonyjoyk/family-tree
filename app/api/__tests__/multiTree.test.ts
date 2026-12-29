@@ -336,6 +336,35 @@ describe('GET /api/find', () => {
     expect((await found('kokkad')).results.map((r) => r.name)).toEqual(['Kokkad']);
   });
 
+  it('fuzzy=1 finds close spellings and tags each result; without the flag, only the start of the name', async () => {
+    await made('Parambil', '48291');
+    await made('The Gomez family', '48291');
+    const fuzzyFind = async (q: string) => {
+      const res = await findTrees(new Request(`${BASE}/api/find?q=${encodeURIComponent(q)}&fuzzy=1`), deps);
+      expect(res.status).toBe(200);
+      return (await res.json()) as { results: { id: string; name: string; match?: string }[]; more: boolean };
+    };
+    expect((await found('Parampil')).results).toEqual([]);
+    expect((await found('Gomes')).results).toEqual([]);
+    expect((await fuzzyFind('Parampil')).results.map((r) => [r.name, r.match])).toEqual([['Parambil', 'close']]);
+    expect((await fuzzyFind('Gómes')).results.map((r) => [r.name, r.match])).toEqual([['The Gomez family', 'close']]);
+    expect((await fuzzyFind('Gómez')).results.map((r) => [r.name, r.match])).toEqual([['The Gomez family', 'exact']]);
+    expect((await fuzzyFind('Param')).results.map((r) => [r.name, r.match])).toEqual([['Parambil', 'start']]);
+    expect((await fuzzyFind('Paul')).results).toEqual([]);
+    expect(Object.keys((await found('Parambil')).results[0]).sort()).toEqual(['id', 'name']);
+    const tooShort = await findTrees(new Request(`${BASE}/api/find?q=p&fuzzy=1`), deps);
+    expect(tooShort.status).toBe(400);
+    expect(JSON.stringify(logs)).not.toMatch(/param|gom|paul/i); // the query is never logged
+  });
+
+  it('fuzzy=1: a cached no-match lists again too', async () => {
+    const other: Deps = { ...deps, findCache: new Map() };
+    const fuzzyNames = async (q: string) => ((await (await findTrees(new Request(`${BASE}/api/find?q=${q}&fuzzy=1`), deps)).json()) as { results: { name: string }[] }).results.map((r) => r.name);
+    expect(await fuzzyNames('Parampil')).toEqual([]);
+    await make('Parambil', '48291', null, other);
+    expect(await fuzzyNames('Parampil')).toEqual(['Parambil']);
+  });
+
   it('trees made without a code are not found', async () => {
     await made('Kokkad');
     expect((await found('kokkad')).results).toEqual([]);
