@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Veedu · This week</title>
+<style>
+  :root {
+    --bg: #FFFFFF; --surface: #F5F6F8; --ink: #111111; --muted: #4A4D55; --hairline: #E4E6EA; --border: #868A93;
+    --accent: #14B8A6; --accent-ink: #085C55; --accent-tint: #E2F6F3; --yellow-tint: #FFF6D6; --danger: #931C17; --focus: #1F5AE0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/26px "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 26px; line-height: 32px; margin: 0; }
+  h1 i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); margin-left: 6px; }
+  h2 { font-size: 14px; line-height: 20px; letter-spacing: .8px; text-transform: uppercase; margin: 36px 0 4px; }
+  .sub { color: var(--muted); font-size: 16px; line-height: 22px; margin: 4px 0 0; }
+  .sample { display: inline-block; background: var(--yellow-tint); padding: 2px 8px; border-radius: 4px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .views { display: flex; gap: 8px; margin: 16px 0 0; }
+  .views button { font: 600 16px/22px inherit; font-family: inherit; padding: 9px 14px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--bg); color: var(--ink); cursor: pointer; }
+  .views button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .views button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .attention { margin-top: 20px; border: 1px solid var(--hairline); border-left: 4px solid var(--ink); border-radius: 8px; background: var(--surface); padding: 14px 16px; }
+  .attention h2 { margin: 0 0 6px; }
+  .attention ol { margin: 0; padding-left: 22px; }
+  .attention li { margin: 6px 0; }
+  .attention b { font-weight: 700; }
+  .attention .do { display: block; color: var(--muted); }
+  .attention.ok { border-left-color: var(--accent); }
+
+  .rows { border-top: 1px solid var(--hairline); }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 0; border-bottom: 1px solid var(--hairline); align-items: center; }
+  .row .name { font-weight: 600; font-size: 17px; line-height: 24px; }
+  .row .name small { display: block; font-weight: 400; font-size: 15px; line-height: 20px; color: var(--muted); }
+  .row .now { font-size: 22px; line-height: 28px; font-weight: 700; text-align: right; white-space: nowrap; }
+  .row .now small { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .row .rest { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; color: var(--muted); font-size: 15px; line-height: 20px; }
+  .row .rest svg { margin-left: auto; }
+  .star { color: var(--accent-ink); font-size: 14px; font-weight: 700; letter-spacing: .4px; }
+  .bad { color: var(--danger); }
+  svg.spark rect { fill: var(--hairline); }
+  svg.spark rect.last { fill: var(--accent); }
+
+  .flows { display: grid; gap: 14px; margin-top: 8px; }
+  .flow { border: 1px solid var(--hairline); border-radius: 12px; padding: 14px 16px; }
+  .flow h3 { font-size: 19px; line-height: 24px; margin: 0; }
+  .flow .line { margin: 2px 0 10px; color: var(--muted); font-size: 16px; line-height: 22px; }
+  .flow .line b { color: var(--ink); }
+  .step { display: grid; grid-template-columns: 9.5em 1fr 2.2em; gap: 8px; align-items: center; font-size: 15px; line-height: 20px; margin: 5px 0; }
+  .step .bar { height: 14px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+  .step .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .step.end .bar i { background: var(--ink); }
+  .step .n { text-align: right; font-weight: 700; }
+  .flow .left { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--hairline); font-size: 15px; line-height: 21px; }
+  .flow .hist { color: var(--muted); font-size: 15px; line-height: 20px; margin: 4px 0 0; }
+  .warn { margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: var(--yellow-tint); font-size: 16px; line-height: 22px; }
+  footer { margin-top: 32px; color: var(--muted); font-size: 15px; line-height: 21px; }
+
+  @media (min-width: 900px) {
+    .row { grid-template-columns: minmax(0, 1.5fr) 210px minmax(0, 1.4fr); }
+    .row .rest { grid-column: auto; }
+    .flows { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Veedu · This week<i aria-hidden="true"></i></h1>
+  <p class="sub"><span id="week"></span> · Last updated <span id="updated"></span></p>
+  <p class="sub"><span class="sample">Sample data, not real families</span></p>
+  <div class="views" role="group" aria-label="Sample to show">
+    <button type="button" data-view="beta" aria-pressed="true">Beta, week 3</button>
+    <button type="button" data-view="later" aria-pressed="false">A month later</button>
+  </div>
+
+  <section class="attention" id="attention" aria-live="polite"></section>
+
+  <h2>Activity</h2><div class="rows" id="activity"></div>
+  <h2>Growth</h2><div class="rows" id="growth"></div>
+  <h2>Key flows</h2>
+  <p class="sub">Where people started, finished and left. A percentage shows only from 20 starts in the week.</p>
+  <div class="flows" id="flows"></div>
+  <h2>Health</h2><div class="rows" id="health"></div>
+  <div id="warn"></div>
+
+  <footer>Counts only. No names, nothing typed, no phone ids. Weeks run Monday to Sunday. Growth and health come from the nightly backup; activity and flows from counts the phones send.</footer>
+</main>
+
+<script>
+// Sample data only. Each row: [this week, last week, total, 8-week trend].
+var DATA = {
+  beta: {
+    week: '21 to 27 Dec 2026', updated: 'Mon 28 Dec, 3:02 am',
+    trees: 3, shared: [2, 1], sharedTrend: [0, 0, 0, 0, 0, 1, 1, 2],
+    opened: [3, 2], changed: [2, 2], openedTrend: [0, 0, 0, 0, 0, 2, 2, 3],
+    phones: [6, 5], back: [4, 2], phonesTrend: [0, 0, 0, 0, 0, 3, 5, 6],
+    touched: [18, 28], touchedTrend: [0, 0, 0, 0, 0, 19, 14, 9],
+    newTrees: [1, 0, 3], treesTrend: [0, 0, 0, 0, 0, 2, 0, 1],
+    families: [2, 1, 7], familiesTrend: [0, 0, 0, 0, 0, 4, 1, 2],
+    people: [14, 23, 96], peopleTrend: [0, 0, 0, 0, 0, 59, 23, 14], perFamily: [11, 31],
+    add: { open: [17, 25, 70], linked: [3, 4, 9], form: [13, 21, 58], saved: [11, 19, 52], failed: [1, 0, 2] },
+    start: { open: [3, 0, 7], code: [3, 0, 6], done: [1, 0, 3], refused: [1, 0, 2] },
+    join: { open: [4, 1, 7], noresult: [1, 0, 2], pick: [3, 1, 5], done: [2, 1, 4], wrong: [3, 0, 4] },
+    who: { shown: [3, 1, 5], answered: [2, 1, 4], notnow: [1, 0, 1] },
+    share: { open: [5, 2, 10], whatsapp: [2, 2, 6], copy: [1, 0, 1] },
+    saveFailed: [1, 0, 2], failTrend: [0, 0, 0, 0, 0, 1, 0, 1],
+    backups: [7, 7], nearLimit: 0
+  },
+  later: {
+    week: '18 to 24 Jan 2027', updated: 'Mon 25 Jan, 3:04 am',
+    trees: 9, shared: [6, 5], sharedTrend: [0, 1, 1, 2, 3, 4, 5, 6],
+    opened: [8, 7], changed: [5, 6], openedTrend: [0, 2, 2, 3, 4, 6, 7, 8],
+    phones: [31, 26], back: [12, 15], phonesTrend: [0, 3, 5, 6, 11, 19, 26, 31],
+    touched: [41, 78], touchedTrend: [0, 19, 14, 9, 16, 15, 13, 8],
+    newTrees: [2, 2, 9], treesTrend: [0, 2, 0, 1, 1, 1, 2, 2],
+    families: [3, 5, 22], familiesTrend: [0, 4, 1, 2, 3, 4, 5, 3],
+    people: [38, 71, 412], peopleTrend: [0, 59, 23, 14, 68, 139, 71, 38], perFamily: [14, 47],
+    add: { open: [58, 96, 540], linked: [9, 14, 71], form: [41, 76, 430], saved: [29, 68, 372], failed: [0, 1, 5] },
+    start: { open: [8, 5, 26], code: [7, 5, 23], done: [2, 2, 9], refused: [2, 1, 6] },
+    join: { open: [22, 19, 61], noresult: [7, 3, 14], pick: [13, 15, 41], done: [11, 13, 34], wrong: [6, 5, 19] },
+    who: { shown: [11, 13, 34], answered: [8, 10, 26], notnow: [2, 2, 6] },
+    share: { open: [21, 18, 64], whatsapp: [14, 12, 42], copy: [3, 2, 9] },
+    saveFailed: [0, 2, 7], failTrend: [0, 1, 0, 1, 2, 1, 2, 0],
+    backups: [7, 6], nearLimit: 1
+  }
+};
+
+function el(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function plus(n) { return (n >= 0 ? '+' : '') + n; }
+/** "7 of 9", with a percentage only from 20 starts. */
+function share(n, of) { return of >= 20 ? ' (' + Math.round((n / of) * 100) + '%)' : ''; }
+
+function spark(vals) {
+  var max = Math.max.apply(null, vals.concat([1])), out = '';
+  for (var i = 0; i < vals.length; i++) {
+    var h = Math.max(2, Math.round((vals[i] / max) * 22));
+    out += '<rect' + (i === vals.length - 1 ? ' class="last"' : '') + ' x="' + i * 9 + '" y="' + (24 - h) + '" width="6" height="' + h + '" rx="1"></rect>';
+  }
+  return '<svg class="spark" width="70" height="24" viewBox="0 0 70 24" role="img" aria-label="Last 8 weeks: ' + vals.join(', ') + '">' + out + '</svg>';
+}
+
+function row(name, hint, now, last, total, trend, tag) {
+  return '<div class="row"><div class="name">' + esc(name) + (tag ? ' <span class="star">' + tag + '</span>' : '') +
+    (hint ? '<small>' + esc(hint) + '</small>' : '') + '</div><div class="now">' + now + '</div><div class="rest"><span>Last week: ' + last + '</span>' +
+    (total !== null ? '<span>Total: ' + total + '</span>' : '') + (trend ? spark(trend) : '') + '</div></div>';
+}
+
+function step(label, n, max, end) {
+  var w = max ? Math.round((n / max) * 100) : 0;
+  return '<div class="step' + (end ? ' end' : '') + '"><span>' + label + '</span><span class="bar"><i style="width:' + w + '%"></i></span><span class="n">' + n + '</span></div>';
+}
+
+function flow(title, line, steps, left, hist) {
+  var max = steps[0][1], s = '';
+  for (var i = 0; i < steps.length; i++) s += step(steps[i][0], steps[i][1], max, i === steps.length - 1);
+  return '<div class="flow"><h3>' + title + '</h3><p class="line">' + line + '</p>' + s + '<p class="left">' + left + '</p><p class="hist">' + hist + '</p></div>';
+}
+
+function flags(d) {
+  var f = [];
+  var a = d.add, st = d.start, j = d.join;
+  if (d.saveFailed[0] > 0) f.push(['<b>' + d.saveFailed[0] + ' save' + (d.saveFailed[0] > 1 ? 's' : '') + ' failed this week.</b>', 'Find the cause before anything else. A lost edit loses trust.']);
+  if (d.backups[0] < 7) f.push(['<b>The backup was complete on ' + d.backups[0] + ' of 7 days.</b>', 'Check the backup log today.']);
+  var leftCode = st.code[0] - st.done[0] - st.refused[0];
+  if (st.open[0] >= 3 && leftCode + st.refused[0] >= st.open[0] / 2) f.push(['<b>Starting a tree: ' + (leftCode + st.refused[0]) + ' of ' + st.open[0] + ' stopped at the family code step</b> (' + leftCode + ' left, ' + st.refused[0] + ' refused).', 'Look at that screen and the message for a refused code.']);
+  var leftForm = a.form[0] - a.saved[0] - a.failed[0];
+  if (a.form[0] >= 10 && leftForm >= a.form[0] / 4) f.push(['<b>Adding a family member: ' + leftForm + ' of ' + a.form[0] + ' left at the form.</b>', 'Watch one person fill it in. Cut or move what slows them.']);
+  if (j.noresult[0] >= 2 && j.noresult[0] >= j.open[0] / 4) f.push(['<b>Joining: ' + j.noresult[0] + ' of ' + j.open[0] + ' people found no family.</b>', 'Check close spellings in search, and that new trees can be found.']);
+  if (d.trees >= 2 && d.shared[0] < d.trees / 2) f.push(['<b>Only ' + d.shared[0] + ' of ' + d.trees + ' trees are open on 2 or more phones.</b>', 'Sharing comes before new features. Call the families on one phone.']);
+  if (d.phones[0] >= 10 && d.back[0] < d.phones[0] / 2) f.push(['<b>' + d.back[0] + ' of ' + d.phones[0] + ' phones were also here last week.</b>', 'Most are new. Watch whether they come back before adding features.']);
+  if (d.nearLimit > 0) f.push(['<b>' + d.nearLimit + ' tree is near its monthly limit.</b>', 'Raise the limit before it goes read-only.']);
+  return f.slice(0, 3);
+}
+
+function render(key) {
+  var d = DATA[key], a = d.add, st = d.start, j = d.join, w = d.who, sh = d.share;
+  el('week').textContent = 'Week of ' + d.week;
+  el('updated').textContent = d.updated;
+
+  var f = flags(d), att = el('attention');
+  att.className = 'attention' + (f.length ? '' : ' ok');
+  att.innerHTML = '<h2>What needs attention</h2>' + (f.length
+    ? '<ol>' + f.map(function (x) { return '<li>' + x[0] + '<span class="do">' + x[1] + '</span></li>'; }).join('') + '</ol>'
+    : '<p style="margin:0">Nothing this week.</p>');
+
+  var per = function (i) { return d.changed[i] ? Math.round(d.touched[i] / d.changed[i]) : 0; };
+  el('activity').innerHTML =
+    row('Shared trees alive', 'Trees open on 2 or more phones', d.shared[0] + ' <small>of ' + d.trees + '</small>', d.shared[1], null, d.sharedTrend, 'NORTH STAR') +
+    row('Active trees', 'Opened, and changed', d.opened[0] + ' <small>opened · </small>' + d.changed[0] + ' <small>changed</small>', d.opened[1] + ' opened · ' + d.changed[1] + ' changed', null, d.openedTrend) +
+    row('Active phones', 'And how many were also here last week', d.phones[0] + ' <small>· ' + d.back[0] + ' back</small>', d.phones[1] + ' · ' + d.back[1] + ' back', null, d.phonesTrend) +
+    row('People added or edited', 'For each changed tree', String(per(0)), per(1), null, d.touchedTrend);
+
+  el('growth').innerHTML =
+    row('Trees', '', plus(d.newTrees[0]), plus(d.newTrees[1]), d.newTrees[2], d.treesTrend) +
+    row('Families', '', plus(d.families[0]), plus(d.families[1]), d.families[2], d.familiesTrend) +
+    row('People', 'Per family: middle ' + d.perFamily[0] + ', largest ' + d.perFamily[1], plus(d.people[0]), plus(d.people[1]), d.people[2], d.peopleTrend);
+
+  var aDone = a.saved[0] + a.linked[0], aLeftFind = a.open[0] - a.linked[0] - a.form[0], aLeftForm = a.form[0] - a.saved[0] - a.failed[0];
+  var sLeftName = st.open[0] - st.code[0], sLeftCode = st.code[0] - st.done[0] - st.refused[0];
+  var jBefore = j.open[0] - j.noresult[0] - j.pick[0], jAtCode = j.pick[0] - j.done[0];
+  var wClosed = w.shown[0] - w.answered[0] - w.notnow[0];
+  var sSent = sh.whatsapp[0] + sh.copy[0];
+  var red = function (n, t) { return n > 0 ? '<span class="bad">' + n + t + '</span>' : n + t; };
+
+  el('flows').innerHTML =
+    flow('Add a family member',
+      'Opened <b>' + a.open[0] + '</b> → done <b>' + aDone + '</b>' + share(aDone, a.open[0]) + ' · ' + red(a.failed[0], ' failed') + ' · left ' + (aLeftFind + aLeftForm),
+      [['Find opened', a.open[0]], ['Form opened', a.form[0]], ['Saved or linked', aDone]],
+      'Left: <b>' + aLeftFind + '</b> at Find, <b>' + aLeftForm + '</b> at the form. Done: ' + a.saved[0] + ' new, ' + a.linked[0] + ' linked.',
+      'Last week: ' + (a.saved[1] + a.linked[1]) + ' of ' + a.open[1] + ' · Total: ' + (a.saved[2] + a.linked[2]) + ' of ' + a.open[2]) +
+    flow('Start a family tree',
+      'Opened <b>' + st.open[0] + '</b> → created <b>' + st.done[0] + '</b>' + share(st.done[0], st.open[0]) + ' · ' + st.refused[0] + ' refused · left ' + (sLeftName + sLeftCode),
+      [['Name step', st.open[0]], ['Code step', st.code[0]], ['Tree created', st.done[0]]],
+      'Left: <b>' + sLeftName + '</b> at the name, <b>' + sLeftCode + '</b> at the code. Refused by the server: ' + st.refused[0] + '.',
+      'Last week: ' + st.done[1] + ' of ' + st.open[1] + ' · Total: ' + st.done[2] + ' of ' + st.open[2]) +
+    flow('Join a tree',
+      'Opened <b>' + j.open[0] + '</b> → joined <b>' + j.done[0] + '</b>' + share(j.done[0], j.open[0]) + ' · left ' + (j.open[0] - j.done[0]),
+      [['Join opened', j.open[0]], ['Family picked', j.pick[0]], ['Joined', j.done[0]]],
+      'Left: <b>' + j.noresult[0] + '</b> found no family, <b>' + jBefore + '</b> before the code, <b>' + jAtCode + '</b> at the code. Wrong codes typed: ' + j.wrong[0] + '.',
+      'Last week: ' + j.done[1] + ' of ' + j.open[1] + ' · Total: ' + j.done[2] + ' of ' + j.open[2]) +
+    flow('“Which one is you?”',
+      'Shown <b>' + w.shown[0] + '</b> → answered <b>' + w.answered[0] + '</b>' + share(w.answered[0], w.shown[0]),
+      [['Shown', w.shown[0]], ['Answered', w.answered[0]]],
+      'Not answered: <b>' + w.notnow[0] + '</b> tapped “Not now”, <b>' + wClosed + '</b> closed the app.',
+      'Last week: ' + w.answered[1] + ' of ' + w.shown[1] + ' · Total: ' + w.answered[2] + ' of ' + w.shown[2]) +
+    flow('Share',
+      'Opened <b>' + sh.open[0] + '</b> → sent <b>' + sSent + '</b>' + share(sSent, sh.open[0]) + ' · left ' + (sh.open[0] - sSent),
+      [['Sheet opened', sh.open[0]], ['Sent', sSent]],
+      'Sent: ' + sh.whatsapp[0] + ' by WhatsApp, ' + sh.copy[0] + ' by copying the link.',
+      'Last week: ' + (sh.whatsapp[1] + sh.copy[1]) + ' of ' + sh.open[1] + ' · Total: ' + (sh.whatsapp[2] + sh.copy[2]) + ' of ' + sh.open[2]);
+
+  el('health').innerHTML =
+    row('Saves that failed', 'Any add, edit, photo or remove', d.saveFailed[0] > 0 ? '<span class="bad">' + d.saveFailed[0] + '</span>' : '0', d.saveFailed[1], d.saveFailed[2], d.failTrend) +
+    row('Daily backups complete', '', (d.backups[0] < 7 ? '<span class="bad">' + d.backups[0] + '</span>' : d.backups[0]) + ' <small>of 7</small>', d.backups[1] + ' of 7', null, null);
+  el('warn').innerHTML = d.nearLimit ? '<p class="warn">' + d.nearLimit + ' tree is near its monthly limit.</p>' : '';
+
+  var btns = document.querySelectorAll('.views button');
+  for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', String(btns[i].getAttribute('data-view') === key));
+}
+
+document.querySelector('.views').addEventListener('click', function (e) {
+  var v = e.target && e.target.getAttribute && e.target.getAttribute('data-view');
+  if (v) render(v);
+});
+render('beta');
+</script>
+</body>
+</html>
