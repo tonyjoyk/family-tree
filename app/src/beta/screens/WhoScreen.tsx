@@ -20,8 +20,9 @@ import { TreeGate, useParam, type TreeCtx } from './common';
  * "Which one is you?" (your-families-step1.md, 5.2; frames `e2-who`, `e2-search-v2`, `e2-none`,
  * `s3-who-200`). Asked once per tree on a phone, and from "I'm not Rosa" / "I'm not Elsa". Tapping
  * a person chooses at once; the next page says "Hello Elsa." with "I'm not Elsa", the way back.
- * No black button. "Not here? Add your name" is pinned to the bottom while the field is empty (RULES
- * Exceptions, owner 29 Dec 2026).
+ * No black button. The one add-yourself button is pinned to the foot of the screen at all times,
+ * above the keyboard too (RULES Exceptions; owner 29 Dec 2026, on his iPhone): "Not here? Add your
+ * name", or "Add yourself as Maria" when nothing is found.
  */
 export function WhoScreen() {
   return <TreeGate>{(ctx) => <Who {...ctx} />}</TreeGate>;
@@ -111,9 +112,9 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
       status={status}
       // A hairline, not the shared `border` edge: it would sit as a second grey line 12 above the button's own (UX audit 5).
       dockEdge="hairline"
-      // Pinned, always in view while the field is empty; hidden while there is text, so the keyboard
-      // and the button never squeeze the results (5.2).
-      dock={typed ? undefined : addButton('Not here? Add your name')}
+      // Pinned, always in view and in the same place, right above the keyboard while typing: one way to add yourself.
+      dock={addButton(typed && !results.length ? `Add yourself as ${typed}` : 'Not here? Add your name')}
+      pinDock
       onUserScroll={() => field.current?.isFocused() && field.current.blur()}>
       <View style={{ marginTop: 8 }}>
         {/* Focused on arrival for screen readers; not a control, so no ring. */}
@@ -144,15 +145,9 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
       <View>
         {typed ? (
           results.length ? (
-            <>
-              <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>{results.map(row)}</View>
-              <View style={{ marginTop: 12 }}>{addButton('Not here? Add your name')}</View>
-            </>
+            <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>{results.map(row)}</View>
           ) : (
-            <>
-              <Txt variant="body" style={[{ marginTop: 16 }, { overflowWrap: 'anywhere' } as object]}>{`No one called "${typed}" in this tree yet.`}</Txt>
-              <View style={{ marginTop: 16 }}>{addButton(`Add yourself as ${typed}`)}</View>
-            </>
+            <Txt variant="body" style={[{ marginTop: 16 }, { overflowWrap: 'anywhere' } as object]}>{`No one called "${typed}" in this tree yet.`}</Txt>
           )
         ) : (
           groups.map((g, gi) => (

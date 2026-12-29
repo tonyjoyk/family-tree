@@ -5,7 +5,8 @@
  * chooses at once and her family page says "Hello Elsa." with "I'm not Elsa"; "Not now" and Back
  * open the home family page; typing filters with the live Search matching; nothing found offers
  * "Add yourself as Maria"; the pinned "Not here? Add your name" stays in view with 40 people and
- * the last row clears it. Sample names only (Parambil, Gomez, Thomas). Screenshots:
+ * the last row clears it, while typing too, and right above the keyboard on an iPhone and an Android
+ * phone (owner, 29 Dec 2026; screenshots local-who-pinned-*.png). Sample names only (Parambil, Gomez, Thomas). Screenshots:
  * artifacts/local-yf-d-*.png.
  */
 const { test, before, after } = require('node:test');
@@ -190,7 +191,7 @@ test('Back on the question asked on opening is the same as "Not now"', T, async 
   await context.close();
 });
 
-test('typing filters with the live Search matching; the results end with the button; the pinned one hides', T, async () => {
+test('typing filters with the live Search matching; the pinned button stays, the one way to add yourself', T, async () => {
   const { context, page, u } = await phoneWithTree(tree.key);
   await h.guard(() => page, 'who-search', async () => {
     await page.goto(`${h.BASE}/t/${tree.key}/who`);
@@ -200,10 +201,12 @@ test('typing filters with the live Search matching; the results end with the but
     const people = (await listed(page)).filter((r) => /^(Paul|Joseph|Elsa|Tom|George|Rosa|Annie)\b/.test(r));
     assert.deepEqual(people, ["Elsa. Joseph's wife, age 58."]);
     const add = button(page, PINNED);
-    assert.equal(await add.count(), 1, 'one "Not here? Add your name": after the results, the pinned one hidden');
+    assert.equal(await add.count(), 1, 'one "Not here? Add your name": the pinned one (owner, 29 Dec 2026)');
+    assert.equal(await page.getByTestId('pinned-dock').getByRole('button', { name: PINNED, exact: true }).count(), 1, 'it is in the pinned dock');
     const rowBox = await u.personRow('Elsa').boundingBox();
     const addBox = await add.boundingBox();
-    assert.ok(addBox.y >= rowBox.y + rowBox.height + 11, 'the button is 12 under the results');
+    assert.ok(addBox.y >= rowBox.y + rowBox.height, 'the button is under the results');
+    assert.ok(addBox.y + addBox.height <= 812, 'in view');
     assert.ok(addBox.height >= 55.5, 'full width and 56 high');
     // One short hidden line is announced, never the rows (code review 2; as Search).
     const said = page.locator('[aria-live=polite]').filter({ hasText: 'found' });
@@ -229,6 +232,7 @@ test('nothing found: the line and "Add yourself as Maria", which opens the Add f
     const add = button(page, 'Add yourself as Maria');
     assert.ok(await u.shown(add));
     assert.equal(await button(page, PINNED).count(), 0);
+    assert.equal(await page.getByTestId('pinned-dock').getByRole('button', { name: 'Add yourself as Maria', exact: true }).count(), 1, 'the pinned button reads "Add yourself as Maria"');
     assert.equal(await add.evaluate((e) => getComputedStyle(e).borderTopWidth), '1px');
     await u.shot('yf-d-none');
     await add.click();
@@ -267,6 +271,68 @@ test('with 40 people the pinned button stays in view and the last row clears it'
     assert.deepEqual(await h.sideways(page), []);
   })();
   await context.close();
+});
+
+/**
+ * The keyboard, simulated: Android Chrome resizes the page (the viewport meta), so the window gets
+ * shorter; iPhone Safari only shrinks the visual viewport, so a stand-in visualViewport reports it.
+ */
+const FAKE_VV = () => {
+  const vv = new EventTarget();
+  let covered = 0;
+  Object.defineProperty(vv, 'height', { get: () => window.innerHeight - covered });
+  Object.defineProperty(vv, 'width', { get: () => window.innerWidth });
+  Object.defineProperty(vv, 'offsetTop', { get: () => 0 });
+  Object.defineProperty(vv, 'offsetLeft', { get: () => 0 });
+  Object.defineProperty(vv, 'scale', { get: () => 1 });
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
+  window.__keyboard = (px) => {
+    covered = px;
+    vv.dispatchEvent(new Event('resize'));
+  };
+};
+
+test('pinned at the foot on an iPhone and an Android phone: 40 people, scrolled, typing, and right above the keyboard', T, async () => {
+  for (const [device, name] of [
+    ['iPhone 13', 'iphone'],
+    ['Pixel 7', 'android'],
+  ]) {
+    const { defaultBrowserType, ...opts } = h.devices[device];
+    const { context, page, u } = await phoneWithTree(big.key, opts);
+    if (name === 'iphone') await context.addInitScript(FAKE_VV);
+    await h.guard(() => page, `who-pinned-${name}`, async () => {
+      await page.goto(`${h.BASE}/t/${big.key}/who`);
+      await heading(page, WHO).waitFor();
+      const height = opts.viewport.height;
+      const inView = async (loc, bottom) => {
+        const b = await loc.boundingBox();
+        return !!b && b.y >= 0 && b.y + b.height <= bottom + 0.5;
+      };
+      const pinned = button(page, PINNED);
+      assert.ok(await inView(pinned, height), 'in view on arrival, with no scrolling');
+      await page.evaluate(() => {
+        for (const d of document.querySelectorAll('div')) if (d.scrollHeight > d.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(d).overflowY)) d.scrollTop = d.scrollHeight;
+      });
+      await page.waitForTimeout(300);
+      assert.ok(await inView(pinned, height), 'in view at the end of the list');
+      await u.shot(`who-pinned-${name}`);
+      // Typing, with the keyboard open (~300 high).
+      await u.fill('Type your name', 'Thomas');
+      if (name === 'iphone') await page.evaluate(() => window.__keyboard(300));
+      else await page.setViewportSize({ width: opts.viewport.width, height: height - 300 });
+      await page.waitForTimeout(300);
+      assert.ok(await inView(pinned, height - 300), 'right above the keyboard while typing');
+      const b = await pinned.boundingBox();
+      assert.ok(b.y + b.height >= height - 300 - 40, 'at the foot of what is left, not floating mid-screen');
+      await u.shot(`who-pinned-${name}-keyboard`);
+      await u.fill('Type your name', 'Maria');
+      const none = button(page, 'Add yourself as Maria');
+      await none.waitFor();
+      assert.ok(await inView(none, height - 300), '"Add yourself as Maria" above the keyboard');
+      await u.shot(`who-pinned-${name}-none`);
+    })();
+    await context.close();
+  }
 });
 
 test('at 320 wide and at 200% text: the title and the pinned button wrap, nothing cut or sideways', T, async () => {

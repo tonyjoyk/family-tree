@@ -8,7 +8,7 @@ import { useLargeText, useVeedu } from '@/theme/veedu';
 
 import { datesHref, goFamilies, searchHref } from '../nav';
 import { Brand, enterPresses, Icon, signSize, Txt } from './kit';
-import { holdKeyboard, searchTabAgain } from './keyboard';
+import { holdKeyboard, searchTabAgain, useKeyboardInset } from './keyboard';
 import { CARRY_MS, statusOf } from './status';
 import type { IconName } from './svgs';
 
@@ -31,6 +31,7 @@ export function Screen({
   onUserScroll,
   dockEdge,
   onScrollY,
+  pinDock,
 }: {
   top?: ReactNode;
   status?: ReactNode;
@@ -58,6 +59,12 @@ export function Screen({
   dockEdge?: boolean | 'hairline';
   /** The body's scroll position, for the sticky name (RULES.md 8.10). */
   onScrollY?: (y: number) => void;
+  /**
+   * On the web, the dock is fixed to the foot of the visible screen whatever the page does, and sits
+   * right on top of the on-screen keyboard (iPhone Safari only shrinks the visual viewport): "Which
+   * one is you?" (owner, 29 Dec 2026, on his iPhone). The list ends with room for it.
+   */
+  pinDock?: boolean;
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
@@ -70,6 +77,7 @@ export function Screen({
     ...(dockEdge ? { borderTopWidth: 1, borderTopColor: dockEdge === 'hairline' ? t.color.hairline : t.color.border } : {}),
   };
   const sticky = !!dock && !!afterDock && scroll && Platform.OS === 'web';
+  const pinned = !!dock && !!pinDock && Platform.OS === 'web';
   return (
     <View style={{ flex: 1, backgroundColor: t.color.bg, alignItems: 'center' }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.column, { paddingTop: insets.top }]}>
@@ -101,13 +109,33 @@ export function Screen({
             ) : (
               afterDock
             )}
+            {/* The pinned dock covers the foot of the list: the last row scrolls clear of it. */}
+            {pinned ? <View style={{ height: dockHeight }} /> : null}
           </ScrollView>
         ) : (
           <View style={{ flex: 1, paddingHorizontal: t.space.gutter }}>{children}</View>
         )}
-        {dock && !sticky ? <View style={dockStyle}>{dock}</View> : null}
+        {pinned ? (
+          <PinnedDock style={dockStyle} onHeight={setDockHeight}>
+            {dock}
+          </PinnedDock>
+        ) : dock && !sticky ? (
+          <View style={dockStyle}>{dock}</View>
+        ) : null}
         {tabs}
       </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+/** The dock of `pinDock`: fixed to the foot of the visible screen, lifted by what the keyboard covers. */
+function PinnedDock({ style, onHeight, children }: { style: object; onHeight: (h: number) => void; children: ReactNode }) {
+  const kb = useKeyboardInset();
+  return (
+    <View testID="pinned-dock" style={[{ left: 0, right: 0, bottom: kb, zIndex: 10, alignItems: 'center' }, { position: 'fixed' } as object]}>
+      <View onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))} style={[style, { width: '100%', maxWidth: MAX_WIDTH }]}>
+        {children}
+      </View>
     </View>
   );
 }
