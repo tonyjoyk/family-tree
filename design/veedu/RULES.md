@@ -14,6 +14,7 @@ Why: an elder learns once where "the main thing" is.
 | Choose a family code | Start the tree |
 | Join a family tree (find by name) | None. Tapping a row chooses |
 | Join the Kokkad family tree | Open the tree |
+| Welcome (a tree opened for the first time on a phone, or a link for one person; your-families step 1, 5.1) | "Open the Parambil tree". For a link for one person, the link "I'm not Rosa" under it |
 | Home | None. "Add a family" is outlined |
 | Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet"). On every family page, a teal "Share" sits beside the family name (DESIGN.md "Share beside the family name"); it is not a black button |
 | Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
@@ -200,7 +201,7 @@ Don't: mark the saved person with a badge as well (the old yellow "NEW" tag). Th
 Don't: "Removed Kunjamma from the tree." still showing on Search and Dates.
 An Add or Edit form shows only lines made since it opened, and warnings: an old "Saved Joy's details." never shows on a reopened form (QA, 28 Dec 2026).
 
-**6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now".
+**6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now", "I'm not Rosa" (your-families step 1).
 Don't: "Unknown", "Late", "Deceased", "Skip".
 
 **6.6 Sentence case. Never truncate a name.**

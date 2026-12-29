@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useRoute } from 'expo-router';
+import { router, useFocusEffect, useRoute, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -7,17 +7,20 @@ import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
-import { entryStep, homeFamily, type EntryStep } from '@/beta/model/me';
+import { afterWelcome, entryStep, homeFamily, landingFamily, type EntryStep } from '@/beta/model/me';
+import { TreeIndex } from '@/beta/model/graph';
+import { getStore } from '@/remote/useTree';
 
 import { familyHref, searchHref } from '../nav';
 import { takeEntry } from '../ui/entry';
-import { readMe, writeMe } from '../ui/me';
+import { chooseMe, readMe, writeMe } from '../ui/me';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { Banner, Button, FamilyCard, GroupHeader, SearchButton, TextLink } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { TreeGate, type TreeCtx } from './common';
 import { ShareSheet } from './ShareScreen';
+import { Welcome } from './WelcomeScreen';
 
 /** S1 Tree home: every family, the same for everyone. Opening the tree goes on to a family page (your-families step 1). */
 export function HomeScreen() {
@@ -46,26 +49,54 @@ function decideEntry({ treeKey: key, store, index, state }: TreeCtx, page: strin
 }
 
 function HomeEntry(ctx: TreeCtx) {
+  const { treeKey: key, index, state } = ctx;
   const page = useRoute().key;
   const first = decideEntry(ctx, page);
-  // Until the welcome and "Which one is you?" are built, both open the tree's home family page.
-  const target = first?.kind === 'family' ? first.familyId : first?.kind === 'welcome' || first?.kind === 'who' ? homeFamilyOf(ctx) : null;
-  const [moving, setMoving] = useState(!!target);
+  const treeName = state.view!.tree.name;
+  /** 'blank' until the page we move on to covers Home, so Home never shows first. */
+  const [view, setView] = useState<'home' | 'blank' | 'welcome'>(() => (first?.kind === 'welcome' ? 'welcome' : first && stepHref(key, index, treeName, first) ? 'blank' : 'home'));
   useEffect(() => {
-    if (!target) return;
+    const href = first && first.kind !== 'welcome' ? stepHref(key, index, treeName, first) : null;
     // Pushed over Home, so Back (and the browser's Back) reaches Home.
-    router.push(familyHref(ctx.treeKey, target));
+    if (href) router.push(href);
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Home is drawn only once the family page covers it, so it never shows first.
-  useFocusEffect(useCallback(() => () => setMoving(false), []));
-  if (moving) return <Screen top={<TopBar />} scroll={false}>{null}</Screen>;
+  useFocusEffect(
+    useCallback(() => {
+      // Back on the welcome page once she has said who she is (or passed): Home.
+      const me = readMe(key);
+      if (me?.id || me?.asked) setView((v) => (v === 'welcome' ? 'home' : v));
+      return () => setView((v) => (v === 'blank' ? 'home' : v));
+    }, [key]),
+  );
+  if (view === 'blank') return <Screen top={<TopBar />} scroll={false}>{null}</Screen>;
+  if (view === 'welcome' && first?.kind === 'welcome') {
+    const named = first.named;
+    return (
+      <Welcome
+        ctx={ctx}
+        named={named}
+        onOpen={() => {
+          // A link for one person: she is Rosa, and lands on her family page with no greeting line (5.3).
+          if (named) chooseMe(key, named);
+          const next = named ? ({ kind: 'family', familyId: landingFamily(index, treeName, readMe(key)!) } as const) : afterWelcome(index, treeName);
+          const href = stepHref(key, index, treeName, next);
+          if (href) router.push(href);
+          else setView('home');
+        }}
+        onNotMe={() => router.push(whoHref(key))}
+      />
+    );
+  }
   return <Home {...ctx} />;
 }
 
-function homeFamilyOf({ index, state }: TreeCtx): string | null {
-  return homeFamily(index, state.view!.tree.name)?.id ?? null;
+/** Where a step of the opening goes (null: Home itself). */
+function stepHref(key: string, index: TreeCtx['index'], treeName: string, step: EntryStep): Href | null {
+  if (step.kind === 'family') return step.familyId ? familyHref(key, step.familyId) : null;
+  if (step.kind === 'who') return whoHref(key, true);
+  return null;
 }
 
 /** The beta notice, closed until the page reloads (Tony, 28 Dec 2026): kept in memory only, never stored. */
@@ -186,4 +217,13 @@ export function AddFamilySheet({ visible, onClose, onAdd }: { visible: boolean; 
       </View>
     </Sheet>
   );
+}
+
+/**
+ * "Which one is you?" (story D). Until it is built: the tree's home family page, with nobody chosen.
+ * `entry`: asked on opening the tree, so Back is the same as "Not now".
+ */
+function whoHref(key: string, _entry = false): Href {
+  const view = getStore(key).getState().view;
+  return familyHref(key, view ? (homeFamily(new TreeIndex(view), view.tree.name)?.id ?? null) : null);
 }

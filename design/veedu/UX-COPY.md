@@ -68,6 +68,7 @@ Every line passes four tests, in this order. They come from Google's UX writing 
 | Error | What happened, then what to do | Couldn't save. Check your connection and try again. |
 | Folded line (family page) | "Children: " + names, as the household label · screen readers: "<parent>'s children: <names>. Show all <n>." | Children: Tony, Tina and 2 more |
 | Age or date of birth (form, RULES 8.7) | "Age" (placeholder "Years") · "or" · "Date of birth" (placeholder "Day, month") · no hint line · sheet "<name>'s date of birth": Day, Month, "Year (if known)", the line the person page will read, Done | Annie's date of birth / Birthday 14 August / Done |
+| A link for one person (your-families step 1) | Above the title "For <name>" · under it who she is, two phrases at most · link "I'm not <name>" · on the sheet that sends it "This link is for <name> only." | For Rosa / Parambil family tree / George's wife · Annie's mother / I'm not Rosa |
 | Open line, its button or row | "Hide <parent>'s children" (Show and Hide, never Fold or Collapse) | Hide Memachan's children |
 
 ## Sample names

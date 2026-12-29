@@ -9,6 +9,7 @@ import { useTree } from '@/remote/useTree';
 import { useVeedu } from '@/theme/veedu';
 
 import { firstParam } from '../nav';
+import { clearPersonHash } from '../ui/entry';
 import { Screen, StatusLine, TopBar } from '../ui/chrome';
 import { Button, Muted, SvgPicture, Txt } from '../ui/kit';
 import { ILLO_EMPTY } from '../ui/svgs';
@@ -51,6 +52,8 @@ export interface TreeCtx {
 export function TreeGate({ children }: { children: (ctx: TreeCtx) => ReactNode }) {
   const key = useParam('key') ?? '';
   const { store, state, index } = useTree(key);
+  // A link for one person: its `#p=` never stays in the address bar (your-families step 1).
+  useEffect(() => clearPersonHash(), [state.phase, index]);
   if (state.phase === 'notFound') return <BadLink />;
   if (!index) {
     if (state.phase === 'error') return <CouldNotOpen onRetry={() => store.refresh(true)} />;

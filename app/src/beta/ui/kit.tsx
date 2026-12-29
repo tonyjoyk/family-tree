@@ -496,7 +496,7 @@ export function GroupHeader({ title, sub, first, highlight, stackSub }: { title:
  * the picture over it once loaded, and the figure or letter underneath if the picture fails. The photo
  * layer is its own component, so the figure can be redrawn without touching it.
  */
-export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender, photo, busy }: { name: string; tintIndex?: number; size?: number; square?: boolean; placeholder?: boolean; gender?: Gender; photo?: PersonPhoto | null; busy?: boolean }) {
+export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender, photo, busy, radius }: { name: string; tintIndex?: number; size?: number; square?: boolean; placeholder?: boolean; gender?: Gender; photo?: PersonPhoto | null; busy?: boolean; /** A square's corner (the welcome page's 88 square: 20). */ radius?: number }) {
   const t = useVeedu();
   const paint = avatarPaint({ gender: square ? null : gender, placeholder: !square && placeholder, square, tintIndex });
   const mark = avatarMark({ name, gender, placeholder, square });
@@ -510,7 +510,7 @@ export function Avatar({ name, tintIndex, size = 48, square, placeholder, gender
       style={{
         width: size,
         height: size,
-        borderRadius: square ? t.radius.card : size / 2,
+        borderRadius: square ? (radius ?? t.radius.card) : size / 2,
         backgroundColor: paint.ground,
         borderWidth: placeholder ? t.border.control : 0,
         borderStyle: placeholder ? 'dashed' : 'solid',

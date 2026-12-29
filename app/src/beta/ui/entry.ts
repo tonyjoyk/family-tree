@@ -40,6 +40,18 @@ export function withoutPerson(path: string, search: string, hash: string): strin
   return `${path}${search}${rest ? `#${rest}` : ''}`;
 }
 
+/** Takes `p=` out of the address bar, if it is there (again: the router may write back the address it started with). */
+export function clearPersonHash() {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !window.location?.hash) return;
+  const { pathname, search, hash } = window.location;
+  if (!namedInHash(hash) && !/(?:^#|&)p=/.test(hash)) return;
+  try {
+    window.history.replaceState(window.history.state, '', withoutPerson(pathname, search, hash));
+  } catch {
+    // An address that can't be rewritten.
+  }
+}
+
 function readLoad(): Load | null {
   // The web only: a phone app has no address bar (and no `document`).
   if (typeof window === 'undefined' || typeof document === 'undefined' || !window.location?.pathname) return null;
