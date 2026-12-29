@@ -136,3 +136,10 @@ When an item starts, move it to a plan file and mark it here with the date.
 ## Before production
 
 See `_bmad-output/planning-artifacts/production-readiness.md`.
+
+## Tech debt
+
+- [ ] **Real family names in the public repo's git history.** (Owner, 29 Dec 2026: fine to leave for now; keep as debt.)
+  - The current files are being cleaned of real names; those files move to the private repo. Older commits still hold them.
+  - Erasing them means a history rewrite (e.g. `git filter-repo` with a name list kept only in the private repo) and a force-push to `main`. That needs the owner's explicit OK at the time.
+  - Before doing it: tell anyone with a clone; check that open branches, Vercel deploys and links to old commits are fine; keep a private backup of the old history.
