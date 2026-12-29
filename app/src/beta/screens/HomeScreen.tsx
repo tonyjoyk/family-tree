@@ -25,6 +25,9 @@ export function HomeScreen() {
   return <TreeGate>{(ctx) => <HomeEntry {...ctx} />}</TreeGate>;
 }
 
+/** Homes whose welcome was passed with "Open the Parambil tree", by navigation key. */
+const opened = new Set<string>();
+
 /** What each Home took from its opening, by navigation key, so a second render never decides again. */
 const decided = new Map<string, EntryStep | null>();
 
@@ -66,9 +69,9 @@ function HomeEntry(ctx: TreeCtx) {
     useCallback(() => {
       // Back on the welcome page once she has said who she is (or passed): Home.
       const me = readMe(key);
-      if (me?.id || me?.asked) setView((v) => (v === 'welcome' ? 'home' : v));
+      if (me?.id || me?.asked || opened.has(page)) setView((v) => (v === 'welcome' ? 'home' : v));
       return () => setView((v) => (v === 'blank' ? 'home' : v));
-    }, [key]),
+    }, [key, page]),
   );
   if (view === 'blank') return <Screen top={<TopBar />} scroll={false}>{null}</Screen>;
   if (view === 'welcome' && first?.kind === 'welcome') {
@@ -82,6 +85,8 @@ function HomeEntry(ctx: TreeCtx) {
           // The value written, not read back: with storage full the read could miss it (code review 1).
           const next = named ? ({ kind: 'family', familyId: landingFamily(index, treeName, chooseMe(key, named)) } as const) : afterWelcome(index, treeName);
           const href = stepHref(key, index, treeName, next);
+          // Nobody to ask yet (an empty tree): Back from the family page is Home, not the welcome again.
+          opened.add(page);
           if (href) router.push(href);
           else setView('home');
         }}
@@ -123,7 +128,7 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
       <Title>{`${familyLabel(state.view!.tree.name)}\u00A0tree`}</Title>
       {bannerOpen ? (
         <View style={{ marginTop: 16 }}>
-          <Banner onClose={closeBanner}>
+          <Banner onClose={closeBanner} onMore={() => router.push('/privacy')}>
             {state.view!.code
               ? 'Anyone with the link, or the name and code, can see and change this tree. Please share it only with family.'
               : 'Anyone with the link can see and change this tree. Please share it only with family.'}

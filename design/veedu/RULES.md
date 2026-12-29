@@ -23,6 +23,7 @@ Why: an elder learns once where "the main thing" is.
 | Search | None. When a typed name finds nobody, one outlined "Add Jojy as a new person" (5.8); with matches, a quiet "Add a new person" row ends the list. No "Can't find them? Add a person" link |
 | Dates | None |
 | Share sheet ("Share the Parambil tree", from "Share" beside a family's name or Home's top-bar Share) | "Send on WhatsApp". "Copy the link" is outlined. Under the code, one quiet line keeps what families are told today: "Anyone with the link or the code can see and change this tree." (sharing v3, story 1) |
+| Privacy note (`/privacy`, "Your family tree is for your family"; `PRIVACY-NOTE.md`) | None. It is to read, not to agree to: no "Accept". One screen: the title and five lines, nothing more. Reached by one tap from Start ("How Veedu keeps your tree private"), the Share sheet ("Privacy", a quiet line) and the beta notice ("Read more") |
 | Share page (`/t/<key>/share`: "Share the family tree"; with `?new=1`, "Your family tree is ready") | "Copy link". "Share on WhatsApp" is outlined (unchanged by sharing v3 story 1) |
 | "How is Mini part of the Kokkad family?" | None. Every answer is a row |
 | Pickers ("Who is Mini's husband?", "Add to Joy's family") | None. Tapping a row chooses |

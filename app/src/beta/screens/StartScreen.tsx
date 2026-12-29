@@ -13,7 +13,7 @@ import { goBack, shareHref, treeHref } from '../nav';
 import { openTreeEntry } from '../ui/entry';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { CodeInput, FieldBlock, Input } from '../ui/form';
-import { Button, FamilyCard, Icon, Muted, SvgPicture, Txt } from '../ui/kit';
+import { Button, FamilyCard, Icon, Muted, SvgPicture, TextLink, Txt } from '../ui/kit';
 import { ILLO_HERO } from '../ui/svgs';
 import { useParam, useRevealOnError } from './common';
 
@@ -69,6 +69,12 @@ function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => v
     </View>
   );
   const top = <TopBar left={onBack ? 'back' : undefined} onLeft={onBack} />;
+  // The privacy note, one tap from Start (PRIVACY-NOTE.md).
+  const privacy = (
+    <View style={{ marginTop: 16, alignItems: 'flex-start' }}>
+      <TextLink label="How Veedu keeps your tree private" onPress={() => router.push('/privacy')} />
+    </View>
+  );
   if (trees.length) {
     return (
       <Screen top={top} dock={dock} dockEdge>
@@ -82,6 +88,7 @@ function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => v
             />
           ))}
         </View>
+        {privacy}
       </Screen>
     );
   }
@@ -113,6 +120,7 @@ function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => v
         {point('One link for everyone', 'The whole family sees the same tree.')}
         {point('Nothing to sign up for', 'Open the link, or find your family and type its code.')}
       </View>
+      {privacy}
     </Screen>
   );
 }

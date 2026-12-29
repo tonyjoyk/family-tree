@@ -185,3 +185,18 @@ test('at 320 wide and at 200% text: both welcomes wrap, nothing cut or sideways'
     }
   }
 });
+
+test('an empty tree: "Open" goes to the family page, and Back reaches Home, not the welcome again', T, async () => {
+  const empty = await h.createTree('Thomas', '31-welcome');
+  const { context, page, u, errors } = await newPhone();
+  await h.guard(() => page, 'welcome-empty', async () => {
+    await page.goto(`${h.BASE}/t/${empty.key}`);
+    await page.getByRole('button', { name: 'Open the Thomas tree', exact: true }).filter({ visible: true }).click();
+    await page.waitForURL(/\/family\//);
+    await u.tap('Back');
+    await u.expectHome();
+    assert.equal(await page.getByRole('button', { name: 'Open the Thomas tree', exact: true }).filter({ visible: true }).count(), 0);
+    assert.deepEqual(errors, []);
+  })();
+  await context.close();
+});

@@ -42,6 +42,7 @@ const pages = () => {
     // Home itself, reached as people reach it: through the welcome or the question ("Not now"), then Families.
     ['S1', `/t/${k}`, h.homeMarker, (page, query) => h.openHome(page, k, query ? `?${query}` : '')],
     ['Which one is you?', `/t/${k}/who`, 'Which one is you?'],
+    ['Privacy', '/privacy', 'Your family tree is for your family'],
     ['S2', `/t/${k}/family/${tree.familyId}`, 'Eldest first'],
     ['S3', `/t/${k}/person/appu?trail=f:${tree.familyId},p:joy`, h.personMarker('Appu')],
     ['S4', `/t/${k}/add?anchor=joy&relation=daughter`, "Joy's daughter"],

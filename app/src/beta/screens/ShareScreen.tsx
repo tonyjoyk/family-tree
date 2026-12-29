@@ -8,7 +8,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { familyHref, goBack, treeHref } from '../nav';
 import { Screen, TopBar } from '../ui/chrome';
-import { Button, Muted, SaidAs, SvgPicture, Txt } from '../ui/kit';
+import { Button, Muted, SaidAs, SvgPicture, TextLink, Txt } from '../ui/kit';
 import { Sheet } from '../ui/overlay';
 import { ILLO_SUCCESS } from '../ui/svgs';
 import { TreeGate, useParam } from './common';
@@ -202,6 +202,16 @@ export function ShareSheet({ visible, onClose, treeKey, treeName, code }: { visi
           </Txt>
         </View>
       ) : null}
+      {/* A quiet line: the privacy note, one tap (PRIVACY-NOTE.md). */}
+      <View style={{ marginTop: 8 }}>
+        <TextLink
+          label="Privacy"
+          onPress={() => {
+            close();
+            router.push('/privacy');
+          }}
+        />
+      </View>
     </Sheet>
   );
 }

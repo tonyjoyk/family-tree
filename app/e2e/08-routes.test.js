@@ -44,6 +44,7 @@ const routes = () => {
     // "Add a family", which the welcome page with the same title lacks).
     ['S1 tree home', `/t/${k}`, [h.welcomeMarker('Kokkad'), h.homeMarker]],
     ['Which one is you?', `/t/${k}/who`, 'Which one is you?'],
+    ['Privacy note', '/privacy', 'Your family tree is for your family'],
     ['S0c share', `/t/${k}/share`, 'Share the family tree'],
     ['S2 family', `/t/${k}/family/${f}`, 'Eldest first'],
     ['S2 no family yet', `/t/${k}/family/none`, 'Loner'],
