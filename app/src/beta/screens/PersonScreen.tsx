@@ -12,7 +12,7 @@ import { addRelativeHref, editHref, familyHref, goBack, goFamilies, howHref, par
 import { getToday } from '../today';
 import { noteOpened } from '../ui/fold';
 import { nameWithGender } from '../ui/avatar';
-import { Screen, TabBar, TopBar, Trail, type TrailItem } from '../ui/chrome';
+import { Screen, TabBar, TopBar, Trail, useDocumentTitle, useStickyName, type TrailItem } from '../ui/chrome';
 import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, Phrases, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import type { PreparedPhoto } from '../photo/encode';
@@ -81,6 +81,11 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   useEffect(() => {
     if (claim) store.claimUndo(claim, page);
   }, [claim, page, store]);
+
+  // The sticky name (RULES.md 8.10) and the tab's title: before any early return (hooks).
+  const sticky = useStickyName();
+  const docFam = p && !p.isPlaceholder ? index.family(birthFamilyId(index, p)) : undefined;
+  useDocumentTitle(p && !p.isPlaceholder ? [displayName(p), docFam ? familyLabel(docFam.name) : null].filter(Boolean).join(' · ') : '');
 
   if (!p) {
     return (
@@ -244,9 +249,11 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
           rightText="Edit"
           rightLabel={`Edit ${who}'s details`}
           onRight={() => router.push(editHref(key, p.id))}
+          title={sticky.shown ? name : null}
         />
       }
       status={status}
+      onScrollY={sticky.onScrollY}
       tabs={<TabBar treeKey={key} active="families" />}>
       <Trail onFamilies={() => goFamilies(key)} items={items} current={name} onMore={() => setHowOpen(true)} />
       {overwritten ? (
@@ -260,16 +267,16 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         Kokkad family", 4 apart. The one photo control is the camera badge on the avatar (Tony: "no need to say
         Add photo again"). At 150% text and up the avatar sits above the name (8.3).
       */}
-      <View style={{ flexDirection: large ? 'column' : 'row', alignItems: 'flex-start', gap: large ? 12 : 16, marginTop: 12, position: 'relative' }}>
+      <View onLayout={sticky.part('row')} style={{ flexDirection: large ? 'column' : 'row', alignItems: 'flex-start', gap: large ? 12 : 16, marginTop: 12, position: 'relative' }}>
         <HeadingAvatar
           ref={avatarRef}
           onPress={hasPhoto && p.photo && (state.view?.photoBase || p.photo.local) ? () => setViewing(true) : photosOn ? () => setPhotoSheet(true) : undefined}
           label={hasPhoto ? `Enlarge ${who}'s photo` : undefined}>
           <Avatar name={name} size={72} gender={p.gender} placeholder={placeholder} photo={p.photo} busy={uploading} />
         </HeadingAvatar>
-        <View style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
+        <View onLayout={sticky.part('column')} style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
           {/* "Joy, man" once, on the name (DESIGN.md "Avatar"), and "in memory": the chip below is hidden from screen readers. */}
-          <Txt variant="display" accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>
+          <Txt variant="display" onLayout={sticky.part('name', true)} accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>
             <Breakable>{name}</Breakable>
           </Txt>
           {/* One line through the phrase rule: it breaks after the dot, never inside "Kokkad family" (audit F5). */}

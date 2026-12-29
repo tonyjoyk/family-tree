@@ -268,6 +268,9 @@ Why: an elder starts with the pet name one day and the full name the next; "Name
 Do: the Add and Edit form opens with "Name", then "Which name is this?" (Called name / Full name, the same tiles as "Man or woman") right under it, then the other box, named for the other name: "Full name (if you know it)" or "Called name (if different)". The name in the first box is the main name on every page. The app guesses once, before the form is on screen, and only for a name carried from a search: one word is a called name, two or more words (initials count) a full name. The same name in both boxes shows "Same as above. Saved once." in grey and the second is saved empty. The person page names the other one under the heading ("Called name Molly", "Full name Mary Paul").
 Don't: change the tile while she types, or guess on the Edit form.
 
+**8.10 The name stays in view.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, sticky A)
+On the person page and the family page, once the big name scrolls under the top bar it shows, smaller, in the bar in place of the mark; Back stays on the left. At 150% text and over it sits after Back and wraps to two lines, never cut. Screen readers hear the page's H1 and the document title, never the bar title twice.
+
 ## 9. Process
 
 **9.1 Every new or changed screen is checked against this file before Tony sees it.**

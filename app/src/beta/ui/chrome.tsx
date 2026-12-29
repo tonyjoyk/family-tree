@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TreeState } from '@/remote/RemoteTreeStore';
-import { useVeedu } from '@/theme/veedu';
+import { useLargeText, useVeedu } from '@/theme/veedu';
 
 import { datesHref, goFamilies, searchHref } from '../nav';
 import { Brand, enterPresses, Icon, signSize, Txt } from './kit';
@@ -30,6 +30,7 @@ export function Screen({
   scroll = true,
   onUserScroll,
   dockEdge,
+  onScrollY,
 }: {
   top?: ReactNode;
   status?: ReactNode;
@@ -52,6 +53,8 @@ export function Screen({
   onUserScroll?: () => void;
   /** A hairline on top of the dock, so text scrolling under it reads as passing under an edge, not cut (built-screens audit 6). */
   dockEdge?: boolean;
+  /** The body's scroll position, for the sticky name (RULES.md 8.10). */
+  onScrollY?: (y: number) => void;
 }) {
   const t = useVeedu();
   const insets = useSafeAreaInsets();
@@ -76,6 +79,8 @@ export function Screen({
             contentContainerStyle={[{ paddingHorizontal: t.space.gutter, paddingBottom: 40 }, sticky ? { flexGrow: 1 } : null]}
             keyboardShouldPersistTaps="handled"
             onScrollBeginDrag={onUserScroll}
+            onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+            scrollEventThrottle={onScrollY ? 16 : undefined}
             onTouchMove={onUserScroll}
             {...(onUserScroll && Platform.OS === 'web' ? ({ onWheel: onUserScroll } as object) : {})}>
             {children}
@@ -137,7 +142,13 @@ export function TopBar({
   onRight,
   rightLabel,
   rightText,
+  title,
 }: {
+  /**
+   * The sticky name (RULES.md 8.10): shown in the mark's place once the big name has scrolled under
+   * the bar. Hidden from screen readers: the H1 is still on the page.
+   */
+  title?: string | null;
   left?: IconName;
   onLeft?: () => void;
   leftLabel?: string;
@@ -148,28 +159,86 @@ export function TopBar({
   rightText?: string;
 }) {
   const t = useVeedu();
+  const large = useLargeText();
   return (
-    <View style={[styles.topbar, { minHeight: t.size.topBar }]}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Brand />
-      </View>
+    <View style={[styles.topbar, { minHeight: t.size.topBar }, title ? { borderBottomWidth: 1, borderBottomColor: t.color.hairline, gap: 4 } : null]}>
+      {title ? null : (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+          <Brand />
+        </View>
+      )}
       <Slot icon={left} label={leftLabel ?? (left === 'close' ? 'Close' : 'Back')} onPress={onLeft} />
+      {title ? (
+        // Centred at normal text; at 150% and over left after Back, wrapping to two lines, never cut (6.6).
+        <Txt
+          testID="bar-title"
+          variant="heading"
+          aria-hidden
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[{ flex: 1, minWidth: 0, paddingVertical: 8, textAlign: large ? 'left' : 'center' }, { overflowWrap: 'anywhere' } as object]}>
+          {title}
+        </Txt>
+      ) : null}
       <Slot icon={right} label={rightLabel} onPress={onRight} text={rightText} />
     </View>
   );
 }
 
+/**
+ * The sticky name (RULES.md 8.10; edit-and-sticky option A): `shown` once the body has scrolled past
+ * `bottom`, the foot of the big name in the scroll content. `part(key)` is an onLayout that records
+ * one offset; the bottom is their sum, so a name nested in a row adds the row's y, its column's y and
+ * its own y and height.
+ */
+export function useStickyName(): { shown: boolean; onScrollY: (y: number) => void; part: (key: string, withHeight?: boolean) => (e: { nativeEvent: { layout: { y: number; height: number } } }) => void } {
+  const [shown, setShown] = useState(false);
+  const parts = useRef<Record<string, number>>({});
+  const lastY = useRef(0);
+  const bottom = () => {
+    const v = Object.values(parts.current);
+    return v.length ? v.reduce((a, b) => a + b, 0) : Infinity;
+  };
+  const onScrollY = useCallback((y: number) => {
+    lastY.current = y;
+    const next = y >= bottom();
+    setShown((was) => (was === next ? was : next));
+  }, []);
+  const part = useCallback(
+    (key: string, withHeight = false) =>
+      (e: { nativeEvent: { layout: { y: number; height: number } } }) => {
+        parts.current[key] = e.nativeEvent.layout.y + (withHeight ? e.nativeEvent.layout.height : 0);
+      },
+    [],
+  );
+  return { shown, onScrollY, part };
+}
+
+/** The browser tab's title while this screen is in front ("Clara · Parambil family"), announced on arrival. */
+export function useDocumentTitle(text: string) {
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'web' || typeof document === 'undefined' || !text) return;
+      const before = document.title;
+      document.title = text;
+      return () => {
+        document.title = before;
+      };
+    }, [text]),
+  );
+}
+
 /** A screen title, under the top bar. */
-export function Title({ children, sub, overline }: { children: ReactNode; sub?: ReactNode; overline?: string }) {
+export function Title({ children, sub, overline, onLayout, onHeadingLayout }: { children: ReactNode; sub?: ReactNode; overline?: string; onLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void; onHeadingLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void }) {
   const t = useVeedu();
   return (
-    <View style={{ marginTop: 8 }}>
+    <View style={{ marginTop: 8 }} onLayout={onLayout}>
       {overline ? (
         <Txt variant="meta" weight="medium" color={t.color.inkMuted}>
           {overline}
         </Txt>
       ) : null}
-      <Txt variant="title" accessibilityRole="header" aria-level={1} style={{ overflowWrap: 'anywhere' } as object}>
+      <Txt variant="title" accessibilityRole="header" aria-level={1} style={{ overflowWrap: 'anywhere' } as object} onLayout={onHeadingLayout}>
         {children}
       </Txt>
       {sub ? <View style={{ marginTop: 4 }}>{sub}</View> : null}

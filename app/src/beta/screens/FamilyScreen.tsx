@@ -9,7 +9,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { addHref, addRelativeHref, editHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
 import { getToday } from '../today';
-import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
+import { Screen, TabBar, Title, TopBar, useDocumentTitle, useStickyName } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { chooseFold, readFold, readOpened, writeFold } from '../ui/fold';
 import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PartnerFoldRow, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt } from '../ui/kit';
@@ -55,6 +55,9 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const today = getToday();
 
   const title = family ? familyLabel(family.name) : 'No family yet';
+  // The sticky name (RULES.md 8.10) and the tab's title.
+  const sticky = useStickyName();
+  useDocumentTitle(title);
   const count = familyCount(index, familyId);
   const maxDepth = layout.flat ? 0 : undefined;
   // Folded lines (F1): this phone's choices, the default (third generation folded on pages of more
@@ -216,11 +219,18 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       top={
         // "Edit" as on a person's page (R2): one sheet to rename the family, or remove it when it is empty.
         // Not in a read-only month: nothing on the sheet could be saved (the person page's Edit should follow; noted for later).
-        family && state.sync !== 'readonly' ? <TopBar left="back" onLeft={back} right="edit" rightText="Edit" rightLabel={`Edit the ${title}`} onRight={() => setEditing(true)} /> : <TopBar left="back" onLeft={back} />
+        family && state.sync !== 'readonly' ? (
+          <TopBar left="back" onLeft={back} right="edit" rightText="Edit" rightLabel={`Edit the ${title}`} onRight={() => setEditing(true)} title={sticky.shown ? title : null} />
+        ) : (
+          <TopBar left="back" onLeft={back} title={sticky.shown ? title : null} />
+        )
       }
       status={status}
+      onScrollY={sticky.onScrollY}
       tabs={<TabBar treeKey={key} active="families" />}>
-      <Title sub={<Muted>{countText(count)}</Muted>}>{title}</Title>
+      <Title sub={<Muted>{countText(count)}</Muted>} onLayout={sticky.part('title')} onHeadingLayout={sticky.part('heading', true)}>
+        {title}
+      </Title>
 
       {count === 0 ? (
         <View style={{ alignItems: 'center', paddingTop: 40, gap: 16 }}>
