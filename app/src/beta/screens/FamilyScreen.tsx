@@ -2,7 +2,7 @@ import { router, useFocusEffect, useRoute } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
-import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyCount, familyRemoval, lineFolded, memberInfo, pagePeople, partnerFold, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type FoldToggle, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
+import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyBornCount, familyCount, familyRemoval, lineFolded, memberInfo, pagePeople, partnerFold, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type FoldToggle, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, displayName, familyLabel, NAME_NOT_ADDED, nameInLabel, realName } from '@/beta/model/labels';
 import type { Person } from '@/beta/model/types';
 import { shareTitle } from '@/beta/model/share';
@@ -212,7 +212,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   );
 
   const back = () => goBack(treeHref(key));
-  const removal = familyRemoval(count, index.families.length);
+  // Only people born in the family keep it; anyone only "added from" it stays in the tree (as the server does).
+  const removal = familyRemoval(familyBornCount(index, familyId), index.families.length);
   // Share sends the whole tree; it shows on every family page (owner update to D5, 29 Dec 2026).
   const treeName = state.view!.tree.name;
   /** Someone may have been added on another phone while the sheet was open: say so calmly, remove nothing. */
@@ -374,7 +375,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       <Confirm
         visible={removing}
         title={`Remove the ${title}?`}
-        body="No one is in it. Removing it can't be undone."
+        body={count ? `No one was born in it. ${count === 1 ? 'The person not linked yet stays' : 'The people not linked yet stay'} in the tree. Removing it can't be undone.` : "No one is in it. Removing it can't be undone."}
         cancelLabel={`Keep the ${title}`}
         confirmLabel={`Remove the ${title}`}
         onCancel={() => setRemoving(false)}

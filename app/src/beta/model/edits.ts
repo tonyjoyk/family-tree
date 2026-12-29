@@ -838,14 +838,17 @@ export function removalImpact(snapshot: Pick<Snapshot, 'people' | 'families'>, i
 
 /**
  * People who would drop off a family page they have no other tie to when `id` is removed
- * (their husband or wife, or the child that placed them there). removePersonEdits keeps them
- * there as "Not linked yet" by setting `joinedFamilyId`.
+ * (their husband or wife, or the child that placed them there), and who have no family of their
+ * own. removePersonEdits keeps them there as "Not linked yet" by setting `joinedFamilyId`.
+ * Someone born in a family is never kept on another family's page: they stay on their own
+ * (joined-family bug, 29 Dec 2026; owner default: a widow born elsewhere is not kept on her late
+ * husband's family page). The Remove sheet says exactly this (removeSheet.ts).
  */
 export function strandedByRemoval(snapshot: Pick<Snapshot, 'people' | 'families'>, id: Id): { person: Person; familyId: Id }[] {
   const index = new TreeIndex(snapshot);
   const p = index.get(id);
   if (!p) return [];
-  return strandedBy(snapshot, [{ op: 'deletePerson', id }], [...index.spouses(p), ...index.parents(p)]);
+  return strandedBy(snapshot, [{ op: 'deletePerson', id }], [...index.spouses(p), ...index.parents(p)]).filter((s) => !birthFamilyId(index, s.person));
 }
 
 /**

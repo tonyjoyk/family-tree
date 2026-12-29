@@ -289,7 +289,7 @@ test('The duplicate panel from a family page: "Yes, it\'s the same Mini" adds no
   assert.equal(snap.people.filter((p) => p.calledName === 'Mini').length, 1, 'no second Mini');
 }));
 
-test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Close; his wife stays in the tree (on the Kokkad page, not linked)', T, h.guard(() => page, 'married-in-remove', async () => {
+test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Close; his wife, born a Chempakamattom, stays in the tree and leaves the Kokkad page (joined-family bug)', T, h.guard(() => page, 'married-in-remove', async () => {
   const tree = await kokkad(({ K, che }) => [
     { id: 'joy', calledName: 'Joy', gender: 'm', familyId: K, spouseIds: ['mini'] },
     { id: 'mini', calledName: 'Mini', gender: 'f', familyId: che, spouseIds: ['joy'] },
@@ -297,7 +297,7 @@ test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Cl
   await page.goto(tree.url);
   await u.tapPerson('Joy');
   await u.openRemove('Joy');
-  // Mini, born a Chempakamattom, simply stays in the tree (QA of batch 1); the page still keeps her under "Not linked yet".
+  // Mini, born a Chempakamattom, simply stays in the tree (QA of batch 1); the save agrees: she is not kept on the Kokkad page (joined-family bug, 29 Dec 2026).
   await u.expectText("Mini stays in the tree. Removing Joy can't be undone.");
   assert.equal(await bg('Keep Joy'), BLACK, 'Keep is the black button');
   const order = await page.evaluate(() => {
@@ -314,8 +314,26 @@ test('Remove: "Keep Joy" is black, "Remove Joy" is a red link last, a visible Cl
   await u.tap('Remove Joy');
   await u.waitStatus(/Removed Joy from the tree\./);
   const r = await rows();
-  const at = r.findIndex((x) => x.h === 'Not linked yet');
-  assert.ok(at >= 0 && r[at + 1].p === 'Mini, woman. from the Chempakamattom family.', JSON.stringify(r));
+  assert.equal(r.findIndex((x) => x.h === 'Not linked yet'), -1, JSON.stringify(r));
+  assert.ok(!r.some((x) => /^Mini\b/.test(x.p ?? '')), JSON.stringify(r));
+}));
+
+test('A family with only people added from it (not born in it) can be removed; they stay in the tree (joined-family bug)', T, h.guard(() => page, 'married-in-remove-family', async () => {
+  const tree = await kokkad(({ K, che }) => [
+    { id: 'joy', calledName: 'Joy', gender: 'm', familyId: K },
+    { id: 'rita', calledName: 'Rita', gender: 'f', familyId: null, joinedFamilyId: che },
+  ]);
+  await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.che}`);
+  await u.tapPerson('Rita'); // on the page, under "Not linked yet"
+  await u.tap('Back');
+  await u.tap('Edit the Chempakamattom family');
+  await u.expectNoText('You can remove the Chempakamattom family once no one is in it.');
+  await u.tap('Remove the Chempakamattom family');
+  await u.expectText("No one was born in it. The person not linked yet stays in the tree. Removing it can't be undone.");
+  await u.tap('Remove the Chempakamattom family');
+  await u.waitStatus(/Removed the Chempakamattom family\./);
+  await page.goto(`${h.BASE}/t/${tree.key}/person/rita`);
+  await u.personPage('Rita');
 }));
 
 test('Discard: "Keep editing" is black, "Discard" is a red link last, with a visible Close', T, h.guard(() => page, 'married-in-discard', async () => {

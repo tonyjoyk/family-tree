@@ -112,9 +112,9 @@ describe('removeSheetText', () => {
     const mini = removeSheetText(s, 'mini');
     expect(mini).toBe("Tony and Tina will have no mother. Removing Mini can't be undone.");
     expect(mini).not.toMatch(/Chempakamattom|not linked/);
-    // The data is as before: Joy is still kept on her family page, under "Not linked yet".
+    // The data agrees with the sheet (joined-family bug, 29 Dec 2026): Joy is not kept on her family page.
     const after = new TreeIndex(applyEdits(s, removePersonEdits(s, 'mini')));
-    expect(after.get('joy')!.joinedFamilyId).toBe('che');
+    expect(after.get('joy')!.joinedFamilyId).toBeUndefined();
     // Removing Joy: Mini, born a Chempakamattom, stays in the tree (her own family is unchanged).
     const wife = snap([
       person('ouseph', { gender: 'm', birthDate: '1938' }),

@@ -41,7 +41,8 @@ export function removeSheetText(snapshot: Pick<Snapshot, 'people' | 'families'>,
   if (lost) return `${lost} Removing ${name} can't be undone.`;
   const impact = removalImpact(snapshot, id);
   // Only someone with no family of their own is told where they stay (see above).
-  const stranded = strandedByRemoval(snapshot, id).filter((x) => birthFamilyId(index, x.person) === null);
+  // strandedByRemoval keeps only them, so the sheet and the edits agree (joined-family bug).
+  const stranded = strandedByRemoval(snapshot, id);
   const strandedIds = new Set(stranded.map((x) => x.person.id));
   const stays = [...impact.spouses, ...impact.children].filter((x, i, all) => !strandedIds.has(x.id) && all.findIndex((y) => y.id === x.id) === i);
 

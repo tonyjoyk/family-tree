@@ -319,8 +319,17 @@ describe('joinedFamilyId edits', () => {
     expect(familyCount(new TreeIndex(daughter), 'kok')).toBe(1); // a name in Joy's Children row
   });
 
-  it('removing her husband keeps her in his family as "Not linked yet"', () => {
+  it('removing her husband: born in another family, she stays on her own family page only (joined-family bug, owner default)', () => {
     const s = snap([person('joy', { gender: 'm', spouseIds: ['mini'] }), person('mini', { gender: 'f', familyId: 'che', spouseIds: ['joy'] })]);
+    expect(strandedByRemoval(s, 'joy')).toEqual([]);
+    expect(removePersonEdits(s, 'joy')).toEqual([{ op: 'deletePerson', id: 'joy' }]);
+    const index = new TreeIndex(applyEdits(s, removePersonEdits(s, 'joy')));
+    expect(pagePeople(index, 'kok').joined).toEqual([]);
+    expect(pagePeople(index, 'che').ids).toContain('mini');
+  });
+
+  it('removing her husband keeps her in his family as "Not linked yet" when she has no family of her own', () => {
+    const s = snap([person('joy', { gender: 'm', spouseIds: ['mini'] }), person('mini', { gender: 'f', familyId: null, spouseIds: ['joy'] })]);
     expect(strandedByRemoval(s, 'joy').map((x) => [x.person.id, x.familyId])).toEqual([['mini', 'kok']]);
     const edits = removePersonEdits(s, 'joy');
     expect(edits).toEqual([

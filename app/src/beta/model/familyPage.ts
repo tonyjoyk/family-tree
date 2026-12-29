@@ -149,9 +149,19 @@ export function familyCount(index: TreeIndex, familyId: Id | null): number {
 }
 
 /**
+ * People born in the family: the only ones that keep it from being removed. The server's deleteFamily
+ * refuses only while someone has the family as their own, and clears it from anyone "added from" it
+ * (joined-family bug, 29 Dec 2026); people under "Not linked yet" who only joined do not count.
+ */
+export function familyBornCount(index: TreeIndex, familyId: Id | null): number {
+  return familyId ? index.people.filter((p) => p.familyId === familyId).length : 0;
+}
+
+/**
  * What the family's Edit sheet offers under Save (R2, Tony 27 Dec 2026): the red "Remove the Kokkad
  * family" when no one is in it and it is not the last family; while people are in it, a plain line
- * saying when it can be removed; the only family offers neither.
+ * saying when it can be removed; the only family offers neither. `count`: the people born in it
+ * (familyBornCount), not everyone on its page.
  */
 export function familyRemoval(count: number, families: number): 'remove' | 'has-people' | 'only' {
   if (families <= 1) return 'only';
