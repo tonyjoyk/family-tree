@@ -13,6 +13,33 @@ Tony: "this long description copy is confusing." It explained the data model (an
 > No one is deleted.
 > [Keep as brother] [Remove as brother]
 
+## The four tests
+Every line passes four tests, in this order. They come from Google's UX writing practice ([UX Writing: How to do it like Google](https://uxplanet.org/ux-writing-how-to-do-it-like-google-with-this-powerful-checklist-e263cc37f5f1), Guy Ligertwood's notes on a Google I/O 2017 talk) and the brand playbook's voice. The examples are Veedu's own.
+
+| Test | What it means here | Before | After |
+|---|---|---|---|
+| **Clear** | The person's words, not the software's. Name the person and what they will see. The verb is the action she takes or the change she sees | The Parambil tree keeps everyone. | Nothing is removed from the Parambil tree. |
+| **Concise** | Every word has a job. Short is good, but the aim is no wasted words. Front-load: the name and the change first, because people scan the first words of each line | Are you sure you want to remove the link to Joy's father? | Remove Joy as father? |
+| **Useful** | Says what to do next, and gives a way out when something goes wrong. A dead end is not useful, however short | Wrong code. | That code doesn't match. Check the numbers or ask your family. · [Try again] [I don't have the code] |
+| **On voice** | Plain. Warm. Respectful (brand playbook p.5). Familiar words, sentence case, active verbs. Never cute or clever, never stiff | Make the Gomez family official | Start the Gomez family tree |
+
+**Content first, then the box.** Write the words, then draw the screen to fit them. Never fill a slot because the layout has one: a sheet that is clear from its question needs no title, and a confirm that is clear from its buttons needs no body line. Google's example: a "Sign-in error" heading above "You entered an incorrect password" repeats itself, so drop it ("Wrong password", with [Try again] [Recover password]).
+
+**When the tests pull apart.** Clear often makes a line longer; concise can make it vague; useful adds a second button. Choose by the moment: what is she trying to do, and what might she be feeling? For a first-time or worried moment (her first open, a remove, a privacy question), clear wins over short. For a step she repeats every day (adding a person), short wins. If cutting a word would leave a 70-year-old unsure, keep the word (principle 10).
+
+**Voice stays; tone moves.** The voice is the same everywhere. The tone shifts with the moment:
+
+| Moment | Tone | Example |
+|---|---|---|
+| First open, welcome | Warm, short | Parambil family tree · 11 people · [Open the Parambil tree] |
+| Adding, editing | Quick, neutral | Added Annie. · Undo |
+| Sharing, privacy | Plain, reassuring, exact | Only names are shared with the Gomez tree. Photos and birthdays stay in the Parambil tree. |
+| Remove or delete | Calm, serious, names the result | Remove Joy from the tree? / This can't be undone. |
+| Something went wrong | Calm, no blame, next step | Couldn't save. Check your connection and try again. |
+| Asking someone (a request, a code) | Polite, from her voice | This is Elsa. Please send me the Gomez family tree link on Veedu. |
+
+**Writing finds product gaps.** If a screen can't be written usefully (no way out, a missing "I don't have the code"), the gap is in the product, not the copy: raise it, don't paper over it with words.
+
 ## Principles
 1. **Say the result, not the mechanism.** Describe what the person will see change ("Varghese is no longer Ouseph's brother"), never how the tree stores it ("the link to his unnamed father").
 2. **One idea per element.** Title = the question. Body = at most one short line. Buttons = the two answers. Nothing repeats across them.
@@ -47,6 +74,10 @@ Tony: "this long description copy is confusing." It explained the data model (an
 Use the sample family names Parambil and Gomez in copy, wireframes and screenshots; never a real family's name (e.g. Kokkad). Veedu is a generic app (Tony, 28 Dec 2026).
 
 ## Checklist (every screen, before drawing and again in the UX audit)
+- [ ] **Clear:** no software words; the person and the result are named; every line makes sense read alone?
+- [ ] **Concise:** does every word, heading and line have a job? Would the screen be just as clear without it?
+- [ ] **Useful:** does every screen say the next step, and give a way out when something can go wrong?
+- [ ] **On voice:** plain, warm, respectful; the tone fits the moment (table above)?
 - [ ] Can a 70-year-old say, after one read, what will happen and to whom?
 - [ ] Does the title alone carry the decision?
 - [ ] Is the body one short line or empty? Does it avoid explaining how the data works?
