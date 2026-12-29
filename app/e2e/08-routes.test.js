@@ -46,7 +46,7 @@ const routes = () => {
     ['Which one is you?', `/t/${k}/who`, 'Which one is you?'],
     ['Privacy note', '/privacy', 'Your family tree is for your family'],
     ['S0c share', `/t/${k}/share`, 'Share the family tree'],
-    ['S2 family', `/t/${k}/family/${f}`, 'Eldest first'],
+    ['S2 family', `/t/${k}/family/${f}`, h.familyMarker],
     ['S2 no family yet', `/t/${k}/family/none`, 'Loner'],
     ['S3 person', `/t/${k}/person/joy`, h.personMarker('Joy')],
     ['S3 person with trail', `/t/${k}/person/appu?trail=f:${f},p:mathew,p:joy`, h.personMarker('Appu')],
@@ -104,7 +104,7 @@ test('A shared deep link keeps the trail: "Families › 2 more › Appu", and "2
     await page.reload();
     await u.personPage('Joy');
     await u.tap('Back');
-    await u.expectText('Eldest first');
+    await u.familyPage();
   } finally {
     await context.close();
   }
@@ -214,7 +214,7 @@ test('Remove from a person page opened by a link lands on their family page; Bac
     await u.personPage('Kuttan');
     await removeFromForm(u, 'Kuttan');
     await waitPath(page, familyPath(), 'on the Kokkad family page');
-    await u.expectText('Eldest first');
+    await u.familyPage();
     assert.ok(!(await u.personRow('Kuttan').isVisible()), 'Kuttan is gone from the family page');
     // Their page and the form were both replaced: Back leaves the app instead of showing them.
     await page.goBack();
@@ -242,7 +242,7 @@ test('Remove after a reload on the Edit form lands on their family page; Back sh
     await u.tap('Remove Chacko');
     await u.waitStatus(/^Removed Chacko from the tree\./);
     await waitPath(page, familyPath(), 'on the Kokkad family page');
-    await u.expectText('Eldest first');
+    await u.familyPage();
     // The browser keeps the entry for his page from before the reload: it says so and offers a way out.
     await page.goBack();
     await u.expectText('This person is no longer in the tree.');
@@ -273,7 +273,7 @@ test('Families › family › person › Edit, change a field, Remove: no Discar
     await u.expectNoText("What you typed here hasn't been saved.");
     await u.expectNoText('Discard your changes to Thomas?');
     await waitPath(page, familyPath(), 'back on the Kokkad family page');
-    await u.expectText('Eldest first');
+    await u.familyPage();
     await page.goBack();
     await u.expectHome();
     await waitPath(page, `/t/${tree.key}`, 'Back goes to Families, not to Thomas');

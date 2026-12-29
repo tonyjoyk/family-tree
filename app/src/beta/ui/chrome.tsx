@@ -1,13 +1,13 @@
 import { router, useFocusEffect, useRoute } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TreeState } from '@/remote/RemoteTreeStore';
 import { useLargeText, useVeedu } from '@/theme/veedu';
 
 import { datesHref, goFamilies, searchHref } from '../nav';
-import { Brand, enterPresses, Icon, signSize, Txt } from './kit';
+import { Brand, BRAND_LOCKUP_WIDTH, enterPresses, Icon, signSize, Txt } from './kit';
 import { holdKeyboard, searchTabAgain, useKeyboardInset } from './keyboard';
 import { CARRY_MS, statusOf } from './status';
 import type { IconName } from './svgs';
@@ -165,6 +165,14 @@ function Slot({ icon, label, onPress, text, wordsOnly }: { icon?: IconName; labe
   );
 }
 
+/** One action of a top bar with two at the right: an icon and a word, with its full spoken name. */
+export interface BarAction {
+  icon: IconName;
+  text: string;
+  label: string;
+  onPress: () => void;
+}
+
 export function TopBar({
   left,
   onLeft,
@@ -175,6 +183,7 @@ export function TopBar({
   rightText,
   rightWords,
   title,
+  actions,
 }: {
   /**
    * The sticky name (RULES.md 8.10): shown in the mark's place once the big name has scrolled under
@@ -191,9 +200,46 @@ export function TopBar({
   rightText?: string;
   /** `rightText` alone, with no icon: "Not now" on "Which one is you?" (DESIGN.md, Top bar; your-families step 1). */
   rightWords?: boolean;
+  /**
+   * Two actions at the right, "Share" then "Edit" (every family page; your-families step 1, story F).
+   * The logo is centred in the room left between Back and them, and is its mark alone where the
+   * lockup does not fit; the sticky name takes the same room. Under 280 wide, icons alone.
+   */
+  actions?: BarAction[];
 }) {
   const t = useVeedu();
   const large = useLargeText();
+  const { width } = useWindowDimensions();
+  const [room, setRoom] = useState(0);
+  if (actions?.length) {
+    const iconsOnly = width < 280;
+    return (
+      <View style={[styles.topbar, { minHeight: t.size.topBar }, title ? { borderBottomWidth: 1, borderBottomColor: t.color.hairline } : null]}>
+        <Slot icon={left} label={leftLabel ?? (left === 'close' ? 'Close' : 'Back')} onPress={onLeft} />
+        <View style={{ flex: 1, minWidth: 0, alignItems: title && large ? 'flex-start' : 'center', justifyContent: 'center', paddingHorizontal: 4 }} onLayout={(e) => setRoom(Math.round(e.nativeEvent.layout.width))}>
+          {title ? (
+            <Txt
+              testID="bar-title"
+              variant="heading"
+              aria-hidden
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[{ paddingVertical: 8, textAlign: large ? 'left' : 'center', alignSelf: 'stretch' }, { overflowWrap: 'anywhere' } as object]}>
+              {title}
+            </Txt>
+          ) : (
+            // The mark alone where the lockup does not fit, and at 150% text and over (5.5).
+            <Brand mark={large || room < BRAND_LOCKUP_WIDTH + 8} />
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {actions.map((a) => (
+            <Slot key={a.label} icon={a.icon} label={a.label} onPress={a.onPress} text={iconsOnly ? undefined : a.text} />
+          ))}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[styles.topbar, { minHeight: t.size.topBar }, title ? { borderBottomWidth: 1, borderBottomColor: t.color.hairline, gap: 4 } : null]}>
       {title ? null : (

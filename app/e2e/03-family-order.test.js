@@ -59,12 +59,13 @@ async function sections() {
   let cur = null;
   for (const x of o) {
     if (x.h) {
-      if (x.h === 'Veedu' || x.h === 'Kokkad family' || x.h === 'Chiramel family' || x.h === 'No family yet') continue;
-      cur = { h: x.h, rows: [] };
+      if (x.h === 'Veedu') continue;
+      // The family's title starts the top of the list (there is no "Eldest first" header since story F).
+      cur = { h: /^(Kokkad family|Chiramel family|No family yet)/.test(x.h) ? 'top' : x.h, rows: [] };
       out.push(cur);
     } else if (cur && /\. /.test(x.p) && !/^(Add |Edit the )/.test(x.p)) cur.rows.push(x.p);
   }
-  return out;
+  return out.filter((x) => x.h !== 'top' || x.rows.length);
 }
 
 /** Each person row's left edge, in page order, keyed by name: the thread's steps. */
@@ -127,7 +128,7 @@ test('S1 counts born-in people plus married-in husbands and wives (Chiramel: Min
 
 test('One fixed order, no switch: grandfather at the top, his sons one step in, eldest first and no age last; the wife under her husband; grandson two steps in', T, h.guard(() => page, 'thread-order', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   // Married-in partner 2A: Joy's wife and son start folded under "Children: Appu"; open them to read the whole order.
   await u.vis(page.getByRole('button', { name: "Joy's wife and children: Mini and Appu. Show all 2.", exact: true })).waitFor();
   await u.openPartners();
@@ -135,7 +136,7 @@ test('One fixed order, no switch: grandfather at the top, his sons one step in, 
   assert.equal(await page.getByRole('radio', { name: 'By seniority' }).count(), 0, 'no sort switch');
   assert.equal(await page.getByRole('radio', { name: 'By age' }).count(), 0);
   const s = await sections();
-  assert.deepEqual(s.map((x) => x.h), ['Eldest first', 'Not linked yet']);
+  assert.deepEqual(s.map((x) => x.h), ['top', 'Not linked yet']);
   const [main, loose] = s.map((x) => x.rows);
   assert.deepEqual(main, [
     `Mathew, man. Kokkad family, age ${age(1935, 3, 10)}.`,
@@ -189,7 +190,7 @@ test('Contradictory links break nothing: everyone shows exactly once', T, h.guar
 test('At 200% text the lines and steps go; the same order stays, nothing scrolls sideways at 320 wide', T, h.guard(() => page, 'thread-200', async () => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=2`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   await u.shot('03-thread-200-320');
   assert.equal(await lineCount(), 0, 'no thread lines at 200%');
   const x = await lefts();
@@ -202,7 +203,7 @@ test('At 200% text the lines and steps go; the same order stays, nothing scrolls
   assert.deepEqual(names, ['Mathew', 'Joy', 'Mini', 'Appu', 'Baby', 'Leela', 'Lissy', 'Kunjamma']);
   // 320 wide at normal text: lines stay, with the narrow 24 step.
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   const n = await lefts();
   assert.equal(n.Joy - n.Mathew, 24, 'step 24 under 360 wide');
   assert.deepEqual(await h.sideways(page), []);
@@ -213,7 +214,7 @@ test('At 200% text the lines and steps go; the same order stays, nothing scrolls
 test('A married-in wife also shows on her own family page with her husband under her, and her children in one row', T, h.guard(() => page, 'two-families', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${chiramel}`);
   await u.expectText('2 people');
-  await u.expectText('Eldest first');
+  await u.familyPage();
   const rows = (await sections()).flatMap((x) => x.rows);
   // Appu is Kokkad by birth: one "Children" row under Mini, not counted (wireframe 05b).
   assert.deepEqual(rows, [`Mini, woman. Chiramel family, age ${age(1967, 1, 5)}.`, "Joy. Mini's husband.", "Children: Appu. Kokkad family. Opens Mini's children."]);
@@ -283,7 +284,7 @@ test('Batch 1, item 2: each household under "Not linked yet" has its label in in
   assert.deepEqual(await h.sideways(page), []);
   await u.shot('03-households-200');
   await page.goto(`${h.BASE}/t/${t2.key}/family/${K}?textScale=1`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
 }));
 
 test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'s wife"; case B: no thread, both rows keep their line and add the husband or wife', T, h.guard(() => page, 'same-family-couples', async () => {
@@ -297,7 +298,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
     P('mathew', { calledName: 'Mathew', gender: 'm', familyId: K, birthDate: '1940-01-01', fatherId: 'ouseph' }),
   ]);
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=1`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   await u.expectText('4 people');
   // Case A sits under Thomas like a wife who married in, so (2A) she folds under him: "Wife: Annie".
   assert.match(await u.vis(page.getByRole('button', { name: "Thomas's wife: Annie. Show Annie.", exact: true })).textContent(), /^Wife: Annie$/);
@@ -321,7 +322,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
   assert.doesNotMatch(focused, /^(Annie|Thomas|Mathew)\b/, `focus is not on a row that moved (${focused})`);
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   main = (await sections())[0].rows;
   assert.ok(main.includes(`Thomas. Ouseph's son, age ${age(1967, 6, 1)}. Annie's husband.`), JSON.stringify(main));
   assert.ok(main.includes(`Annie. Mathew's daughter, age ${age(1971, 5, 1)}. Thomas's wife.`), JSON.stringify(main));
@@ -340,7 +341,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   // it breaks inside and the age joins its last line (QA of batch 1), never cut inside a word.
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=2`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   const gap = await page.evaluate(() => {
     const extra = [...document.querySelectorAll('div[dir]')].find((e) => e.textContent.replace(/\u00a0/g, ' ') === "Annie's husband");
     return Math.round(extra.getBoundingClientRect().top - extra.previousElementSibling.getBoundingClientRect().bottom);
@@ -355,7 +356,7 @@ test('Batch 1, item 4: a couple both born here. Case A: the thread and "Thomas\'
   await u.shot('03-couple-case-b-200-320');
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${h.BASE}/t/${t3.key}/family/${K}?textScale=1`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
 }));
 
 test('UX audit M2: at 200% text a "Children:" row breaks a long family name between syllables, never mid-word with no hyphen', T, h.guard(() => page, 'children-200', async () => {
@@ -371,7 +372,7 @@ test('UX audit M2: at 200% text a "Children:" row breaks a long family name betw
   ]);
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${h.BASE}/t/${t4.key}/family/${K}?textScale=2`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   const kids = page.getByRole('button', { name: "Children: Bibin. Puthenpurakkal family. Opens Tina's children." });
   assert.equal(await kids.count(), 1);
   const fam = await kids.evaluate((el) => {
@@ -414,14 +415,14 @@ test('QA of batch 1: second lines wrap after a dot, no lone word when a better b
   // 320 wide, normal text: two steps in, the phrase stays whole and the break comes after the dot.
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=1`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   // "Daughter", not "Thomas's daughter" on the family page (Tony, 28 Dec 2026): one line at 320.
   assert.deepEqual((await one('Jeena')).line.lines, [`Daughter · age ${age(1995, 11, 20)}`]);
   await noCuts();
   await u.shot('03-wrap-320');
   // 320 wide at 200%: "Ouseph's / son · age 61", not "son ·" alone; Pappachan whole or hyphenated.
   await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=2`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   const george = (await one('George')).line.lines;
   assert.equal(george.join(' '), `Son · age ${age(1965)}`);
   assert.ok(george.every((l) => !l.startsWith('·') && l !== 'age'), JSON.stringify(george));
@@ -433,7 +434,7 @@ test('QA of batch 1: second lines wrap after a dot, no lone word when a better b
   // 375 wide at 200%: "Father of / Appu and Ammu", never "Appu" alone.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=2`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   assert.deepEqual((await one('Name not added')).line.lines, ['Father of', 'Appu and Ammu']);
   await noCuts();
   // Dates at 375 and 200%: every break comes after a dot.
@@ -444,7 +445,7 @@ test('QA of batch 1: second lines wrap after a dot, no lone word when a better b
   assert.equal(date.line.cut, false);
   await u.shot('03-wrap-dates-375-200');
   await page.goto(`${h.BASE}/t/${t5.key}/family/${K}?textScale=1`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
 }));
 
 test('no page or console errors', T, () => {

@@ -377,7 +377,7 @@ test('Remove someone with children: the dialog says what the children lose, Keep
   await u.tap('Remove Joy from the tree');
   await u.tap('Remove Joy');
   await u.expectText('Removed Joy from the tree.');
-  await u.expectText('Eldest first'); // back on the family page, past Joy's page
+  await u.familyPage(); // back on the family page, past Joy's page
   assert.ok(!(await u.personRow('Joy').isVisible()), 'Joy is gone from the family page');
   await u.tapPerson('Tony');
   await expectRow('Mini. Mother, age 59.');

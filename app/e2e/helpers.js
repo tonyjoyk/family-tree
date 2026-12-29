@@ -229,6 +229,12 @@ function ui(page) {
         throw new assert.AssertionError({ message: `expected Home ("Add a family") on ${page.url()}` });
       });
     },
+    /** A family page with people: its quiet foot row (there is no "Eldest first" header since story F). */
+    async familyPage(timeout = T) {
+      await vis(familyMarker(page)).waitFor({ state: 'visible', timeout }).catch(() => {
+        throw new assert.AssertionError({ message: `expected a family page on ${page.url()}` });
+      });
+    },
     async expectNoText(text) {
       const n = await page.getByText(text).filter({ visible: true }).count();
       assert.equal(n, 0, `did not expect to see ${text} on ${page.url()}`);
@@ -539,6 +545,8 @@ async function openHome(page, key, query = '') {
   await u.vis(page.getByRole('button', { name: 'Add a family', exact: true })).waitFor({ timeout: 15_000 });
 }
 
+/** A family page's marker for route sweeps: its quiet foot row "Add someone to this family". */
+const familyMarker = Object.assign((page) => page.getByRole('button', { name: 'Add someone to this family', exact: true }), { toString: () => 'Add someone to this family (a family page)' });
 /** Home's marker for route sweeps: "Add a family", which the welcome page (same title) does not have. */
 const homeMarker = Object.assign((page) => page.getByRole('button', { name: 'Add a family', exact: true }), { toString: () => 'Add a family (Home only)' });
 /** The welcome page's marker: its one black button. */
@@ -552,6 +560,7 @@ module.exports = {
   homeMarker,
   welcomeMarker,
   yourFamiliesTree,
+  familyMarker,
   seedMe,
   readMe,
   openHome,

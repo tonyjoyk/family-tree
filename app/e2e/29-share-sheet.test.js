@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Suite 29: Share beside the family name (sharing v3 story 1; spec 3.1; DESIGN.md "Share beside the
- * family name", "Share sheet"). Share shows beside the name on every family page and opens one sheet
+ * Suite 29: Share on every family page (sharing v3 story 1; spec 3.1; since story F in the top bar
+ * beside Edit, DESIGN.md "Top bar, two actions"; "Share sheet"). Share shows on every family page and opens one sheet
  * that shares the whole tree, also from Home's top bar (owner update, 29 Dec 2026: no home-family
  * logic; /t/<key>/share stays as it is). Local server only; sample names (Parambil, Gomez).
  * Screenshots: artifacts/local-share-*.png (375 and 320 wide, 200% text).
@@ -55,20 +55,21 @@ after(async () => {
   await h.cleanupTrees();
 });
 
-test('A family page shows a teal "Share" to the right of the name, 48 high', T, h.guard(() => page, 'share-beside', async () => {
+test('A family page has "Share" then "Edit" in the top bar, 48 high (owner v3 12: replaces Share beside the name)', T, h.guard(() => page, 'share-beside', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
   await u.expectText('Parambil family');
   const btn = shareBeside();
   await btn.waitFor();
   const b = await btn.boundingBox();
+  const edit = await page.getByRole('button', { name: 'Edit the Parambil family', exact: true }).filter({ visible: true }).boundingBox();
   const name = await page.getByRole('heading', { name: 'Parambil family', exact: true }).filter({ visible: true }).boundingBox();
   assert.ok(b.height >= 47.5 && b.width >= 72, `a 48 target, 72 wide: ${JSON.stringify(b)}`);
-  assert.ok(b.x >= name.x + name.width - 1, `right of the name: share ${JSON.stringify(b)}, name ${JSON.stringify(name)}`);
-  assert.ok(b.y < name.y + name.height && b.y + b.height > name.y, 'level with the name');
-  assert.ok(b.x + b.width <= 375, 'inside the screen');
+  assert.ok(b.y + b.height <= name.y, `in the top bar, above the name: ${JSON.stringify({ b, name })}`);
+  assert.ok(b.x + b.width <= edit.x && Math.abs(b.y - edit.y) < 1, 'Share, then Edit, on one line');
+  assert.ok(edit.x + edit.width <= 375, 'inside the screen');
   assert.equal(await btn.textContent(), 'Share');
   const color = await btn.evaluate((e) => getComputedStyle([...e.querySelectorAll('div')].find((d) => d.textContent === 'Share')).color);
-  assert.equal(color, 'rgb(8, 92, 85)', 'teal (accentInk)');
+  assert.equal(color, 'rgb(17, 17, 17)', 'ink, as Home\'s');
   await u.shot('share-family');
   assert.deepEqual(await h.sideways(page), []);
   assert.deepEqual(errors, []);
@@ -240,7 +241,7 @@ const headingLines = (heading) =>
     return { lines: tops.size, scrollW: el.scrollWidth, clientW: el.clientWidth };
   });
 
-test('A long family name at 320 px wraps beside Share and is never cut', T, async () => {
+test('A long family name at 320 px wraps, never cut; Share and Edit stay in the top bar with the mark alone', T, async () => {
   const { c, p, errs, heading, btn } = await longPage({ viewport: { width: 320, height: 700 } }, 1);
   try {
     const hl = await headingLines(heading);
@@ -248,7 +249,9 @@ test('A long family name at 320 px wraps beside Share and is never cut', T, asyn
     assert.ok(hl.scrollW <= hl.clientW + 1, 'nothing cut');
     const n = await heading.boundingBox();
     const b = await btn.boundingBox();
-    assert.ok(b.x >= n.x + n.width - 1 && b.x + b.width <= 320, `Share beside the name, on screen: ${JSON.stringify({ n, b })}`);
+    assert.ok(b.y + b.height <= n.y && b.x + b.width <= 320, `Share in the top bar, on screen: ${JSON.stringify({ n, b })}`);
+    const brand = await p.getByRole('heading', { name: 'Veedu', exact: true }).filter({ visible: true }).boundingBox();
+    assert.ok(brand.width <= 40, 'the mark alone');
     assert.deepEqual(await h.sideways(p), []);
     assert.deepEqual(await h.smallTargets(p), []);
     await p.screenshot({ path: h.shotPath('share-long-320') });
@@ -263,16 +266,14 @@ test('A long family name at 320 px wraps beside Share and is never cut', T, asyn
   }
 });
 
-test('200% text: Share sits on its own line under the count; the name wraps, never cut', T, async () => {
+test('200% text: Share and Edit stay in the top bar; the name wraps, never cut', T, async () => {
   const { c, p, errs, heading, btn } = await longPage({ viewport: { width: 375, height: 812 } }, 2);
   try {
     const hl = await headingLines(heading);
     assert.ok(hl.scrollW <= hl.clientW + 1, 'nothing cut');
     const n = await heading.boundingBox();
-    const count = await p.getByText('No one added yet', { exact: true }).filter({ visible: true }).boundingBox();
     const b = await btn.boundingBox();
-    assert.ok(b.y >= count.y + count.height - 1, `under the count: ${JSON.stringify({ count, b })}`);
-    assert.ok(b.y > n.y + n.height, 'under the name');
+    assert.ok(b.y + b.height <= n.y, `in the top bar: ${JSON.stringify({ n, b })}`);
     assert.ok(b.height >= 47.5);
     assert.deepEqual(await h.sideways(p), []);
     await p.screenshot({ path: h.shotPath('share-long-200') });
@@ -294,12 +295,15 @@ test('200% text: Share sits on its own line under the count; the name wraps, nev
   }
 });
 
-test('200% browser zoom (a 188px-wide page): Share sits under the count, so the name keeps its width', T, async () => {
+test('200% browser zoom (a 188px-wide page): Share and Edit are icons alone in the top bar, 48 targets with their full names', T, async () => {
   const { c, p, errs, heading, btn } = await longPage({ viewport: { width: 188, height: 406 }, deviceScaleFactor: 4 }, 1);
   try {
     const n = await heading.boundingBox();
     const b = await btn.boundingBox();
-    assert.ok(b.y > n.y + n.height, `under the name: ${JSON.stringify({ n, b })}`);
+    assert.ok(b.y + b.height <= n.y, `in the top bar: ${JSON.stringify({ n, b })}`);
+    assert.ok(b.height >= 47.5 && b.width >= 47.5);
+    assert.equal((await btn.textContent()).trim(), '', 'the icon alone');
+    assert.deepEqual(await h.smallTargets(p), []);
     assert.deepEqual(await h.sideways(p), []);
     assert.deepEqual(errs, []);
   } finally {

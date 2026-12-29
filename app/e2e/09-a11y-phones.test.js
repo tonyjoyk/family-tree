@@ -43,7 +43,7 @@ const pages = () => {
     ['S1', `/t/${k}`, h.homeMarker, (page, query) => h.openHome(page, k, query ? `?${query}` : '')],
     ['Which one is you?', `/t/${k}/who`, 'Which one is you?'],
     ['Privacy', '/privacy', 'Your family tree is for your family'],
-    ['S2', `/t/${k}/family/${tree.familyId}`, 'Eldest first'],
+    ['S2', `/t/${k}/family/${tree.familyId}`, h.familyMarker],
     ['S3', `/t/${k}/person/appu?trail=f:${tree.familyId},p:joy`, h.personMarker('Appu')],
     ['S4', `/t/${k}/add?anchor=joy&relation=daughter`, "Joy's daughter"],
     ['S5', `/t/${k}/edit/mariakutty`, "Edit Mariakutty's details"],
@@ -354,7 +354,7 @@ test('Batch 1, item 1: rows say "man" or "woman" only when line 2 names no relat
   const u = h.ui(page);
   try {
     await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
-    await u.expectText('Eldest first');
+    await u.familyPage();
     const names = await page.evaluate(() => [...document.querySelectorAll('[role=button][aria-label]')].map((e) => e.getAttribute('aria-label').replace(/\u00a0/g, ' ')));
     assert.ok(names.some((n) => /^Mathew, man\. Chempakamattom family, age \d+\.$/.test(n)), `the eldest's row adds "man": ${JSON.stringify(names)}`);
     assert.ok(names.some((n) => /^Appu\. Joy's son, age \d+\.$/.test(n)), `"Joy's son" adds nothing: ${JSON.stringify(names)}`);

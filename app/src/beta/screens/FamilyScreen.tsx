@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useRoute } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyBornCount, familyCount, familyRemoval, lineFolded, memberInfo, pagePeople, partnerFold, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type FoldToggle, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, displayName, familyLabel, NAME_NOT_ADDED, nameInLabel, realName } from '@/beta/model/labels';
@@ -8,9 +8,13 @@ import type { Person } from '@/beta/model/types';
 import { shareTitle } from '@/beta/model/share';
 import { useVeedu } from '@/theme/veedu';
 
-import { addHref, addRelativeHref, editHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
+import { showTabs } from '@/beta/model/me';
+import type { Family as FamilyData } from '@/beta/model/types';
+import { useLargeText } from '@/theme/veedu';
+
+import { addHref, addRelativeHref, editHref, familyHref, goBack, goFamilies, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
 import { getToday } from '../today';
-import { Screen, TabBar, Title, TopBar, useDocumentTitle, useStickyName } from '../ui/chrome';
+import { Screen, TabBar, Title, TopBar, useDocumentTitle, useStickyName, type BarAction } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { chooseFold, readFold, readOpened, writeFold } from '../ui/fold';
 import { noteFamilyVisit } from '../ui/me';
@@ -51,7 +55,6 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const family = index.family(familyId);
   const nav = useTrail(key, trail, { kind: 'f', id: idParam });
   const layout = useThreadLayout();
-  const { width } = useWindowDimensions();
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [kids, setKids] = useState<ChildrenRowData | null>(null);
@@ -211,11 +214,22 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
     />
   );
 
-  const back = () => goBack(treeHref(key));
+  // Her two families (story F): tabs in the title's place on either of their pages.
+  const tabs = showTabs(index, state.view!.tree.name, you, familyId);
+  // From a tabbed page Back is Home, whichever tab was last (switching tabs replaces the page).
+  const back = () => (tabs ? goFamilies(key) : goBack(treeHref(key)));
   // Only people born in the family keep it; anyone only "added from" it stays in the tree (as the server does).
   const removal = familyRemoval(familyBornCount(index, familyId), index.families.length);
-  // Share sends the whole tree; it shows on every family page (owner update to D5, 29 Dec 2026).
+  // Share sends the whole tree; it shows on every family page, in the top bar beside Edit (owner, v3 12).
   const treeName = state.view!.tree.name;
+  const actions: BarAction[] = family
+    ? [
+        { icon: 'share', text: 'Share', label: shareTitle(treeName), onPress: () => setSharing(true) },
+        // "Edit" as on a person's page (R2): one sheet to rename the family, or remove it when no one was born in it.
+        // Not in a read-only month: nothing on the sheet could be saved.
+        ...(state.sync !== 'readonly' ? [{ icon: 'edit' as const, text: 'Edit', label: `Edit the ${title}`, onPress: () => setEditing(true) }] : []),
+      ]
+    : [];
   /** Someone may have been added on another phone while the sheet was open: say so calmly, remove nothing. */
   const stillRemovable = () => {
     if (removal === 'remove') return true;
@@ -234,27 +248,29 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
 
   return (
     <Screen
-      top={
-        // "Edit" as on a person's page (R2): one sheet to rename the family, or remove it when it is empty.
-        // Not in a read-only month: nothing on the sheet could be saved (the person page's Edit should follow; noted for later).
-        family && state.sync !== 'readonly' ? (
-          <TopBar left="back" onLeft={back} right="edit" rightText="Edit" rightLabel={`Edit the ${title}`} onRight={() => setEditing(true)} title={sticky.shown ? title : null} />
-        ) : (
-          <TopBar left="back" onLeft={back} title={sticky.shown ? title : null} />
-        )
-      }
+      top={<TopBar left="back" onLeft={back} actions={actions} title={sticky.shown ? title : null} />}
       status={status}
       onScrollY={sticky.onScrollY}
       tabs={<TabBar treeKey={key} active="families" />}>
-      <Title
-        sub={<Muted>{countText(count)}</Muted>}
-        aside={family ? <ShareBeside treeName={treeName} onPress={() => setSharing(true)} /> : undefined}
-        // Under the count at 150% text and up, and on a page under 280 wide (200% browser zoom), so the name keeps its width.
-        asideBelow={layout.flat || width < 280}
-        onLayout={sticky.part('title')}
-        onHeadingLayout={sticky.part('heading', true)}>
-        {title}
-      </Title>
+      {tabs ? (
+        <>
+          {/* The tabs are the title (owner v2, 3): the H1 stays for screen readers, hidden from view. */}
+          <Txt variant="title" accessibilityRole="header" aria-level={1} style={visuallyHidden}>
+            {title}
+          </Txt>
+          <FamilyTabs tabs={tabs} current={familyId!} count={(id) => familyCount(index, id)} onPick={(id) => router.replace(familyHref(key, id))} onLayout={sticky.part('title', true)} />
+        </>
+      ) : (
+        <>
+          <Title onLayout={sticky.part('title')} onHeadingLayout={sticky.part('heading', true)}>
+            <WithPill text={title} count={count} />
+          </Title>
+          {/* The pill is a picture of the count; screen readers hear it here (and the H1 stays the family's name). */}
+          <Txt variant="meta" style={visuallyHidden}>
+            {countText(count)}
+          </Txt>
+        </>
+      )}
       <ShareSheet visible={sharing} onClose={() => setSharing(false)} treeKey={key} treeName={treeName} code={state.view!.code} />
 
       {count === 0 ? (
@@ -297,9 +313,9 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
             }
             return (
               <View key={sec.key}>
-                <GroupHeader title={head} sub={rest.join(' · ') || undefined} first={si === 0} />
+                {/* No "Eldest first" header: the list starts 12 under the title or the tabs (owner v2, 2). */}
                 {hint ? <Muted style={{ marginTop: 4 }}>{hint}</Muted> : null}
-                <View style={{ marginHorizontal: -t.space.gutter, marginTop: 4 }}>
+                <View style={{ marginHorizontal: -t.space.gutter, marginTop: 12 }}>
                   {sec.rows.map((tr, i) => {
                     const above = adds.before.get(i);
                     const below = adds.after.get(i);
@@ -577,29 +593,101 @@ function EditFamilySheet({
   );
 }
 
-/** "Share" beside the family name (DESIGN.md "Share beside the family name"): icon and word in teal, 48 high. */
-function ShareBeside({ treeName, onPress }: { treeName: string; onPress: () => void }) {
+const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 } as const;
+
+/** The family's name with its count on a soft grey pill (owner v2, 1; v3, 13): the pill keeps to the last word when the name wraps. */
+function WithPill({ text, count, on = true }: { text: string; count: number; on?: boolean }) {
   const t = useVeedu();
+  const cut = text.lastIndexOf(' ');
+  const head = cut > 0 ? text.slice(0, cut + 1) : '';
+  const last = cut > 0 ? text.slice(cut + 1) : text;
+  const k = t.textScale;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={shareTitle(treeName)}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        minHeight: t.size.target,
-        minWidth: 72,
-        paddingHorizontal: 12,
-        borderRadius: t.radius.sm,
-        backgroundColor: pressed ? t.color.surface : 'transparent',
-      })}>
-      {/* Grows with the word, to 30 at most (200% text). */}
-      <Icon name="share" size={Math.round(20 * Math.min(t.textScale, 1.5))} color={t.color.accentInk} />
-      <Txt variant="button" color={t.color.accentInk}>
-        Share
-      </Txt>
-    </Pressable>
+    <>
+      {head}
+      <Text style={{ whiteSpace: 'nowrap' } as object}>
+        {last}
+        <Txt
+          aria-hidden
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="count-pill"
+          variant="tab"
+          color={on ? t.color.ink : t.color.inkMuted}
+          style={[
+            { backgroundColor: t.color.memoryTint, borderRadius: 999, paddingHorizontal: Math.round(8 * k), marginLeft: 7, minWidth: Math.round(26 * k), textAlign: 'center', lineHeight: Math.round(24 * k), letterSpacing: 0 },
+            { display: 'inline-block', verticalAlign: 'middle', position: 'relative', top: -2 } as object,
+          ]}>
+          {String(count)}
+        </Txt>
+      </Text>
+    </>
+  );
+}
+
+/**
+ * Her two families as tabs (story F; your-families-step1.md 5.5; DESIGN.md "Family tabs"): a `nav`
+ * "Your families" of two links, equal width, edge to edge; the one on show bold ink with a 3 px bar
+ * under it on a full-width hairline, the other grey. Each carries its count pill. From 150% text they
+ * stack, full width: a 4 px bar at the left of the one on show, the row chevron on the other.
+ * Tapping the other shows that family's page in place (the history entry is replaced).
+ */
+function FamilyTabs({
+  tabs,
+  current,
+  count,
+  onPick,
+  onLayout,
+}: {
+  tabs: FamilyData[];
+  current: string;
+  count: (id: string) => number;
+  onPick: (id: string) => void;
+  onLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void;
+}) {
+  const t = useVeedu();
+  const stacked = useLargeText();
+  return (
+    <View
+      accessibilityRole="navigation"
+      aria-label="Your families"
+      onLayout={onLayout}
+      style={[{ marginHorizontal: -t.space.gutter }, stacked ? { marginTop: 4 } : { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderBottomColor: t.color.hairline }]}>
+      {tabs.map((f) => {
+        const on = f.id === current;
+        const name = familyLabel(f.name);
+        const n = count(f.id);
+        return (
+          <Pressable
+            key={f.id}
+            accessibilityRole="link"
+            aria-current={on ? 'page' : undefined}
+            accessibilityLabel={`${name}, ${countText(n)}`}
+            testID="family-tab"
+            onPress={() => (on ? undefined : onPick(f.id))}
+            style={({ pressed }) => [
+              { minHeight: 56, justifyContent: 'center', backgroundColor: pressed && !on ? t.color.surface : 'transparent' },
+              stacked
+                ? { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, marginHorizontal: t.space.gutter, paddingLeft: 16, borderBottomWidth: 1, borderBottomColor: t.color.hairline }
+                : { flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6 },
+            ]}>
+            {on ? (
+              <View
+                pointerEvents="none"
+                style={stacked ? { position: 'absolute', left: 0, top: 8, bottom: 8, width: 4, backgroundColor: t.color.ink } : { position: 'absolute', left: 0, right: 0, bottom: -1, height: 3, backgroundColor: t.color.ink }}
+              />
+            ) : null}
+            <Txt
+              variant="name"
+              weight={on ? 'bold' : 'semibold'}
+              color={on ? t.color.ink : t.color.inkMuted}
+              style={[{ textAlign: stacked ? 'left' : 'center' }, stacked ? { flex: 1, minWidth: 0 } : null, { overflowWrap: 'anywhere' } as object]}>
+              <WithPill text={name} count={n} on={on} />
+            </Txt>
+            {stacked && !on ? <Icon name="chev" color={t.color.border} size={20} /> : null}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

@@ -17,7 +17,7 @@ Why: an elder learns once where "the main thing" is.
 | Welcome (a tree opened for the first time on a phone, or a link for one person; your-families step 1, 5.1) | "Open the Parambil tree". For a link for one person, the link "I'm not Rosa" under it |
 | "Which one is you?" (your-families step 1, 5.2) | None. Tapping a person chooses, with no confirm. One outlined "Not here? Add your name" is pinned to the foot of the screen at all times, above the keyboard while typing (an Exception below; owner, 29 Dec 2026); when nothing is found it reads "Add yourself as Maria". "Not now" is the words at the right of the top bar |
 | Home | None. "Add a family" is outlined. When nobody is chosen and "Which one is you?" has been asked, the link "Which one is you?" sits at the foot, beside "Other family trees" (your-families step 1, 5.10) |
-| Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet"). On every family page, a teal "Share" sits beside the family name (DESIGN.md "Share beside the family name"); it is not a black button |
+| Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet"). On every family page "Share" and "✎ Edit" sit together in the top bar, so nothing moves between pages (owner, 29 Dec 2026, v3 12). The count is a grey pill beside the family name ("Parambil family 7"); there is no `ELDEST FIRST` header (v2 1, 2; v3 13). On a page that is one of the two families of the person looking, the two names are tabs in the title's place, each with its count (your-families step 1, story F; 8.13) |
 | Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar. On the page of "You", the "You" tag sits beside her name and the page ends with the link "I'm not Rosa" under a hairline (your-families step 1, 5.7, 5.10) |
 | Add or Edit form | Save. "Add yourself" (from "Which one is you?", your-families step 1, 5.4) is the Add form titled "Add yourself", with the same fields and Save |
 | Search | None. When a typed name finds nobody, one outlined "Add Jojy as a new person" (5.8); with matches, a quiet "Add a new person" row ends the list. No "Can't find them? Add a person" link |
@@ -279,7 +279,7 @@ Do: the Add and Edit form opens with "Name", then "Which name is this?" (Called 
 Don't: change the tile while she types, or guess on the Edit form.
 
 **8.10 The name stays in view.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, sticky A)
-On the person page and the family page, once the big name scrolls under the top bar it shows, smaller, in the bar in place of the mark; Back stays on the left. At 150% text and over it sits after Back and wraps to two lines, never cut. Screen readers hear the page's H1 and the document title, never the bar title twice.
+On the person page and the family page, once the big name (on a family page with tabs: the tabs) scrolls under the top bar it shows, smaller, in the bar in place of the mark; Back stays on the left, Share and Edit on the right. At 150% text and over it sits after Back and wraps to two lines, never cut. Screen readers hear the page's H1 and the document title, never the bar title twice.
 
 **8.11 A choice that reveals a field shows it.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, "mem" option B)
 Tapping "In memory" reveals one box, "Ormma day (the day they passed)", 16 under the tiles inside the same field, and the page glides it into view (a jump with Reduce Motion). It opens the same sheet as Date of birth ("Annie's Ormma day": Day, Month, "Year (if known)", Done). Focus stays on the tile.
@@ -288,6 +288,10 @@ Don't: add a field below the fold or behind the keyboard and leave it there.
 **8.12 One Edit, where she looks, and her natural tap works.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, round 2, version 2)
 On the person page one "✎ Edit" (pencil and word) follows the name; there is no Edit at the top right. Tapping the name or a fact row opens the Edit form focused on that field (Birthday opens it at Age or Date of birth). Once scrolled, Edit sits in the top bar beside the name. Screen readers hear one "Edit Clara's details".
 Don't: a pencil on every row, or a second Edit button.
+
+**8.13 Her families are two tabs, never a menu.** (owner, 29 Dec 2026; your-families step 1, story F)
+The family she was born in and the family she married into, the tree's own family first, on either of their pages, in the title's place, each with its count pill. A `nav` "Your families" of two links; the one on show has `aria-current`, bold words and a bar (never colour alone). Tapping the other replaces the page (Back goes to Home). The words wrap, never cut. At 150% text and over they stack, full width. Nobody chosen, one family, or another family's page: no tabs.
+Don't: a drop-down, a swipe, or "Switch family".
 
 ## 9. Process
 

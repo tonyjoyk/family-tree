@@ -56,7 +56,7 @@ const searchFocus = () =>
 
 test('Search: the cursor is in the field on arrival, from the tab and from a link (keyboard open at once)', T, h.guard(() => page, 'search-focus', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
-  await u.expectText('Eldest first');
+  await u.familyPage();
   await u.tap('Search', 'tab');
   await u.vis(page.getByLabel('Search for a person', { exact: true })).waitFor();
   await page.waitForTimeout(300);

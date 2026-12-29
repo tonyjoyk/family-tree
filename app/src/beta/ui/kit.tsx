@@ -265,13 +265,17 @@ export function SvgPicture({ svg, width, height, label }: { svg: string; width: 
  * The centred brand: the colour lockup (mark plus "Veedu") from brand/, written into ./brand.ts by
  * `npm run brand`. The picture is decorative; the header's name is "Veedu".
  */
-export function Brand() {
+export function Brand({ mark }: { mark?: boolean }) {
   return (
     <View style={styles.brand} accessibilityRole="header" aria-label={BRAND_NAME}>
-      <SvgImg svg={BRAND_TOP_BAR.svg} width={BRAND_TOP_BAR.width} height={BRAND_TOP_BAR.height} />
+      {mark ? <SvgImg svg={BRAND_MARK_SVG} width={BRAND_TOP_BAR.height} height={BRAND_TOP_BAR.height} /> : <SvgImg svg={BRAND_TOP_BAR.svg} width={BRAND_TOP_BAR.width} height={BRAND_TOP_BAR.height} />}
     </View>
   );
 }
+
+/** The mark alone (story F: where the lockup does not fit the top bar): the lockup's first 160 x 160, which holds the mark. */
+const BRAND_MARK_SVG = BRAND_TOP_BAR.svg.replace(/width="\d+" height="(\d+)" viewBox="0 0 \d+ (\d+)"/, 'width="$1" height="$1" viewBox="0 0 $2 $2"');
+export const BRAND_LOCKUP_WIDTH = BRAND_TOP_BAR.width;
 
 /** 'thin': the Quiet outlined button, a 1px `border` line ("Which one is you?" only; RULES Exceptions, 29 Dec 2026). */
 export type ButtonKind = 'primary' | 'secondary' | 'thin' | 'quiet' | 'text' | 'danger';

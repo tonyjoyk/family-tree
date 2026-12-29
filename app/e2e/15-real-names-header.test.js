@@ -59,7 +59,7 @@ after(async () => {
 test('Family page: the real name leads line 2 only where it differs; one label per row; 375, 320 and 200%', T, h.guard(() => page, 'rn-family', async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(familyUrl());
-  await u.expectText('Eldest first');
+  await u.familyPage();
   // Married-in partner 2A: wives and husbands of the family's children start folded; open them (the phone remembers).
   await u.openPartners();
   const all = await labels();
@@ -80,7 +80,7 @@ test('Family page: the real name leads line 2 only where it differs; one label p
   for (const [w, scale, name] of [[320, 1, '15-family-320'], [375, 2, '15-family-200']]) {
     await page.setViewportSize({ width: w, height: 812 });
     await page.goto(familyUrl(`?textScale=${scale}`));
-    await u.expectText('Eldest first');
+    await u.familyPage();
     await settle();
     assert.deepEqual(await h.sideways(page), [], `${name}: nothing sideways`);
     for (const who of ['Peramachi', 'Thankachan', 'Baby', 'Achachen']) {

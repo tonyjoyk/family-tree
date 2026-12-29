@@ -98,6 +98,17 @@ export function myFamilies(index: TreeIndex, p: Person, treeName: string): Famil
 }
 
 /**
+ * Story F (5.5): the tabs of a family page. Her two families, the tree's home family first, when
+ * the page is one of them; null on any other page, with one family or none, or when nobody is chosen.
+ */
+export function showTabs(index: TreeIndex, treeName: string, meId: Id | null | undefined, familyId: Id | null): Family[] | null {
+  const p = choosable(index, meId);
+  if (!p || !familyId) return null;
+  const mine = myFamilies(index, p, treeName);
+  return mine.length === 2 && mine.some((f) => f.id === familyId) ? mine : null;
+}
+
+/**
  * The family page she lands on (routing rule 2): `last` while it is still one of hers, else the
  * first of her families; with no family of her own, the tree's home family. Null: the tree has no
  * family (Home stays).
