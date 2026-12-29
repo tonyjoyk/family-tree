@@ -166,7 +166,7 @@ RULES 8.10, as built. When the tabs have gone under the top bar, the name of the
 
 ### 5.7 "You" (`e3-parambil`, `e4-gomez`, `r7-thomas`, `n2-not-page`)
 
-A tag beside her name: **You**. The "In memory" tag's shape, teal tint, deep teal bold words, no icon. It shows on her row wherever a person row is drawn, and beside her name on her own page. The first time her family page opens after she is known, the household that holds her is open, even if the page would fold it. After that her own Show and Hide choices win.
+A tag beside her name: **You**. The "In memory" tag's shape, teal tint, deep teal bold words, no icon. It shows on her row wherever a person row is drawn, and beside her name on her own page. Screen readers hear "Elsa, you." (on a row: "Elsa, you. Joseph's wife, age 58."). The first time her family page opens after she is known, the household that holds her is open, even if the page would fold it. After that her own Show and Hide choices win.
 
 ### 5.8 "Send the tree to Rosa" (`r1-page`, `r2-sheet`, `r3-message`)
 

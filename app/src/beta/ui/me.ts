@@ -1,3 +1,5 @@
+import { useMemo, useSyncExternalStore } from 'react';
+
 import type { TreeIndex } from '../model/graph';
 import { choosable, myFamilies, NO_ME, parseMe, type Me } from '../model/me';
 import { safeStore } from './safeStore';
@@ -13,8 +15,26 @@ export function readMe(tree: string): Me | null {
   return parseMe(safeStore.get(meKey(tree)));
 }
 
+/** Screens showing "You" (story E) redraw when who she is changes. */
+const listeners = new Set<() => void>();
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+
 export function writeMe(tree: string, me: Me) {
   safeStore.set(meKey(tree), JSON.stringify(me));
+  listeners.forEach((fn) => fn());
+}
+
+/** What this phone keeps for the tree, kept current on screen. */
+export function useMe(tree: string): Me | null {
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => safeStore.get(meKey(tree)),
+    () => null,
+  );
+  return useMemo(() => parseMe(raw), [raw]);
 }
 
 /** Changes some fields, keeping the rest (nothing kept yet: from "not chosen, not asked"). */

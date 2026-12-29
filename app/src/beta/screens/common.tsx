@@ -11,7 +11,9 @@ import { useVeedu } from '@/theme/veedu';
 import { firstParam } from '../nav';
 import { clearPersonHash, noteTreeShown } from '../ui/entry';
 import { Screen, StatusLine, TopBar } from '../ui/chrome';
-import { Button, Muted, SvgPicture, Txt } from '../ui/kit';
+import { Button, Muted, SvgPicture, Txt, YouContext } from '../ui/kit';
+import { useMe } from '../ui/me';
+import { choosable } from '@/beta/model/me';
 import { ILLO_EMPTY } from '../ui/svgs';
 
 /**
@@ -52,6 +54,9 @@ export interface TreeCtx {
 export function TreeGate({ children }: { children: (ctx: TreeCtx) => ReactNode }) {
   const key = useParam('key') ?? '';
   const { store, state, index } = useTree(key);
+  // Who is "You" on this phone (story E): only a living person of this tree.
+  const me = useMe(key);
+  const you = index ? (choosable(index, me?.id)?.id ?? null) : null;
   // A link for one person: its `#p=` never stays in the address bar (your-families step 1).
   useEffect(() => clearPersonHash(), [state.phase, index]);
   // Shown once in this visit: the tree is on this phone now (an opening later in the visit is not a first one).
@@ -64,7 +69,11 @@ export function TreeGate({ children }: { children: (ctx: TreeCtx) => ReactNode }
     return <Opening />;
   }
   const status = <StatusLine state={state} onRetry={() => store.retryNow()} onUndo={() => store.runUndo()} onLeavePage={(page) => store.clearUndo(page)} />;
-  return <PhotoBaseContext.Provider value={state.view?.photoBase}>{children({ treeKey: key, store, state, index, status })}</PhotoBaseContext.Provider>;
+  return (
+    <PhotoBaseContext.Provider value={state.view?.photoBase}>
+      <YouContext.Provider value={you}>{children({ treeKey: key, store, state, index, status })}</YouContext.Provider>
+    </PhotoBaseContext.Provider>
+  );
 }
 
 function Opening() {

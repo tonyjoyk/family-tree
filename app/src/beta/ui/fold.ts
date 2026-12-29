@@ -10,6 +10,8 @@ import { safeStore } from './safeStore';
 export interface FoldMemory {
   choices: Record<string, boolean>;
   seen: number;
+  /** The "You" this page has already opened the household of, once (your-families step 1, 5.7). */
+  you?: string;
 }
 
 export interface Opened {
@@ -35,7 +37,7 @@ function parse<T>(raw: string | null, fallback: T): T {
 
 export function readFold(tree: string, family: string): FoldMemory {
   const m = parse<Partial<FoldMemory>>(store.get(foldKey(tree, family)), {});
-  return { choices: m.choices && typeof m.choices === 'object' ? m.choices : {}, seen: typeof m.seen === 'number' ? m.seen : 0 };
+  return { choices: m.choices && typeof m.choices === 'object' ? m.choices : {}, seen: typeof m.seen === 'number' ? m.seen : 0, ...(typeof m.you === 'string' ? { you: m.you } : {}) };
 }
 
 export function writeFold(tree: string, family: string, m: FoldMemory) {

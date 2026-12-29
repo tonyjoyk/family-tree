@@ -141,6 +141,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
     const does = row.cant ? "Can't be linked." : `Links ${p.calledName} as ${a}'s ${rel ? relationWord(target, p.gender) : words}.`;
     return (
       <PersonRow
+        personId={p.id}
         key={p.id}
         name={p.calledName}
         line={row.line}

@@ -220,6 +220,7 @@ function Choose({ treeKey: key, store, state, index, status }: TreeCtx) {
               const info = familyCardInfo(index, c, familyId, today);
               return (
                 <PersonRow
+                  personId={c.id}
                   key={c.id}
                   name={c.calledName}
                   line={info.text}

@@ -16,9 +16,9 @@ Why: an elder learns once where "the main thing" is.
 | Join the Kokkad family tree | Open the tree |
 | Welcome (a tree opened for the first time on a phone, or a link for one person; your-families step 1, 5.1) | "Open the Parambil tree". For a link for one person, the link "I'm not Rosa" under it |
 | "Which one is you?" (your-families step 1, 5.2) | None. Tapping a person chooses, with no confirm. One outlined "Not here? Add your name" is pinned to the bottom while the field is empty (an Exception below); with matches it follows the results; when nothing is found, one outlined "Add yourself as Maria". "Not now" is the words at the right of the top bar |
-| Home | None. "Add a family" is outlined |
+| Home | None. "Add a family" is outlined. When nobody is chosen and "Which one is you?" has been asked, the link "Which one is you?" sits at the foot, beside "Other family trees" (your-families step 1, 5.10) |
 | Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet"). On every family page, a teal "Share" sits beside the family name (DESIGN.md "Share beside the family name"); it is not a black button |
-| Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
+| Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar. On the page of "You", the "You" tag sits beside her name and the page ends with the link "I'm not Rosa" under a hairline (your-families step 1, 5.7, 5.10) |
 | Add or Edit form | Save. "Add yourself" (from "Which one is you?", your-families step 1, 5.4) is the Add form titled "Add yourself", with the same fields and Save |
 | Search | None. When a typed name finds nobody, one outlined "Add Jojy as a new person" (5.8); with matches, a quiet "Add a new person" row ends the list. No "Can't find them? Add a person" link |
 | Dates | None |
@@ -260,6 +260,7 @@ Do: sheets close with a visible button.
 **8.6 Screen readers hear a name and a state.**
 A person row is one label: the name, then the real name, "man" or "woman" and "in memory" when they apply, then the second line with its dots as pauses (real names, 28 Dec 2026).
 Do: "Peramachi, Monamma. Achachen's wife, age 80.", "Ammachi, Annamma, in memory. Achachen's mother.", "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are headings. The status line is announced.
+Her own row, wherever a person row is drawn, is heard with "you" after her name: "Elsa, you. Joseph's wife, age 58." (your-families step 1, 5.7).
 A list that changes as she types announces one short line, never the rows: "3 people found", `No one called "Maria" in this tree yet.` (Search, the find screen, "Which one is you?"; code review 2, 29 Dec 2026).
 
 **8.7 Never make a date the only way to say how old someone is.** (Tony, 28 Dec 2026; `design/wireframes/age-dob/`, option A)

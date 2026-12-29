@@ -8,12 +8,12 @@ import { unnamedPartners } from '@/beta/model/merge';
 import type { Person, Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
-import { addRelativeHref, editFieldHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
+import { addRelativeHref, editFieldHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, whoHref, type Crumb } from '../nav';
 import { getToday } from '../today';
 import { noteOpened } from '../ui/fold';
-import { nameWithGender } from '../ui/avatar';
+import { nameWithGender, withYou } from '../ui/avatar';
 import { Screen, TabBar, TopBar, Trail, useDocumentTitle, useStickyName, type TrailItem } from '../ui/chrome';
-import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, Phrases, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
+import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, Phrases, QuietAddRow, Tag, TextLink, Txt, useYou } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import type { PreparedPhoto } from '../photo/encode';
 import { CameraTip, cameraTipDue, canAddPhotos, noteCameraTip, PhotoCropModal, pickPhoto } from '../photo/PhotoFlow';
@@ -54,6 +54,8 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const id = useParam('id') ?? '';
   const trail = parseTrail(useParam('trail'));
   const nav = useTrail(key, trail, { kind: 'p', id });
+  /** Her own page (story E): "You" beside her name and "I'm not Rosa" at its end. */
+  const isYou = useYou() === id;
   /** The add-relative sheet: every relation ("Add a relative"), or a choice such as husband or wife. */
   const [relChoice, setRelChoice] = useState<Relation[] | null>(null);
   // Set when a sheet row opens another page: the sheet then closes with no fade.
@@ -123,7 +125,7 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 
   const named = p.isPlaceholder || !p.calledName.trim() ? undefined : nameWithGender(name, p.gender, false);
   // "in memory" on the heading for everyone, "Name not added" too (code review 3): the tag is hidden from screen readers.
-  const headingLabel = p.inMemory ? `${named ?? name}, in memory` : named;
+  const headingLabel = p.inMemory ? `${named ?? name}, in memory` : isYou && named ? withYou(named, name) : named;
   const familyText = fam ? familyLabel(fam.name) : NO_FAMILY_YET;
   const ormma = details.find((d) => d.key === 'ormma');
 
@@ -304,6 +306,8 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
               style={[{ maxWidth: '100%' }, { overflowWrap: 'anywhere', cursor: 'pointer' } as object]}>
               <Breakable>{name}</Breakable>
             </Txt>
+            {/* "You" (5.7): heard in the heading ("Elsa, you, woman"), so the tag itself is hidden from screen readers. */}
+            {isYou ? <Tag kind="you" /> : null}
             <InlineEdit label={`Edit ${who}'s details`} hidden={sticky.shown} onPress={() => router.push(editHref(key, p.id))} />
           </View>
           {/* One line through the phrase rule: it breaks after the dot, never inside "Kokkad family" (audit F5). */}
@@ -399,6 +403,13 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
               return <PersonRow key={f.id} square name={label} line={f.line} tintIndex={tintIndexOf(index, f.id)} divider={i > 0} onPress={() => nav.openFamily(f.id)} />;
             })}
           </View>
+        </View>
+      ) : null}
+
+      {isYou ? (
+        // The way back from a wrong choice (5.10): last on her page, under a hairline after FAMILIES.
+        <View style={{ marginTop: 24, borderTopWidth: 1, borderTopColor: t.color.hairline, paddingTop: 16, alignItems: 'flex-start' }}>
+          <TextLink variant="body" label={`I'm not ${name}`} onPress={() => router.push(whoHref(key))} />
         </View>
       ) : null}
 

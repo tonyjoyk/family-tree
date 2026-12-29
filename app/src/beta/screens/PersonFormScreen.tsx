@@ -751,7 +751,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             Already in the tree?
           </Txt>
           <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginTop: 12, marginBottom: 8 }}>
-            <PersonRow name={likely.person.calledName} line={whoLine(index, likely.person)} gender={likely.person.gender} photo={likely.person.photo} lineNamesRelation inMemory={likely.person.inMemory} />
+            <PersonRow personId={likely.person.id} name={likely.person.calledName} line={whoLine(index, likely.person)} gender={likely.person.gender} photo={likely.person.photo} lineNamesRelation inMemory={likely.person.inMemory} />
           </View>
           <Button
             kind="secondary"
@@ -833,7 +833,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             return (
               <View key={p.id} style={{ marginTop: 12 }}>
                 <View style={{ backgroundColor: t.color.bg, borderRadius: t.radius.sm, overflow: 'hidden', marginBottom: 8 }}>
-                  <PersonRow name={p.calledName} line={info.text} gender={p.gender} photo={p.photo} lineNamesRelation={info.relation} inMemory={p.inMemory} />
+                  <PersonRow personId={p.id} name={p.calledName} line={info.text} gender={p.gender} photo={p.photo} lineNamesRelation={info.relation} inMemory={p.inMemory} />
                 </View>
                 <Button label={`Yes, it's the same ${p.calledName}`} onPress={() => sameAs(p)} />
               </View>

@@ -1,4 +1,4 @@
-import { createElement, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, createElement, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, PixelRatio, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
 import { join, keepPhrases, lineBreaks, lineWords, NAME_NOT_ADDED, phraseRuns, plainText, softHyphens, type LineWord } from '@/beta/model/labels';
@@ -6,7 +6,7 @@ import type { PersonPhoto } from '@/beta/model/types';
 import { blurUri, PhotoBaseContext, photoUri } from '@/beta/photo/url';
 import { textStyle, useVeedu, type TextVariant, type Weight } from '@/theme/veedu';
 
-import { avatarMark, avatarPaint, figureBox, figureSvg, rowLabel, type Gender } from './avatar';
+import { avatarMark, avatarPaint, figureBox, figureSvg, rowLabel, withYou, type Gender } from './avatar';
 import { BRAND_NAME, BRAND_TOP_BAR } from './brand';
 import { ICON_PATHS, type IconName } from './svgs';
 
@@ -392,8 +392,22 @@ export function TextLink({
 }
 
 /** Tags: BETA (ink), NEW (yellow), In memory (slate pill with the lamp). */
-export function Tag({ kind }: { kind: 'beta' | 'memory' }) {
+/** The person who is "You" on this phone, in the tree on screen (your-families step 1, 5.7); null: nobody chosen. */
+export const YouContext = createContext<string | null>(null);
+export const useYou = () => useContext(YouContext);
+
+export function Tag({ kind }: { kind: 'beta' | 'memory' | 'you' }) {
   const t = useVeedu();
+  if (kind === 'you') {
+    // The "In memory" tag's shape, no icon: "You" in 14/700 `accentInk` on `accentTint` (7.0:1). Heard in the row's label, not here.
+    return (
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.tagYou, { backgroundColor: t.color.accentTint, minHeight: Math.round(26 * t.textScale) }]}>
+        <Txt variant="overline" color={t.color.accentInk} style={{ letterSpacing: 0, fontSize: t.font.scale.tab.fontSize }}>
+          You
+        </Txt>
+      </View>
+    );
+  }
   if (kind === 'memory') {
     return (
       <View style={[styles.tagMem, { backgroundColor: t.color.memoryTint, minHeight: Math.round(26 * t.textScale) }]}>
@@ -591,6 +605,7 @@ export function PersonRow({
   realName,
   spokenLine,
   realNameAt,
+  personId,
 }: {
   name: string;
   /** The second line; left out for a one-line add row ("Add Joy's wife"). */
@@ -639,6 +654,8 @@ export function PersonRow({
   spokenLine?: string;
   /** 'second': the real name follows the relation ("Son · Jose · age 45"); else it leads line 2. */
   realNameAt?: 'start' | 'second';
+  /** The person on the row (else `rowId`): their row carries "You" when it is her (5.7). */
+  personId?: string;
 }) {
   const t = useVeedu();
   const { fontScale } = useWindowDimensions();
@@ -647,7 +664,13 @@ export function PersonRow({
   const dashed = !!placeholder || (!square && name === NAME_NOT_ADDED);
   // The real name leads line 2; with nothing else to say it stands alone; with neither there is no line 2.
   const shownLine = typeof line === 'string' ? (realNameAt === 'second' && line ? join(line.split(' · ')[0], realName, ...line.split(' · ').slice(1)) : join(realName, line)) : line;
-  const label = accessibilityLabel ?? rowLabel({ name, realName: typeof line === 'string' ? realName : null, gender, lineNamesRelation, inMemory, line: spokenLine ?? (typeof line === 'string' ? line : null), extraLine });
+  const youId = useYou();
+  const you = !!youId && !dashed && !square && (personId ?? rowId) === youId;
+  const label = accessibilityLabel
+    ? you
+      ? withYou(accessibilityLabel, name)
+      : accessibilityLabel
+    : rowLabel({ name, realName: typeof line === 'string' ? realName : null, gender, lineNamesRelation, inMemory, you, line: spokenLine ?? (typeof line === 'string' ? line : null), extraLine });
   const body = (
     <>
       {divider && !thread ? <View style={[styles.prowRule, { left: t.space.gutter + indent + 62, right: t.space.gutter, backgroundColor: t.color.hairline }]} /> : null}
@@ -660,6 +683,7 @@ export function PersonRow({
             <Breakable always={hyphenate}>{name}</Breakable>
           </Txt>
           {inMemory ? <Tag kind="memory" /> : null}
+          {you ? <Tag kind="you" /> : null}
         </View>
         {typeof shownLine === 'string' ? (
           shownLine ? (
@@ -988,6 +1012,7 @@ const styles = StyleSheet.create({
   wrapAnywhere: { overflowWrap: 'anywhere' } as object,
   tag: { justifyContent: 'center', paddingHorizontal: 8, alignSelf: 'flex-start' },
   tagMem: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingLeft: 8, paddingRight: 10 },
+  tagYou: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, paddingHorizontal: 10 },
   banner: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, paddingHorizontal: 14 },
   group: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 4, flexWrap: 'wrap' },
   groupRule: { flex: 1, height: 1, minWidth: 16 },

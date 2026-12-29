@@ -11,10 +11,10 @@ import { afterWelcome, entryStep, landingFamily, type EntryStep } from '@/beta/m
 
 import { familyHref, searchHref, whoHref } from '../nav';
 import { takeEntry, treeShown } from '../ui/entry';
-import { chooseMe, readMe, writeMe } from '../ui/me';
+import { chooseMe, readMe, useMe, writeMe } from '../ui/me';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
-import { Banner, Button, FamilyCard, GroupHeader, SearchButton, TextLink } from '../ui/kit';
+import { Banner, Button, FamilyCard, GroupHeader, SearchButton, TextLink, useYou } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { TreeGate, type TreeCtx } from './common';
 import { ShareSheet } from './ShareScreen';
@@ -109,6 +109,10 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
   const [sharing, setSharing] = useState(false);
   const cards = familyCards(index);
   const real = cards.filter((c) => c.family);
+  // Asked, and nobody chosen ("Not now", Back, or "Not now" after "I'm not Rosa"): the way to answer after all (5.10).
+  const me = useMe(key);
+  const you = useYou();
+  const askAgain = !!me?.asked && !you;
   const [bannerOpen, setBannerOpen] = useState(!bannerClosed);
   const closeBanner = () => {
     bannerClosed = true;
@@ -164,6 +168,7 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
         </>
       ) : null}
       <View style={{ marginTop: SHOW_TEXT_SIZE ? 0 : 24, alignItems: 'flex-start' }}>
+        {askAgain ? <TextLink label="Which one is you?" onPress={() => router.push(whoHref(key))} /> : null}
         <TextLink label="Other family trees" onPress={() => router.push({ pathname: '/', params: { from: key } })} />
       </View>
       <View style={{ height: t.space[4] }} />

@@ -14,7 +14,7 @@ import { Screen, TabBar, Title, TopBar, useDocumentTitle, useStickyName } from '
 import { FieldBlock, Input } from '../ui/form';
 import { chooseFold, readFold, readOpened, writeFold } from '../ui/fold';
 import { noteFamilyVisit } from '../ui/me';
-import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PartnerFoldRow, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt } from '../ui/kit';
+import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PartnerFoldRow, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt, useYou } from '../ui/kit';
 import { Confirm, Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
@@ -76,9 +76,12 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const memory = readFold(key, famKey);
   const changed = [state.undo?.reveal ? { id: state.undo.reveal, at: state.undo.at } : null, state.flash?.reveal ? { id: state.flash.reveal, at: state.flash.at } : null];
   const pending = [...readOpened(key), ...changed].filter((o): o is { id: string; at: number } => !!o && o.at > memory.seen);
+  // "You" (5.7): the first time this page shows after she is known, her household is open; then her own Show and Hide win.
+  const you = useYou();
+  const openYou = !!you && memory.you !== you;
   const unfold = new Set<string>();
-  if (pending.length) {
-    const want = new Set(pending.map((o) => o.id));
+  if (pending.length || openYou) {
+    const want = new Set([...pending.map((o) => o.id), ...(openYou ? [you] : [])]);
     threadView(index, familyId, { maxDepth, folded: () => true, onPath: (id, keys) => want.has(id) && keys.forEach((k) => unfold.add(k)) });
   }
   const folded = (k: string, depth: number, married: boolean) => !unfold.has(k) && lineFolded(memory.choices[k], depth, count, married);
@@ -87,13 +90,13 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const latest = pending.length ? Math.max(...pending.map((o) => o.at)) : 0;
   useEffect(() => {
     // Remember the lines that were opened for someone, so the page stays as it was shown.
-    if (!latest) return;
+    if (!latest && !openYou) return;
     const m = readFold(key, famKey);
     const choices = { ...m.choices };
     for (const k of unfold) choices[k] = false;
-    writeFold(key, famKey, { choices, seen: Math.max(m.seen, latest) });
+    writeFold(key, famKey, { choices, seen: Math.max(m.seen, latest), ...(you ? { you } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latest, key, famKey]);
+  }, [latest, key, famKey, openYou]);
   // One of her families: the one she looked at last (your-families step 1, story B).
   useFocusEffect(useCallback(() => noteFamilyVisit(key, index, state.view!.tree.name, familyId), [key, index, state.view, familyId]));
   const [, setFoldTick] = useState(0);
@@ -329,6 +332,7 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
             const fam = index.family(birthFamilyId(index, c));
             return (
               <PersonRow
+                personId={c.id}
                 key={c.id}
                 name={c.calledName}
                 line={[`${kids!.parent.calledName}'s ${childWord(c)}`, fam ? familyLabel(fam.name) : null].filter(Boolean).join(' · ')}

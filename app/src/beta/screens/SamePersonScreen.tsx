@@ -100,6 +100,7 @@ export function SamePerson({ treeKey: key, store, state, index }: TreeCtx) {
     const does = problem ? "Can't be the same person." : `Opens: make ${p.calledName} and ${name} one person.`;
     return (
       <PersonRow
+        personId={p.id}
         key={p.id}
         name={p.calledName}
         line={line}

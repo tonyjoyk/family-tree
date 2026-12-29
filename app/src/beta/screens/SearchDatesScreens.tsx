@@ -65,6 +65,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
           const info = searchInfo(index, p);
           return (
             <PersonRow
+              personId={p.id}
               key={p.id}
               name={p.calledName}
               line={info.text}
@@ -88,6 +89,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
             const info = searchInfo(index, p);
             return (
               <PersonRow
+                personId={p.id}
                 key={p.id}
                 name={p.calledName}
                 line={info.text}
@@ -134,6 +136,7 @@ function Dates({ treeKey: key, index, status }: TreeCtx) {
               const [, kind, ...rest] = r.text.split(' · ');
               return (
                 <PersonRow
+                  personId={r.person.id}
                   key={`${r.person.id}-${r.kind}`}
                   name={r.person.calledName}
                   accessibilityLabel={dateRowLabel({ name: r.person.calledName, gender: r.person.gender, text: r.text })}
