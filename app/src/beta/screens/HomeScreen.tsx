@@ -7,12 +7,13 @@ import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
-import { familyHref, searchHref, shareHref } from '../nav';
+import { familyHref, searchHref } from '../nav';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { Banner, Button, FamilyCard, GroupHeader, SearchButton, TextLink } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { TreeGate, type TreeCtx } from './common';
+import { ShareSheet } from './ShareScreen';
 
 /** S1 Tree home: every family, the same for everyone. */
 export function HomeScreen() {
@@ -26,6 +27,7 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const [adding, setAdding] = useState(false);
   const [sizing, setSizing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const cards = familyCards(index);
   const real = cards.filter((c) => c.family);
   const [bannerOpen, setBannerOpen] = useState(!bannerClosed);
@@ -34,7 +36,7 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
     setBannerOpen(false);
   };
   return (
-    <Screen top={<TopBar right="share" onRight={() => router.push(shareHref(key))} rightLabel="Share" rightText="Share" />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
+    <Screen top={<TopBar right="share" onRight={() => setSharing(true)} rightLabel="Share" rightText="Share" />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
       <Title>{`${familyLabel(state.view!.tree.name)}\u00A0tree`}</Title>
       {bannerOpen ? (
         <View style={{ marginTop: 16 }}>
@@ -63,6 +65,7 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
       <View style={{ marginTop: 16 }}>
         <Button kind="secondary" icon="plus" label="Add a family" onPress={() => setAdding(true)} />
       </View>
+      <ShareSheet visible={sharing} onClose={() => setSharing(false)} treeKey={key} treeName={state.view!.tree.name} code={state.view!.code} />
       <AddFamilySheet
         visible={adding}
         onClose={() => setAdding(false)}

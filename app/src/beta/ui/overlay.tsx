@@ -6,7 +6,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { MAX_WIDTH } from './chrome';
 import { useKeyboardInset } from './keyboard';
-import { Button, Icon, Txt } from './kit';
+import { Breakable, Button, Icon, Txt } from './kit';
 import type { IconName } from './svgs';
 
 /**
@@ -67,8 +67,9 @@ export function Sheet({
           <View style={styles.head}>
             {lead}
             {/* 12 above and below the words: the same gap under a title of one line or two (remove-link UX check). */}
-            <Txt variant="heading" accessibilityRole="header" style={{ flex: 1, paddingVertical: 12 }}>
-              {title}
+            {/* A long name in the title breaks between syllables at large text, so Close stays on screen (RULES 6.6). */}
+            <Txt variant="heading" accessibilityRole="header" style={{ flex: 1, minWidth: 0, paddingVertical: 12 }}>
+              <Breakable>{title}</Breakable>
             </Txt>
             {noClose ? null : (
               <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, { width: t.size.target, height: t.size.target }]}>

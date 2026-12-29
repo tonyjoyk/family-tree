@@ -16,7 +16,6 @@ import {
   spokenCode,
   startedText,
   typedCodeProblem,
-  whatsAppJoinLine,
 } from '../manyTrees';
 
 const refused = (status: number, code: string | null) => new ApiError(status, 'refused', code);
@@ -101,7 +100,6 @@ describe('what each answer says', () => {
     expect(shareBody('Kokkad', undefined)).toBe('Send this link to your family so they can add the people they know.');
     expect(shareCaution('48291')).toBe('Anyone with the link, or the name and code, can change this tree.');
     expect(shareCaution(undefined)).toBe('Anyone with this link can see and change this tree.');
-    expect(whatsAppJoinLine('veeduapp.vercel.app', 'Kokkad family', '48291')).toBe('Or open veeduapp.vercel.app, tap Join a family tree, find Kokkad and type the code 48291.');
   });
   it('the joined line and names in sentences', () => {
     expect(joinedText('Kokkad')).toBe("You're in the Kokkad family tree.");

@@ -74,10 +74,15 @@ test('Share on WhatsApp opens wa.me with the share message and the link', T, h.g
   const url = waUrl ?? p2?.url() ?? page.url();
   assert.match(url, /wa\.me\/\?text=/, `opened ${url}`);
   const text = new URL(url).searchParams.get('text');
-  assert.ok(text.startsWith('Join our family tree on Veedu. Open this link to see the Kokkad family and add the people you know:'), text);
-  assert.ok(text.includes(`${h.BASE}/t/${key}`), 'the message holds the link');
-  assert.ok(text.includes(`Or open ${new URL(h.BASE).host}, tap Join a family tree, find Kokkad and type the code 48291.`), text);
-  assert.ok(text.includes('Please keep the link within the family. Anyone who has it can change the tree.'), text);
+  // The sharing v3 message (spec 3.1), the same as the Share sheet's.
+  assert.equal(
+    text,
+    [
+      `This is our Kokkad family tree on Veedu. Open it and add the people you know: ${h.BASE}/t/${key}`,
+      `If the link doesn't open: go to ${new URL(h.BASE).host}, find Kokkad and type the code 48291.`,
+      'Please share it only with family.',
+    ].join('\n'),
+  );
   if (p2) await p2.close();
   if (!/\/share/.test(page.url())) await page.goBack();
 }));
@@ -99,9 +104,11 @@ test('S1 shows the title, Share, the beta banner, search, the family card with i
   assert.ok(await u.shown(page.getByLabel('Search for a person', { exact: true })), 'Search button');
   await u.shot('01-s1-home');
   await u.tap('Share');
-  await u.expectText('Share the family tree');
-  assert.equal(await page.getByLabel(`The link: ${h.BASE}/t/${key}`).count(), 1);
-  await u.tap('Close');
+  // The Share sheet (sharing v3 story 1; suite 29 covers it in full).
+  const sheet = page.getByRole('dialog', { name: 'Share the Kokkad tree' });
+  await sheet.waitFor();
+  assert.equal(await sheet.getByLabel('Family code: 4 8 2 9 1').count(), 1);
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await u.expectText('Kokkad family tree');
 }));
 

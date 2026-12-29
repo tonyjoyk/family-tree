@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
-import { familyLabel } from '@/beta/model/labels';
-import { shareBody, shareCaution, spokenCode, whatsAppJoinLine } from '@/beta/model/manyTrees';
+import { shareBody, shareCaution, spokenCode } from '@/beta/model/manyTrees';
+import { shareMessage, shareTitle } from '@/beta/model/share';
 import { useVeedu } from '@/theme/veedu';
 
 import { familyHref, goBack, treeHref } from '../nav';
 import { Screen, TopBar } from '../ui/chrome';
 import { Button, Muted, SvgPicture, Txt } from '../ui/kit';
+import { Sheet } from '../ui/overlay';
 import { ILLO_SUCCESS } from '../ui/svgs';
 import { TreeGate, useParam } from './common';
 
@@ -17,13 +18,7 @@ export function treeLink(key: string): string {
   return `${origin}/t/${key}`;
 }
 
-export function shareMessage(treeName: string, link: string, code?: string): string {
-  const join = code ? `\n${whatsAppJoinLine(siteOf(link), treeName, code)}` : '';
-  return `Join our family tree on Veedu. Open this link to see the ${familyLabel(treeName)} and add the people you know: ${link}${join}\nPlease keep the link within the family. Anyone who has it can change the tree.`;
-}
-
-/** The site's address without https:// and the tree's path, as people type it: "veeduapp.vercel.app". */
-export const siteOf = (link: string) => link.replace(/^https?:\/\//, '').replace(/\/t\/.*$/, '');
+const whatsAppUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -50,7 +45,10 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-/** S0c "Your family tree is ready", also Share on S1. */
+/**
+ * S0c "Your family tree is ready" (`?new=1`, unchanged until sharing v3 story 6), also the page at
+ * `/t/<key>/share`, kept as it is. In the app, Share opens the Share sheet below (story 1).
+ */
 export function ShareScreen() {
   const isNew = useParam('new') === '1';
   const t = useVeedu();
@@ -80,7 +78,7 @@ export function ShareScreen() {
                 <Button
                   kind="secondary"
                   label="Share on WhatsApp"
-                  onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(shareMessage(treeName, link, code))}`)}
+                  onPress={() => Linking.openURL(whatsAppUrl(shareMessage(treeName, link, code)))}
                 />
                 <Button
                   kind="text"
@@ -142,5 +140,54 @@ export function ShareScreen() {
         );
       }}
     </TreeGate>
+  );
+}
+
+/**
+ * The Share sheet (sharing v3 spec 3.1; DESIGN.md "Share sheet"): from Share beside the name on
+ * every family page and from Home's top bar. It shares the whole tree. One black button, "Send on
+ * WhatsApp"; "Copy the link" outlined.
+ */
+export function ShareSheet({ visible, onClose, treeKey, treeName, code }: { visible: boolean; onClose: () => void; treeKey: string; treeName: string; code?: string }) {
+  const t = useVeedu();
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  const link = treeLink(treeKey);
+  const close = () => {
+    setCopied(null);
+    onClose();
+  };
+  return (
+    <Sheet visible={visible} title={shareTitle(treeName)} onClose={close}>
+      {code ? (
+        // Heard one number at a time.
+        <View accessible accessibilityLabel={`Family code: ${spokenCode(code)}`} style={{ marginTop: 4 }}>
+          <Txt variant="body">
+            {'Family code '}
+            <Txt variant="body" weight="bold" style={{ fontVariant: ['tabular-nums'], letterSpacing: 1 }}>
+              {code}
+            </Txt>
+          </Txt>
+        </View>
+      ) : null}
+      <View style={{ gap: 8, marginTop: code ? 20 : 4 }}>
+        <Button label="Send on WhatsApp" onPress={() => Linking.openURL(whatsAppUrl(shareMessage(treeName, link, code)))} />
+        <Button
+          kind="secondary"
+          icon={copied === 'yes' ? 'check' : undefined}
+          label={copied === 'yes' ? 'Link copied' : 'Copy the link'}
+          onPress={async () => setCopied((await copy(link)) ? 'yes' : 'no')}
+        />
+      </View>
+      {copied === 'no' ? (
+        <View style={{ marginTop: 12, gap: 4 }}>
+          <Txt variant="meta" weight="semibold" color={t.color.danger}>
+            {"Couldn't copy. Press and hold the link to copy it."}
+          </Txt>
+          <Txt variant="meta" weight="medium" selectable style={{ overflowWrap: 'anywhere' } as object} accessibilityLabel={`The link: ${link}`}>
+            {link.replace(/^https?:\/\//, '')}
+          </Txt>
+        </View>
+      ) : null}
+    </Sheet>
   );
 }

@@ -137,8 +137,5 @@ export function shareBody(treeName: string, code: string | undefined): string {
 /** The caution line in the dock. */
 export const shareCaution = (code: string | undefined) => (code ? 'Anyone with the link, or the name and code, can change this tree.' : 'Anyone with this link can see and change this tree.');
 
-/** The WhatsApp message's extra line for a tree with a code. `site` is the address without https://. */
-export const whatsAppJoinLine = (site: string, treeName: string, code: string) => `Or open ${site}, tap Join a family tree, find ${sayName(treeName)} and type the code ${code}.`;
-
 /** The status line on Home after joining. */
 export const joinedText = (treeName: string) => `You're in the ${familyLabel(treeName)} tree.`;

@@ -229,8 +229,32 @@ export function useDocumentTitle(text: string) {
 }
 
 /** A screen title, under the top bar. */
-export function Title({ children, sub, overline, onLayout, onHeadingLayout }: { children: ReactNode; sub?: ReactNode; overline?: string; onLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void; onHeadingLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void }) {
+export function Title({
+  children,
+  sub,
+  overline,
+  aside,
+  asideBelow,
+  onLayout,
+  onHeadingLayout,
+}: {
+  children: ReactNode;
+  sub?: ReactNode;
+  overline?: string;
+  /** A quiet action beside the name ("Share" on the home family's page): level with its first line, the name wrapping beside it. */
+  aside?: ReactNode;
+  /** At 150% text and up: the aside on its own line under `sub` (DESIGN.md "Share beside the family name"). */
+  asideBelow?: boolean;
+  onLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void;
+  onHeadingLayout?: (e: { nativeEvent: { layout: { y: number; height: number } } }) => void;
+}) {
   const t = useVeedu();
+  const inline = !!aside && !asideBelow;
+  const heading = (
+    <Txt variant="title" accessibilityRole="header" aria-level={1} style={[{ overflowWrap: 'anywhere' } as object, inline ? { flex: 1, minWidth: 0 } : null]} onLayout={inline ? undefined : onHeadingLayout}>
+      {children}
+    </Txt>
+  );
   return (
     <View style={{ marginTop: 8 }} onLayout={onLayout}>
       {overline ? (
@@ -238,10 +262,17 @@ export function Title({ children, sub, overline, onLayout, onHeadingLayout }: { 
           {overline}
         </Txt>
       ) : null}
-      <Txt variant="title" accessibilityRole="header" aria-level={1} style={{ overflowWrap: 'anywhere' } as object} onLayout={onHeadingLayout}>
-        {children}
-      </Txt>
+      {inline ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }} onLayout={onHeadingLayout}>
+          {heading}
+          {/* Centred on the name's first line; the target's padding reaches into the gutter. */}
+          <View style={{ marginTop: Math.min(0, (t.font.scale.title.lineHeight - t.size.target) / 2), marginRight: -12 }}>{aside}</View>
+        </View>
+      ) : (
+        heading
+      )}
       {sub ? <View style={{ marginTop: 4 }}>{sub}</View> : null}
+      {aside && asideBelow ? <View style={{ marginTop: 8, marginLeft: -12, alignSelf: 'flex-start' }}>{aside}</View> : null}
     </View>
   );
 }

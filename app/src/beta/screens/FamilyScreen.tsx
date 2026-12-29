@@ -5,6 +5,7 @@ import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { childNames, childrenFamilies, countText, coupleLine, familyAddRows, familyCount, familyRemoval, lineFolded, memberInfo, pagePeople, partnerFold, threadLayout, threadView, unnamedLine, type ChildrenRow as ChildrenRowData, type FoldToggle, type LineMark, type ThreadRow } from '@/beta/model/familyPage';
 import { birthFamilyId, childWord, cleanFamilyName, displayName, familyLabel, NAME_NOT_ADDED, nameInLabel, realName } from '@/beta/model/labels';
 import type { Person } from '@/beta/model/types';
+import { shareTitle } from '@/beta/model/share';
 import { useVeedu } from '@/theme/veedu';
 
 import { addHref, addRelativeHref, editHref, goBack, NO_FAMILY, parseTrail, treeHref, useTrail } from '../nav';
@@ -16,6 +17,7 @@ import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Mut
 import { Confirm, Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
 import { BadLink, TreeGate, useParam, type TreeCtx } from './common';
+import { ShareSheet } from './ShareScreen';
 
 /**
  * Thread lines (Concept 4, approved 27 Dec 2026; RULES.md 5.5, DESIGN.md "Thread line"): each step
@@ -48,9 +50,11 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
   const family = index.family(familyId);
   const nav = useTrail(key, trail, { kind: 'f', id: idParam });
   const layout = useThreadLayout();
+  const { width } = useWindowDimensions();
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [kids, setKids] = useState<ChildrenRowData | null>(null);
+  const [sharing, setSharing] = useState(false);
   const page = useRoute().key;
   const today = getToday();
 
@@ -198,6 +202,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
 
   const back = () => goBack(treeHref(key));
   const removal = familyRemoval(count, index.families.length);
+  // Share sends the whole tree; it shows on every family page (owner update to D5, 29 Dec 2026).
+  const treeName = state.view!.tree.name;
   /** Someone may have been added on another phone while the sheet was open: say so calmly, remove nothing. */
   const stillRemovable = () => {
     if (removal === 'remove') return true;
@@ -228,9 +234,16 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
       status={status}
       onScrollY={sticky.onScrollY}
       tabs={<TabBar treeKey={key} active="families" />}>
-      <Title sub={<Muted>{countText(count)}</Muted>} onLayout={sticky.part('title')} onHeadingLayout={sticky.part('heading', true)}>
+      <Title
+        sub={<Muted>{countText(count)}</Muted>}
+        aside={family ? <ShareBeside treeName={treeName} onPress={() => setSharing(true)} /> : undefined}
+        // Under the count at 150% text and up, and on a page under 280 wide (200% browser zoom), so the name keeps its width.
+        asideBelow={layout.flat || width < 280}
+        onLayout={sticky.part('title')}
+        onHeadingLayout={sticky.part('heading', true)}>
         {title}
       </Title>
+      <ShareSheet visible={sharing} onClose={() => setSharing(false)} treeKey={key} treeName={treeName} code={state.view!.code} />
 
       {count === 0 ? (
         <View style={{ alignItems: 'center', paddingTop: 40, gap: 16 }}>
@@ -548,5 +561,32 @@ function EditFamilySheet({
         <Muted style={{ marginTop: 32, textAlign: 'center' }}>{`You can remove the ${title} once no one is in it.`}</Muted>
       ) : null}
     </Sheet>
+  );
+}
+
+/** "Share" beside the family name (DESIGN.md "Share beside the family name"): icon and word in teal, 48 high. */
+function ShareBeside({ treeName, onPress }: { treeName: string; onPress: () => void }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={shareTitle(treeName)}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        minHeight: t.size.target,
+        minWidth: 72,
+        paddingHorizontal: 12,
+        borderRadius: t.radius.sm,
+        backgroundColor: pressed ? t.color.surface : 'transparent',
+      })}>
+      {/* Grows with the word, to 30 at most (200% text). */}
+      <Icon name="share" size={Math.round(20 * Math.min(t.textScale, 1.5))} color={t.color.accentInk} />
+      <Txt variant="button" color={t.color.accentInk}>
+        Share
+      </Txt>
+    </Pressable>
   );
 }
