@@ -18,6 +18,15 @@ const inView = async (loc) => {
   return !!b && b.y >= 0 && b.y + b.height <= vh;
 };
 const box = () => u.vis(page.getByRole('button', { name: /^Ormma day: (?!day|month|year)/ }));
+const dialog = (name) => page.getByRole('dialog', { name }).filter({ visible: true });
+/** A closed sheet is fully gone (not fading over the next one) about 500 ms after it closes (UX audit M1). */
+const sheetGone = async (name) => {
+  await dialog(name).first().waitFor({ state: 'hidden', timeout: 10_000 });
+  await page.waitForTimeout(500);
+  assert.equal(await dialog(name).count(), 0, `"${name}" is gone`);
+  const left = await page.evaluate((n) => [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getAttribute('aria-label') === n).map((d) => Number(getComputedStyle(d.closest('[style*="opacity"]') ?? d).opacity)), name);
+  assert.ok(left.every((o) => o === 0), `no ghost of "${name}" (${left.join(', ')})`);
+};
 
 before(async () => {
   tree = await h.createTree('Parambil', '26-in-memory-date');
@@ -54,10 +63,12 @@ test('"In memory" reveals the Ormma day box under the choice, in view; the sheet
   await page.getByRole('dialog', { name: "Annie's Ormma day" }).filter({ visible: true }).waitFor();
   await u.fill('Ormma day: day', '1');
   await u.chooseMonth('Ormma day', 'October');
+  await sheetGone('Choose the month');
   await u.fill('Ormma day: year (if known)', '2019');
   await u.expectText('Ormma day 1 October 2019');
   await u.shot('mem-sheet');
   await u.tap('Done');
+  await sheetGone("Annie's Ormma day");
   await u.expectText('1 Oct 2019');
   assert.equal(await box().getAttribute('aria-label'), 'Ormma day: 1 October 2019. Change');
   await u.shot('mem-done');
