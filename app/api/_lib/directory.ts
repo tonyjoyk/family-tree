@@ -7,8 +7,9 @@ import type { FileStore, TreeStore } from './store';
  * Storage layout for many family trees (multi-tree-mvp-plan.md section 5). Every folder name is
  * derived from TREE_KEY_SECRET, so the public bucket leaks nothing by path.
  *
- * - Search entry: `find/<secret folder>/<base64url name>.<YYYYMM>.<findId>`, a tiny create-only file.
- *   One list() of the folder answers every search (cached for a minute) and counts the trees.
+ * - Search entry: `find/<secret folder>/<base64url name>.<YYYYMM>.<findId>[.<base64url startedBy>]`,
+ *   a tiny create-only file. One list() of the folder answers every search (cached for a minute).
+ *   Entries written before starters have three parts and still parse.
  * - findId -> key: `find-ids/<secret name>.json` = {"key": ...}, create-only.
  * - Wrong codes per tree: `guard/<secret folder>/w.<ms>.<random>` per wrong try and `p.<ms>` when
  *   joining by code pauses. Create-only files counted with one list(): the Supabase store has no
@@ -22,6 +23,8 @@ export const mintFindId = () => randomBytes(12).toString('base64url');
 
 export const findFolder = (secret: string) => `find/${tag(secret, 'find-folder', 22)}/`;
 export const findIdPath = (secret: string, findId: string) => `find-ids/${tag(secret, `find-id:${findId}`, 32)}.json`;
+/** The starter's sealed number (keeper.ts), one file per tree, outside the tree's folder. */
+export const keeperPath = (secret: string, key: string) => `keepers/${tag(secret, `keeper:${key}`, 32)}.json`;
 export const guardFolder = (secret: string, key: string) => `guard/${tag(secret, `guard:${key}`, 22)}/`;
 /**
  * One small file per tree made since many family trees (with a code or not), so one list counts the
@@ -34,14 +37,18 @@ export const treeMarkPath = (secret: string, key: string) => `${treeMarkFolder(s
 /** The search entry of a tree. The name is base64url so any script is a safe storage path. */
 export function entryPath(secret: string, e: FindEntry): string {
   const name = Buffer.from([...e.name].slice(0, LIMITS.findNameLength).join(''), 'utf8').toString('base64url');
-  return `${findFolder(secret)}${name}.${e.month.replace('-', '')}.${e.findId}`;
+  const by = e.startedBy ? `.${Buffer.from(e.startedBy, 'utf8').toString('base64url')}` : '';
+  return `${findFolder(secret)}${name}.${e.month.replace('-', '')}.${e.findId}${by}`;
 }
 
+/** A search entry of either shape: three parts (before starters) or four (with the starter's name). */
 export function parseEntry(path: string): FindEntry | null {
-  const m = path.match(/([A-Za-z0-9_-]+)\.(\d{4})(\d{2})\.([A-Za-z0-9_-]{16})$/);
+  const m = path.match(/([A-Za-z0-9_-]+)\.(\d{4})(\d{2})\.([A-Za-z0-9_-]{16})(?:\.([A-Za-z0-9_-]+))?$/);
   if (!m) return null;
   const name = Buffer.from(m[1], 'base64url').toString('utf8');
-  return name ? { name, month: `${m[2]}-${m[3]}`, findId: m[4] } : null;
+  if (!name) return null;
+  const startedBy = m[5] ? Buffer.from(m[5], 'base64url').toString('utf8') : '';
+  return { name, month: `${m[2]}-${m[3]}`, findId: m[4], ...(startedBy ? { startedBy } : {}) };
 }
 
 export function codesMatch(a: string, b: string): boolean {

@@ -15,6 +15,7 @@ import type { FileStore, TreeStore } from './store';
  * BLOB_PUBLIC_BASE = the public store's address (https://<store>.public.blob.vercel-storage.com), for
  * photo links. Unset on Blob: photos are off (upload answers 503) and nothing else changes.
  * MAX_TREES = findable family trees allowed (default 50, multi-tree-mvp-plan.md section 5).
+ * REQUIRE_STARTER=1: a new tree must have a starter (sharing v3, story 11). Off by default.
  */
 type Stores = TreeStore & FileStore;
 let cached: { store: Stores; kind: string } | null = null;
@@ -49,6 +50,7 @@ export function depsFromEnv(): Deps {
     secret: process.env.TREE_KEY_SECRET ?? '',
     allowCreate: process.env.ALLOW_TREE_CREATE === '1',
     maxTrees: maxTreesFromEnv(process.env.MAX_TREES),
+    requireStarter: process.env.REQUIRE_STARTER === '1',
     log,
   };
 }

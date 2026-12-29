@@ -97,6 +97,10 @@ export interface Snapshot {
   findable?: boolean;
   /** The 5-number family code, shown on Share to people in the tree. Missing for trees made before codes. */
   code?: string;
+  /** The starter's name (sharing v3, story 5). Not shown yet. */
+  startedBy?: string;
+  /** The opaque search id, so a search result can be matched to a tree already on this phone. */
+  findId?: string;
 }
 
 export type Edit =

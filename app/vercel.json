@@ -10,6 +10,7 @@
     { "source": "/api/trees/:key/edits", "destination": "/api/edits?key=:key" },
     { "source": "/api/trees/:key/photos", "destination": "/api/photos?key=:key" },
     { "source": "/api/trees/:key/code", "destination": "/api/tree?key=:key&op=code" },
+    { "source": "/api/trees/:key/starter", "destination": "/api/tree?key=:key&op=starter" },
     { "source": "/api/trees/:key", "destination": "/api/tree?key=:key" },
     { "source": "/api/trees", "destination": "/api/create" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

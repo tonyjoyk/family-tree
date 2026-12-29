@@ -54,6 +54,8 @@ export interface FindEntry {
   name: string;
   /** 'YYYY-MM' the tree was started. */
   month: string;
+  /** The starter's name (sharing v3, story 5). Missing in entries written before. */
+  startedBy?: string;
 }
 
 export interface FoundTree {
@@ -63,6 +65,8 @@ export interface FoundTree {
   started?: string;
   /** Only with fuzzy search: the name is what was typed, starts with it, or is a close spelling. */
   match?: FindMatch;
+  /** The starter's name, when the tree has one. */
+  startedBy?: string;
 }
 
 /** How a fuzzy result matched, best first. 'exact' and 'start' follow the plain rules (normaliseName); anything found only through the fold is 'close'. */
@@ -100,7 +104,7 @@ export function matchEntries(entries: FindEntry[], q: string, opts: MatchOptions
   }
   const results = shown.map((e) => {
     const twin = shown.some((o) => o !== e && o.norm === e.norm);
-    return { id: e.findId, name: e.name, ...(twin ? { started: e.month } : {}), ...(e.match ? { match: e.match } : {}) };
+    return { id: e.findId, name: e.name, ...(twin ? { started: e.month } : {}), ...(e.match ? { match: e.match } : {}), ...(e.startedBy ? { startedBy: e.startedBy } : {}) };
   });
   return { results, more: hits.length > LIMITS.findResults };
 }

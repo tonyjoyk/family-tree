@@ -100,6 +100,8 @@ export interface TreeDoc {
   code?: string;
   /** The opaque id search shows for this tree. Missing: not findable (every tree made before codes). */
   findId?: string;
+  /** The starter's name (sharing v3, story 5); their number is only in the keeper file. Missing in trees made before. */
+  startedBy?: string;
 }
 
 /** What the API sends to the browser. */
@@ -116,6 +118,10 @@ export interface Snapshot {
   findable: boolean;
   /** The family code, for people already in the tree (they hold the key). Never in search results. */
   code?: string;
+  /** The starter's name. Never their number. */
+  startedBy?: string;
+  /** The opaque search id, so the phone can tell a search result is a tree it already has. */
+  findId?: string;
 }
 
 export type Edit =

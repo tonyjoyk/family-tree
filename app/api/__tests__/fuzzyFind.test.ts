@@ -249,3 +249,17 @@ describe('matchEntries without fuzzy is unchanged', () => {
     for (const set of sets) for (const q of queries) expect(JSON.stringify(matchEntries(set, q, { fuzzy: false })), q).toBe(JSON.stringify(oldMatchEntries(set, q)));
   });
 });
+
+describe('startedBy (sharing v3, story 5)', () => {
+  it('passes through exact, start and close matches, and is left out when an entry has none', () => {
+    const by = (name: string, startedBy?: string): FindEntry => ({ ...entry(name), ...(startedBy ? { startedBy } : {}) });
+    const r = fuzzy([by('Parambil', 'Elsa Parambil'), by('Parambil House', 'Jacob Gomez'), by('Parampil', 'Elsa Thomas'), by('Parambil East')], 'Parambil');
+    expect(r.results.map((x) => [x.name, x.match, x.startedBy])).toEqual([
+      ['Parambil', 'exact', 'Elsa Parambil'],
+      ['Parambil East', 'start', undefined],
+      ['Parambil House', 'start', 'Jacob Gomez'],
+      ['Parampil', 'close', 'Elsa Thomas'],
+    ]);
+    expect(r.results.find((x) => x.name === 'Parambil East')).not.toHaveProperty('startedBy');
+  });
+});

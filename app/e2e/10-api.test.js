@@ -40,6 +40,37 @@ test('POST /api/trees → 201 with a 27-character key, the first family, an admi
   privacy(r, 'POST /api/trees');
 });
 
+test('POST /api/trees with a starter: the name is read back, the number never; the owner can set a starter', T, async () => {
+  const phone = '+91 98765 43210';
+  const noNumber = (text, what) => assert.doesNotMatch(text, /98765|43210/, `${what}: no number`);
+  const r = await h.api('POST', '/api/trees', { name: 'Parambil', familyName: 'Parambil', code: '48291', starter: { name: 'Elsa Parambil', phone } });
+  assert.equal(r.status, 201, r.text);
+  h.track(r.json.key, r.json.adminToken, '10-api-starter');
+  noNumber(r.text, 'create');
+  assert.equal(r.json.snapshot.startedBy, 'Elsa Parambil');
+  assert.ok(r.json.snapshot.findId, 'findId in the snapshot');
+  const g = await h.api('GET', `/api/trees/${r.json.key}`);
+  assert.equal(g.json.startedBy, 'Elsa Parambil');
+  noNumber(g.text, 'read');
+  const f = await h.api('GET', '/api/find?q=Parambil&fuzzy=1');
+  noNumber(f.text, 'find');
+  assert.equal(f.json.results.find((x) => x.id === r.json.snapshot.findId)?.startedBy, 'Elsa Parambil');
+  assert.equal((await h.api('POST', '/api/trees', { name: 'Gomez', familyName: 'Gomez', code: '48291', starter: { name: 'Jacob 2', phone } })).json.error, 'bad-starter-name');
+  assert.equal((await h.api('POST', '/api/trees', { name: 'Gomez', familyName: 'Gomez', code: '48291', starter: { name: 'Jacob Gomez', phone: '12' } })).json.error, 'bad-phone');
+
+  // The owner sets a starter on a tree made without one: admin token only, twice is the same as once.
+  const t = await h.createTree('Gomez', '10-api-starter-set');
+  const set = (token) => h.api('POST', `/api/trees/${t.key}/starter`, { starter: { name: 'Jacob Gomez', phone } }, { authorization: `Bearer ${token}` });
+  assert.equal((await set(r.json.adminToken)).status, 403, "another tree's token");
+  for (const n of [1, 2]) {
+    const s = await set(t.adminToken);
+    assert.equal(s.status, 200, `set ${n}: ${s.text}`);
+    noNumber(s.text, `set ${n}`);
+    assert.equal(s.json.snapshot.startedBy, 'Jacob Gomez');
+    assert.equal(s.json.snapshot.version, 2, 'only the first call saves');
+  }
+});
+
 test('POST /api/trees with a bad body → 400; invalid JSON → 400; wrong method → 405', T, async () => {
   assert.equal((await h.api('POST', '/api/trees', { name: 'X' })).status, 400, 'familyName missing');
   assert.equal((await h.api('POST', '/api/trees', { name: '  ', familyName: 'X' })).status, 400, 'blank name');

@@ -3,6 +3,7 @@ import type { Edit, Family, Snapshot } from '@/beta/model/types';
 import { applyEdits as serverApplyEdits, setPhoto } from '../../api/_lib/applyEdits';
 import { cleanCode, matchEntries, normaliseName, weakCode } from '../../api/_lib/familyCode';
 import { LIMITS } from '../../api/_lib/limits';
+import { checkStarter, STARTER_NEEDED_MESSAGE } from '../../api/_lib/starter';
 import type { TreeDoc } from '../../api/_lib/types';
 import { checkEditsRequest, checkPhotoFields } from '../../api/_lib/validate';
 import { personFromWire } from './api';
@@ -19,6 +20,8 @@ interface StoredTree extends Snapshot {
   deleted: Record<string, string>;
   /** Set when the tree was made with a family code: then it can be found by name. */
   findId?: string;
+  /** The starter's name. The mock never keeps the number (the server seals it in a keeper file). */
+  startedBy?: string;
 }
 
 export interface MockDb {
@@ -48,6 +51,8 @@ const publicSnapshot = (t: StoredTree, photoBase?: string | null): Snapshot => (
   ...(photoBase ? { photoBase } : {}),
   findable: !!t.findId,
   ...(t.code ? { code: t.code } : {}),
+  ...(t.startedBy ? { startedBy: t.startedBy } : {}),
+  ...(t.findId ? { findId: t.findId } : {}),
 });
 /** The same ETag form as the real server. */
 const etagOf = (t: StoredTree) => `"s${t.version}"`;
@@ -73,13 +78,15 @@ export class MockServer {
   maxTrees: number = LIMITS.maxTrees;
   /** Tests and screenshots: the next joins answer this refusal instead (429 too-many-tries, 503 join-paused). */
   joinRefusal: { status: number; error: string } | null = null;
+  /** As REQUIRE_STARTER=1 on the server: a create with no starter answers 400 starter-needed. */
+  requireStarter = false;
 
   handle(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): MockResponse {
     const path = url.split('?')[0];
     this.requests.push(`${method} ${path}`);
     let m: RegExpExecArray | null;
     if (method === 'POST' && path === '/api/trees' && /[?&]check=1/.test(url)) return this.check();
-    if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string; code?: unknown });
+    if (method === 'POST' && path === '/api/trees') return this.create(body as { name?: string; familyName?: string; code?: unknown; starter?: unknown });
     if (method === 'GET' && path === '/api/find') {
       const params = new URL(url, 'http://local').searchParams;
       return this.find(params.get('q') ?? '', params.get('fuzzy') === '1');
@@ -116,7 +123,7 @@ export class MockServer {
     if (norm.length < LIMITS.findMinLetters) return { status: 400, body: { error: 'too-short', message: 'Type the first 4 letters of the family name.' } };
     const entries = Object.values(this.db.trees)
       .filter((t) => t.findId)
-      .map((t) => ({ findId: t.findId!, name: t.tree.name, month: t.tree.createdAt.slice(0, 7) }));
+      .map((t) => ({ findId: t.findId!, name: t.tree.name, month: t.tree.createdAt.slice(0, 7), ...(t.startedBy ? { startedBy: t.startedBy } : {}) }));
     return { status: 200, body: matchEntries(entries, norm, { fuzzy, typed: q }) };
   }
 
@@ -138,7 +145,7 @@ export class MockServer {
     return { status: 200, body: { ok: true } };
   }
 
-  private create(body: { name?: string; familyName?: string; code?: unknown }): MockResponse {
+  private create(body: { name?: string; familyName?: string; code?: unknown; starter?: unknown }): MockResponse {
     if (!this.allowCreate) return { status: 403, body: { error: 'Tree creation is off' } };
     const familyName = String(body?.familyName ?? body?.name ?? '').trim();
     if (!familyName) return { status: 400, body: { error: 'name is needed' } };
@@ -148,6 +155,14 @@ export class MockServer {
       if (!code) return { status: 400, body: { error: 'bad-code', message: 'The family code must be 5 numbers.' } };
       if (weakCode(code)) return { status: 400, body: { error: 'weak-code', message: 'Pick numbers that are harder to guess.' } };
     }
+    // As the server: a starter goes with a code; only the name is kept.
+    let startedBy: string | null = null;
+    if (body?.starter !== undefined && body.starter !== null) {
+      if (!code) return { status: 400, body: { error: 'bad-request', message: 'A starter needs a family code.' } };
+      const s = checkStarter(body.starter);
+      if (!s.ok) return { status: 400, body: { error: s.error, message: s.message } };
+      startedBy = s.value.name;
+    } else if (this.requireStarter) return { status: 400, body: { error: 'starter-needed', message: STARTER_NEEDED_MESSAGE } };
     // As the server: every tree counts toward the cap; a name with under 2 letters cannot be searched.
     if (Object.keys(this.db.trees).length >= this.maxTrees) {
       return { status: 403, body: { error: 'tree-cap', message: "Veedu can't take new family trees right now. Try again later." } };
@@ -162,6 +177,7 @@ export class MockServer {
       people: [],
       deleted: {},
       ...(code ? { code, findId: randomKey().slice(0, 16) } : {}),
+      ...(startedBy ? { startedBy } : {}),
     };
     this.db.trees[key] = tree;
     this.onChange(this.db);

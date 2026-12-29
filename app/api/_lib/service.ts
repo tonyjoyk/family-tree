@@ -8,8 +8,10 @@ import type { ApplyResult, ChangeCounts, PersonPhoto, Snapshot, TreeDoc } from '
 import type { CountsReport } from './validate';
 import { checkCreateRequest, checkEditsRequest, checkPhotoFields } from './validate';
 import { readWebp } from './webp';
-import { clientAddress, entryPath, type FindCache, findFolder, findIdPath, guardFolder, instanceFindCache, instanceLimiters, type Limiters, listFiles, mintFindId, parseEntry, treeMarkFolder, treeMarkPath } from './directory';
+import { clientAddress, entryPath, type FindCache, findFolder, findIdPath, guardFolder, instanceFindCache, instanceLimiters, keeperPath, type Limiters, listFiles, mintFindId, parseEntry, treeMarkFolder, treeMarkPath } from './directory';
 import { cleanCode, normaliseName, weakCode } from './familyCode';
+import { openKeeper, sealKeeper } from './keeper';
+import { checkStarter, STARTER_NEEDED_MESSAGE } from './starter';
 
 /**
  * The three endpoints, written against injected dependencies so tests can run them on
@@ -31,6 +33,8 @@ export interface Deps {
   uploads?: Map<string, Promise<unknown>>;
   /** Findable trees allowed (MAX_TREES); default LIMITS.maxTrees. */
   maxTrees?: number;
+  /** REQUIRE_STARTER=1: a create with no starter answers 400 starter-needed (sharing v3, story 11). Off by default. */
+  requireStarter?: boolean;
   /** Per-address counters. Default: one set per instance; tests pass their own. */
   limiters?: Limiters;
   /** The search folder's listing, kept for LIMITS.findCacheMs. Default: one per instance. */
@@ -52,6 +56,8 @@ export function toSnapshot(doc: TreeDoc, now: Date, deps?: Pick<Deps, 'files' | 
     ...(photoBase ? { photoBase } : {}),
     findable: !!doc.findId,
     ...(doc.code ? { code: doc.code } : {}),
+    ...(doc.startedBy ? { startedBy: doc.startedBy } : {}),
+    ...(doc.findId ? { findId: doc.findId } : {}),
   };
 }
 
@@ -157,14 +163,19 @@ async function canCreate(req: Request, deps: Deps): Promise<Response> {
 }
 
 /**
- * POST /api/trees {name, familyName, code?} -> 201 {key, snapshot, adminToken}
+ * POST /api/trees {name, familyName, code?, starter?: {name, phone}, copyIn?} -> 201 {key, snapshot, adminToken}
+ * With a starter (sharing v3, story 5; needs a code): the name goes in the tree file, the snapshot and
+ * the search entry as `startedBy`; the number goes only in the keeper file (keeper.ts), sealed and
+ * bound to the tree, and is never in an answer or a log. `copyIn` is only counted in the log.
+ * Without a starter: as before, unless REQUIRE_STARTER=1 (400 starter-needed).
  * Every new tree gets a mark, counted for MAX_TREES. With `code` (5 numbers, multi-tree-mvp-plan.md
  * section 3) the tree is also findable by name: the code and a search id go in the tree file, plus a
  * search entry and the search id -> key file; a name with fewer than 2 letters or numbers cannot be
  * searched, so that tree is made without them (findable false). Without a code: no code, not findable.
  * Parallel requests: the address is counted before any storage call, and the cap is checked again
  * once the tree is counted; a create that went over takes its tree back.
- * 400 bad-request | bad-code | weak-code; 403 create-disabled | tree-cap; 429 create-limit; 503 busy.
+ * 400 bad-request | bad-code | weak-code | bad-starter-name | bad-phone | starter-needed;
+ * 403 create-disabled | tree-cap; 429 create-limit; 503 busy.
  */
 export async function createTree(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return methodNotAllowed('POST');
@@ -183,6 +194,15 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
     if (!code) return error(400, 'bad-code', 'The family code must be 5 numbers.');
     if (weakCode(code)) return error(400, 'weak-code', 'Pick numbers that are harder to guess.');
   }
+  const rawStarter = (body.value as { starter?: unknown }).starter;
+  let starter: { name: string; phone: string } | null = null;
+  if (rawStarter !== undefined && rawStarter !== null) {
+    if (!code) return error(400, 'bad-request', 'A starter needs a family code.');
+    const s = checkStarter(rawStarter);
+    if (!s.ok) return error(400, s.error, s.message);
+    starter = s.value;
+  } else if (deps.requireStarter) return error(400, 'starter-needed', STARTER_NEEDED_MESSAGE);
+  const copyIn = (body.value as { copyIn?: unknown }).copyIn === true;
   const findable = !!code && normaliseName(checked.value.name).length >= LIMITS.findMinLetters;
 
   const now = (deps.now ?? (() => new Date()))();
@@ -221,6 +241,7 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
     deleted: {},
     stats: { month: monthOf(now), writes: 1 },
     ...(code && findId ? { code, findId } : {}),
+    ...(starter ? { startedBy: starter.name } : {}),
   };
   let etag: string;
   try {
@@ -231,17 +252,23 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
     return unavailable();
   }
   const mark = treeMarkPath(deps.secret, key);
-  const extra = findId ? [findIdPath(deps.secret, findId), entryPath(deps.secret, { findId, name: doc.tree.name, month: ts.slice(0, 7) })] : [];
-  const takeBack = () => deps.store.delete([treePath(key), mark, ...extra]).catch((e) => deps.log?.('create undo failed', { err: String(e) }));
+  const extra = findId ? [findIdPath(deps.secret, findId), entryPath(deps.secret, { findId, name: doc.tree.name, month: ts.slice(0, 7), startedBy: doc.startedBy })] : [];
+  const keeper = starter ? keeperPath(deps.secret, key) : null;
+  const takeBack = () => deps.store.delete([treePath(key), mark, ...extra, ...(keeper ? [keeper] : [])]).catch((e) => deps.log?.('create undo failed', { err: String(e) }));
   try {
     await deps.store.write(mark, JSON.stringify(findId ? { findId } : {}), { createOnly: true });
+    if (keeper && starter) {
+      const record = { fullName: starter.name, phone: starter.phone, phoneConfirmed: false, createdAt: ts };
+      await deps.store.write(keeper, sealKeeper(deps.secret, key, record), { createOnly: true });
+    }
     if (findId) {
       await deps.store.write(extra[0], JSON.stringify({ key }), { createOnly: true });
       await deps.store.write(extra[1], '{}', { createOnly: true });
     }
   } catch (err) {
-    // Never leave a tree that is not counted, or that says it is findable but is not: take it back.
-    deps.log?.('tree mark or find entry failed', { err: String(err) });
+    // Never leave a tree that is not counted, that says it is findable but is not, or whose starter's
+    // number was not kept: take it back. (Only the sealed body is written, so no error can hold the number.)
+    deps.log?.('tree mark, keeper or find entry failed', { err: String(err) });
     await takeBack();
     refund();
     dropFindCache(deps);
@@ -261,6 +288,8 @@ export async function createTree(req: Request, deps: Deps): Promise<Response> {
   } catch (err) {
     deps.log?.('tree count failed', { err: String(err) });
   }
+  // Counts only: whether a starter came (old pages send none until story 11), never the name or number.
+  deps.log?.('tree created', { starter: !!starter, findable: !!findId, ...(copyIn ? { copyIn: true } : {}) });
   return json(201, { key, snapshot: toSnapshot(doc, now, deps), adminToken: adminToken(deps.secret, key) }, { ETag: etag, 'Cache-Control': 'no-store' });
 }
 
@@ -394,8 +423,8 @@ async function casSave(deps: Deps, key: string, versionHint: number | undefined,
 /** After a rename: the search entry follows the tree's new name. Best effort, after the response, logged. */
 function reindex(deps: Deps, findId: string, before: TreeDoc, after: TreeDoc) {
   const month = after.tree.createdAt.slice(0, 7);
-  const old = entryPath(deps.secret, { findId, name: before.tree.name, month });
-  const neu = entryPath(deps.secret, { findId, name: after.tree.name, month });
+  const old = entryPath(deps.secret, { findId, name: before.tree.name, month, startedBy: before.startedBy });
+  const neu = entryPath(deps.secret, { findId, name: after.tree.name, month, startedBy: after.startedBy });
   if (old === neu) return;
   const work = (async () => {
     await deps.store.write(neu, '{}', { createOnly: true }).catch((err) => {
@@ -659,7 +688,7 @@ export async function setTreeCode(req: Request, deps: Deps): Promise<Response> {
   const doc = saved as TreeDoc | null;
   if (res.status !== 200 || !doc?.findId) return res;
   const findId = doc.findId;
-  const entry = entryPath(deps.secret, { findId, name: doc.tree.name, month: doc.tree.createdAt.slice(0, 7) });
+  const entry = entryPath(deps.secret, { findId, name: doc.tree.name, month: doc.tree.createdAt.slice(0, 7), startedBy: doc.startedBy });
   const createOnly = (path: string, text: string) =>
     deps.store.write(path, text, { createOnly: true }).catch((err) => {
       if (!(err instanceof AlreadyExistsError)) throw err;
@@ -677,6 +706,90 @@ export async function setTreeCode(req: Request, deps: Deps): Promise<Response> {
     dropFindCache(deps);
   }
   deps.log?.('family code set', { tree: findId });
+  return res;
+}
+
+/**
+ * POST /api/trees/:key/starter {starter: {name, phone}} with `Authorization: Bearer <adminToken>`
+ * (owner only; no screen; owner decision D3): gives a tree made before starters its starter, or
+ * corrects one. The keeper file first (sealed, as at create), then `startedBy` in the tree file, then
+ * the search entry when the tree is findable. Only `startedBy` changes in the tree: never people or
+ * families. Idempotent: the same starter again writes nothing. The number is in no answer and no log.
+ * -> 200 {snapshot} | 400 bad-request | bad-starter-name | bad-phone | 403 forbidden | 404 | 503
+ */
+export async function setStarter(req: Request, deps: Deps): Promise<Response> {
+  if (req.method !== 'POST') return methodNotAllowed('POST');
+  const bad = configured(deps);
+  if (bad) return bad;
+  const key = keyFrom(req);
+  if (!verifyKey(deps.secret, key)) return notFound();
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!verifyAdminToken(deps.secret, key, token)) return error(403, 'forbidden', 'Not allowed.');
+  const body = await readJson(req, LIMITS.joinBodyBytes);
+  if (!body.ok) return body.response;
+  const checked = checkStarter((body.value as { starter?: unknown } | null)?.starter);
+  if (!checked.ok) return error(400, checked.error, checked.message);
+  const { name, phone } = checked.value;
+
+  let initial: ReadResult | null;
+  try {
+    initial = await deps.store.read(treePath(key), { fresh: true });
+  } catch (err) {
+    deps.log?.('read failed', { err: String(err) });
+    return unavailable();
+  }
+  if (!initial) return notFound();
+  if (initial.status !== 200) return unavailable();
+
+  const kPath = keeperPath(deps.secret, key);
+  try {
+    const cur = await deps.store.read(kPath, { fresh: true });
+    const was = cur?.status === 200 ? openKeeper(deps.secret, key, cur.body) : null;
+    if (!was || was.fullName !== name || was.phone !== phone) {
+      const record = { fullName: name, phone, phoneConfirmed: was?.phone === phone ? was.phoneConfirmed : false, createdAt: was?.createdAt ?? (deps.now ?? (() => new Date()))().toISOString() };
+      await deps.store.write(kPath, sealKeeper(deps.secret, key, record), {});
+    }
+  } catch (err) {
+    deps.log?.('keeper write failed', { err: String(err) });
+    return unavailable();
+  }
+
+  let saved: TreeDoc | null = null;
+  const answer = (doc: TreeDoc, now: Date, etag: string) => ((saved = doc), json(200, { snapshot: toSnapshot(doc, now, deps) }, { ETag: etag, 'Cache-Control': 'no-store' }));
+  const res = await casSave(
+    deps,
+    key,
+    undefined,
+    (doc, now, etag) => {
+      if (doc.startedBy === name) return { kind: 'answer', response: answer(doc, now, etag) };
+      const next = structuredClone(doc);
+      next.startedBy = name;
+      return { kind: 'save', next, result: { overwritten: [], rejected: [] }, respond: answer };
+    },
+    initial,
+  );
+  const doc = saved as TreeDoc | null;
+  if (res.status !== 200 || !doc) return res;
+  if (doc.findId) {
+    const findId = doc.findId;
+    const entry = entryPath(deps.secret, { findId, name: doc.tree.name, month: doc.tree.createdAt.slice(0, 7), startedBy: doc.startedBy });
+    try {
+      const mine = (await findEntries(deps, true)).filter((p) => parseEntry(p)?.findId === findId);
+      if (!mine.includes(entry)) {
+        await deps.store.write(entry, '{}', { createOnly: true }).catch((err) => {
+          if (!(err instanceof AlreadyExistsError)) throw err;
+        });
+      }
+      const stale = mine.filter((p) => p !== entry);
+      if (stale.length) await deps.store.delete(stale);
+    } catch (err) {
+      deps.log?.('starter search entry failed', { err: String(err) });
+      return error(503, 'busy', 'The starter was saved but search could not be updated. Try again.', { 'Retry-After': '2' });
+    } finally {
+      dropFindCache(deps);
+    }
+  }
+  deps.log?.('starter set', { findable: !!doc.findId });
   return res;
 }
 
@@ -727,7 +840,8 @@ export async function deleteTree(req: Request, deps: Deps): Promise<Response> {
     try {
       const entries = findId ? (await findEntries(deps, true)).filter((p) => parseEntry(p)?.findId === findId) : [];
       const guard = findId ? await listFiles(deps, guardFolder(deps.secret, key)) : [];
-      await deps.store.delete([...entries, ...(findId ? [findIdPath(deps.secret, findId)] : []), ...guard, mark]);
+      // The keeper file too (its name comes from the key); a tree with no starter has none, which is fine.
+      await deps.store.delete([...entries, ...(findId ? [findIdPath(deps.secret, findId)] : []), ...guard, mark, keeperPath(deps.secret, key)]);
     } catch (err) {
       deps.log?.('find entry delete failed', { err: String(err) });
       return error(503, 'search-not-deleted', "The search entry couldn't be deleted, so the tree was kept. Try again.", { 'Retry-After': '2' });
