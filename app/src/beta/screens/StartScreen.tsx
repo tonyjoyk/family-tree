@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { LIMITS } from '../../../api/_lib/limits';
@@ -55,8 +55,15 @@ export function StartScreen() {
     };
   }, [isNew, from]);
 
+  // Usage counts (success-metrics.md, flow 9): Start tapped and the code step reached, each once a visit
+  // (Back and forward again is the same start), and the end.
+  const counted = useRef({ start_open: false, start_code_step: false, start_refused: false });
+  const once = (k: keyof typeof counted.current) => {
+    if (counted.current[k]) return;
+    counted.current[k] = true;
+    track(k);
+  };
   if (!checked || !trees) return <View style={{ flex: 1 }} />;
-  // Usage counts (success-metrics.md, flow 9): Start tapped, the code step reached, and the end.
   if (step === 'name')
     return (
       <NameFamily
@@ -64,14 +71,14 @@ export function StartScreen() {
         setName={setName}
         onBack={() => setStep('start')}
         onDone={() => {
-          track('start_code_step');
+          once('start_code_step');
           setStep('code');
         }}
       />
     );
-  if (step === 'code') return <ChooseCode name={cleanFamilyName(name)} onBack={() => setStep('name')} />;
+  if (step === 'code') return <ChooseCode name={cleanFamilyName(name)} onBack={() => setStep('name')} onRefused={() => once('start_refused')} />;
   return <Welcome trees={trees} onBack={from ? () => goBack(treeHref(from)) : undefined} onStart={() => {
-        track('start_open');
+        once('start_open');
         setStep('name');
       }} />;
 }
@@ -161,8 +168,7 @@ function NameFamily({ name, setName, onBack, onDone }: { name: string; setName: 
       setBusy(false);
       onDone();
     } catch (e) {
-      // The server said no (not a lost connection).
-      if (e instanceof ApiError) track('start_refused');
+      // A refusal here is not counted as refused: she stopped at the name (definition 9).
       setBusy(false);
       setError(createErrorText(e));
     }
@@ -190,7 +196,7 @@ function NameFamily({ name, setName, onBack, onDone }: { name: string; setName: 
 }
 
 /** Step 2: the family code. Nothing is suggested or filled in; only two patterns are refused. */
-function ChooseCode({ name, onBack }: { name: string; onBack: () => void }) {
+function ChooseCode({ name, onBack, onRefused }: { name: string; onBack: () => void; onRefused: () => void }) {
   const t = useVeedu();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -215,7 +221,8 @@ function ChooseCode({ name, onBack }: { name: string; onBack: () => void }) {
       await noteTree(key, snapshot.tree.name);
       router.replace(shareHref(key, true));
     } catch (e) {
-      if (e instanceof ApiError) track('start_refused');
+      // The server said no (not a lost connection): counted once a visit.
+      if (e instanceof ApiError) onRefused();
       setBusy(false);
       setError(createErrorText(e));
     }

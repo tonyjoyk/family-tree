@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildStats } from '../../../api/_lib/stats';
 import type { StatsFile } from '../../../api/_lib/rollup';
-import { chartOf, dashboard, EMPTY_TEXT, flowRow, gainTrend, isEmpty, percent, stopped, trendLine, versus, weekLabel, weekTitle } from '../model/adminView';
+import { chartOf, dashboard, EMPTY_TEXT, flowRow, gainTrend, INCONSISTENT_TEXT, isEmpty, percent, stopped, trendLine, versus, weekLabel, weekTitle } from '../model/adminView';
 
 const m = (thisWeek: number | null, lastWeek: number | null) => ({ thisWeek, lastWeek, series: [lastWeek, thisWeek] });
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -23,6 +23,7 @@ function file(day: string, o: Partial<StatsFile> & { people?: number; trees?: nu
     events: o.events ?? {},
     phones: o.phones ?? { active: 0, back: 0 },
     opened: o.opened ?? {},
+    capped: o.capped ?? false,
   };
 }
 
@@ -144,9 +145,10 @@ describe('the whole page', () => {
 
   it('leads with the answer and the facts', () => {
     expect(v.week).toBe('Week of 28 December 2026 to 3 January 2027');
-    expect(v.lead).toBe('Veedu is growing, but fewer people open it. Three things need fixing.');
-    expect(v.facts.map((x) => x.text).join('')).toBe('26 people and 1 tree were added this week. 12 phones opened Veedu, down from 21.');
-    expect(v.fix.map((x) => x.t)).toEqual(['2 saves failed this week.', 'Starting a family tree: 3 of 4 stopped at the family code.', 'Adding a family member: 9 of 24 left at the form.']);
+    // The lead, the facts and "Fix this" are about the last 7 complete days (22 to 28 December), not the week just begun.
+    expect(v.lead).toBe('Veedu is growing. Three things need fixing.');
+    expect(v.facts.map((x) => x.text).join('')).toBe('21 people and 0 trees were added in the last 7 days. 30 phones opened Veedu, up from 21.');
+    expect(v.fix.map((x) => x.t)).toEqual(['2 saves failed in the last 7 days.', 'Starting a family tree: 3 of 4 stopped at the family code.', 'Adding a family member: 9 of 24 left at the form.']);
   });
   it('fills the cards and rows, tagging only the flows the rules name', () => {
     expect(trendLine(v.growth[0].trend)).toBe('↑ 1 new this week');
@@ -156,8 +158,39 @@ describe('the whole page', () => {
     expect(v.flows[0]).toMatchObject({ count: '18 of 30', rest: 'finished (60%)' });
     expect(v.flows.filter((f) => f.flagged).map((f) => f.id)).toEqual(['add', 'start']);
     expect(v.checks.map((c) => c.ok)).toEqual([false, true, true]);
-    expect(v.checks[0].text).toBe('2 saves failed.');
+    expect(v.checks.map((c) => c.text)).toEqual(['2 saves failed in the last 7 days.', 'The backup ran every day for the last 7 days.', 'No tree is close to the monthly limit.']);
     expect(v.table.head).toHaveLength(12);
     expect(v.table.rows.map((r) => r.name)).toEqual(['Trees', 'Families', 'People', 'Trees opened', 'Trees with changes', 'Trees on 2 or more phones', 'Phones', 'Phones that came back']);
+  });
+});
+
+describe('what the fix round added', () => {
+  const today = '2027-01-04';
+  const days = (n: number, f: (day: string) => Partial<StatsFile> = () => ({})) => Array.from({ length: n }, (_, i) => addDays(today, -(n - 1 - i))).map((d, i) => file(d, { people: 100 + i, ...f(d) }));
+
+  it('the first week of numbers: "First week", never the whole total as a gain', () => {
+    const v = dashboard(buildStats([file('2027-01-04', { people: 96, trees: 2 })], today, 12));
+    expect(trendLine(v.growth[2].trend)).toBe('– First week');
+    expect(v.facts.map((x) => x.text).join('')).toMatch(/^First week of numbers: /);
+    expect(gainTrend(null)).toBeNull();
+  });
+
+  it('a failed backup on any of the last 7 days is named; so is a day whose counts were capped', () => {
+    const d = buildStats(days(20, (day) => ({ capped: day === '2027-01-03' })), today, 12, { '2026-12-31': false });
+    const v = dashboard(d);
+    expect(v.checks[1]).toEqual({ ok: false, text: 'The backup failed on 31 Dec.', small: 'Check the backup today.' });
+    expect(v.checks[3]).toEqual({ ok: false, text: 'Counts were capped on 2 Jan; some may be missing.', small: '' });
+    expect(v.fix[0].t).toBe('The backup failed on 31 Dec.');
+    // No cap: three lines only.
+    expect(dashboard(buildStats(days(20), today, 12)).checks).toHaveLength(3);
+  });
+
+  it('a flow whose counts don\u2019t add up says so', () => {
+    // Wednesday: the counts of Tuesday are in this week.
+    const wed = '2027-01-06';
+    const files = [file('2027-01-05'), file(wed, { events: { start_open: 1, start_code_step: 3 } })];
+    const v = dashboard(buildStats(files, wed, 12));
+    expect(v.flows[1].where.map((x) => x.text).join('')).toContain(INCONSISTENT_TEXT);
+    expect(v.flows[0].where.map((x) => x.text).join('')).not.toContain(INCONSISTENT_TEXT);
   });
 });

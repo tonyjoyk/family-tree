@@ -77,11 +77,12 @@ function sampleFiles() {
         share_open: 3,
         share_whatsapp: 2,
         share_copy: n % 5 === 0 ? 1 : 0,
-        // Today's file: one save failed (a "Fix this" item and a warning under "Is anything broken?").
+        // Today's file (yesterday's counts): one save failed in the last 7 days (a "Fix this" item and a warning under "Is anything broken?").
         ...(i === 0 ? { save_failed: 1 } : {}),
       },
       phones: { active: 1 + Math.floor(n / 12), back: Math.floor(n / 25) },
       opened,
+      capped: false,
     });
   }
   return out;
@@ -201,12 +202,12 @@ test('the dashboard shows every section; Sign out forgets the key; the key is on
     async () => {
       await openWithKey(page, u, SECRET);
       await page.locator('.vadm h1').waitFor();
-      // The answer first: the lead and the facts, then "Fix this" (3 at most, the failed save first).
+      // The answer first: the lead and the facts, then "Fix this" (3 at most, the failed save first), about the last 7 complete days.
       assert.match(await page.locator('.vadm h1').innerText(), /^Veedu (is growing|did not grow)/);
-      assert.match(await page.locator('.facts').innerText(), /were added this week\. \d+ phones? opened Veedu/);
+      assert.match(await page.locator('.facts').innerText(), /were added in the last 7 days\. \d+ phones? opened Veedu/);
       const fix = await page.locator('.fix li').allInnerTexts();
       assert.ok(fix.length >= 1 && fix.length <= 3, fix.join(' | '));
-      assert.match(fix[0], /^1 save failed this week\./);
+      assert.match(fix[0], /^1 save failed in the last 7 days\./);
       for (const name of ['Fix this', 'Is Veedu growing?', 'Are families using it?', 'Can people finish what they start?', 'Is anything broken?']) {
         assert.equal(await page.getByRole('heading', { name, exact: true }).count(), 1, name);
       }
@@ -225,7 +226,7 @@ test('the dashboard shows every section; Sign out forgets the key; the key is on
       }
       const checks = await page.locator('.checks li').allInnerTexts();
       assert.equal(checks.length, 3);
-      assert.match(checks[0], /^1 save failed\./);
+      assert.match(checks[0], /^1 save failed in the last 7 days\./);
       assert.match(await page.locator('footer').innerText(), new RegExp(`Last updated ${Number(today.slice(8))} \\w+ ${today.slice(0, 4)}\\.`));
       // 375 px: nothing sideways, every control 48 px or more.
       assert.deepEqual(await h.sideways(page), []);

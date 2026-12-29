@@ -106,9 +106,12 @@ export function trendLine(t: Trend | null): string {
   return `${{ up: '↑', down: '↓', same: '–' }[t.dir]} ${t.text}`;
 }
 
-/** The weekly gain of a running total: "2 new this week", "None new this week", "1 fewer this week". */
-export function gainTrend(gain: number | null): Trend | null {
-  if (gain === null) return null;
+/**
+ * The weekly gain of a running total: "2 new this week", "None new this week", "1 fewer this week".
+ * In the first week of numbers there is nothing to compare with: "First week", never the whole total.
+ */
+export function gainTrend(gain: number | null, total: number | null = null): Trend | null {
+  if (gain === null) return total === null ? null : { dir: 'same', text: 'First week' };
   if (gain > 0) return { dir: 'up', text: `${gain} new this week` };
   if (gain < 0) return { dir: 'down', text: `${-gain} fewer this week` };
   return { dir: 'same', text: 'None new this week' };
@@ -140,14 +143,18 @@ export function stopped(n: number, stops: [number, string][]): Run[] {
   return [{ text: `${n} stopped:`, bold: true }, { text: ` ${ps.map((x) => `${x[0]} ${x[1]}`).join(', ')}.` }];
 }
 
+/** Said under a flow whose counts don't add up this week (going back and forward, a late save). */
+export const INCONSISTENT_TEXT = 'Some of these counts don\u2019t add up this week.';
+
 /** One "Can people finish what they start?" row: "43 of 61 finished (70%)", last week, where people stopped. */
-export function flowRow(o: { id: FlowView['id']; name: string; verb: string; flagged: boolean; started: Metric; finished: Metric; stops: [number, string][]; after?: string }): FlowView {
+export function flowRow(o: { id: FlowView['id']; name: string; verb: string; flagged: boolean; started: Metric; finished: Metric; stops: [number, string][]; after?: string; inconsistent?: boolean }): FlowView {
   const of = tw(o.started);
   const done = Math.min(of, tw(o.finished));
   const p = percent(done, of);
   const lastOf = o.started.lastWeek ?? 0;
   const where = of ? stopped(of - done, o.stops) : [];
   if (o.after) where.push({ text: ` ${o.after}` });
+  if (o.inconsistent) where.push({ text: ` ${INCONSISTENT_TEXT}` });
   return {
     id: o.id,
     name: o.name,
@@ -180,27 +187,32 @@ export function dashboard(d: Stats): Dashboard {
   const about = (n: number | null, of: number | null, what: string) => (n !== null && of ? ` About ${Math.round(n / of)} ${what}.` : '');
   const join = (...xs: string[]) => xs.filter(Boolean).join(' ').trim();
 
-  // The facts line: "43 people and 2 trees were added this week. 31 phones opened Veedu, up from 26."
-  const newPeople = Math.max(0, tw(g.people.gain));
-  const newTrees = Math.max(0, tw(g.trees.gain));
-  const phones = tw(u.phones);
-  const lastPhones = u.phones.lastWeek;
+  // The facts line, about the last 7 complete days like the lead and "Fix this":
+  // "43 people and 2 trees were added in the last 7 days. 31 phones opened Veedu, up from 26."
+  const r = d.recent;
+  const rPeople = r.growth.people.gain;
+  const rTrees = r.growth.trees.gain;
+  const phones = r.phones;
+  const lastPhones = r.phonesBefore;
+  const added: Run[] =
+    rPeople === null || rTrees === null
+      ? [
+          { text: 'First week of numbers: ' },
+          { text: s(r.growth.people.total ?? 0, 'person', 'people'), bold: true },
+          { text: ' in ' },
+          { text: s(r.growth.trees.total ?? 0, 'tree', 'trees'), bold: true },
+          { text: '. ' },
+        ]
+      : [
+          { text: s(Math.max(0, rPeople), 'person', 'people'), bold: true },
+          { text: ' and ' },
+          { text: s(Math.max(0, rTrees), 'tree', 'trees'), bold: true },
+          { text: ` ${Math.max(0, rPeople) + Math.max(0, rTrees) === 1 ? 'was' : 'were'} added in the last 7 days. ` },
+        ];
   const facts: Run[] = [
-    { text: s(newPeople, 'person', 'people'), bold: true },
-    { text: ' and ' },
-    { text: s(newTrees, 'tree', 'trees'), bold: true },
-    { text: ` ${newPeople + newTrees === 1 ? 'was' : 'were'} added this week. ` },
+    ...added,
     { text: s(phones, 'phone', 'phones'), bold: true },
-    {
-      text:
-        lastPhones === null
-          ? ' opened Veedu.'
-          : phones > lastPhones
-            ? ` opened Veedu, up from ${lastPhones}.`
-            : phones < lastPhones
-              ? ` opened Veedu, down from ${lastPhones}.`
-              : ' opened Veedu, the same as last week.',
-    },
+    { text: phones > lastPhones ? ` opened Veedu, up from ${lastPhones}.` : phones < lastPhones ? ` opened Veedu, down from ${lastPhones}.` : ' opened Veedu, the same as the 7 days before.' },
   ];
 
   const avgPerFamily = g.perFamily.average.thisWeek;
@@ -210,7 +222,7 @@ export function dashboard(d: Stats): Dashboard {
       question: 'How many family trees are there?',
       big: num(trees),
       unit: trees === 1 ? 'tree' : 'trees',
-      trend: gainTrend(g.trees.gain.thisWeek),
+      trend: gainTrend(g.trees.gain.thisWeek, trees),
       note: before(g.trees.gain),
       chart: chartOf(g.trees.total.series, mondays, 'Trees'),
     },
@@ -219,7 +231,7 @@ export function dashboard(d: Stats): Dashboard {
       question: 'How many families are in them?',
       big: num(families),
       unit: families === 1 ? 'family' : 'families',
-      trend: gainTrend(g.families.gain.thisWeek),
+      trend: gainTrend(g.families.gain.thisWeek, families),
       note: join(before(g.families.gain), about(families, trees, 'families a tree')),
       chart: chartOf(g.families.total.series, mondays, 'Families'),
     },
@@ -228,7 +240,7 @@ export function dashboard(d: Stats): Dashboard {
       question: 'How many people are in them?',
       big: num(people),
       unit: people === 1 ? 'person' : 'people',
-      trend: gainTrend(g.people.gain.thisWeek),
+      trend: gainTrend(g.people.gain.thisWeek, people),
       note: join(before(g.people.gain), avgPerFamily !== null ? `About ${Math.round(avgPerFamily)} people a family.` : about(people, families, 'people a family')),
       chart: chartOf(g.people.total.series, mondays, 'People'),
     },
@@ -277,6 +289,7 @@ export function dashboard(d: Stats): Dashboard {
       name: 'Add a family member',
       verb: 'finished',
       flagged: flagged.has('add'),
+      inconsistent: f.add.inconsistent.thisWeek,
       started: f.add.started,
       finished: f.add.finished,
       stops: [
@@ -290,6 +303,7 @@ export function dashboard(d: Stats): Dashboard {
       name: 'Start a family tree',
       verb: 'finished',
       flagged: flagged.has('start'),
+      inconsistent: f.start.inconsistent.thisWeek,
       started: f.start.started,
       finished: f.start.finished,
       stops: [
@@ -303,6 +317,7 @@ export function dashboard(d: Stats): Dashboard {
       name: 'Join a family tree',
       verb: 'joined',
       flagged: flagged.has('join'),
+      inconsistent: f.join.inconsistent.thisWeek,
       started: f.join.started,
       finished: f.join.finished,
       stops: [
@@ -317,6 +332,7 @@ export function dashboard(d: Stats): Dashboard {
       name: 'Answer \u201CWhich one is you?\u201D',
       verb: 'answered',
       flagged: flagged.has('who'),
+      inconsistent: f.who.inconsistent.thisWeek,
       started: f.who.started,
       finished: f.who.finished,
       stops: [
@@ -329,6 +345,7 @@ export function dashboard(d: Stats): Dashboard {
       name: 'Share a tree',
       verb: 'sent',
       flagged: flagged.has('share'),
+      inconsistent: f.share.inconsistent.thisWeek,
       started: f.share.started,
       finished: f.share.finished,
       stops: [[tw(f.share.stops.left), 'closed without sending']],
@@ -336,32 +353,33 @@ export function dashboard(d: Stats): Dashboard {
     }),
   ];
 
-  // "Is anything broken?": today's backup runs late at night, so only the days before today are judged.
+  // "Is anything broken?", over the last 7 complete days like "Fix this".
   const h = d.health;
-  const failed = tw(h.savesFailed);
-  const lastFailed = h.savesFailed.lastWeek ?? 0;
-  const bDone = tw(h.backups.complete);
-  const judged = Math.max(0, tw(h.backups.days) - 1);
-  const bLast = h.backups.complete.lastWeek;
+  const failed = r.savesFailed;
+  const failedBefore = r.savesFailedBefore;
+  const bFailed = r.backups.failed;
+  const days = (xs: string[]) => {
+    const x = xs.map(weekLabel);
+    return x.length < 2 ? (x[0] ?? '') : `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}`;
+  };
   const checks: CheckView[] = [
-    { ok: failed === 0, text: failed === 0 ? 'Every save worked.' : `${s(failed, 'save', 'saves')} failed.`, small: `Last week: ${lastFailed ? `${lastFailed} failed` : 'none failed'}.` },
     {
-      ok: bDone >= judged,
-      text:
-        bDone >= 7
-          ? 'The backup ran all 7 days.'
-          : bDone >= judged
-            ? judged === 0
-              ? "This week's first backup runs tonight."
-              : 'The backup ran every day so far.'
-            : `The backup ran on ${bDone} of ${judged} days.`,
-      small: bLast === null ? '' : `Last week: ${bLast} of ${h.backups.days.lastWeek ?? 7} days.`,
+      ok: failed === 0,
+      text: failed === 0 ? 'Every save worked in the last 7 days.' : `${s(failed, 'save', 'saves')} failed in the last 7 days.`,
+      small: `The 7 days before: ${failedBefore ? `${failedBefore} failed` : 'none failed'}.`,
+    },
+    {
+      ok: bFailed.length === 0,
+      text: bFailed.length === 0 ? 'The backup ran every day for the last 7 days.' : `The backup failed on ${days(bFailed)}.`,
+      small: bFailed.length ? 'Check the backup today.' : '',
     },
     {
       ok: h.nearLimit === 0,
       text: h.nearLimit === 0 ? 'No tree is close to the monthly limit.' : `${s(h.nearLimit, 'tree is', 'trees are')} close to the monthly limit.`,
       small: h.nearLimit ? 'Raise the limit, or that family won\u2019t be able to add people.' : '',
     },
+    // Only when it happened: a day's counts stopped at the cap, so some are missing.
+    ...(r.capped.length ? [{ ok: false, text: `Counts were capped on ${days(r.capped)}; some may be missing.`, small: '' }] : []),
   ];
 
   const row = (name: string, series: (number | null)[]) => ({ name, cells: series.map(num) });

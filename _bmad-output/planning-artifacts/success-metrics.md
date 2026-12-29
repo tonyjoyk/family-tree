@@ -51,10 +51,10 @@ One warning line appears under the table only when true: "1 tree is near its mon
 | 6 | Sum of `families`. This week = change in the total | backup | Trees stuck at one family: make "add a family" easier to find |
 | 7 | People who are not placeholders. This week = change in the total (removals subtract). Per family by `familyId`: middle value and largest | backup | Middle under 5: trees are too thin to share |
 | 8 | Opened: Find screen opened from an add row. Done: a new person saved, or a person already in the tree linked. Failed: the save failed after retries. Left at Find = opened − linked − forms opened. Left at the form = forms opened − saved − failed | event | Left at Find: guesses or search confuse. Left at the form: shorten it. Failed: fix saving first |
-| 9 | Opened: "Start" tapped (the name step shows). Left at name = opened − reached the code step. Left at code = reached code − created − refused. Refused: the server said no | event | Left at code: the code step asks too much. Refused: fix the rule or its message |
+| 9 | Opened: "Start" tapped (the name step shows), once a visit. Left at name = opened − reached the code step (a refusal at the name step counts here). Left at code = reached code − created − refused. Refused: the server said no at the code step, once a visit | event | Left at code: the code step asks too much. Refused: fix the rule or its message |
 | 10 | Opened: join page opened. No result: visits whose searches found nothing. Before the code: found, picked none. At the code: picked a tree, not joined. Wrong codes: every wrong try | event | No result: fix close-spelling search. At the code: fix how the code reaches relatives |
 | 11 | Shown; answered (picked a person or added a name); "Not now"; closed = the rest | event | Many "Not now": reword it or ask later |
-| 12 | Opened: share sheet opened. Sent: WhatsApp or Copy tapped | event | Low: the sheet is unclear. High while 1 is low: links are sent but not opened |
+| 12 | Opened: share sheet or page opened by choice (the page that opens by itself after starting a tree is not counted). Sent: WhatsApp or Copy tapped | event | Low: the sheet is unclear. High while 1 is low: links are sent but not opened |
 | 13 | Any save (add, edit, photo, remove) that failed after its retries | event | Above zero: find the cause that week |
 | 14 | Days whose backup manifest says `complete` | backup | Under 7: fix before the next release |
 | Warning | Trees at 1,200 or more of the 1,500 monthly writes (`stats.writes`) | backup | Raise the limit before the tree goes read-only |
@@ -82,6 +82,16 @@ Kept from John's draft: no names, typed text, keys, person ids, phone numbers or
 **The line is still needed**: counting use is new, and a relative should read it in the note first. With 2 beta trees the owner will know whose counts are whose, so never call them "anonymous" on screen. Add as the third bullet of `design/veedu/PRIVACY-NOTE.md` (17 words; check the note still fits one screen at 375 px):
 
 > - We count how Veedu is used, like trees opened and people added. Never names or who you are.
+
+**As built (usage-counting code review, fix round, 29 Dec 2026):**
+- **Tree numbers are pseudonymous, not anonymous.** Without the server secret (`TREE_KEY_SECRET`) a tree number can't be turned back into a key. Anyone holding that secret can match every tree number to its tree, and so to its names. `stats/` keeps the `changed` and `opened` lists by tree number for 13 months.
+- **A tree opened is sent in a call of its own,** never with counts or the phone's note, so no stored record ties a tree to what a visit did. The server refuses a call that mixes them.
+- **Raw event files are deleted as soon as their day's summary is written.** Storage stamps each file with its write time, so no raw file outlives its day's roll-up. A day whose roll-up fails keeps its files until a later run sums it.
+- **Caps:** at most 2,000 event files a day. Each server instance counts again from storage every 100 writes. A day whose stored files reached the cap is marked `capped` at roll-up, and the page says "Counts were capped on <day>; some may be missing." The per-address limit is loose (600 in 10 minutes), because many phones share one mobile carrier address. Any single count over 50 is held to 50.
+- **"This week" on the page:** the lead sentence, the facts line, "Fix this" and "Is anything broken?" judge the last 7 complete days (yesterday and the 6 before), so a week that has just begun never reads as "did not grow". Backups are judged from each day's manifest. The cards and charts stay Monday-to-Sunday weeks. In the first week of numbers, a total shows "First week" in place of a gain.
+- **Counts that don't add up** (a step below zero after going back and forward, or a late save) show as 0 and set the flow's `inconsistent` flag. The page then says "Some of these counts don't add up this week."
+- **Undercount, accepted:** the weekly notes (`phone_active`, `tree_opened`) are kept on the phone before they are sent, so a report lost offline is not sent again that week.
+- **Platform logs:** Vercel's own request logs keep the address, browser and time of every call, as they do for every route. The app logs nothing itself. The fuller DPDP policy covers this.
 
 ## 6. What is NOT tracked
 - Names, dates, photos, relationships, or anything typed in a field or a search box.

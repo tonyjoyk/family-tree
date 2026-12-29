@@ -27,8 +27,12 @@
       ]
     },
     {
-      "source": "/api/(.*)",
+      "source": "/api/((?!stats).*)",
       "headers": [{ "key": "Cache-Control", "value": "private, no-cache" }]
+    },
+    {
+      "source": "/api/stats",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
     },
     {
       "source": "/wasm/webp/:version/:file",

@@ -27,16 +27,31 @@ const uid = () => randomUUID();
 const runTag = LIVE ? 'live' : 'local';
 const shotPath = (name) => path.join(ARTIFACTS, `${runTag}-${name.replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}.png`);
 
-function launch() {
+/** Live runs are never counted as use (success-metrics.md): the phone's counting is switched off. */
+const NO_COUNTS = () => localStorage.setItem('veedu/track', 'off');
+
+/**
+ * The browser for a suite. On a live run, every context it makes (through `phone()` or straight from
+ * `browser.newContext()` / `browser.newPage()`) has counting switched off before any page loads.
+ */
+async function launch() {
   const proxy = LIVE && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } : undefined;
-  return chromium.launch({ proxy });
+  const browser = await chromium.launch({ proxy });
+  if (LIVE) {
+    const newContext = browser.newContext.bind(browser);
+    browser.newContext = async (opts) => {
+      const context = await newContext(opts);
+      await context.addInitScript(NO_COUNTS);
+      return context;
+    };
+    browser.newPage = async (opts) => (await browser.newContext(opts)).newPage();
+  }
+  return browser;
 }
 
 /** A phone-size context (375 x 812 unless told otherwise). */
 async function phone(browser, opts = {}) {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, ...opts });
-  // Live runs are never counted as use (success-metrics.md): the phone's counting is switched off.
-  if (LIVE) await context.addInitScript(() => localStorage.setItem('veedu/track', 'off'));
   // E2E_TEXT_SCALE=2: every page at that text size, unless a test's own `?textScale=` says otherwise.
   if (process.env.E2E_TEXT_SCALE) {
     await context.addInitScript((scale) => {

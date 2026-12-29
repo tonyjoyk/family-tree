@@ -28,8 +28,9 @@ export function JoinTreeScreen() {
   const [typed, setTyped] = useState('');
   const [last, setLast] = useState<LastSearch | null>(null);
   const [chosen, setChosen] = useState<{ tree: FoundTree; among: number } | null>(null);
-  // Usage counts (success-metrics.md, flow 10): the page opened, and "no result" at most once a visit.
+  // Usage counts (success-metrics.md, flow 10): the page opened; "no result" and a family picked at most once a visit.
   const noResult = useRef(false);
+  const picked = useRef(false);
   useEffect(() => {
     track('join_open');
   }, []);
@@ -47,7 +48,8 @@ export function JoinTreeScreen() {
       setLast={setLast}
       onNothing={sawNothing}
       onChoose={(tree, among) => {
-        track('join_pick');
+        if (!picked.current) track('join_pick');
+        picked.current = true;
         setChosen({ tree, among });
       }}
     />

@@ -10,8 +10,10 @@ import { safeStore } from './ui/safeStore';
  *
  * Twice more, each phone says on its own, at most once a week (Monday to Sunday, UTC):
  * - `phone_active`, with whether it was also here last week (worked out on the phone; no phone id);
- * - `tree_opened`, once per tree: the tree's key in the body (never the address), turned at once
- *   into a tree number on the server.
+ * - `tree_opened`, once per tree: the tree's key in a body of its own (never the address, never with
+ *   counts), turned at once into a tree number on the server.
+ * A weekly note is kept before its report is sent, so a report lost offline is not sent again that
+ * week (a small undercount, accepted).
  *
  * Off where there is no web page (native, unit tests) unless a test sets a sender, and off when
  * `veedu/track` is "off" on the phone (live test runs).
@@ -154,7 +156,7 @@ export function track(name: EventName): void {
   }
 }
 
-/** Sends what is waiting: one body with the counts and the weekly notes; each further tree in its own. */
+/** Sends what is waiting: one body with the counts and the phone's note; each tree opened in a body of its own. */
 export function flushMetrics(): void {
   try {
     if (timer !== null) {
@@ -173,9 +175,9 @@ export function flushMetrics(): void {
     const first: Record<string, unknown> = {};
     if (Object.keys(c).length) first.c = c;
     if (p) first.phone = p;
-    if (trees.length) first.opened = trees[0];
     if (Object.keys(first).length) bodies.push(first);
-    for (const key of trees.slice(1)) bodies.push({ opened: key });
+    // Each tree in a call of its own, never with the counts or the phone's note: no record ties a tree to what a visit did.
+    for (const key of trees) bodies.push({ opened: key });
     for (const b of bodies) {
       try {
         send(JSON.stringify(b));

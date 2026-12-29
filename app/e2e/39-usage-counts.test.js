@@ -96,6 +96,8 @@ test('a full add-a-person flow sends its counts, the weekly notes, and nothing p
     // The weekly notes: this phone is new this week; this tree was opened, once.
     assert.deepEqual(calls.filter((x) => x.body.phone).map((x) => x.body.phone), [{ back: false }]);
     assert.deepEqual(calls.filter((x) => x.body.opened).map((x) => x.body.opened), [tree.key]);
+    // The tree goes in a call of its own: nothing ties it to what this visit did.
+    for (const x of calls.filter((y) => y.body.opened)) assert.deepEqual(Object.keys(x.body), ['opened']);
     // Nothing personal: fixed fields only, no name or anything typed, the key only in a body.
     for (const x of calls) {
       assert.deepEqual(Object.keys(x.body).filter((k) => !['c', 'phone', 'opened'].includes(k)), []);
@@ -118,7 +120,7 @@ test('a full add-a-person flow sends its counts, the weekly notes, and nothing p
 });
 
 test('the server refuses anything that is not a known count', { skip: h.LIVE && 'local only', ...T }, async () => {
-  for (const body of [{ c: { add_saved: 1 }, name: 'Saji' }, { c: { typed_text: 1 } }, { c: { add_saved: 999 } }, { opened: 'not-a-key' }]) {
+  for (const body of [{ c: { add_saved: 1 }, name: 'Saji' }, { c: { typed_text: 1 } }, { c: { add_saved: 1.5 } }, { opened: 'not-a-key' }, { c: { add_saved: 1 }, opened: tree.key }]) {
     const res = await h.api('POST', '/api/m', body);
     assert.equal(res.status, 400, JSON.stringify(body));
   }

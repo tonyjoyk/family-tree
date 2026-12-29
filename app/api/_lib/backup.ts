@@ -28,7 +28,7 @@ import type { TreeDoc } from './types';
  * Usage counts (success-metrics.md section 7): with `metricsSecret`, each tree copied also gives a
  * row of counts (`rollup.ts`), kept by tree number in `<day>/tree-stats.json`; after a complete run
  * the roll-up writes `stats/<day>.json` from the rows and the phone's event files, and deletes raw
- * events after 14 days. All of it stays in the backup bucket.
+ * each day's raw events once its summary is written. All of it stays in the backup bucket.
  */
 
 export interface Entry {

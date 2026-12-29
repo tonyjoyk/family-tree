@@ -9,8 +9,9 @@ import { EVENT_NAMES, METRICS, treeNumber } from './metrics';
  * - `growth`: the totals as the backup saw them at the run;
  * - `eventsDay` (the day before the run): `changed` trees and `peopleTouched` that day, and the
  *   phone's counts of that day (`events`, `phones`, `opened`), from `events/<eventsDay>/`.
- * A missed day is filled in on a later run from the raw files, which are kept 14 days. Stats are
- * kept 13 months. Only counts and 12-character tree numbers: no names, keys or ids.
+ * A day's raw event files are deleted as soon as its summary is written; a day whose roll-up failed
+ * keeps them and is summed on a later run. A day whose stored files reached the cap is marked
+ * `capped`. Stats are kept 13 months. Only counts and 12-character tree numbers: no names, keys or ids.
  */
 
 export interface TreeRow {
@@ -60,6 +61,8 @@ export interface StatsFile {
   phones: { active: number; back: number };
   /** Tree number -> phones that opened it that day (each phone says so once a week per tree). */
   opened: Record<string, number>;
+  /** The day's event files reached the files-a-day cap (counted from storage at roll-up): some counts may be missing. */
+  capped: boolean;
 }
 
 export interface RollupResult {
@@ -139,14 +142,14 @@ export function growthOf(rows: TreeRow[], newDay: string): NonNullable<StatsFile
   };
 }
 
-/** Adds up one day's event files. Unknown names or shapes in a file are skipped (the endpoint already refused them). */
+/** Adds up one day's event files. Unknown names or shapes are skipped (the endpoint already refused them); a count over 50 is held to 50. */
 export function sumEvents(files: EventFile[]): Pick<StatsFile, 'events' | 'phones' | 'opened'> {
   const events: Record<string, number> = {};
   const phones = { active: 0, back: 0 };
   const opened: Record<string, number> = {};
   const names = new Set<string>(EVENT_NAMES);
   for (const f of files) {
-    for (const [k, n] of Object.entries(f?.c ?? {})) if (names.has(k) && typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= METRICS.maxCount) events[k] = (events[k] ?? 0) + n;
+    for (const [k, n] of Object.entries(f?.c ?? {})) if (names.has(k) && typeof n === 'number' && Number.isInteger(n) && n > 0) events[k] = (events[k] ?? 0) + Math.min(n, METRICS.maxCount);
     if (f?.phone && typeof f.phone.back === 'boolean') {
       phones.active++;
       if (f.phone.back) phones.back++;
@@ -173,19 +176,24 @@ async function pool<T>(items: T[], n: number, late: () => boolean, fn: (x: T) =>
   return !stopped;
 }
 
-async function readEvents(s: PrivateStorage, day: string, late: () => boolean): Promise<{ files: EventFile[]; done: boolean }> {
-  const names = (await s.listBackup(`events/${day}`)).filter((e) => !e.folder && e.name.endsWith('.json')).map((e) => e.name);
+async function readEvents(s: PrivateStorage, day: string, late: () => boolean): Promise<{ files: EventFile[]; paths: string[]; done: boolean }> {
+  const paths = (await s.listBackup(`events/${day}`)).filter((e) => !e.folder).map((e) => `events/${day}/${e.name}`);
   const files: EventFile[] = [];
-  const done = await pool(names, 8, late, async (name) => {
-    const body = await s.readBackup(`events/${day}/${name}`);
-    if (!body) return;
-    try {
-      files.push(JSON.parse(body) as EventFile);
-    } catch {
-      // A broken file counts as nothing.
-    }
-  });
-  return { files, done };
+  const done = await pool(
+    paths.filter((p) => p.endsWith('.json')),
+    8,
+    late,
+    async (p) => {
+      const body = await s.readBackup(p);
+      if (!body) return;
+      try {
+        files.push(JSON.parse(body) as EventFile);
+      } catch {
+        // A broken file counts as nothing.
+      }
+    },
+  );
+  return { files, paths, done };
 }
 
 export interface RollupInput {
@@ -206,11 +214,37 @@ export async function rollUp(i: RollupInput): Promise<RollupResult> {
   const yesterday = addDays(i.day, -1);
   const eventDays = (await s.listBackup('events')).filter((e) => e.folder && DAY.test(e.name)).map((e) => e.name).sort();
   const statsDays = new Set((await s.listBackup('stats')).filter((e) => !e.folder && /^\d{4}-\d{2}-\d{2}\.json$/.test(e.name)).map((e) => e.name.slice(0, 10)));
+  const readStats = async (day: string): Promise<StatsFile | null> => {
+    if (!statsDays.has(day)) return null;
+    try {
+      const body = await s.readBackup(`stats/${day}.json`);
+      return body ? (JSON.parse(body) as StatsFile) : null;
+    } catch {
+      return null;
+    }
+  };
+  /**
+   * One finished day's counts, and the raw files to delete once its summary is written. A day
+   * already summed (a second run, or a delete that failed) keeps its summed counts: a finished day
+   * gets no new files, so what is left of it was already counted and only needs deleting.
+   */
+  const dayCounts = async (e: string, summed: StatsFile | null) => {
+    const got = await readEvents(s, e, i.late);
+    if (!got.done) return null;
+    r.eventFiles += got.files.length;
+    if (summed && summed.eventsDay === e) return { counts: { events: summed.events, phones: summed.phones, opened: summed.opened, capped: summed.capped === true }, paths: got.paths };
+    // Capped: the stored files reached the day's cap, whichever instances wrote them.
+    return { counts: { ...sumEvents(got.files), capped: got.paths.filter((p) => p.endsWith('.json')).length >= METRICS.maxFilesPerDay }, paths: got.paths };
+  };
+  const remove = async (paths: string[]) => {
+    if (!paths.length) return;
+    await s.deleteBackup(paths);
+    r.deletedEventDays++;
+  };
 
   // Today's file: growth now, and yesterday's changes and counts.
-  const y = await readEvents(s, yesterday, i.late);
-  if (!y.done) return { ...r, error: 'out of time reading events' };
-  r.eventFiles += y.files.length;
+  const y = await dayCounts(yesterday, await readStats(i.day));
+  if (!y) return { ...r, error: 'out of time reading events' };
   const today: StatsFile = {
     v: 1,
     day: i.day,
@@ -219,31 +253,32 @@ export async function rollUp(i: RollupInput): Promise<RollupResult> {
     eventsDay: yesterday,
     changed: i.rows.filter((x) => x.day === yesterday && x.changed).map((x) => x.tree).sort(),
     peopleTouched: i.rows.filter((x) => x.day === yesterday).reduce((n, x) => n + x.touched, 0),
-    ...sumEvents(y.files),
+    ...y.counts,
   };
   await s.writeBackup(`stats/${i.day}.json`, JSON.stringify(today));
+  statsDays.add(i.day);
   r.statsWritten.push(i.day);
+  // The raw files go as soon as the summary is written (spec 7.5): no record of a visit outlives its day's roll-up.
+  await remove(y.paths);
 
-  // A run that was missed: its events are filled in from the raw files still kept (no growth for that day).
+  // A day never summed (a missed run, or a roll-up that failed): summed now from its raw files (no growth for that day).
   for (const e of eventDays) {
-    const runDay = addDays(e, 1);
-    if (e >= yesterday || statsDays.has(runDay) || daysBetween(e, i.day) > METRICS.keepEventDays) continue;
+    if (e >= yesterday) continue;
     if (i.late()) return { ...r, error: 'out of time filling in' };
-    const got = await readEvents(s, e, i.late);
-    if (!got.done) return { ...r, error: 'out of time filling in' };
-    r.eventFiles += got.files.length;
-    const file: StatsFile = { v: 1, day: runDay, backupComplete: await i.completeOn(runDay), growth: null, eventsDay: e, changed: [], peopleTouched: 0, ...sumEvents(got.files) };
-    await s.writeBackup(`stats/${runDay}.json`, JSON.stringify(file));
-    r.statsWritten.push(runDay);
+    const runDay = addDays(e, 1);
+    const summed = await readStats(runDay);
+    const got = await dayCounts(e, summed);
+    if (!got) return { ...r, error: 'out of time filling in' };
+    if (!summed || summed.eventsDay !== e) {
+      const file: StatsFile = { v: 1, day: runDay, backupComplete: await i.completeOn(runDay), growth: summed?.growth ?? null, eventsDay: e, changed: summed?.changed ?? [], peopleTouched: summed?.peopleTouched ?? 0, ...got.counts };
+      await s.writeBackup(`stats/${runDay}.json`, JSON.stringify(file));
+      statsDays.add(runDay);
+      r.statsWritten.push(runDay);
+    }
+    await remove(got.paths);
   }
 
-  // Retention: raw events after 14 days, stats after 13 months. A few folders per run, inside the time budget.
-  for (const e of eventDays.filter((d) => daysBetween(d, i.day) > METRICS.keepEventDays).slice(0, 5)) {
-    if (i.late()) break;
-    const files = (await s.listBackup(`events/${e}`)).filter((x) => !x.folder).map((x) => `events/${e}/${x.name}`);
-    if (files.length) await s.deleteBackup(files);
-    r.deletedEventDays++;
-  }
+  // Stats after 13 months.
   const oldStats = [...statsDays].filter((d) => daysBetween(d, i.day) > METRICS.keepStatsDays).map((d) => `stats/${d}.json`);
   if (oldStats.length && !i.late()) {
     await s.deleteBackup(oldStats);

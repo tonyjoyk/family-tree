@@ -66,10 +66,11 @@ export function ShareScreen() {
   const isNew = useParam('new') === '1';
   const t = useVeedu();
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
-  // Usage count (success-metrics.md, flow 12): the share page opened (also after starting a tree).
+  // Usage count (success-metrics.md, flow 12): the share page opened by choice. The page that opens by
+  // itself after starting a tree (new=1) is not a share started.
   useEffect(() => {
-    track('share_open');
-  }, []);
+    if (!isNew) track('share_open');
+  }, [isNew]);
   return (
     <TreeGate>
       {({ treeKey: key, state }) => {

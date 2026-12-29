@@ -124,13 +124,14 @@ describe('the weekly notes', () => {
     treeOpened('ZyXwVuTsRqPoNmLkJiHgFeDcBa9');
     track('share_open');
     flushMetrics();
-    expect(t.sent).toEqual([{ c: { share_open: 1 }, opened: KEY }, { opened: 'ZyXwVuTsRqPoNmLkJiHgFeDcBa9' }]);
+    // Each tree in a body of its own, never with the counts.
+    expect(t.sent).toEqual([{ c: { share_open: 1 } }, { opened: KEY }, { opened: 'ZyXwVuTsRqPoNmLkJiHgFeDcBa9' }]);
     expect(safeStore.get('veedu/m/opened')).not.toContain(KEY);
     // Next week, again.
     t.setNow(new Date('2027-01-05T08:00:00Z'));
     treeOpened(KEY);
     flushMetrics();
-    expect(t.sent[2]).toEqual({ opened: KEY });
+    expect(t.sent[3]).toEqual({ opened: KEY });
   });
 
   it('only fixed names and fields are ever sent: no names, no typed text, no person ids', () => {
@@ -141,6 +142,7 @@ describe('the weekly notes', () => {
     flushMetrics();
     for (const body of t.sent) {
       for (const k of Object.keys(body)) expect(['c', 'phone', 'opened']).toContain(k);
+      if ('opened' in body) expect(Object.keys(body)).toEqual(['opened']);
       for (const v of Object.values((body.c ?? {}) as Record<string, unknown>)) expect(Number.isInteger(v)).toBe(true);
     }
   });

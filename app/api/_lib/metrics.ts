@@ -10,11 +10,15 @@ import { supabaseConfigFromEnv } from './supabaseStore';
 
 /**
  * Usage counting (success-metrics.md sections 4, 5 and 7). The phone sends `POST /api/m` with
- * `{ c: { <event>: n }, phone?: { back }, opened?: <tree key> }`: counts of fixed event names, never
- * anything typed, no names, no person ids, no phone id. The tree key travels in the body (never the
- * address) and is turned at once into a 12-character tree number that cannot be turned back.
+ * `{ c: { <event>: n }, phone?: { back } }`, or `{ opened: <tree key> }` in a call of its own: counts
+ * of fixed event names, never anything typed, no names, no person ids, no phone id. A tree is never
+ * in the same call as counts or the phone's note, so no record ties a tree to what a visit did. The
+ * tree key travels in the body (never the address) and is turned at once into a 12-character tree
+ * number that cannot be turned back without the server secret (pseudonymous, not anonymous).
  * Each accepted call is one small file in the PRIVATE backup bucket, `events/<UTC day>/<uuid>.json`,
- * holding `{ c, phone?, tree? }`: no address, no browser, no time of day. Nothing is logged.
+ * holding `{ c, phone? }` or `{ tree }`: no address, no browser, no time of day in it (storage stamps
+ * the object with its write time, so the nightly roll-up deletes a day's files once it is summed).
+ * Nothing is logged.
  */
 
 /** The 21 flow events, in the doc's order. Nothing else is accepted. */
@@ -53,13 +57,15 @@ const NAMES = new Set<string>(EVENT_NAMES);
 export const METRICS = {
   maxBodyBytes: 1024,
   maxCount: 50,
-  /** Event files a day, across the store (best effort: each warm instance counts, seeded from a listing). */
+  /** Event files a day, across the store: each instance counts again from storage every `recountEvery` writes. The real guard. */
   maxFilesPerDay: 2000,
-  /** Calls per address per window, in memory only (the address is never stored). */
-  perAddress: { max: 60, windowMs: 10 * 60_000 },
+  recountEvery: 100,
+  /**
+   * Calls per address per window, in memory only (the address is never stored). Loose: many phones
+   * share one mobile carrier address (carrier-grade NAT), so this only stops one runaway sender.
+   */
+  perAddress: { max: 600, windowMs: 10 * 60_000 },
   treeNumberLength: 12,
-  /** Raw event files are kept this many days, then deleted by the nightly roll-up. */
-  keepEventDays: 14,
   /** Daily stats files are kept this long (13 months). */
   keepStatsDays: 396,
   /** Tree rows at or over this many of the monthly writes are "near the limit" (of 1,500). */
@@ -68,7 +74,7 @@ export const METRICS = {
 
 /** What one event file holds. */
 export interface EventFile {
-  c: Partial<Record<EventName, number>>;
+  c?: Partial<Record<EventName, number>>;
   phone?: { back: boolean };
   tree?: string;
 }
@@ -83,11 +89,15 @@ export function treeNumber(secret: string, key: string): string {
 }
 
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
-const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= METRICS.maxCount;
+/** A whole number from 1; anything over 50 is held to 50 (a phone sends at most 50 of a name at once). */
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
 
 export type Checked = { ok: true; c: EventFile['c']; back?: boolean; key?: string } | { ok: false; why: string };
 
-/** The allow-list: only the 21 names with whole counts 1 to 50, `phone.back` as true/false, and a valid tree key. Anything else is refused. */
+/**
+ * The allow-list: only the 21 names with whole counts (over 50 held to 50), `phone.back` as true/false,
+ * or a valid tree key alone. Anything else is refused, and so is a tree with counts or the phone's note.
+ */
 export function checkEvents(body: unknown, secret: string): Checked {
   if (!plain(body)) return { ok: false, why: 'not an object' };
   for (const k of Object.keys(body)) if (k !== 'c' && k !== 'phone' && k !== 'opened') return { ok: false, why: 'unknown field' };
@@ -97,7 +107,7 @@ export function checkEvents(body: unknown, secret: string): Checked {
     for (const [name, n] of Object.entries(body.c)) {
       if (!NAMES.has(name)) return { ok: false, why: 'unknown event' };
       if (!count(n)) return { ok: false, why: 'bad count' };
-      c[name as EventName] = n;
+      c[name as EventName] = Math.min(n, METRICS.maxCount);
     }
   }
   let back: boolean | undefined;
@@ -107,6 +117,7 @@ export function checkEvents(body: unknown, secret: string): Checked {
   }
   let key: string | undefined;
   if (body.opened !== undefined) {
+    if (body.c !== undefined || body.phone !== undefined) return { ok: false, why: 'tree with counts' };
     if (!verifyKey(secret, body.opened)) return { ok: false, why: 'bad tree' };
     key = body.opened;
   }
@@ -114,9 +125,10 @@ export function checkEvents(body: unknown, secret: string): Checked {
   return { ok: true, c, ...(back !== undefined ? { back } : {}), ...(key ? { key } : {}) };
 }
 
-/** The file stored for a checked call: the key is already a tree number. */
+/** The file stored for a checked call: counts and the phone's note, or a tree number alone (never the key). */
 export function eventFile(ok: Extract<Checked, { ok: true }>, secret: string): EventFile {
-  return { c: ok.c, ...(ok.back !== undefined ? { phone: { back: ok.back } } : {}), ...(ok.key ? { tree: treeNumber(secret, ok.key) } : {}) };
+  if (ok.key) return { tree: treeNumber(secret, ok.key) };
+  return { c: ok.c, ...(ok.back !== undefined ? { phone: { back: ok.back } } : {}) };
 }
 
 // ---------------------------------------------------------------- where events go
@@ -220,9 +232,11 @@ export async function ingest(req: Request, deps: IngestDeps): Promise<Response> 
       throw e;
     });
     await st.bucketOk;
-    if (!st.daily.has(day)) {
-      st.daily.clear();
-      st.daily.set(day, (await storage.listBackup(`events/${day}`)).filter((e) => !e.folder).length);
+    // Counted from storage on the first call of the day and every 100 writes after, so instances can't add up past the cap.
+    const known = st.daily.get(day);
+    if (known === undefined || known % METRICS.recountEvery === 0) {
+      if (known === undefined) st.daily.clear();
+      st.daily.set(day, Math.max(known ?? 0, (await storage.listBackup(`events/${day}`)).filter((e) => !e.folder).length));
     }
     const n = st.daily.get(day)!;
     if (n >= METRICS.maxFilesPerDay) return error(429, 'full', 'Enough for today.');
