@@ -12,6 +12,8 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **Bring back "Read more" in the beta notice on Home.** (Tony, 29 Dec 2026) Hidden for now: set `SHOW_BETA_READ_MORE` to true in `app/src/beta/screens/HomeScreen.tsx`, restore suite 38's check for the link, and the beta notice lines in RULES.md, DESIGN.md, UX-COPY.md and PRIVACY-NOTE.md. The privacy note is still one tap from Start and the Share sheet.
+
 - [ ] **Bring back "Read more" in the beta notice.** (Owner, 29 Dec 2026) Hidden for now behind a flag; it links the beta notice to the privacy page (`/privacy`). The page is still reachable from the Start page and the Share sheet. Turn the flag on when the owner asks.
 
 - [ ] **Family page folds as text rows (owner approved, 29 Dec 2026; start after the sharing and privacy work, to avoid conflicts).**

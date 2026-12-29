@@ -115,6 +115,12 @@ function stepHref(key: string, index: TreeCtx['index'], treeName: string, step: 
 /** The beta notice, closed until the page reloads (Tony, 28 Dec 2026): kept in memory only, never stored. */
 let bannerClosed = false;
 
+/**
+ * The beta notice's "Read more" link to the privacy note: hidden for now (owner, 29 Dec 2026; backlog).
+ * The note stays one tap from Start ("Who can see your family tree") and the Share sheet ("Privacy").
+ */
+export const SHOW_BETA_READ_MORE = false;
+
 function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
   const t = useVeedu();
   const [adding, setAdding] = useState(false);
@@ -136,7 +142,7 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
       <Title>{`${familyLabel(state.view!.tree.name)}\u00A0tree`}</Title>
       {bannerOpen ? (
         <View style={{ marginTop: 16 }}>
-          <Banner onClose={closeBanner} onMore={() => router.push('/privacy')} moreLabel="Read more about privacy">
+          <Banner onClose={closeBanner} onMore={SHOW_BETA_READ_MORE ? () => router.push('/privacy') : undefined} moreLabel="Read more about privacy">
             {state.view!.code
               ? 'Anyone with the link, or the name and code, can see and change this tree. Please share it only with family.'
               : 'Anyone with the link can see and change this tree. Please share it only with family.'}

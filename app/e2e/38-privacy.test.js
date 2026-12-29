@@ -3,8 +3,8 @@
  * Suite 38: the privacy note at /privacy (design/veedu/PRIVACY-NOTE.md). Exactly its title and six
  * lines (the third, on usage counts, went live with the counting), nothing more and no "Accept"; it fits one screen at 375 px and normal text; at 200% it
  * scrolls with nothing cut or sideways; the support address is selectable text and a mailto link.
- * One tap from Start ("Who can see your family tree"), the Share sheet ("Privacy") and the beta
- * notice ("Read more"), each a 48 px target. Sample names only (Parambil). Screenshots:
+ * One tap from Start ("Who can see your family tree") and the Share sheet ("Privacy"), each a 48 px
+ * target. The beta notice's "Read more" is hidden for now (owner, 29 Dec 2026). Sample names only (Parambil). Screenshots:
  * artifacts/local-privacy-*.png.
  */
 const { test, before, after } = require('node:test');
@@ -163,22 +163,16 @@ test('one tap from Start: "Who can see your family tree"; Back returns', T, asyn
   await context.close();
 });
 
-test('one tap from the Share sheet ("Privacy", a quiet line) and from the beta notice ("Read more")', T, async () => {
+test('one tap from the Share sheet ("Privacy", a quiet line); the beta notice has no "Read more" for now', T, async () => {
   const { context, page, u, errors } = await newPhone();
   await h.guard(() => page, 'privacy-from-tree', async () => {
     await h.openHome(page, tree.key);
-    // The beta notice.
-    // Heard as "Read more about privacy": it says where it goes (code review of E, 5).
-    const more = page.getByRole('link', { name: 'Read more about privacy', exact: true }).filter({ visible: true });
-    assert.equal((await more.textContent()).trim(), 'Read more');
-    assert.ok(await u.shown(more));
-    assert.ok((await more.boundingBox()).height >= 47.5, '48 target');
+    // The beta notice's "Read more" is hidden for now (owner, 29 Dec 2026; SHOW_BETA_READ_MORE).
+    await u.expectText('Anyone with the link');
+    assert.equal(await page.getByRole('link', { name: 'Read more about privacy', exact: true }).filter({ visible: true }).count(), 0);
+    assert.equal(await page.getByText('Read more', { exact: true }).filter({ visible: true }).count(), 0);
     assert.deepEqual(await h.smallTargets(page), []);
     await u.shot('privacy-link-beta');
-    await more.click();
-    await title(page).waitFor();
-    await u.tap('Back');
-    await u.expectHome();
     // The Share sheet.
     await u.tap('Share');
     const quiet = page.getByRole('link', { name: 'Privacy', exact: true }).filter({ visible: true });
