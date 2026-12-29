@@ -30,14 +30,14 @@ Sizes: XS under an hour, S half a day, M a day, L two days, for the build tier, 
 Spec 3.1. Screen only. Tom opens the Parambil family page, taps a quiet "Share" beside the name and sends the tree on WhatsApp.
 
 **Done when**
-- The home family's page shows "Share" (icon and word, teal, 48 px target) to the right of the family name. Other family pages do not.
+- Every family page shows "Share" (icon and word, teal, 48 px target) to the right of the family name. It shares the whole tree. (Owner update, 29 Dec 2026: which family is home depends on who is looking and is an open question, so story 1 has no home-family logic.)
 - It opens a sheet: "Share the Parambil tree", "Family code 48213", black "Send on WhatsApp", outlined "Copy the link". A tree with no code shows no code line.
-- Home's top-bar Share opens the same sheet. `/t/<key>/share` opens the home family page with the sheet open. `/t/<key>/share?new=1` keeps today's page until story 6.
+- Home's top-bar Share opens the same sheet. `/t/<key>/share` stays as it is today ("Share the family tree"); `?new=1` keeps "Your family tree is ready" until story 6.
 - The WhatsApp message is the three lines of spec 3.1, with the site read from the page's address.
-- A long family name wraps and is never cut. At 150% text and up, Share sits on its own line.
+- A long family name wraps and is never cut. At 150% text and up (and under 280 wide), Share sits on its own line.
 - `RULES.md` 1.1 (Share row) and `DESIGN.md` say the same.
 
-**Tests.** vitest: `shareMessage` with and without a code, and with another site address. e2e `29-share-sheet`: open the sheet from the family page and from Home; the WhatsApp link holds the message; "Copy the link" copies; no Share on a related family's page; one black button in the sheet.
+**Tests.** vitest: `shareMessage` with and without a code, and with another site address. e2e `29-share-sheet`: open the sheet from the family page and from Home; the WhatsApp link holds the message; "Copy the link" copies; Share on another family's page shares the whole tree; `/t/<key>/share` unchanged; one black button in the sheet.
 **Screenshots.** Family page with Share; the sheet; the family page with a long family name at 320 px and at 200%.
 
 ## 2. Opening a tree lands on its home family page

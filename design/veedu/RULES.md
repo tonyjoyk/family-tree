@@ -15,12 +15,13 @@ Why: an elder learns once where "the main thing" is.
 | Join a family tree (find by name) | None. Tapping a row chooses |
 | Join the Kokkad family tree | Open the tree |
 | Home | None. "Add a family" is outlined |
-| Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet") |
+| Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet"). On every family page, a teal "Share" sits beside the family name (DESIGN.md "Share beside the family name"); it is not a black button |
 | Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
 | Add or Edit form | Save |
 | Search | None. When a typed name finds nobody, one outlined "Add Jojy as a new person" (5.8); with matches, a quiet "Add a new person" row ends the list. No "Can't find them? Add a person" link |
 | Dates | None |
-| Share | The send-the-link button |
+| Share sheet ("Share the Parambil tree", from "Share" beside a family's name or Home's top-bar Share) | "Send on WhatsApp". "Copy the link" is outlined (sharing v3, story 1) |
+| Share page (`/t/<key>/share`: "Share the family tree"; with `?new=1`, "Your family tree is ready") | "Copy link". "Share on WhatsApp" is outlined (unchanged by sharing v3 story 1) |
 | "How is Mini part of the Kokkad family?" | None. Every answer is a row |
 | Pickers ("Who is Mini's husband?", "Add to Joy's family") | None. Tapping a row chooses |
 | Find or add a relative ("Joy's brother or sister") | None. Tapping a person links them at once. When a typed name finds nobody, one outlined "Add Jojy as a new person" |
