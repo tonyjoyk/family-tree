@@ -27,7 +27,7 @@ test('a new visitor on / starts a tree: name, then a family code, and reaches "Y
   await u.expectText('One family tree that your whole family builds together.');
   await u.tap('Start a family tree'); // tap 1
   await u.expectText('What is your family called?');
-  await u.expectText('For example, Parambil. You can add more families later.');
+  await u.expectText('For example, Rivera. You can add more families later.');
   await u.expectText('Step 1 of 2');
   await u.tap('Choose a code'); // empty
   await u.expectText('Please type the family name.');

@@ -21,7 +21,7 @@ import { ILLO_HERO } from '../ui/svgs';
 import { useParam, useRevealOnError } from './common';
 
 /** The spec's example family name for the S0b hint. */
-const FAMILY_EXAMPLE = 'For example, Parambil. You can add more families later.';
+const FAMILY_EXAMPLE = 'For example, Rivera. You can add more families later.';
 
 /**
  * Start (multi-tree-directions-audit.md section 3, screens 1 to 4). With a remembered tree, `/` reopens
