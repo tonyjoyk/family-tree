@@ -6,18 +6,18 @@ The owner chose "a tree for each family, kept the same", in two steps. **This is
 
 Sample names: **Parambil** is the family married into. **Elsa** was born in the **Gomez** family (already in the tree). **Rosa** was born in the **Thomas** family (nobody has added it). **Tom** is Elsa's son, **George** is Rosa's husband. "Puthenpurackal" is a long sample name.
 
-The drawings (25 frames, a review page, the build) are with the owner's design notes, outside this repo: `design-notes/privacy/round4/final/` (`review.html`, `review.png`, `png/`, `build.js`). Frame names below (`e3-parambil`) are the files in `png/`.
+The drawings (26 frames, a review page, the build) are with the owner's design notes, outside this repo: `design-notes/privacy/round4/final/` (`review.html`, `review.png`, `png/`, `build.js`). Frame names below (`e3-parambil`) are the files in `png/`.
 
 ## Owner's decisions, 29 Dec 2026 (v2)
 
-The owner approved the screens, with five changes. They are written into the sections below; where an older frame differs, these win. Frames: `e3-parambil-v2` (to confirm), `s2-tabs-200-v2`, `e2-search-v2`. The older frames are kept; `e4-gomez`, `e5-scrolled`, `r5-parambil`, `r7-thomas`, `s1-long`, `e2-none` and `e2-who` are not redrawn and follow v2 when built.
+The owner approved the screens, with five changes. They are written into the sections below; where an older frame differs, these win. Frames: `e3-parambil-v2` (to confirm), `e3-320-v2`, `s2-tabs-200-v2`, `e2-search-v2`. The older frames are kept; `e4-gomez`, `e5-scrolled`, `r5-parambil`, `r7-thomas`, `s1-long`, `e2-none` and `e2-who` are not redrawn and follow v2 when built.
 
 | # | Decision | Where |
 |---|---|---|
 | 1 | **The count is inside each tab,** beside the name, as a number on a soft grey pill: "Parambil family ⑦". No brackets, no "7 people" line | 5.5 |
 | 2 | **No "Eldest first" header.** The list starts under the tabs | 5.5 |
 | 3 | **The tabs are the title.** The family's name is on screen once (and in the bar once the tabs have scrolled under it) | 5.5 |
-| 4 | **Share is in the top bar,** where Home has it. Reason: one place for Share on every page, in view even when scrolled, and it takes no room from the tabs at any text size. **Edit** (rename or remove the family, used rarely) becomes the quiet row "Edit this family" at the end of the list, after "Add someone to this family" | 5.5 |
+| 4 | **Share and Edit are both in the top bar:** Back at the left, the logo in the middle, "Share" then "Edit" at the right, one tap each. Reason: Home has Share there, both stay in view when the page is scrolled, and neither takes room from the tabs. There is no "Edit this family" row (an earlier draft of today had one; the owner dropped it) | 5.5 |
 | 5 | **"Not here? Add your name" after search results is a button,** not a quiet row. It, "Add yourself as Maria" and the pinned button share one quieter outline: 1px `border` (#868A93, 3.5:1), not 1.5px ink | 5.2 |
 
 Looked at and not chosen for Share: the right end of the tab row (two names, two counts and Share do not fit 375 wide, and it reads as a third tab); a row at the end of the list (out of sight in a large family).
@@ -143,12 +143,13 @@ On a family page that is one of her two families:
 - The tabs take the place of the title. The page's H1 is still there for screen readers, hidden from view.
 - **Each tab carries its family's count** (owner, 29 Dec; `e3-parambil-v2`): after the name, a number on a soft grey pill (`memoryTint` #ECEFF5; 14/600; `inkMuted`, `ink` on the tab on show; 24 high, radius full, 7 after the name). The pill stays with the word "family" when a long name wraps. Heard as "Parambil family, 7 people". There is no "7 people" line.
 - The tabs run edge to edge, half the screen each, so the name and its pill fit on one line at 375.
-- **Share is in the top bar,** where Edit was: the share icon and the word, ink, as on Home. Heard as "Share the Parambil tree". It stays there when the page is scrolled, beside the family's name.
-- **Edit** is the quiet row **Edit this family** (pencil icon) at the end of the list, after "Add someone to this family". It opens the live Edit sheet.
+- **The top bar holds Share and Edit** (owner, 29 Dec): Back at the left; at the right "Share" (share icon and word, ink, as on Home; heard as "Share the Parambil tree"), then "Edit" (pencil and word, as live; it opens the live Edit sheet). Each is 48 high, one tap; 6 between them; Edit ends on the gutter.
+- **The logo sits in the middle of the room left** between Back and the two actions. When the lockup does not fit that room (a 320 phone, or text at 150% and over), the logo is its mark alone (`e3-320-v2`, `s2-tabs-200-v2`). If the two words still do not fit (under 280 wide, which is 200% browser zoom), Share and Edit show their icons alone, each still a 48 target with its full name for screen readers ("Share the Parambil tree", "Edit Parambil family's details").
+- **Scrolled** (RULES 8.10): the family's name takes the logo's place, in the same room, between Back and the two actions.
 - Then the list, 12 under the tabs: the households and the add rows, as live. **No `ELDEST FIRST` header** (owner, 29 Dec).
 - Tapping the other tab shows that family's page at once. A person added there is in that family, once.
 - A long name wraps onto a second line inside its tab and is never cut; both tabs take the height of the taller one.
-- **At 150% text and over** the tabs stack, full width, each on its own line: the one on show has the black bar at its left and bold words; the other has the row chevron at its right. Each keeps its count pill, which grows with the text. Share stays in the top bar (`s2-tabs-200-v2`).
+- **At 150% text and over** the tabs stack, full width, each on its own line: the one on show has the black bar at its left and bold words; the other has the row chevron at its right. Each keeps its count pill, which grows with the text. Share and Edit stay in the top bar, with the logo as its mark alone (`s2-tabs-200-v2`). On a 320 phone the tab's name may wrap to two lines, its pill with the word "family" (`e3-320-v2`).
 
 On any other family page, and for anyone with one family or none, the page is the live page: title, Share beside it, count.
 
@@ -216,7 +217,7 @@ Not made here: another builder is editing both files. To be merged when these st
 | Rule | Change |
 |---|---|
 | 1.1, new rows | **Welcome:** "Open the Parambil tree". **"Which one is you?":** none; tapping a row chooses; one outlined "Not here? Add your name" pinned to the bottom. **"Which family were you born in?":** none; a row chooses; when nothing is found, one outlined "Add the Thomas family". **"Send the Parambil tree to Rosa" sheet:** "Send on WhatsApp"; "Copy the link" is outlined |
-| 1.1, Family page | Add: on a page that is one of the two families of the person looking, the two names are tabs in the title's place, each with its count; Share is in the top bar, as on Home; "Edit this family" is a quiet row at the end of the list; no `ELDEST FIRST` header (owner, 29 Dec) |
+| 1.1, Family page | Add: on a page that is one of the two families of the person looking, the two names are tabs in the title's place, each with its count; Share and Edit are both in the top bar; no `ELDEST FIRST` header (owner, 29 Dec) |
 | 2.2 | Add: the add-yourself buttons on "Which one is you?" ("Not here? Add your name", "Add yourself as Maria") are outlined with 1px `border`, not 1.5px ink, so they are clear without pulling the eye from the names (owner, 29 Dec). An exception for this screen (9.3) |
 | 4.3 | Add the headers: a family's name on "Which one is you?" (`PARAMBIL FAMILY`), and `IN THIS TREE` |
 | 6.3 | Add: after "Which one is you?" the line "Hello Elsa." carries "I'm not Elsa" where Undo sits, with no timer |
@@ -233,7 +234,8 @@ Not made here: another builder is editing both files. To be merged when these st
 | **Family tabs** (new) | A `nav` of two links, equal width, each at least 56 high. Words in `name` (19/24): 700 `ink` on show, 600 `inkMuted` otherwise. A 3 px `ink` bar under the one on show, on a full-width `hairline`. Padding 8 × 6. Stacked from 150%: left aligned, a 4 px `ink` bar at the left of the one on show, the row chevron (`border`) on the other, a `hairline` under each |
 | **"You" tag** (new) | The "In memory" tag: 26 high, radius full, 14/700, `accentInk` on `accentTint` (7.0:1), padding 0 × 10, no icon. 8 after the name |
 | **Top bar** | The right action may be the words "Not now" with no icon, on "Which one is you?" only. It grows to 135%, like Edit |
-| **Share beside the family name** | With tabs there is no name to sit beside: Share is the top bar's right action (icon and word, ink, as Home's), at every text size |
+| **Share beside the family name** | With tabs there is no name to sit beside: Share is in the top bar (icon and word, ink, as Home's), left of Edit, at every text size |
+| **Top bar, two actions** (family page with tabs) | Right: Share, then Edit, each 48 high, 6 apart. The logo is centred in the room between Back and the two; it is the mark alone (28 high) when the lockup does not fit; the sticky name takes the same room. Under 280 wide the two actions are icons alone, 48 targets, full names for screen readers. This widens "Right: one action" |
 | **Count pill** (new) | Inside a family tab, 7 after the name: 24 high, min width 26, radius full, `memoryTint`, 14/600 `inkMuted` (`ink` on the tab on show), grows with the text. Not a target |
 | **Quiet outlined button** (new) | The outlined button with a 1px `border` line. On "Which one is you?" only |
 | **Status line** | The action at the right may be "I'm not Elsa" (the Undo link's style and 48 target) |
@@ -354,7 +356,7 @@ Logic only; nothing on screen changes.
 ### F. Her two families as tabs (M, needs E)
 
 **Done when**
-- On a family page that is one of her two families, the tabs of 5.5 take the title's place, each with its count pill; Share is in the top bar; "Edit this family" ends the list; there is no "7 people" line and no `ELDEST FIRST` header; the H1 stays for screen readers.
+- On a family page that is one of her two families, the tabs of 5.5 take the title's place, each with its count pill; Share and Edit are both in the top bar, one tap each, with the logo as its mark alone where the lockup does not fit; there is no "7 people" line and no `ELDEST FIRST` header; the H1 stays for screen readers.
 - One family, no family, or another family's page: the live page, unchanged.
 - The other tab opens that family's page and replaces the history entry.
 - Scrolled: the family's name takes the mark's place once the tabs are under the bar (5.6).
@@ -407,6 +409,6 @@ Logic only; nothing on screen changes.
 | 6 | Are people who already use Veedu asked "Which one is you?" | **Yes, once**, on their next open. Otherwise they never get their tabs |
 | 7 | The pinned button on "Which one is you?" is an exception to "no pinned footer" | **Accept it** for this one screen (RULES 9.3 needs the owner's sign-off) |
 | 8 | Should the family's own Share sheet ask "Who is it for?" | **Not in step 1.** "Send the tree to Rosa" on her page covers it; look again after the beta's first week |
-| 9 | With Share in the top bar on a tabbed page, where are Share and Edit on a family page without tabs? | **The same on every family page:** Share in the top bar, "Edit this family" at the end of the list, so neither moves from page to page. This changes the live page (DESIGN.md "Share beside the family name"). If the owner would rather not touch it, only tabbed pages change |
-| 10 | The words of the Edit row | **Edit this family.** It keeps the word people know from the top bar. "Rename or remove this family" says more but runs to two lines |
+| 9 | With Share and Edit in the top bar on a tabbed page, where is Share on a family page without tabs? | **The same on every family page:** Share and Edit in the top bar, so Share does not move from page to page. This changes the live page (DESIGN.md "Share beside the family name"). If the owner would rather not touch it, only tabbed pages change |
+| 10 | (Closed, 29 Dec: there is no Edit row; Edit stays in the top bar) | |
 | 11 | Does the family page without tabs also lose `ELDEST FIRST` and move its count into a pill? | **It loses `ELDEST FIRST`; the count line stays** under the title, as there is no tab to carry it |
