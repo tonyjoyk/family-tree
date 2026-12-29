@@ -210,3 +210,14 @@ See spec section 5. The OTP by SMS is in the backlog for after the beta; story 5
 | D5 | Share beside the name on the home family's page only; Home keeps Share in its top bar (default) |
 | D6 | Everyone lands on their home family page on every visit; Home is one tap back |
 | D7 | The limit stays at 50 trees; storage is checked before each release, and the owner is told when there are more than 35 trees |
+
+## Paused (owner, 29 Dec 2026): who is looking, and which families are theirs
+
+A person who married in belongs to two families: the one they were born into and the one they married into. Each needs to see both, move between them freely, and add or change people in both. Two married-in people in the same tree each need a different pair. The owner asked for this to be thought through afresh, with options drawn, before anything that depends on "whose home family" or "which tree holds whom" is built.
+
+| Story | State | Why |
+|---|---|---|
+| 1 Share beside the family name | **Continue**, with no home-family logic: Share sits beside the name on every family page | Sharing the tree doesn't depend on who is looking |
+| 5 A tree has a starter (backend: starter name and encrypted number, kept outside the tree) | **Continue, backend only**; the "Started by" line on screen waits | Useful under every option |
+| 2, 3, 4 Landing on the home family, Related families, welcome page | **Paused** | "Home family" depends on who is looking |
+| 6, 7, 8, 9, 10, 11 Start a tree, find, ask, copy-in, photos, starter required | **Paused** | Depend on whether families live in one tree or in separate trees |
