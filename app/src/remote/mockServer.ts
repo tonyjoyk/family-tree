@@ -117,7 +117,7 @@ export class MockServer {
     const entries = Object.values(this.db.trees)
       .filter((t) => t.findId)
       .map((t) => ({ findId: t.findId!, name: t.tree.name, month: t.tree.createdAt.slice(0, 7) }));
-    return { status: 200, body: matchEntries(entries, norm, { fuzzy }) };
+    return { status: 200, body: matchEntries(entries, norm, { fuzzy, typed: q }) };
   }
 
   private join(body: { id?: unknown; code?: unknown }): MockResponse {

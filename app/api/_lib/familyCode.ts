@@ -71,6 +71,8 @@ export type FindMatch = 'exact' | 'start' | 'close';
 export interface MatchOptions {
   /** Also find close spellings ("Parampil" for "Parambil"), each result tagged with `match`. */
   fuzzy?: boolean;
+  /** With fuzzy: the query as typed, so each of its words can be compared too ("Parambil House" finds "Parambil"). */
+  typed?: string;
 }
 
 /**
@@ -94,7 +96,7 @@ export function matchEntries(entries: FindEntry[], q: string, opts: MatchOptions
   if (opts.fuzzy) {
     shown = shown.map((e) => ({ ...e, match: e.norm === q ? 'exact' : 'start' }));
     const room = Math.min(LIMITS.findCloseResults, LIMITS.findResults - shown.length);
-    if (prefix && room > 0) shown = [...shown, ...closeHits([...byId.values()].filter((e) => !isHit(e)), q, byName).slice(0, room)];
+    if (prefix && room > 0) shown = [...shown, ...closeHits([...byId.values()].filter((e) => !isHit(e)), q, opts.typed ?? '', byName).slice(0, room)];
   }
   const results = shown.map((e) => {
     const twin = shown.some((o) => o !== e && o.norm === e.norm);
@@ -105,47 +107,78 @@ export function matchEntries(entries: FindEntry[], q: string, opts: MatchOptions
 
 type Entry = FindEntry & { norm: string };
 
-/** Words that say "house" rather than which family: not matched on their own (plan R5). */
-const GENERIC_WORDS = ['house', 'veedu', 'tharavad', 'tharavadu', 'bhavan', 'bhavanam', 'villa', 'nivas', 'mandiram'];
+/** Words that say "house" (or "the", "family") rather than which family: not matched on their own (plan R5, code review F3). */
+const GENERIC_WORDS = ['house', 'veedu', 'veettil', 'veetil', 'tharavad', 'tharavadu', 'bhavan', 'bhavanam', 'villa', 'nivas', 'mandiram', 'the', 'family', 'വീട്', 'തറവാട്', 'ഭവനം', 'ഭവൻ'];
 
 /** What fuzzy search compares: the normalised name folded as a house name (foldHouseName). */
 const fuzzyKey = (s: string) => foldHouseName(normaliseName(s));
 const genericKeys = new Set(GENERIC_WORDS.map(fuzzyKey));
 
+/** The folded words of a name, generic words left out. */
+const wordKeys = (s: string) =>
+  coreFamilyName(s)
+    .split(/[\s\p{P}]+/u)
+    .map(fuzzyKey)
+    .filter((w) => w && !genericKeys.has(w));
+
+/** Each stored name's folded form and words, kept across searches (names repeat; code review F4). */
+const nameKeys = new Map<string, { whole: string; words: string[] }>();
+function keysOf(name: string): { whole: string; words: string[] } {
+  const hit = nameKeys.get(name);
+  if (hit) return hit;
+  const keys = { whole: fuzzyKey(name), words: wordKeys(name) };
+  if (nameKeys.size >= 5000) nameKeys.clear();
+  nameKeys.set(name, keys);
+  return keys;
+}
+
+/** Fewest edits from a folded query (or query word) to a term with the same first letter (R1), or Infinity when over max. */
+function editsWithin(query: string, max: number, terms: string[]): number {
+  let best = Infinity;
+  for (const t of terms) {
+    if (t[0] !== query[0]) continue;
+    const d = editDistance(query, t, max);
+    if (d <= max && d < best) best = d;
+  }
+  return best;
+}
+
+/** Rank of a skeleton-only match: after every edit count (at most 2). */
+const SKELETON_RANK = 3;
+
 /**
- * Close spellings of a normalised query (4 letters or more) among names that today's rules did not
- * find (plan section 4). Query and name are folded (foldHouseName); a name is close when, with the
- * same first folded letter (R1):
+ * Close spellings of a normalised query (4 letters or more once folded; code review F2) among names
+ * that today's rules did not find (plan section 4). Query and name are folded (foldHouseName); a name
+ * is close when, with the same first folded letter (R1):
  * - the folded whole name or a word of it (generic words aside, R5) is within allowedEdits of the
  *   folded query (none under 5 letters, R2): "Gomes" for "Gomez" (0), "Parampil" for "Parambil" (1);
+ * - or of a word of the query as typed, generic words dropped, 5 letters or more, each word with its
+ *   own allowedEdits (code review F1): "Parambil House" and "Thekke Parambil" for "Parambil";
  * - for a query of 6 letters or more, the name's first q-1 to q+1 letters are 1 edit away (R3):
  *   "Paremb" for "Parambil" while typing;
  * - for a query of 5 letters or more, the whole name or a word has the same skeleton of 4 letters or
  *   more, with folded lengths within 2 (R4): "Perumbal" for "Parambil".
  * Ranked fold-equal, 1 edit, 2 edits, skeleton only, then as without fuzzy. No score leaves here.
  */
-function closeHits(entries: Entry[], q: string, byName: (a: Entry, b: Entry) => number): (Entry & { match: FindMatch })[] {
+function closeHits(entries: Entry[], q: string, typed: string, byName: (a: Entry, b: Entry) => number): (Entry & { match: FindMatch })[] {
   const fq = fuzzyKey(q);
-  if (!fq) return [];
+  if (fq.length < LIMITS.findPrefixLetters) return [];
   const allowed = allowedEdits(fq.length);
   const sq = fq.length >= 5 ? skeleton(fq) : '';
-  const first = fq[0];
+  const queryWords = wordKeys(typed).filter((w) => w.length >= 5 && w !== fq);
   const hits: { e: Entry; rank: number }[] = [];
   for (const e of entries) {
-    const whole = fuzzyKey(e.name);
+    const { whole, words } = keysOf(e.name);
     if (!whole) continue;
-    const words = coreFamilyName(e.name)
-      .split(/[\s\p{P}]+/u)
-      .map(fuzzyKey)
-      .filter((w) => w && !genericKeys.has(w));
-    const terms = [whole, ...words].filter((w) => w[0] === first);
-    let rank = Math.min(...terms.map((w) => editDistance(fq, w, allowed)));
-    if (rank > allowed && fq.length >= 6 && whole[0] === first) {
+    const terms = [whole, ...words];
+    let rank = editsWithin(fq, allowed, terms);
+    for (const w of queryWords) rank = Math.min(rank, editsWithin(w, allowedEdits(w.length), terms));
+    if (rank === Infinity && fq.length >= 6 && whole[0] === fq[0]) {
       const starts = [fq.length - 1, fq.length, fq.length + 1].filter((n) => n < whole.length).map((n) => whole.slice(0, n));
       if (starts.some((w) => editDistance(fq, w, 1) <= 1)) rank = 1;
     }
-    if (rank > allowed && sq.length >= 4 && terms.some((w) => skeleton(w) === sq && Math.abs(w.length - fq.length) <= 2)) rank = allowed + 1;
-    else if (rank > allowed) continue;
+    if (rank === Infinity && sq.length >= 4 && terms.some((w) => w[0] === fq[0] && skeleton(w) === sq && Math.abs(w.length - fq.length) <= 2)) rank = SKELETON_RANK;
+    if (rank === Infinity) continue;
     hits.push({ e, rank });
   }
   hits.sort((a, b) => a.rank - b.rank || byName(a.e, b.e));

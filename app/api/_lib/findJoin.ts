@@ -39,12 +39,17 @@ export async function findTrees(req: Request, deps: Deps): Promise<Response> {
   const wait = addr ? limiters.find.wait(addr, now) : 0;
   if (wait) return tooMany('find-limit', 'Too many searches. Wait a few minutes and try again.', wait);
   if (addr) limiters.find.hit(addr, now);
-  const answer = (paths: string[]) => matchEntries(paths.map(parseEntry).filter((e): e is FindEntry => !!e), q, { fuzzy });
+  const answer = (paths: string[]) => matchEntries(paths.map(parseEntry).filter((e): e is FindEntry => !!e), q, { fuzzy, typed: raw });
   try {
     const out = { listed: false };
     let found = answer(await findEntries(deps, false, out));
     // Nothing found in a cached listing: list once more, so a tree just started on another instance shows at once.
     if (!found.results.length && !out.listed) found = answer(await findEntries(deps, true));
+    if (fuzzy) {
+      // Counts only, never the query (plan 4.4): how often fuzzy finds what plain search would not.
+      const count = (m: string) => found.results.filter((r) => r.match === m).length;
+      deps.log?.('find fuzzy', { exact: count('exact'), start: count('start'), close: count('close') });
+    }
     return json(200, found, { 'Cache-Control': 'no-store' });
   } catch (err) {
     deps.log?.('find list failed', { err: String(err) });

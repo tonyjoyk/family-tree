@@ -355,6 +355,23 @@ describe('GET /api/find', () => {
     const tooShort = await findTrees(new Request(`${BASE}/api/find?q=p&fuzzy=1`), deps);
     expect(tooShort.status).toBe(400);
     expect(JSON.stringify(logs)).not.toMatch(/param|gom|paul/i); // the query is never logged
+    expect((await fuzzyFind('Parambil House')).results.map((r) => [r.name, r.match])).toEqual([['Parambil', 'close']]);
+  });
+
+  it('fuzzy=1 logs counts per match type only, never the query; plain search logs nothing', async () => {
+    await made('Parambil', '48291');
+    await made('Parambil House', '48291');
+    await made('Parampil', '48291');
+    logs = [];
+    await found('Parambil');
+    expect(logs).toEqual([]);
+    await findTrees(new Request(`${BASE}/api/find?q=Parambil&fuzzy=1`), deps);
+    await findTrees(new Request(`${BASE}/api/find?q=Gomezz&fuzzy=1`), deps);
+    expect(logs).toEqual([
+      { msg: 'find fuzzy', extra: { exact: 1, start: 1, close: 1 } },
+      { msg: 'find fuzzy', extra: { exact: 0, start: 0, close: 0 } },
+    ]);
+    expect(JSON.stringify(logs)).not.toMatch(/param|gom/i);
   });
 
   it('fuzzy=1: a cached no-match lists again too', async () => {

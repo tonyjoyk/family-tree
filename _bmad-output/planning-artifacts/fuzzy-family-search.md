@@ -83,7 +83,7 @@ A and C can ship together: A for search, C for the start flow. B replaces A.
 
 ### 4.1 Matcher (pure functions, no Node imports, shared with the browser mock server)
 
-New module `app/api/_lib/familyFuzzy.ts`; `matchEntries` in `familyCode.ts` gains an optional fuzzy mode. The API cannot import app code, so the fold is mirrored from `app/src/beta/model/names.ts` `foldName` with a parity test, the way `coreFamilyName` already is.
+One shared module, `app/api/_lib/nameFold.ts` (no copy): `foldName` and `withinOneLetter` moved there from `app/src/beta/model/names.ts`, which re-exports them, so person search runs the very same functions (a test checks they are identical). It adds `foldHouseName`, `skeleton`, `editDistance`, `autoFuzziness` and `allowedEdits`. The app already imports from `app/api/_lib` (mock server, `manyTrees.ts`), so nothing is mirrored. `matchEntries` in `familyCode.ts` gains an optional fuzzy mode (`{ fuzzy, typed }`; `typed` is the query as typed, so each of its words can be compared too).
 
 1. **Fold** each name and the query: the elders' rules (ph→f, th→t, ck/c/q→k, w→v, z→s, y/ee→i, oo→u, doubled→single, accents dropped, any script kept) plus kh/gh/bh/dh→k/g/b/d. **Order matters:** the kh/gh/bh/dh rule runs before c→k, or "ch" turns into "k".
 2. **Compare** with Damerau-Levenshtein (the "optimal string alignment" form Lucene and Elasticsearch use: insert, delete, change, swap of two neighbours = 1 edit each) against the whole folded name, each word of it, and the name's start while typing.
@@ -131,11 +131,11 @@ Names come from the listing already cached for 60 s. Per query: fold (cached per
 
 ### 4.6 Other scripts
 
-The fold keeps Malayalam and other scripts, and edit distance works on them, so a small slip inside one script is still found. A Malayalam query never matches an English name. Vowel signs count as letters, so thresholds are slightly looser there; acceptable for MVP.
+The fold keeps Malayalam and other scripts, and edit distance works on them, so a small slip inside one script is still found. A Malayalam query never matches an English name. Malayalam vowel signs, the virama and other marks are already dropped by `normaliseName` before folding (plain search does the same today), so names that differ only in vowel signs are fold-equal and come back as `close` with 0 edits; the old and new chillu spellings meet too. Thresholds are therefore looser in Malayalam; acceptable for MVP, to revisit before Malayalam names become common.
 
 ### 4.7 Tests and calibration
 
-- The table in section 5 becomes the unit-test table. A parity test keeps the mirrored fold in step with `foldName`.
+- The table in section 5 becomes the unit-test table. Person search and family search share one `foldName` (no mirror to keep in step).
 - Before turn-on, a local script runs every stored name against every other and prints the pairs that would be `close`. The owner reads it privately; it decides open questions 2 and 3. It is never committed with names.
 
 ## 5. Examples

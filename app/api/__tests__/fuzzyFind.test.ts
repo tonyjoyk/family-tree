@@ -66,7 +66,7 @@ describe('nameFold', () => {
 
 let n = 0;
 const entry = (name: string, month = '2026-12'): FindEntry => ({ findId: `id${String(++n).padStart(14, '0')}`, name, month });
-const fuzzy = (entries: FindEntry[], typed: string) => matchEntries(entries, normaliseName(typed), { fuzzy: true });
+const fuzzy = (entries: FindEntry[], typed: string) => matchEntries(entries, normaliseName(typed), { fuzzy: true, typed });
 const names = (r: { results: FoundTree[] }) => r.results.map((x) => x.name);
 const tagged = (r: { results: FoundTree[] }) => r.results.map((x) => [x.name, x.match]);
 
@@ -114,6 +114,26 @@ const EXAMPLES: [typed: string, stored: string, result: 'exact' | 'start' | 'clo
   ['Gomes', 'Gomezian Hall', null], // under 6 letters: no fuzzy start (R3)
   ['Bhavan', 'Gomez Bhavan', null], // generic word (R5)
   ['Villa', 'Parambil Villa', null],
+  // Code review F1: a query longer than the stored name, compared word by word (generic words dropped).
+  ['Parambil House', 'Parambil', 'close'],
+  ['Thekke Parambil', 'Parambil', 'close'],
+  ['Parambil Tharavad', 'Parambil', 'close'],
+  ['Parampil Veettil', 'Parambil', 'close'],
+  ['The Gomes family', 'Gomez', 'close'],
+  ['Tharavad House', 'Parambil Tharavad', null],
+  ['Gomz House', 'Gomez', null], // a query word under 5 letters gets no edits (R2)
+  ['Barambil House', 'Parambil', null], // R1 per word
+  // Code review F2: digits do not count towards the 4 letters of a fuzzy query.
+  ['ab12', 'Abraham Ab', null],
+  ['Gome1', 'Gome', 'close'], // 4 letters once folded: fold-equal still works
+  // Code review F3: more generic words, in Latin and Malayalam letters.
+  ['Veettil', 'Gomez Veettil', null],
+  ['Veetil', 'Parambil Veettil', null],
+  ['Family', 'Gomez Family House', null],
+  ['The', 'Gomez The House', null],
+  ['തറവാട്', 'പറമ്പിൽ തറവാട്', null],
+  ['വീട്', 'പറമ്പിൽ വീട്', null],
+  ['ഭവനം', 'പറമ്പിൽ ഭവൻ', null],
 ];
 
 describe('matchEntries with fuzzy: the examples table', () => {
@@ -172,6 +192,16 @@ describe('matchEntries with fuzzy', () => {
   it('never returns a score or the folded form: only id, name, started and match', () => {
     const r = fuzzy([entry('Parambil'), entry('Parampil')], 'Parambill');
     for (const x of r.results) expect(Object.keys(x).every((k) => ['id', 'name', 'started', 'match'].includes(k))).toBe(true);
+  });
+
+  it('a multi-word query keeps the cap of 3 close results', () => {
+    const r = fuzzy(['Parambeel', 'Parampil', 'Parembil', 'Paramabil', 'Gomes'].map((x) => entry(x)), 'Parambil Gomez House');
+    expect(r.results.map((x) => x.match)).toEqual(['close', 'close', 'close']);
+    expect(r.more).toBe(false);
+  });
+
+  it('without `typed`, a fuzzy query is compared as one word', () => {
+    expect(matchEntries([entry('Parambil')], normaliseName('Parambil House'), { fuzzy: true }).results).toEqual([]);
   });
 
   it('twins show the month started', () => {
