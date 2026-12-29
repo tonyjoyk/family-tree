@@ -444,11 +444,80 @@ async function rowLines(page, name) {
   }, name);
 }
 
+/**
+ * Your families (step 1): the sample tree. Parambil is the tree's family; Elsa was born in the Gomez
+ * family and married Joseph; Rosa (born in the Thomas family, not in the tree) married George; Tom is
+ * Elsa's son; Annie is Rosa's daughter; Mary is in memory. Returns ids and the two families.
+ */
+async function yourFamiliesTree(who, more = []) {
+  const tree = await createTree('Parambil', who);
+  const P = tree.familyId;
+  const G = uid();
+  await seed(tree.key, [
+    { op: 'putFamily', family: { id: G, name: 'Gomez' } },
+    put(person({ id: 'paul', calledName: 'Paul Parambil', gender: 'm', familyId: P, birthDate: '1934' })),
+    put(person({ id: 'joseph', calledName: 'Joseph', gender: 'm', familyId: P, fatherId: 'paul', birthDate: '1965', spouseIds: ['elsa'] })),
+    put(person({ id: 'elsa', calledName: 'Elsa', gender: 'f', familyId: G, birthDate: '1968', spouseIds: ['joseph'] })),
+    put(person({ id: 'tom', calledName: 'Tom', gender: 'm', familyId: P, fatherId: 'joseph', motherId: 'elsa', birthDate: '1996' })),
+    put(person({ id: 'george', calledName: 'George', gender: 'm', familyId: P, fatherId: 'paul', birthDate: '1969', spouseIds: ['rosa'] })),
+    put(person({ id: 'rosa', calledName: 'Rosa', gender: 'f', familyId: null, birthDate: '1972', spouseIds: ['george'] })),
+    put(person({ id: 'annie', calledName: 'Annie', gender: 'f', familyId: P, fatherId: 'george', motherId: 'rosa', birthDate: '2000' })),
+    put(person({ id: 'mary', calledName: 'Mary', gender: 'f', familyId: G, inMemory: true, birthDate: '1940' })),
+    ...more,
+  ]);
+  return { ...tree, P, G };
+}
+
+/** What this phone keeps about who is looking at a tree (`veedu.me.<key>`), set before any page of the context loads (kept once set). */
+async function seedMe(context, key, me) {
+  await context.addInitScript(
+    ({ k, v }) => {
+      if (!localStorage.getItem(`seeded:${k}`)) {
+        localStorage.setItem(k, v);
+        localStorage.setItem(`seeded:${k}`, "1");
+      }
+    },
+    { k: `veedu.me.${key}`, v: JSON.stringify({ id: null, asked: false, last: null, ...me }) },
+  );
+}
+
+/** What this phone keeps about who is looking at a tree, or null. */
+async function readMe(page, key) {
+  return page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), `veedu.me.${key}`);
+}
+
+/**
+ * Open the tree's Home on a phone that has not been asked who it is: through the welcome or "Which
+ * one is you?" ("Not now"), then the Families tab (your-families step 1: opening a tree lands on a
+ * family page). For suites that start on Home.
+ */
+async function openHome(page, key, query = '') {
+  await page.goto(`${BASE}/t/${key}${query}`);
+  const u = ui(page);
+  const welcome = page.getByRole('button', { name: /^Open the .+ tree$/ }).filter({ visible: true });
+  const notNow = page.getByRole('button', { name: 'Not now', exact: true }).filter({ visible: true });
+  const home = page.getByRole('button', { name: 'Add a family', exact: true }).filter({ visible: true });
+  const families = page.getByRole('tab', { name: 'Families', exact: true }).filter({ visible: true });
+  for (let i = 0; i < 4; i++) {
+    await Promise.race([welcome.first().waitFor(), notNow.first().waitFor(), home.first().waitFor(), families.first().waitFor()].map((p) => p.catch(() => undefined)));
+    if (await home.count()) return;
+    if (await welcome.count()) await welcome.first().click();
+    else if (await notNow.count()) await notNow.first().click();
+    else if (await families.count()) await families.first().click();
+    await page.waitForTimeout(150);
+  }
+  await u.vis(page.getByRole('button', { name: 'Add a family', exact: true })).waitFor({ timeout: 15_000 });
+}
+
 /** The person page's marker for route sweeps: its top-bar Edit, named for them. */
 const personMarker = (name) => Object.assign((page) => page.getByRole('button', { name: `Edit ${name}'s details`, exact: true }), { toString: () => `Edit ${name}'s details (top bar)` });
 
 module.exports = {
   personMarker,
+  yourFamiliesTree,
+  seedMe,
+  readMe,
+  openHome,
   BASE,
   LIVE,
   ARTIFACTS,

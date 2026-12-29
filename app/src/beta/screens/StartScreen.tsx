@@ -10,6 +10,7 @@ import { api, getStore, myTrees, noteTree, rememberedTree, rememberTree } from '
 import { useVeedu } from '@/theme/veedu';
 
 import { goBack, shareHref, treeHref } from '../nav';
+import { openTreeEntry } from '../ui/entry';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { CodeInput, FieldBlock, Input } from '../ui/form';
 import { Button, FamilyCard, Icon, Muted, SvgPicture, Txt } from '../ui/kit';
@@ -38,7 +39,11 @@ export function StartScreen() {
     if (!isNew && !from) {
       rememberedTree().then((key) => {
         if (!live) return;
-        if (key) router.replace(`/t/${key}`);
+        if (key) {
+          // Reopening the last tree is opening it: on to a family page (your-families step 1).
+          openTreeEntry(key);
+          router.replace(`/t/${key}`);
+        }
         else setChecked(true);
       });
     }
@@ -70,7 +75,11 @@ function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => v
         <Title>Your family trees</Title>
         <View style={{ gap: 8, marginTop: 16 }}>
           {trees.map((tree, i) => (
-            <FamilyCard key={tree.key} name={familyLabel(tree.name || 'Family tree')} tintIndex={i} onPress={() => router.replace(treeHref(tree.key))} />
+            <FamilyCard key={tree.key} name={familyLabel(tree.name || 'Family tree')} tintIndex={i} onPress={() => {
+                openTreeEntry(tree.key);
+                router.replace(treeHref(tree.key));
+              }}
+            />
           ))}
         </View>
       </Screen>

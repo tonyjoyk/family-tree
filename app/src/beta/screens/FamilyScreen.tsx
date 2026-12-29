@@ -13,6 +13,7 @@ import { getToday } from '../today';
 import { Screen, TabBar, Title, TopBar, useDocumentTitle, useStickyName } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { chooseFold, readFold, readOpened, writeFold } from '../ui/fold';
+import { noteFamilyVisit } from '../ui/me';
 import { Breakable, Button, ChildrenRow, GroupHeader, HideChildrenRow, Icon, Muted, PartnerFoldRow, PersonRow, QuietAddRow, SvgPicture, threadStyle, Txt } from '../ui/kit';
 import { Confirm, Sheet } from '../ui/overlay';
 import { ILLO_EMPTY } from '../ui/svgs';
@@ -88,6 +89,8 @@ function Family({ treeKey: key, store, state, index, status }: TreeCtx) {
     writeFold(key, famKey, { choices, seen: Math.max(m.seen, latest) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latest, key, famKey]);
+  // One of her families: the one she looked at last (your-families step 1, story B).
+  useFocusEffect(useCallback(() => noteFamilyVisit(key, index, state.view!.tree.name, familyId), [key, index, state.view, familyId]));
   const [, setFoldTick] = useState(0);
   // Back from a person's page: read the phone's memory again (they may have opened someone elsewhere).
   useFocusEffect(useCallback(() => setFoldTick((n) => n + 1), []));

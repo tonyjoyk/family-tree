@@ -1,4 +1,5 @@
-import { NO_ME, parseMe, type Me } from '../model/me';
+import type { TreeIndex } from '../model/graph';
+import { choosable, myFamilies, NO_ME, parseMe, type Me } from '../model/me';
 import { safeStore } from './safeStore';
 
 /**
@@ -28,3 +29,11 @@ export const chooseMe = (tree: string, id: string): Me => updateMe(tree, { id, a
 
 /** "Not now": asked, and nobody chosen. */
 export const passMe = (tree: string): Me => updateMe(tree, { id: null, asked: true, last: null });
+
+/** A family page was shown: when it is one of her families, it is the one she looked at last. */
+export function noteFamilyVisit(tree: string, index: TreeIndex, treeName: string, familyId: string | null) {
+  const me = readMe(tree);
+  const p = choosable(index, me?.id);
+  if (!me || !p || !familyId || me.last === familyId) return;
+  if (myFamilies(index, p, treeName).some((f) => f.id === familyId)) writeMe(tree, { ...me, last: familyId });
+}

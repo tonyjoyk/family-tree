@@ -64,20 +64,23 @@ function readLoad(): Load | null {
 
 const load = readLoad();
 let loadTaken = false;
-let requested: string | null = null;
+let requested: { key: string; at: number } | null = null;
+/** A request not taken by a Home this soon (the tree's Home was already open) lapses. */
+const REQUEST_MS = 3000;
 
 /** In-app: the next Home of this tree is an opening (Start's list, `/` reopening the last tree). */
-export function openTreeEntry(key: string) {
-  requested = key;
+export function openTreeEntry(key: string, now = Date.now()) {
+  requested = { key, at: now };
 }
 
 /**
  * True once per opening: for the first Home of a page loaded at `/t/<key>` by an opening (not a
  * reload, not Back into a reloaded page), or after openTreeEntry. `named` is the `#p=` of that load.
  */
-export function takeEntry(key: string): { named: string | null } | null {
-  if (requested === key) {
-    requested = null;
+export function takeEntry(key: string, now = Date.now()): { named: string | null } | null {
+  const asked = requested;
+  requested = null;
+  if (asked && asked.key === key && now - asked.at < REQUEST_MS) {
     loadTaken = true;
     return { named: null };
   }

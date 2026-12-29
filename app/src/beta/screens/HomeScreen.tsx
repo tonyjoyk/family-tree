@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect, useRoute } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { addFamilyEdit } from '@/beta/model/edits';
@@ -7,7 +7,11 @@ import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
+import { entryStep, homeFamily, type EntryStep } from '@/beta/model/me';
+
 import { familyHref, searchHref } from '../nav';
+import { takeEntry } from '../ui/entry';
+import { readMe, writeMe } from '../ui/me';
 import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
 import { Banner, Button, FamilyCard, GroupHeader, SearchButton, TextLink } from '../ui/kit';
@@ -15,9 +19,53 @@ import { Sheet, SheetRow } from '../ui/overlay';
 import { TreeGate, type TreeCtx } from './common';
 import { ShareSheet } from './ShareScreen';
 
-/** S1 Tree home: every family, the same for everyone. */
+/** S1 Tree home: every family, the same for everyone. Opening the tree goes on to a family page (your-families step 1). */
 export function HomeScreen() {
-  return <TreeGate>{(ctx) => <Home {...ctx} />}</TreeGate>;
+  return <TreeGate>{(ctx) => <HomeEntry {...ctx} />}</TreeGate>;
+}
+
+/** What each Home took from its opening, by navigation key, so a second render never decides again. */
+const decided = new Map<string, EntryStep | null>();
+
+/**
+ * Opening the tree (section 4): decided once, when the tree is first ready, before Home is painted.
+ * Coming back to Home (Back, the Families tab, a reload) is not an opening, so it never moves on.
+ */
+function decideEntry({ treeKey: key, store, index, state }: TreeCtx, page: string): EntryStep | null {
+  if (decided.has(page)) return decided.get(page)!;
+  let step: EntryStep | null = null;
+  const opening = takeEntry(key);
+  if (opening) {
+    const kept = readMe(key);
+    const r = entryStep(index, state.view!.tree.name, { path: 'home', named: opening.named, me: kept, newToPhone: !store.wasOnPhone() });
+    if (r.me && JSON.stringify(r.me) !== JSON.stringify(kept)) writeMe(key, r.me);
+    step = r.step;
+  }
+  decided.set(page, step);
+  return step;
+}
+
+function HomeEntry(ctx: TreeCtx) {
+  const page = useRoute().key;
+  const first = decideEntry(ctx, page);
+  // Until the welcome and "Which one is you?" are built, both open the tree's home family page.
+  const target = first?.kind === 'family' ? first.familyId : first?.kind === 'welcome' || first?.kind === 'who' ? homeFamilyOf(ctx) : null;
+  const [moving, setMoving] = useState(!!target);
+  useEffect(() => {
+    if (!target) return;
+    // Pushed over Home, so Back (and the browser's Back) reaches Home.
+    router.push(familyHref(ctx.treeKey, target));
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Home is drawn only once the family page covers it, so it never shows first.
+  useFocusEffect(useCallback(() => () => setMoving(false), []));
+  if (moving) return <Screen top={<TopBar />} scroll={false}>{null}</Screen>;
+  return <Home {...ctx} />;
+}
+
+function homeFamilyOf({ index, state }: TreeCtx): string | null {
+  return homeFamily(index, state.view!.tree.name)?.id ?? null;
 }
 
 /** The beta notice, closed until the page reloads (Tony, 28 Dec 2026): kept in memory only, never stored. */
