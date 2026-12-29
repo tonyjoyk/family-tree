@@ -76,7 +76,8 @@ export function Sheet({
               </Pressable>
             )}
           </View>
-          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+          {/* 6 of room at the sides, taken back by the margin: a field's 5 px focus ring is not cut off (UX audit F1). */}
+          <ScrollView style={{ flexGrow: 0, marginHorizontal: -6 }} contentContainerStyle={{ paddingHorizontal: 6 }} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
         </View>

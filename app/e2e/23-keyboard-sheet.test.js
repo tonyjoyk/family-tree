@@ -50,6 +50,15 @@ test('"Add a family": with the keyboard open the sheet and its "Add family" butt
   const add = u.vis(page.getByRole('button', { name: 'Add family', exact: true }));
   assert.ok(await inView(add), 'the button is in view above the keyboard');
   assert.ok(await inView(field), 'the field is in view');
+  // UX audit F1: the 5 px focus ring (2 white, 3 blue) is not cut off at the sides by the sheet's scroll area.
+  const room = await field.evaluate((el) => {
+    let a = el.parentElement;
+    while (a && getComputedStyle(a).overflowX === 'visible') a = a.parentElement;
+    const f = el.getBoundingClientRect();
+    const r = a.getBoundingClientRect();
+    return Math.min(f.left - r.left, r.right - f.right);
+  });
+  assert.ok(room >= 5, `room for the ring at the sides: ${room}px`);
   await page.waitForTimeout(300);
   await u.shot('sheet-keyboard');
   await page.setViewportSize({ width: 375, height: 812 });
