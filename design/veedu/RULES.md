@@ -19,7 +19,7 @@ Why: an elder learns once where "the main thing" is.
 | Home | None. "Add a family" is outlined |
 | Family page | None. "Add someone to this family" is a quiet add row at the foot (5.4, 5.5). An empty family keeps the black "Add the first person". "Edit" is in the top bar: one sheet to rename the family or remove it (DESIGN.md "Family Edit sheet"). On every family page, a teal "Share" sits beside the family name (DESIGN.md "Share beside the family name"); it is not a black button |
 | Person page | None. "Add a relative" sits under the details and each group of relatives ends with its own quiet add row ("Add Joy's mother", "Add a child"), 5.6. "Edit" is in the top bar |
-| Add or Edit form | Save |
+| Add or Edit form | Save. "Add yourself" (from "Which one is you?", your-families step 1, 5.4) is the Add form titled "Add yourself", with the same fields and Save |
 | Search | None. When a typed name finds nobody, one outlined "Add Jojy as a new person" (5.8); with matches, a quiet "Add a new person" row ends the list. No "Can't find them? Add a person" link |
 | Dates | None |
 | Share sheet ("Share the Parambil tree", from "Share" beside a family's name or Home's top-bar Share) | "Send on WhatsApp". "Copy the link" is outlined. Under the code, one quiet line keeps what families are told today: "Anyone with the link or the code can see and change this tree." (sharing v3, story 1) |
@@ -205,7 +205,7 @@ After "Which one is you?" the line "Hello Elsa." carries "I'm not Elsa" where Un
 Don't: "Removed Kunjamma from the tree." still showing on Search and Dates.
 An Add or Edit form shows only lines made since it opened, and warnings: an old "Saved Joy's details." never shows on a reopened form (QA, 28 Dec 2026).
 
-**6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now", "I'm not Rosa", "You", "Which one is you?", "Not here? Add your name" (your-families step 1).
+**6.5 Our fixed words:** "No family yet", "Not linked yet", "In memory", "Family they were born in", "from the Chempakamattom family", "Also in the Kokkad family", "Not now", "I'm not Rosa", "You", "Which one is you?", "Not here? Add your name", "Family you were born in" (your-families step 1; the last on "Add yourself", in place of "Family they were born in").
 Don't: "Unknown", "Late", "Deceased", "Skip".
 
 **6.6 Sentence case. Never truncate a name.**

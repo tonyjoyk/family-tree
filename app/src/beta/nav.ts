@@ -95,6 +95,8 @@ export interface AddContext {
   viaFind?: boolean;
   /** The navigation key of the page the flow started on: a link made in the form shows its Undo line there. */
   origin?: string;
+  /** "Add yourself" from "Which one is you?" (your-families step 1, 5.4): Save makes her "you". */
+  self?: boolean;
 }
 
 export function addHref(key: string, ctx: AddContext = {}): Href {
@@ -107,6 +109,7 @@ export function addHref(key: string, ctx: AddContext = {}): Href {
   if (ctx.name) params.name = ctx.name;
   if (ctx.viaFind) params.via = 'find';
   if (ctx.origin) params.origin = ctx.origin;
+  if (ctx.self) params.self = '1';
   return { pathname: '/t/[key]/add', params };
 }
 

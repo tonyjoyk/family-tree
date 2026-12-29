@@ -73,8 +73,7 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
     landOnFamily(navigation, key, homeFamily(index, treeName)?.id ?? null);
   };
   const back = () => (entry ? notNow() : goBack(treeHref(key)));
-  // Until "Add yourself" is built (story H): the live Add form, with the typed name.
-  const addYourself = () => router.push(addHref(key, typed ? { name: typed } : {}));
+  const addYourself = () => router.push(addHref(key, { self: true, ...(typed ? { name: typed } : {}) }));
 
   const row = (r: WhoRow, i: number) => (
     <PersonRow

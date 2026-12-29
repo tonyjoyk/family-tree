@@ -36,6 +36,7 @@ import { useVeedu } from '@/theme/veedu';
 import { linkWithUndo, undoLink } from '../linking';
 import { mergeWithUndo } from '../merging';
 import { familyHref, goBack, howHref, personHref, sameHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
+import { chooseMe } from '../ui/me';
 import { getToday } from '../today';
 import { Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { AgeOrBirth, BirthSheet, ChoicePair, DateBox, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
@@ -118,6 +119,9 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const origin = useParam('origin');
   const nameParam = mode === 'add' ? (nameRaw ?? '').trim() : '';
   const viaFind = mode === 'add' && viaRaw === 'find';
+  /** "Add yourself" (your-families step 1, 5.4): opened from "Which one is you?"; Save makes her "you". */
+  const selfRaw = useParam('self');
+  const self = mode === 'add' && selfRaw === '1';
   const fromParam = useParam('from');
   const from: JoinFrom = fromParam === 'person' ? 'person' : fromParam === 'add' ? 'add' : 'family';
   const returnTo = useReturnTo();
@@ -314,6 +318,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     overline = linkFamily ? `Add to the ${familyLabel(linkFamily.name)}` : `Add to ${anchorName}'s family`;
     title = `${anchorName}'s ${relation ?? (generic === 'child' ? 'son or daughter' : generic === 'sibling' ? 'brother or sister' : parentOnly === 'm' ? 'father' : parentOnly === 'f' ? 'mother' : 'father or mother')}`;
   } else if (familyParam && index.family(familyParam)) title = `Add to the ${familyLabel(index.family(familyParam)!.name)}`;
+  else if (self) title = 'Add yourself';
   else title = 'Add a person';
 
   const fallback = editing ? personHref(key, editing.isPlaceholder && placeholderChild ? placeholderChild.id : editing.id) : anchor ? personHref(key, anchor.id) : familyParam ? familyHref(key, familyParam) : treeHref(key);
@@ -463,12 +468,26 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       // Only what happened, naming the two people (RULES.md 6.8): no note about a father's name.
       if (r.linked || !rel) store.showFlash(addedMessage(fields.calledName, anchor ? anchorName : null, rel ?? null), 'ok', { reveal: r.personId });
       else store.showFlash(notLinkedText(fields.calledName, rel), 'warn');
+      // "Add yourself": she is this person now, and her own page opens in place of "Which one is you?" (5.4).
+      if (self) return landOnSelf(r.personId);
     }
     goBack(fallback);
   };
 
+  /** After "Add yourself": who she is is set, and her page replaces the form and "Which one is you?" under it. */
+  const landOnSelf = (id: string) => {
+    chooseMe(key, id);
+    const nav = navigation.getState?.();
+    const routes = nav?.routes ?? [];
+    const top = nav?.index ?? routes.length - 1;
+    if (top >= 1 && routes[top - 1]?.name === 'who') router.dismiss(1);
+    router.replace(personHref(key, id));
+  };
+
   const sameAs = (p: Person) => {
     leaving.current = true;
+    // "Add yourself" and "Yes, it's the same Maria": she is that person.
+    if (self && !anchor && !pageFamily) return landOnSelf(p.id);
     const rel = relationFor(p.gender);
     if (anchor && rel) {
       const sibling = rel === 'brother' || rel === 'sister' ? siblingLinkProblem(state.view!, anchor.id, p.id) : null;
@@ -635,7 +654,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   // "Add Joy's father or mother": once Woman is chosen she is asked about as a mother (married in).
   const asked = relation ?? (generic === 'parent' && gender ? relationFor(gender) : undefined);
   const marriedIn = asked === 'wife' || asked === 'husband' || asked === 'mother';
-  const familyQuestion = asked === 'wife' || asked === 'mother' ? 'Her family before she married' : asked === 'husband' ? 'His family' : 'Family they were born in';
+  const familyQuestion = asked === 'wife' || asked === 'mother' ? 'Her family before she married' : asked === 'husband' ? 'His family' : self ? 'Family you were born in' : 'Family they were born in';
   const familyText = familyId ? familyLabel(index.family(familyId)?.name ?? '') : marriedIn ? 'Not sure yet (you can skip this)' : 'Not sure yet';
   const chooseFamily = (id: string | null) => {
     familyTouched.current = true;
