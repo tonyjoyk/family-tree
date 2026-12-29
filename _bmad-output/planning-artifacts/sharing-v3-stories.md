@@ -33,7 +33,7 @@ Spec 3.1. Screen only. Tom opens the Parambil family page, taps a quiet "Share" 
 - Every family page shows "Share" (icon and word, teal, 48 px target) to the right of the family name. It shares the whole tree. (Owner update, 29 Dec 2026: which family is home depends on who is looking and is an open question, so story 1 has no home-family logic.)
 - It opens a sheet: "Share the Parambil tree", "Family code 48213", black "Send on WhatsApp", outlined "Copy the link". A tree with no code shows no code line.
 - Home's top-bar Share opens the same sheet. `/t/<key>/share` stays as it is today ("Share the family tree"); `?new=1` keeps "Your family tree is ready" until story 6.
-- The WhatsApp message is the three lines of spec 3.1, with the site read from the page's address.
+- The WhatsApp message is the three lines of spec 3.1 with a blank line between, the site read from the page's address; until story 7, line 2 says "tap Join a family tree" (spec 3.1, fix round). Under the code, the sheet keeps "Anyone with the link or the code can see and change this tree."
 - A long family name wraps and is never cut. At 150% text and up (and under 280 wide), Share sits on its own line.
 - `RULES.md` 1.1 (Share row) and `DESIGN.md` say the same.
 
