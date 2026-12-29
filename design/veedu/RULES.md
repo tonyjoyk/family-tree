@@ -260,6 +260,7 @@ Do: sheets close with a visible button.
 **8.6 Screen readers hear a name and a state.**
 A person row is one label: the name, then the real name, "man" or "woman" and "in memory" when they apply, then the second line with its dots as pauses (real names, 28 Dec 2026).
 Do: "Peramachi, Monamma. Achachen's wife, age 80.", "Ammachi, Annamma, in memory. Achachen's mother.", "Mini, new, from the Chempakamattom family. Opens Mini's page." Headers are headings. The status line is announced.
+A list that changes as she types announces one short line, never the rows: "3 people found", `No one called "Maria" in this tree yet.` (Search, the find screen, "Which one is you?"; code review 2, 29 Dec 2026).
 
 **8.7 Never make a date the only way to say how old someone is.** (Tony, 28 Dec 2026; `design/wireframes/age-dob/`, option A)
 Why: elders often don't know a birth year, and a link to "type a rough age instead" was not found.
@@ -271,7 +272,7 @@ With unsaved changes on the Add or Edit form (a date still in its sheet counts),
 
 **8.9 One "Name" box, and the person says which name it is.** (Tony, 28 Dec 2026; `design/wireframes/names/`, the hybrid of A and C)
 Why: an elder starts with the pet name one day and the full name the next; "Name the family uses" made her type it twice or lose one.
-Do: the Add and Edit form opens with "Name", then "Which name is this?" (Called name / Full name, the same tiles as "Man or woman") right under it, then the other box, named for the other name: "Full name (if you know it)" or "Called name (if different)". The name in the first box is the main name on every page. The app guesses once, before the form is on screen, and only for a name carried from a search: one word is a called name, two or more words (initials count) a full name. The same name in both boxes shows "Same as above. Saved once." in grey and the second is saved empty. The person page names the other one under the heading ("Called name Molly", "Full name Mary Paul").
+Do: the Add and Edit form opens with "Name", then "Which name is this?" (Called name / Full name, the same tiles as "Man or woman") right under it, then the other box, named for the other name: "Full name (if you know it)" or "Called name (if different)". On "Add yourself" it is "Full name (if different)": she is never asked whether she knows her own name (your-families step 1, 5.4). The name in the first box is the main name on every page. The app guesses once, before the form is on screen, and only for a name carried from a search: one word is a called name, two or more words (initials count) a full name. The same name in both boxes shows "Same as above. Saved once." in grey and the second is saved empty. The person page names the other one under the heading ("Called name Molly", "Full name Mary Paul").
 Don't: change the tile while she types, or guess on the Edit form.
 
 **8.10 The name stays in view.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, sticky A)

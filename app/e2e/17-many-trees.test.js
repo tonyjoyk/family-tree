@@ -97,6 +97,12 @@ test('phone B: finds the family by name (nothing before 4 letters), a wrong code
   await ub.tap('Open the tree');
   await ub.expectText(`You're in the ${NAME} family tree.`);
   assert.match(b.url(), new RegExp(`/t/${key}`));
+  // Joining goes on to "Which one is you?" (owner default, your-families step 1), or with nobody in the
+  // tree yet to the family page; Home is one tap away.
+  await b.waitForURL(new RegExp(`/t/${key}/(who|family/)`));
+  if (/\/who/.test(b.url())) await ub.tap('Not now');
+  await ub.tap('Families', 'tab');
+  await ub.expectHome();
   await ub.shot('many-trees-09-joined-home');
 }));
 

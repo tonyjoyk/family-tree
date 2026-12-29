@@ -61,7 +61,11 @@ What the owner's review and the rules found, and the fix. Rule numbers are `desi
   - `asked`: "Which one is you?" has been answered or passed with "Not now". It is not asked again.
   - `last`: the one of her families she looked at last.
 - It is not proof of who she is. It only decides what she sees first. Everyone with the link can still see and change the whole tree, as today.
-- **Her families** (`myFamilies`): the family she was born in (`familyId`) and the family she married into (`joinedFamilyId`), where each exists in the tree. Two at most. Order: the tree's home family first if it is one of hers (the family named like the tree, else the first family), otherwise the birth family first. The order never changes while she uses the app.
+- **Her families** (`myFamilies`): the family she was born in (`familyId`) and the family she married into, where each exists in the tree. Two at most.
+  - **The family she married into** (built, batch 1 fixes, 29 Dec 2026), for a woman, or anyone whose gender is not set: her husband's birth family, else a child's birth family (as `otherFamilies` does: a widow whose husband is not in the tree, or is "Name not added", but whose children were born Parambil, is in the Parambil family), else the family she was added from and not linked to yet (`joinedFamilyId`). Never her own birth family.
+  - **Remarriage:** with two husbands born in other families, the one she has children with counts; if both or neither, the one linked last (the most recent marriage). With no husband, the children's family that most of her children were born in, the youngest child's on a tie.
+  - A man keeps one family, his own (section 8); `joinedFamilyId` still counts for him.
+  - **On "Which one is you?"** someone with neither family (a man who married in, with no birth family set) is listed where the family page shows him: under his wife's family, not under "No family yet". Order: the tree's home family first if it is one of hers (the family named like the tree, else the first family), otherwise the birth family first. The order never changes while she uses the app.
 - A link can name a person: `/t/<key>#p=<person id>`. The part after `#` is read on the phone and never sent to the server.
 
 ## 4. Routing
@@ -78,6 +82,7 @@ What the owner's review and the rules found, and the fix. Rule numbers are `desi
 | 6 | `me.id` not set, asked | The tree's home family page, as live, with no tabs. Home shows the link "Which one is you?" |
 | 7 | `me.id` is no longer in the tree (removed, or made one with another person) | If the app knows which person was kept, `me.id` follows. Otherwise `me` is cleared and rule 5 applies |
 | 8 | A new phone | Nothing is kept on Veedu's side, so rules 3 or 4 apply again: one link, one tap |
+| 9 | Joining with the family's name and code (owner default, 29 Dec 2026) | "Which one is you?" straight away, with no welcome (she has just typed the name and code). If the phone already knows her in that tree, rule 2. With nobody to choose yet, the home family page |
 
 Leaving "Which one is you?":
 
@@ -102,9 +107,9 @@ Shown the first time a tree is opened on a phone, and for a named link while the
 |---|---|---|
 | Line above the title (`meta`) | none | For Rosa |
 | Title (`title`) | Parambil family tree | Parambil family tree |
-| Line under it (`meta`) | 7 people | George's wife · Annie's mother |
+| Line under it (`meta`) | 7 people (everyone in the tree, people in memory included; built, UX audit 6) | George's wife · Annie's mother (breaks after the dot first, `labels.lineBreaks`) |
 | Black button | Open the Parambil tree | Open the Parambil tree |
-| Link under it | none | I'm not Rosa |
+| Link under it | none | I'm not Rosa (the blue, underlined `link` style; frames `r4-welcome` and `n1-not-welcome` drew it black and are superseded) |
 
 The named line is who she is, in at most two phrases: husband or wife first, then one child ("Annie's mother"), else a parent ("Paul Parambil's daughter"). It lets her check the link is hers. No "Find the family you were born in" row: the tabs and the add row replace it.
 
@@ -115,8 +120,8 @@ Asked once per tree on a phone (rules 4 and 5), and whenever she taps "I'm not R
 - **Top bar:** Back, the mark, and at the right the words **Not now** (17/600, 48 high).
 - **Title:** Which one is you?
 - **Search field** (the live Search field; `autocapitalize="words"`): placeholder **Type your name**. Not focused on arrival, so the keyboard does not cover the names.
-- **Before typing:** every living person, one group per family, the tree's home family first. Group header: the family's name (`PARAMBIL FAMILY`, `GOMEZ FAMILY`). Rows are the live person rows with the find screen's divider. Order inside a family: as on its family page. A person appears once, under the family she married into if she has one. The second line names the parent or partner in full, as on Search ("Joseph's wife · age 58", "Paul Parambil's son · age 61"). If she has chosen before, her row carries "You".
-- **Pinned to the bottom, always in view while the field is empty:** one outlined button, **Not here? Add your name**. The list scrolls under it and ends with enough space for the last row to clear it.
+- **Before typing:** every living person, one group per family, the tree's home family first. Group header: the family's name (`PARAMBIL FAMILY`, `GOMEZ FAMILY`). Rows are the live person rows with the find screen's divider. Order inside a family: as on its family page. A person appears once, under the family she married into if she has one. The second line names the parent or partner in full, as on Search ("Joseph's wife · age 58", "Paul Parambil's son · age 61"): the partner first for someone listed under the family she married into, the parent first otherwise, then the age; "Age 92" when there is nobody to name (built, UX audit 6). The count of people found is announced in one hidden line ("3 people found"), as on Search; the list itself is not a live region. If she has chosen before, her row carries "You".
+- **Pinned to the bottom, always in view while the field is empty:** one outlined button, **Not here? Add your name**, on a `hairline` top edge (frame `e2-who`; the shared dock edge elsewhere stays `border`). The list scrolls under it and ends with enough space for the last row to clear it.
 - **Typing, with matches** (close spellings too, as Search): the matching rows, then, 12 below, the button **Not here? Add your name**, full width, 56 high, outlined quietly (1px `border`; owner, 29 Dec; `e2-search-v2`). The no-match button and the pinned button take the same outline. The pinned button is hidden while there is text, so the keyboard and the button never squeeze the results.
 - **Typing, no match:** the line **No one called "Maria" in this tree yet.** and, 16 below, the outlined button **Add yourself as Maria**.
 - No black button. Tapping a person chooses at once; there is no confirm. The next page says "Hello Elsa." with "I'm not Elsa", which is the way back.
@@ -132,6 +137,8 @@ The live status line, after she picks herself on "Which one is you?": **Hello El
 - Title: **Add yourself**.
 - "Family they were born in" reads **Family you were born in**.
 - A name typed in the search is carried into "Name", as from Search today.
+- The second name box reads **Full name (if different)**, not "Full name (if you know it)": she is not asked whether she knows her own name (UX audit 3). When the first box is the full name it stays "Called name (if different)".
+- "Already in the tree?" offers only people who can be "you": never someone in memory (code review 6).
 
 Everything else is the live form: Name, Which name is this?, Man or woman, Age or Date of birth, black **Save**. Save sets `me.id` to the new person and opens **her own page**, marked You, with the live line "Added Maria." From there "Add a relative" links her to her husband or her parents, as today. Back with something typed asks "Discard this new person?" (8.8) and returns to "Which one is you?".
 
@@ -198,7 +205,7 @@ Result: her record gets that birth family (a new family is made first, in the sa
 
 ### 5.10 "I'm not Rosa" (`n1-not-welcome`, `n2-not-page`)
 
-Three places, one result: "Which one is you?" opens, with Back.
+Three places, one result: "Which one is you?" opens, with Back. All three are the blue, underlined `link` style (built; frames `n1-not-welcome` and `r4-welcome` drew it black and are superseded).
 
 | Where | Copy |
 |---|---|

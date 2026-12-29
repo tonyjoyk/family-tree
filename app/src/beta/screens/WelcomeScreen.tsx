@@ -7,7 +7,7 @@ import { namedLine } from '@/beta/model/who';
 import { useVeedu } from '@/theme/veedu';
 
 import { Screen, TopBar, useDocumentTitle } from '../ui/chrome';
-import { Avatar, Button, TextLink, Txt } from '../ui/kit';
+import { Avatar, Button, Phrases, TextLink, Txt } from '../ui/kit';
 import type { TreeCtx } from './common';
 
 /**
@@ -26,9 +26,10 @@ export function Welcome({ ctx, named, onOpen, onNotMe }: { ctx: TreeCtx; named: 
   const home = homeFamily(index, treeName);
   const people = index.people.filter((p) => !p.isPlaceholder).length;
   const line = (person && namedLine(index, person)) ?? countText(people);
-  const meta = (text: string) => (
+  const meta = (text: string, phrases = false) => (
     <Txt variant="meta" color={t.color.inkMuted} style={[{ textAlign: 'center' }, { overflowWrap: 'anywhere' } as object]}>
-      {text}
+      {/* Who she is breaks after the dot first, as a person row's second line (UX audit 4). */}
+      {phrases ? <Phrases line={text} /> : text}
     </Txt>
   );
   return (
@@ -40,7 +41,7 @@ export function Welcome({ ctx, named, onOpen, onNotMe }: { ctx: TreeCtx; named: 
           <Txt variant="title" accessibilityRole="header" aria-level={1} style={[{ textAlign: 'center' }, { overflowWrap: 'anywhere' } as object]}>
             {title}
           </Txt>
-          {meta(line)}
+          {meta(line, true)}
         </View>
       </View>
       <View style={{ marginTop: 32 }}>

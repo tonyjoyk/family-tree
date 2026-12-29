@@ -1,7 +1,7 @@
 import { ageText } from './dates';
 import { familyCards, isMember, threadView } from './familyPage';
 import type { TreeIndex } from './graph';
-import { birthFamilyId, cap, familyLabel, familyNameOf, join, NO_FAMILY_YET, parentLine, parentWord, spouseLine } from './labels';
+import { birthFamilyId, cap, familyLabel, familyNameOf, join, NO_FAMILY_YET, otherFamilies, parentLine, parentWord, spouseLine } from './labels';
 import { choosable, homeFamily, marriedFamilyId } from './me';
 import { matchName, type NameMatch } from './names';
 import type { Family, Id, Person } from './types';
@@ -44,8 +44,17 @@ export interface WhoGroup {
   rows: WhoRow[];
 }
 
-/** The group a person is listed under on "Which one is you?": the family she married into, else her own. */
-export const whoGroupOf = (index: TreeIndex, p: Person): Id | null => marriedFamilyId(index, p) ?? birthFamilyId(index, p);
+/**
+ * The group a person is listed under on "Which one is you?": the family she married into, else her
+ * own; with neither (a man who married in, his family not set), where a family page shows him.
+ */
+export function whoGroupOf(index: TreeIndex, p: Person): Id | null {
+  const placed = () => {
+    const o = otherFamilies(index, p);
+    return o.linked[0] ?? o.notLinked;
+  };
+  return marriedFamilyId(index, p) ?? birthFamilyId(index, p) ?? placed();
+}
 
 /**
  * "Which one is you?" before typing (5.2): every living person once, one group per family, the

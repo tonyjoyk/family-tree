@@ -7,16 +7,22 @@ const memory = new Map<string, string>();
 
 export const safeStore = {
   get(k: string): string | null {
+    // A write that fell back to memory (storage full, or off) is newer than what storage holds.
+    if (memory.has(k)) return memory.get(k)!;
     try {
       if (typeof localStorage !== 'undefined') return localStorage.getItem(k);
     } catch {
       // Storage switched off: this session only.
     }
-    return memory.get(k) ?? null;
+    return null;
   },
   set(k: string, v: string) {
     try {
-      if (typeof localStorage !== 'undefined') return localStorage.setItem(k, v);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(k, v);
+        memory.delete(k);
+        return;
+      }
     } catch {
       // Storage full or switched off: this session only.
     }

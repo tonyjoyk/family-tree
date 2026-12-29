@@ -170,6 +170,15 @@ test('at 320 wide and at 200% text: both welcomes wrap, nothing cut or sideways'
         await openButton(page).waitFor();
         assert.deepEqual(await h.sideways(page), []);
         assert.deepEqual(await h.smallTargets(page), []);
+        if (hash) {
+          // Who she is breaks after the dot first, never inside "Annie's mother" (UX audit 4).
+          const lines = await page.evaluate(() => {
+            const el = [...document.querySelectorAll('div[dir]')].find((d) => d.getBoundingClientRect().height > 0 && !d.querySelector('div[dir]') && d.textContent.replace(/\u00a0/g, ' ').includes("George's wife · Annie's mother"));
+            return el ? el.innerText.split('\n').map((x) => x.replace(/\u00a0/g, ' ').trim()).filter(Boolean) : null;
+          });
+          assert.ok(lines, 'the line is there');
+          if (lines.length > 1) assert.deepEqual(lines, ["George's wife ·", "Annie's mother"], `breaks after the dot: ${JSON.stringify(lines)}`);
+        }
         await u.shot(`${name}-${suffix}`);
       })();
       await context.close();

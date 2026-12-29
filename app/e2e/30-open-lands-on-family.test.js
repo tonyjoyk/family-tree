@@ -63,7 +63,7 @@ test('opening /t/<key> shows the home family page first; Home is never painted',
 test('Back in the top bar reaches Home, and Home stays', T, h.guard(() => page, 'back-home', async () => {
   await u.tap('Back');
   await page.waitForURL(onHome());
-  await u.expectText('Parambil family tree');
+  await u.expectHome();
   await page.waitForTimeout(1500);
   assert.match(page.url(), onHome(), 'no bounce back to the family page');
   await u.shot('yf-b-home-after-back');
@@ -71,7 +71,7 @@ test('Back in the top bar reaches Home, and Home stays', T, h.guard(() => page, 
 
 test('a reload of Home stays on Home', T, h.guard(() => page, 'reload-home', async () => {
   await page.reload();
-  await u.expectText('Parambil family tree');
+  await u.expectHome();
   await page.waitForTimeout(1500);
   assert.match(page.url(), onHome());
 }));
@@ -82,14 +82,14 @@ test("the browser's Back reaches Home too, and the Families tab shows Home", T, 
   await familyTitle('Parambil family').waitFor();
   await page.goBack();
   await page.waitForURL(onHome());
-  await u.expectText('Parambil family tree');
+  await u.expectHome();
   await page.waitForTimeout(1200);
   assert.match(page.url(), onHome());
   // The Families tab from a family page: Home, as today.
   await u.tapPerson('Gomez family');
   await familyTitle('Gomez family').waitFor();
   await u.tap('Families', 'tab');
-  await u.expectText('Parambil family tree');
+  await u.expectHome();
   await page.waitForTimeout(1200);
   assert.match(page.url(), onHome());
 }));
@@ -119,7 +119,7 @@ test('a deep link opens its own page: no move to a family page', T, h.guard(() =
   assert.match(page.url(), onFamily(tree.G));
   // From the deep link, the Families tab shows Home and stays.
   await u.tap('Families', 'tab');
-  await u.expectText('Parambil family tree');
+  await u.expectHome();
   await page.waitForTimeout(1200);
   assert.match(page.url(), onHome());
 }));
@@ -152,7 +152,7 @@ test('a tree with no family stays on Home', T, h.guard(() => page, 'no-family', 
   await h.seedMe(ctx, bare.key, { asked: true });
   const p = await ctx.newPage();
   await p.goto(`${h.BASE}/t/${bare.key}`);
-  await h.ui(p).expectText('Thomas family tree');
+  await h.ui(p).expectHome();
   await p.waitForTimeout(1500);
   assert.match(p.url(), new RegExp(`/t/${bare.key}/?$`));
   await ctx.close();
@@ -171,7 +171,7 @@ test('at 320 wide and at 200% text: the family page is the first screen, nothing
     assert.deepEqual(await h.sideways(page), []);
     await u.shot(name);
     await u.tap('Back');
-    await u.expectText('Parambil family tree');
+    await u.expectHome();
     assert.deepEqual(await h.sideways(page), []);
     await u.shot(`${name.replace('family-first', 'home-after-back')}`);
   }

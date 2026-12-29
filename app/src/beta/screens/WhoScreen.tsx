@@ -41,6 +41,12 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
   const groups = whoList(index, treeName, getToday());
   const typed = q.trim();
   const results = whoSearch(groups, typed);
+  // Announced once the list settles, not on each letter.
+  const [said, setSaid] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setSaid(!typed ? '' : results.length ? `${results.length === 1 ? '1 person' : `${results.length} people`} found` : `No one called "${typed}" in this tree yet.`), 500);
+    return () => clearTimeout(id);
+  }, [typed, results.length]);
 
   // Focus lands on the title, not the field, so the keyboard does not cover the names (7).
   useEffect(() => {
@@ -96,7 +102,8 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
     <Screen
       top={<TopBar left="back" onLeft={back} onRight={notNow} rightText="Not now" rightWords rightLabel="Not now" />}
       status={status}
-      dockEdge
+      // A hairline, not the shared `border` edge: it would sit as a second grey line 12 above the button's own (UX audit 5).
+      dockEdge="hairline"
       // Pinned, always in view while the field is empty; hidden while there is text, so the keyboard
       // and the button never squeeze the results (5.2).
       dock={typed ? undefined : addButton('Not here? Add your name')}
@@ -123,7 +130,11 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
           returnKeyType="search"
         />
       </View>
-      <View accessibilityLiveRegion="polite" aria-live="polite">
+      {/* One short line is announced as she types, never the rows (code review 2; as on Search). */}
+      <View accessibilityLiveRegion="polite" aria-live="polite" style={visuallyHidden}>
+        <Txt variant="meta">{said}</Txt>
+      </View>
+      <View>
         {typed ? (
           results.length ? (
             <>
@@ -148,3 +159,5 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
     </Screen>
   );
 }
+
+const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 } as const;

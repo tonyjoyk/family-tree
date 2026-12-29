@@ -37,6 +37,7 @@ import { linkWithUndo, undoLink } from '../linking';
 import { mergeWithUndo } from '../merging';
 import { familyHref, goBack, howHref, personHref, sameHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
 import { chooseMe } from '../ui/me';
+import { choosable } from '@/beta/model/me';
 import { getToday } from '../today';
 import { Screen, StatusLine, Title, TopBar } from '../ui/chrome';
 import { AgeOrBirth, BirthSheet, ChoicePair, DateBox, emptyDate, ErrorText, FieldBlock, Input, SelectButton, type DateInput } from '../ui/form';
@@ -257,7 +258,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     const locked = ageBoxLocked(initial.birth, initial.inMemory);
     const labels: Record<string, string[]> = {
       name: ['Name'],
-      other: [initial.mainIsFull ? 'Called name (if different)' : 'Full name (if you know it)'],
+      other: [initial.mainIsFull ? 'Called name (if different)' : self ? 'Full name (if different)' : 'Full name (if you know it)'],
       birth: locked ? ['^Date of birth: '] : ['Age in years', '^Date of birth: '],
       ormma: ['^Ormma day: '],
     };
@@ -352,6 +353,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     if (dismissed.includes(normalizeName(calledName))) return [];
     // Never offer someone the link would refuse as their husband or wife, or brother or sister (QA, 28 Dec 2026).
     const found = findDuplicates(index, { calledName, legalName: legalName || undefined }, anchor ? [anchor.id] : []).filter((p) => {
+      // "Add yourself": only someone who can be "you", never a person in memory (code review 6).
+      if (self && !choosable(index, p.id)) return false;
       const rel = anchor ? relationFor(p.gender) : undefined;
       const why = rel ? linkRefusal(index, p.id, anchor!.id, rel) : null;
       return why !== 'spouse' && why !== 'sibling';
@@ -668,7 +671,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   };
 
   /** The second name box is named for the other name (RULES 8.9). */
-  const otherLabel = mainIsFull ? 'Called name (if different)' : 'Full name (if you know it)';
+  // "Add yourself": she is not asked whether she knows her own name (UX audit 3).
+  const otherLabel = mainIsFull ? 'Called name (if different)' : self ? 'Full name (if different)' : 'Full name (if you know it)';
   const g0 = impliedGender ?? gender;
   const them = g0 === 'f' ? 'her' : g0 === 'm' ? 'him' : 'them';
   const pageFamilyName = pageFamily ? familyLabel(index.family(pageFamily)!.name) : '';

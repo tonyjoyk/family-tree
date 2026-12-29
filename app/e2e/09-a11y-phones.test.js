@@ -37,7 +37,11 @@ const pages = () => {
   const k = tree.key;
   return [
     ['Start', `/?new=1`, 'Start a family tree'],
-    ['S1', `/t/${k}`, 'Chempakamattom family tree'],
+    // A tree new to this phone opens on the welcome page (your-families step 1, 5.1).
+    ['Welcome', `/t/${k}`, h.welcomeMarker('Chempakamattom')],
+    // Home itself, reached as people reach it: through the welcome or the question ("Not now"), then Families.
+    ['S1', `/t/${k}`, h.homeMarker, (page, query) => h.openHome(page, k, query ? `?${query}` : '')],
+    ['Which one is you?', `/t/${k}/who`, 'Which one is you?'],
     ['S2', `/t/${k}/family/${tree.familyId}`, 'Eldest first'],
     ['S3', `/t/${k}/person/appu?trail=f:${tree.familyId},p:joy`, h.personMarker('Appu')],
     ['S4', `/t/${k}/add?anchor=joy&relation=daughter`, "Joy's daughter"],
@@ -52,13 +56,14 @@ async function sweep(label, contextOpts, query = '') {
   const problems = [];
   const context = await browser.newContext(contextOpts);
   try {
-    for (const [name, path, text] of pages()) {
+    for (const [name, path, text, open] of pages()) {
       const page = await context.newPage();
       const errors = h.watch(page);
       const u = h.ui(page);
       const url = `${h.BASE}${path}${query ? (path.includes('?') ? '&' : '?') + query : ''}`;
       try {
-        await page.goto(url);
+        if (open) await open(page, query);
+        else await page.goto(url);
         if (!(await u.seeMarker(text, 15_000))) {
           problems.push(`${name}: "${text}" not shown`);
           continue;
@@ -195,7 +200,7 @@ test('Keyboard: Tab moves through the controls and the focused control shows a v
   const u = h.ui(page);
   try {
     await h.openHome(page, tree.key);
-    await u.expectText('Chempakamattom family tree');
+    await u.expectHome();
     const seen = [];
     const noRing = [];
     for (let i = 0; i < 14; i++) {
@@ -321,8 +326,9 @@ test('Every control has a spoken name; the status line is a live region', T, asy
   const u = h.ui(page);
   const unnamed = [];
   try {
-    for (const [name, path, text] of pages()) {
-      await page.goto(`${h.BASE}${path}`);
+    for (const [name, path, text, open] of pages()) {
+      if (open) await open(page, '');
+      else await page.goto(`${h.BASE}${path}`);
       await u.seeMarker(text, 15_000);
       const bad = await page.evaluate(() =>
         [...document.querySelectorAll('[role=button],[role=link],[role=tab],[role=radio],input,button,a')]
@@ -333,7 +339,7 @@ test('Every control has a spoken name; the status line is a live region', T, asy
       if (bad.length) unnamed.push(`${name}: ${bad.join(' ')}`);
     }
     await h.openHome(page, tree.key);
-    await u.expectText('Chempakamattom family tree');
+    await u.expectHome();
     assert.ok(await page.locator('[role=status][aria-live=polite]').count(), 'status line is role=status, aria-live=polite');
     assert.deepEqual(unnamed, []);
   } finally {

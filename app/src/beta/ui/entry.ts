@@ -76,25 +76,28 @@ function readLoad(): Load | null {
 
 const load = readLoad();
 let loadTaken = false;
-let requested: { key: string; at: number } | null = null;
+let requested: { key: string; at: number; ask: boolean } | null = null;
 /** A request not taken by a Home this soon (the tree's Home was already open) lapses. */
 const REQUEST_MS = 3000;
 
-/** In-app: the next Home of this tree is an opening (Start's list, `/` reopening the last tree). */
-export function openTreeEntry(key: string, now = Date.now()) {
-  requested = { key, at: now };
+/**
+ * In-app: the next Home of this tree is an opening (Start's list, `/` reopening the last tree).
+ * `ask`: joining with the name and code, which asks "Which one is you?" with no welcome (routing rule 9).
+ */
+export function openTreeEntry(key: string, { now = Date.now(), ask = false }: { now?: number; ask?: boolean } = {}) {
+  requested = { key, at: now, ask };
 }
 
 /**
  * True once per opening: for the first Home of a page loaded at `/t/<key>` by an opening (not a
  * reload, not Back into a reloaded page), or after openTreeEntry. `named` is the `#p=` of that load.
  */
-export function takeEntry(key: string, now = Date.now()): { named: string | null } | null {
+export function takeEntry(key: string, now = Date.now()): { named: string | null; ask?: boolean } | null {
   const asked = requested;
   requested = null;
   if (asked && asked.key === key && now - asked.at < REQUEST_MS) {
     loadTaken = true;
-    return { named: null };
+    return { named: null, ask: asked.ask };
   }
   if (loadTaken || !load) return null;
   loadTaken = true;

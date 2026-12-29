@@ -206,6 +206,12 @@ function ui(page) {
         throw new assert.AssertionError({ message: `expected to see ${text} on ${page.url()}` });
       });
     },
+    /** Home (S1) itself, not the welcome page that shares its title: its "Add a family" is on Home only. */
+    async expectHome(timeout = T) {
+      await vis(page.getByRole('button', { name: 'Add a family', exact: true })).waitFor({ state: 'visible', timeout }).catch(() => {
+        throw new assert.AssertionError({ message: `expected Home ("Add a family") on ${page.url()}` });
+      });
+    },
     async expectNoText(text) {
       const n = await page.getByText(text).filter({ visible: true }).count();
       assert.equal(n, 0, `did not expect to see ${text} on ${page.url()}`);
@@ -516,11 +522,18 @@ async function openHome(page, key, query = '') {
   await u.vis(page.getByRole('button', { name: 'Add a family', exact: true })).waitFor({ timeout: 15_000 });
 }
 
+/** Home's marker for route sweeps: "Add a family", which the welcome page (same title) does not have. */
+const homeMarker = Object.assign((page) => page.getByRole('button', { name: 'Add a family', exact: true }), { toString: () => 'Add a family (Home only)' });
+/** The welcome page's marker: its one black button. */
+const welcomeMarker = (family) => Object.assign((page) => page.getByRole('button', { name: `Open the ${family} tree`, exact: true }), { toString: () => `Open the ${family} tree (welcome)` });
+
 /** The person page's marker for route sweeps: its top-bar Edit, named for them. */
 const personMarker = (name) => Object.assign((page) => page.getByRole('button', { name: `Edit ${name}'s details`, exact: true }), { toString: () => `Edit ${name}'s details (top bar)` });
 
 module.exports = {
   personMarker,
+  homeMarker,
+  welcomeMarker,
   yourFamiliesTree,
   seedMe,
   readMe,

@@ -10,6 +10,7 @@ import { useVeedu } from '@/theme/veedu';
 
 import { goBack, treeHref } from '../nav';
 import { Screen, Title, TopBar } from '../ui/chrome';
+import { openTreeEntry } from '../ui/entry';
 import { CodeInput, ErrorText, FieldBlock, Input } from '../ui/form';
 import { Avatar, Button, Icon, Muted, TextLink, Txt } from '../ui/kit';
 import { useRevealOnError } from './common';
@@ -175,6 +176,8 @@ function JoinCode({ tree, among, onBack }: { tree: FoundTree; among: number; onB
       await rememberTree(key);
       await noteTree(key, tree.name);
       getStore(key).showFlash(joinedText(tree.name));
+      // An opening: "Which one is you?" straight away, unless this phone knows her in the tree (routing rule 9).
+      openTreeEntry(key, { ask: true });
       router.replace(treeHref(key));
     } catch (e) {
       setBusy(false);

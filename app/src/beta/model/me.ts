@@ -43,18 +43,38 @@ export function homeFamily(index: TreeIndex, treeName: string): Family | null {
 }
 
 /**
- * The family she married into: for a woman, the family her husband was born in; for anyone, the
- * family they were added from and not linked to yet (`joinedFamilyId`). Never her own birth family.
- * A man whose wife married in has one family, his own (section 8).
+ * The family she married into (section 3, as built after the batch 1 review). For a woman, or
+ * anyone whose gender is not set:
+ * 1. her husband's birth family. With two husbands born in other families (a remarriage), the one
+ *    she has children with; if both or neither, the one linked last, the most recent marriage;
+ * 2. else a child's birth family, as `otherFamilies` (rule 3): a widow whose husband is not in the
+ *    tree, or is "Name not added". With children in two families, the one most were born in, the
+ *    youngest child's on a tie;
+ * 3. else, for anyone, the family they were added from and not linked to yet (`joinedFamilyId`).
+ * Never her own birth family. A man whose wife married in has one family, his own (section 8).
  */
 export function marriedFamilyId(index: TreeIndex, p: Person): Id | null {
   const own = birthFamilyId(index, p);
-  if (p.gender === 'f') {
-    for (const s of index.spouses(p)) {
-      if (s.isPlaceholder || s.gender === 'f') continue;
-      const f = birthFamilyId(index, s);
-      if (f && f !== own) return f;
+  const other = (f: Id | null): f is Id => !!f && f !== own;
+  if (p.gender !== 'm') {
+    const kids = index.children(p).filter((c) => !c.isPlaceholder);
+    // Linked last first. A husband: a man, or (her gender not set) anyone but a woman.
+    const husbands = index
+      .spouses(p)
+      .filter((s) => !s.isPlaceholder && (s.gender === 'm' || (p.gender == null && s.gender !== 'f')) && other(birthFamilyId(index, s)))
+      .reverse();
+    const withKids = husbands.find((s) => kids.some((c) => index.parents(c).some((x) => x.id === s.id)));
+    const husband = withKids ?? husbands[0];
+    if (husband) return birthFamilyId(index, husband);
+    // Youngest first, so the youngest's family wins a tie.
+    const counts = new Map<Id, number>();
+    for (const c of [...kids].reverse()) {
+      const f = birthFamilyId(index, c);
+      if (other(f)) counts.set(f, (counts.get(f) ?? 0) + 1);
     }
+    let best: Id | null = null;
+    for (const [f, n] of counts) if (best === null || n > counts.get(best)!) best = f;
+    if (best) return best;
   }
   const j = p.joinedFamilyId;
   return j && j !== own && index.family(j) ? j : null;

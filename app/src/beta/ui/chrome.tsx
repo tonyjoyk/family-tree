@@ -51,8 +51,11 @@ export function Screen({
    * brought into view or a layout change (code review minor 9).
    */
   onUserScroll?: () => void;
-  /** A hairline on top of the dock, so text scrolling under it reads as passing under an edge, not cut (built-screens audit 6). */
-  dockEdge?: boolean;
+  /**
+   * A line on top of the dock, so text scrolling under it reads as passing under an edge, not cut
+   * (built-screens audit 6): `border` grey; 'hairline' on "Which one is you?" only (UX audit 5).
+   */
+  dockEdge?: boolean | 'hairline';
   /** The body's scroll position, for the sticky name (RULES.md 8.10). */
   onScrollY?: (y: number) => void;
 }) {
@@ -64,7 +67,7 @@ export function Screen({
     paddingTop: 12,
     paddingBottom: tabs ? 8 : Math.max(insets.bottom, 16),
     backgroundColor: t.color.bg,
-    ...(dockEdge ? { borderTopWidth: 1, borderTopColor: t.color.border } : {}),
+    ...(dockEdge ? { borderTopWidth: 1, borderTopColor: dockEdge === 'hairline' ? t.color.hairline : t.color.border } : {}),
   };
   const sticky = !!dock && !!afterDock && scroll && Platform.OS === 'web';
   return (

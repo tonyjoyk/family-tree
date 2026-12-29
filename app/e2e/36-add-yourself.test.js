@@ -21,10 +21,10 @@ async function newPhone(opts = {}) {
 }
 const heading = (page, name) => page.getByRole('heading', { name, exact: true }).filter({ visible: true });
 /** "Which one is you?", asked on opening the tree on a phone that has it (rule 5). */
-async function openWho(p, q = '') {
-  await p.page.goto(`${h.BASE}/t/${tree.key}/person/tom`);
+async function openWho(p, q = '', key = tree.key) {
+  await p.page.goto(`${h.BASE}/t/${key}/person/tom`);
   await p.u.personPage('Tom');
-  await p.page.goto(`${h.BASE}/t/${tree.key}${q}`);
+  await p.page.goto(`${h.BASE}/t/${key}${q}`);
   await heading(p.page, WHO).waitFor();
 }
 
@@ -49,6 +49,9 @@ test('from the pinned button: the form "Add yourself", "Family you were born in"
     assert.equal(await name.inputValue(), '', 'nothing typed, nothing carried');
     await u.expectText('Family you were born in');
     await u.expectNoText('Family they were born in');
+    // She is not asked whether she knows her own name (UX audit 3).
+    await u.expectText('Full name (if different)');
+    await u.expectNoText('Full name (if you know it)');
     // The live form: one black button, Save.
     assert.ok(await u.shown(page.getByRole('button', { name: 'Save', exact: true })));
     await u.shot('yf-h-form');
@@ -77,11 +80,12 @@ test('from a search that finds nobody: the name is carried; Save makes her "you"
     await u.waitStatus(/Added Maria\./);
     await u.shot('yf-h-her-page');
     const snap = await h.getTree(tree.key, (s) => s.people.some((x) => x.calledName === 'Maria'));
+    assert.equal(snap.people.filter((x) => x.calledName === 'Maria').length, 1, 'one Maria, saved once');
     const maria = snap.people.find((x) => x.calledName === 'Maria');
     assert.deepEqual(await h.readMe(page, tree.key), { id: maria.id, asked: true, last: null });
     // Her page took the place of the form and the question: Back goes to Home.
     await u.tap('Back');
-    await u.expectText('Parambil family tree');
+    await u.expectHome();
     // Not asked again.
     await page.goto(`${h.BASE}/t/${tree.key}`);
     await page.waitForURL(/\/family\//);
@@ -106,4 +110,26 @@ test('at 320 wide and at 200% text: the form wraps, nothing cut or sideways', T,
     })();
     await p.context.close();
   }
+});
+
+test('"Already in the tree?" never offers someone in memory as "you": Mary (in memory) is a new person', T, async () => {
+  // A tree of its own: the Maria added above would be offered as a close spelling.
+  const fresh = await h.yourFamiliesTree('36-add-yourself');
+  const p = await newPhone();
+  const { page, u, errors } = p;
+  await h.guard(() => page, 'add-yourself-memory', async () => {
+    await openWho(p, '', fresh.key);
+    await u.tap('Not here? Add your name');
+    await heading(page, 'Add yourself').waitFor();
+    await u.vis(page.getByLabel('Name', { exact: true })).fill('Mary');
+    await u.tap('Woman', 'radio');
+    await u.tap('Save');
+    await u.personPage('Mary');
+    await u.expectNoText("Yes, it's the same Mary");
+    const snap = await h.getTree(fresh.key, (s) => s.people.filter((x) => x.calledName === 'Mary').length === 2);
+    const mine = snap.people.find((x) => x.calledName === 'Mary' && !x.inMemory);
+    assert.equal((await h.readMe(page, fresh.key)).id, mine.id, 'she is the new Mary, not the one in memory');
+    assert.deepEqual(errors, []);
+  })();
+  await p.context.close();
 });

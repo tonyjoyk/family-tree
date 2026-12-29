@@ -40,7 +40,10 @@ const routes = () => {
   const k = tree.key;
   const f = tree.familyId;
   return [
-    ['S1 tree home', `/t/${k}`, 'Kokkad family tree'],
+    // A fresh browser opening the tree sees the welcome; a reload is not an opening, so Home (marked by
+    // "Add a family", which the welcome page with the same title lacks).
+    ['S1 tree home', `/t/${k}`, [h.welcomeMarker('Kokkad'), h.homeMarker]],
+    ['Which one is you?', `/t/${k}/who`, 'Which one is you?'],
     ['S0c share', `/t/${k}/share`, 'Share the family tree'],
     ['S2 family', `/t/${k}/family/${f}`, 'Eldest first'],
     ['S2 no family yet', `/t/${k}/family/none`, 'Loner'],
@@ -57,7 +60,9 @@ const routes = () => {
 
 test('Every route opens from a deep link in a fresh browser and again after a reload, with no forbidden copy', T, async () => {
   const problems = [];
-  for (const [name, path, text] of routes()) {
+  for (const [name, path, marker] of routes()) {
+    // One marker, or [on first open, after the reload].
+    const [text, again] = Array.isArray(marker) ? marker : [marker, marker];
     const context = await h.phone(browser);
     const page = await context.newPage();
     const errors = h.watch(page);
@@ -66,7 +71,7 @@ test('Every route opens from a deep link in a fresh browser and again after a re
       await page.goto(`${h.BASE}${path}`);
       if (!(await u.seeMarker(text, 15_000))) problems.push(`${name}: "${text}" not shown on first open`);
       await page.reload();
-      if (!(await u.seeMarker(text, 15_000))) problems.push(`${name}: "${text}" not shown after reload`);
+      if (!(await u.seeMarker(again, 15_000))) problems.push(`${name}: "${again}" not shown after reload`);
       const body = await page.evaluate(() => document.body.innerText);
       if (FORBIDDEN.test(body)) problems.push(`${name}: forbidden copy "${body.match(FORBIDDEN)[0]}"`);
       if (errors.length) problems.push(`${name}: ${errors.join(' | ')}`);
@@ -161,7 +166,7 @@ test('A link to a removed person or family says so, with a way back', T, async (
     await page.goto(`${h.BASE}/t/${tree.key}/person/no-such-person`);
     await u.expectText('This person is no longer in the tree.');
     await u.tap('Go to Families');
-    await u.expectText('Kokkad family tree');
+    await u.expectHome();
     await page.goto(`${h.BASE}/t/${tree.key}/family/no-such-family`);
     await u.expectText('This family is no longer in the tree.');
     await page.goto(`${h.BASE}/t/${tree.key}/edit/no-such-person`);
@@ -241,7 +246,7 @@ test('Remove after a reload on the Edit form lands on their family page; Back sh
     await page.goBack();
     await u.expectText('This person is no longer in the tree.');
     await u.tap('Go to Families');
-    await u.expectText('Kokkad family tree');
+    await u.expectHome();
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -269,7 +274,7 @@ test('Families › family › person › Edit, change a field, Remove: no Discar
     await waitPath(page, familyPath(), 'back on the Kokkad family page');
     await u.expectText('Eldest first');
     await page.goBack();
-    await u.expectText('Kokkad family tree');
+    await u.expectHome();
     await waitPath(page, `/t/${tree.key}`, 'Back goes to Families, not to Thomas');
     assert.deepEqual(errors, []);
   } finally {
@@ -286,7 +291,7 @@ test('Remove someone with no family from a link lands on Families', T, async () 
     await u.personPage('Drifter');
     await removeFromForm(u, 'Drifter');
     await waitPath(page, `/t/${tree.key}`, 'on Families');
-    await u.expectText('Kokkad family tree');
+    await u.expectHome();
   } finally {
     await context.close();
   }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { namedInHash, withoutPerson } from '../../ui/entry';
+import { namedInHash, openTreeEntry, takeEntry, withoutPerson } from '../../ui/entry';
 import { chooseMe, meKey, passMe, readMe, updateMe, writeMe } from '../../ui/me';
 import { TreeIndex } from '../graph';
 import { entryStep, homeFamily, landingFamily, marriedFamilyId, myFamilies, NO_ME, parseMe, type EntryInput, type Me } from '../me';
@@ -81,6 +81,53 @@ describe('myFamilies', () => {
     const list = people().map((p) => (p.id === 'rosa' ? { ...p, spouseIds: [], joinedFamilyId: C } : p.id === 'george' ? { ...p, spouseIds: [] } : p));
     const i = idx(snap({ people: list }));
     expect(names(myFamilies(i, i.get('rosa')!, 'Parambil'))).toEqual(['Chiramel']);
+  });
+  it('a widow whose husband is not in the tree: the family her children were born in (as otherFamilies)', () => {
+    const list = [...people().filter((p) => p.id !== 'george' && p.id !== 'rosa' && p.id !== 'annie'), person('rosa', { gender: 'f', familyId: null }), person('annie', { gender: 'f', motherId: 'rosa', birthDate: '2000' })];
+    const i = idx(snap({ people: list }));
+    expect(marriedFamilyId(i, i.get('rosa')!)).toBe(P);
+    expect(names(myFamilies(i, i.get('rosa')!, 'Parambil'))).toEqual(['Parambil']);
+  });
+  it('a widow whose husband is "Name not added": the family her children were born in; her own family stays hers', () => {
+    const list = [
+      ...people(),
+      person('ghostm', { calledName: '', isPlaceholder: true, gender: 'm', familyId: null, spouseIds: ['lucy'] }),
+      person('lucy', { gender: 'f', familyId: G, spouseIds: ['ghostm'], birthDate: '1950' }),
+      person('jojo', { gender: 'm', fatherId: 'ghostm', motherId: 'lucy', birthDate: '1975' }),
+    ];
+    const i = idx(snap({ people: list }));
+    expect(marriedFamilyId(i, i.get('lucy')!)).toBe(P);
+    expect(names(myFamilies(i, i.get('lucy')!, 'Parambil'))).toEqual(['Parambil', 'Gomez']);
+  });
+  it('remarriage: the husband she has children with; else the one linked last (the most recent marriage)', () => {
+    const base = people().filter((p) => p.id !== 'elsa' && p.id !== 'tom');
+    const second = person('chacko', { gender: 'm', familyId: C, spouseIds: ['elsa'], birthDate: '1960' });
+    // Children with Chacko (Chiramel): Chiramel, though Joseph is listed first.
+    const withKids = idx(snap({ people: [...base, second, person('elsa', { gender: 'f', familyId: G, spouseIds: ['joseph', 'chacko'] }), person('liz', { gender: 'f', familyId: C, fatherId: 'chacko', motherId: 'elsa' })] }));
+    expect(marriedFamilyId(withKids, withKids.get('elsa')!)).toBe(C);
+    // No children with either: the one linked last.
+    const none = idx(snap({ people: [...base, second, person('elsa', { gender: 'f', familyId: G, spouseIds: ['joseph', 'chacko'] })] }));
+    expect(marriedFamilyId(none, none.get('elsa')!)).toBe(C);
+    const flipped = idx(snap({ people: [...base, second, person('elsa', { gender: 'f', familyId: G, spouseIds: ['chacko', 'joseph'] })] }));
+    expect(marriedFamilyId(flipped, flipped.get('elsa')!)).toBe(P);
+    // Children with both: the one linked last.
+    const both = idx(snap({ people: [...base, second, person('elsa', { gender: 'f', familyId: G, spouseIds: ['joseph', 'chacko'] }), person('tom', { gender: 'm', fatherId: 'joseph', motherId: 'elsa' }), person('liz', { gender: 'f', familyId: C, fatherId: 'chacko', motherId: 'elsa' })] }));
+    expect(marriedFamilyId(both, both.get('elsa')!)).toBe(C);
+  });
+  it('no husband, children in two families: the family most of them were born in, the youngest\'s on a tie', () => {
+    const kids = (fams: [string, string][]) => fams.map(([id, f], n) => person(id, { familyId: f, motherId: 'lucy', birthDate: String(1980 + n) }));
+    const tree = (fams: [string, string][]) => idx(snap({ people: [...people(), person('lucy', { gender: 'f', familyId: null }), ...kids(fams)] }));
+    const more = tree([['k1', C], ['k2', P], ['k3', P]]);
+    expect(marriedFamilyId(more, more.get('lucy')!)).toBe(P);
+    const tie = tree([['k1', P], ['k2', C]]);
+    expect(marriedFamilyId(tie, tie.get('lucy')!)).toBe(C);
+  });
+  it('gender not set: a husband\'s family still counts; a man never takes his wife\'s or his children\'s family', () => {
+    const list = people().map((p) => (p.id === 'elsa' ? { ...p, gender: null } : p));
+    const i = idx(snap({ people: list }));
+    expect(marriedFamilyId(i, i.get('elsa')!)).toBe(P);
+    const man = idx(snap({ people: [...people(), person('vinu', { gender: 'm', familyId: null, spouseIds: ['jaya'] }), person('jaya', { gender: 'f', familyId: G, spouseIds: ['vinu'] }), person('kid', { familyId: G, fatherId: 'vinu', motherId: 'jaya' })] }));
+    expect(marriedFamilyId(man, man.get('vinu')!)).toBeNull();
   });
   it('a family removed is left out', () => {
     const i = idx(snap({ families: [{ id: P, name: 'Parambil' }] }));
@@ -169,6 +216,17 @@ describe('the link for one person (#p=)', () => {
   });
 });
 
+describe('opening a tree from inside the app', () => {
+  it('joining with the name and code asks "Which one is you?" (rule 9); other openings do not; a request lapses', () => {
+    openTreeEntry('k1', { now: 1000, ask: true });
+    expect(takeEntry('k1', 1500)).toEqual({ named: null, ask: true });
+    openTreeEntry('k1', { now: 2000 });
+    expect(takeEntry('k1', 2500)).toEqual({ named: null, ask: false });
+    openTreeEntry('k1', { now: 3000, ask: true });
+    expect(takeEntry('k1', 9000)).toBeNull();
+  });
+});
+
 describe('me on the phone', () => {
   const real = (globalThis as { localStorage?: unknown }).localStorage;
   afterEach(() => {
@@ -203,6 +261,28 @@ describe('me on the phone', () => {
     expect(readMe('off')).toBeNull();
     writeMe('off', { id: 'rosa', asked: true, last: null });
     expect(readMe('off')).toEqual({ id: 'rosa', asked: true, last: null });
+  });
+
+  it('with storage full (reads work, writes fail), what was just chosen is read back from memory', () => {
+    const data = new Map<string, string>([[meKey('full'), JSON.stringify({ id: null, asked: true, last: null })]]);
+    let full = true;
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (full) throw new Error('QuotaExceededError');
+        data.set(k, v);
+      },
+      removeItem: (k: string) => data.delete(k),
+    };
+    const me = chooseMe('full', 'rosa');
+    expect(me).toEqual({ id: 'rosa', asked: true, last: null });
+    expect(readMe('full')).toEqual(me);
+    // Room again: the next write goes to storage and the memory copy is dropped.
+    full = false;
+    updateMe('full', { last: G });
+    expect(JSON.parse(data.get(meKey('full'))!)).toEqual({ id: 'rosa', asked: true, last: G });
+    data.set(meKey('full'), JSON.stringify({ id: 'elsa', asked: true, last: null }));
+    expect(readMe('full')?.id).toBe('elsa');
   });
 
   it('a broken or odd entry reads as nothing, or as its good parts', () => {

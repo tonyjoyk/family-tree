@@ -88,6 +88,20 @@ describe('whoList: "Which one is you?" before typing', () => {
     expect(rows.rosa).toBe("George's wife · age 54");
     expect(rows.lone).toBe('No family yet');
   });
+  it('a man who married in with no family of his own is listed under his wife\'s family, as on its page', () => {
+    const extra = [person('sunny', { gender: 'm', familyId: null, spouseIds: ['liz'], birthDate: '1960' }), person('liz', { gender: 'f', fatherId: 'paul', spouseIds: ['sunny'], birthDate: '1962' })];
+    const i = new TreeIndex({ ...snap(), people: [...people(), ...extra] });
+    const g = whoList(i, 'Parambil', today);
+    expect(g.find((x) => x.title === 'Parambil family')!.rows.map((r) => r.person.id)).toContain('sunny');
+    expect(g.find((x) => x.title === 'No family yet')!.rows.map((r) => r.person.id)).not.toContain('sunny');
+  });
+  it('a widow whose husband is not in the tree is listed under her children\'s family', () => {
+    const extra = [person('lucy', { gender: 'f', familyId: G, birthDate: '1950' }), person('jojo', { gender: 'm', motherId: 'lucy', birthDate: '1975' })];
+    const i = new TreeIndex({ ...snap(), people: [...people(), ...extra] });
+    const g = whoList(i, 'Parambil', today);
+    expect(g[0].rows.map((r) => r.person.id)).toContain('lucy');
+    expect(g[1].rows.map((r) => r.person.id)).not.toContain('lucy');
+  });
   it('a tree whose home family is not the first family still starts with it', () => {
     expect(whoList(idx(), 'Gomez', today)[0].title).toBe('Gomez family');
   });

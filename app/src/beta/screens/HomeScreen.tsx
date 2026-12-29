@@ -41,6 +41,8 @@ function decideEntry({ treeKey: key, store, index, state }: TreeCtx, page: strin
     const r = entryStep(index, state.view!.tree.name, { path: 'home', named: opening.named, me: kept, newToPhone: !store.wasOnPhone() && !treeShown(key) });
     if (r.me && JSON.stringify(r.me) !== JSON.stringify(kept)) writeMe(key, r.me);
     step = r.step;
+    // Joined with the name and code (rule 9): "Which one is you?" with no welcome, unless she is known.
+    if (opening.ask && !r.me?.id) step = afterWelcome(index, state.view!.tree.name);
   }
   decided.set(page, step);
   return step;
@@ -77,8 +79,8 @@ function HomeEntry(ctx: TreeCtx) {
         named={named}
         onOpen={() => {
           // A link for one person: she is Rosa, and lands on her family page with no greeting line (5.3).
-          if (named) chooseMe(key, named);
-          const next = named ? ({ kind: 'family', familyId: landingFamily(index, treeName, readMe(key)!) } as const) : afterWelcome(index, treeName);
+          // The value written, not read back: with storage full the read could miss it (code review 1).
+          const next = named ? ({ kind: 'family', familyId: landingFamily(index, treeName, chooseMe(key, named)) } as const) : afterWelcome(index, treeName);
           const href = stepHref(key, index, treeName, next);
           if (href) router.push(href);
           else setView('home');

@@ -84,6 +84,14 @@ test('a new phone: the welcome, then "Which one is you?": every living person, b
     assert.ok(await u.shown(pinned));
     const border = await pinned.evaluate((e) => getComputedStyle(e).borderTopWidth + ' ' + getComputedStyle(e).borderTopColor);
     assert.equal(border, '1px rgb(134, 138, 147)', 'a 1px border line, not 1.5px ink');
+    // The dock's top edge is a hairline here, not a second grey line like the button's own (UX audit 5).
+    const edge = await pinned.evaluate((e) => {
+      for (let d = e.parentElement; d; d = d.parentElement) if (parseFloat(getComputedStyle(d).borderTopWidth) > 0) return `${getComputedStyle(d).borderTopWidth} ${getComputedStyle(d).borderTopColor}`;
+      return null;
+    });
+    assert.equal(edge, '1px rgb(228, 230, 234)', 'the pinned button sits on a hairline (#E4E6EA)');
+    // Screen readers: the list is not a live region (code review 2).
+    assert.equal(await page.locator('[aria-live] [role=button][aria-label^="Elsa"]').count(), 0, 'no row inside a live region');
     assert.equal(await page.getByRole('tab').count(), 0);
     assert.deepEqual(await h.smallTargets(page), []);
     await u.shot('yf-d-who');
@@ -112,7 +120,7 @@ test('tapping a person chooses at once: her family page, "Hello Elsa." with "I\'
     assert.match(await u.status(), /Hello Elsa\./);
     // Back reaches Home; the question is not asked again on the next open.
     await u.tap('Back');
-    await u.expectText('Parambil family tree');
+    await u.expectHome();
     await page.goto(`${h.BASE}/t/${tree.key}`);
     await heading(page, 'Parambil family').waitFor();
     await page.waitForTimeout(500);
@@ -145,7 +153,7 @@ test('"I\'m not Elsa" on the greeting line reopens the question; Back returns; a
     assert.equal((await h.readMe(page, tree.key)).id, 'rosa');
     // Back from her family page reaches Home, not the question.
     await u.tap('Back');
-    await u.expectText('Parambil family tree');
+    await u.expectHome();
   })();
   await context.close();
 });
@@ -159,7 +167,7 @@ test('"Not now": the home family page, asked and nobody chosen; not asked again'
     await heading(page, 'Parambil family').waitFor();
     assert.deepEqual(await h.readMe(page, tree.key), { id: null, asked: true, last: null });
     await u.tap('Back');
-    await u.expectText('Parambil family tree');
+    await u.expectHome();
     await page.goto(`${h.BASE}/t/${tree.key}`);
     await heading(page, 'Parambil family').waitFor();
     assert.equal(await heading(page, WHO).count(), 0);
@@ -177,7 +185,7 @@ test('Back on the question asked on opening is the same as "Not now"', T, async 
     await heading(page, 'Parambil family').waitFor();
     assert.equal((await h.readMe(page, tree.key)).asked, true);
     await u.tap('Back');
-    await u.expectText('Parambil family tree');
+    await u.expectHome();
   })();
   await context.close();
 });
@@ -197,6 +205,11 @@ test('typing filters with the live Search matching; the results end with the but
     const addBox = await add.boundingBox();
     assert.ok(addBox.y >= rowBox.y + rowBox.height + 11, 'the button is 12 under the results');
     assert.ok(addBox.height >= 55.5, 'full width and 56 high');
+    // One short hidden line is announced, never the rows (code review 2; as Search).
+    const said = page.locator('[aria-live=polite]').filter({ hasText: 'found' });
+    await said.first().waitFor({ state: 'attached' });
+    assert.equal((await said.first().textContent()).trim(), '1 person found');
+    assert.equal(await page.locator('[aria-live] [role=button]').count(), 0, 'no button inside a live region');
     await u.shot('yf-d-results');
     // Close spellings too ("Elza" finds Elsa).
     await u.fill('Type your name', 'Elza');
@@ -212,6 +225,7 @@ test('nothing found: the line and "Add yourself as Maria", which opens the Add f
     await heading(page, WHO).waitFor();
     await u.fill('Type your name', 'Maria');
     await u.expectText('No one called "Maria" in this tree yet.');
+    await page.locator('[aria-live=polite]').filter({ hasText: 'No one called "Maria" in this tree yet.' }).first().waitFor({ state: 'attached' });
     const add = button(page, 'Add yourself as Maria');
     assert.ok(await u.shown(add));
     assert.equal(await button(page, PINNED).count(), 0);
@@ -236,7 +250,6 @@ test('with 40 people the pinned button stays in view and the last row clears it'
       return b && b.y >= 0 && b.y + b.height <= 812;
     };
     assert.ok(await inView(), 'in view on arrival');
-    await u.shot('yf-d-who-40');
     // Scrolled to the end: the last row sits above the pinned button.
     await page.evaluate(() => {
       for (const d of document.querySelectorAll('div')) if (d.scrollHeight > d.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(d).overflowY)) d.scrollTop = d.scrollHeight;
@@ -249,6 +262,8 @@ test('with 40 people the pinned button stays in view and the last row clears it'
     });
     const top = (await pinned.boundingBox()).y;
     assert.ok(last <= top, `the last row (bottom ${last}) clears the pinned button (top ${top})`);
+    // Taken at the end of the list: the last row above the pinned button (UX audit 2).
+    await u.shot('yf-d-who-40');
     assert.deepEqual(await h.sideways(page), []);
   })();
   await context.close();
@@ -275,4 +290,43 @@ test('at 320 wide and at 200% text: the title and the pinned button wrap, nothin
     })();
     await context.close();
   }
+});
+
+test('joining with the name and code goes straight to "Which one is you?" (owner default); a phone that knows her lands on her family', T, async () => {
+  const name = `Parambil${h.uid().replace(/\D/g, '').slice(0, 5)}`;
+  const r = await h.api('POST', '/api/trees', { name, familyName: name, code: '48291' });
+  assert.equal(r.status, 201, r.text);
+  h.track(r.json.key, r.json.adminToken, '32-which-one-is-you');
+  const key = r.json.key;
+  const fam = r.json.snapshot.families[0].id;
+  await h.seed(key, [
+    h.put(h.person({ id: 'joseph', calledName: 'Joseph', gender: 'm', familyId: fam, birthDate: '1965', spouseIds: ['elsa'] })),
+    h.put(h.person({ id: 'elsa', calledName: 'Elsa', gender: 'f', familyId: null, birthDate: '1968', spouseIds: ['joseph'] })),
+  ]);
+  const join = async (p) => {
+    await p.page.goto(`${h.BASE}/join`);
+    await p.u.fill('Family name', name);
+    await p.u.tap(`${name} family`);
+    await p.u.fill('Family code', '48291');
+    await p.u.tap('Open the tree');
+  };
+  const a = await newPhone();
+  await h.guard(() => a.page, 'who-join', async () => {
+    await join(a);
+    await heading(a.page, WHO).waitFor();
+    await a.u.expectNoText(`Open the ${name} tree`);
+    // Not now: the home family page, as from any opening.
+    await a.u.tap('Not now');
+    await heading(a.page, `${name} family`).waitFor();
+    assert.deepEqual(await h.readMe(a.page, key), { id: null, asked: true, last: null });
+  })();
+  await a.context.close();
+  const b = await newPhone();
+  await h.seedMe(b.context, key, { id: 'elsa', asked: true });
+  await h.guard(() => b.page, 'who-join-known', async () => {
+    await join(b);
+    await heading(b.page, `${name} family`).waitFor();
+    assert.equal(await heading(b.page, WHO).count(), 0, 'not asked: the phone knows her');
+  })();
+  await b.context.close();
 });
