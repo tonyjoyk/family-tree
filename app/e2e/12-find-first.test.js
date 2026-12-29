@@ -163,7 +163,7 @@ test('"Add a new person" carries the typed name; the form says what they will be
   assert.ok(await u.shown(page.getByRole('button', { name: /^Kiran, / })), 'Kiran shows under In the tree');
   await u.expectText('New person: "Kiran"');
   await u.tap("Add a new person as Joy's brother or sister");
-  const name = u.vis(page.getByLabel('Name the family uses', { exact: true }));
+  const name = u.vis(page.getByLabel('Name', { exact: true }));
   await name.waitFor({ state: 'visible' });
   assert.equal(await name.inputValue(), 'Kiran', 'the name is carried');
   await u.expectText("Kiran will be Joy's brother or sister.");

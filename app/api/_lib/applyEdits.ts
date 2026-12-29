@@ -81,7 +81,7 @@ const clone = <T,>(x: T): T => (typeof structuredClone === 'function' ? structur
 
 const CORE_NULLABLE = new Set(['familyId', 'calledName', 'gender', 'fatherId', 'motherId']);
 /** Fields mergePerson never copies: who they are and their links (moved one by one instead). */
-const NO_FILL = new Set(['id', 'spouseIds', 'fatherId', 'motherId', 'extraFatherIds', 'extraMotherIds', 'isPlaceholder', 'placeholder', 'updatedAt']);
+const NO_FILL = new Set(['id', 'spouseIds', 'fatherId', 'motherId', 'extraFatherIds', 'extraMotherIds', 'isPlaceholder', 'placeholder', 'updatedAt', 'mainIsFull']);
 const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && v.length === 0);
 type ParentField = 'fatherId' | 'motherId';
 type ExtraField = 'extraFatherIds' | 'extraMotherIds';

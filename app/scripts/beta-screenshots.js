@@ -135,7 +135,7 @@ const check = (ok, what) => {
   /** On the find screen (search first), "Add a new person"; nothing to do when the form opened straight away. */
   const throughFind = async () => {
     const add = vis(page.getByRole('button', { name: /^Add a new person as / }));
-    const form = vis(page.getByLabel('Name the family uses', { exact: true }));
+    const form = vis(page.getByLabel('Name', { exact: true }));
     await Promise.race([add.waitFor({ state: 'visible', timeout: 10000 }), form.waitFor({ state: 'visible', timeout: 10000 })]).catch(() => undefined);
     if (await add.isVisible().catch(() => false)) {
       await add.click();
@@ -227,9 +227,9 @@ const check = (ok, what) => {
   await shot('s2-family-empty');
   await tap('Add the first person');
   await tap('Save');
-  check(await see('Please enter the name the family uses.'), 'S4 needs a name');
+  check(await see('Please enter a name.'), 'S4 needs a name');
   check(await see('Please choose one.'), 'S4 needs Man or Woman');
-  await fill('Name the family uses', 'Joy');
+  await fill('Name', 'Joy');
   await tap('Man', 'radio');
   await birthday('14', 'August', '1964');
   check(await see('14 August 1964'), 'birthday echo line "14 August 1964"');
@@ -246,7 +246,7 @@ const check = (ok, what) => {
   await shot('s3-add-relative-sheet');
   await tap("Wife. Joy's wife");
   await throughFind();
-  await fill('Name the family uses', 'Mini');
+  await fill('Name', 'Mini');
   await birthday('5', 'January', '1967');
   check(await see('Her family before she married'), 'adding a wife asks for her family before she married');
   await vis(page.getByRole('button', { name: /^Her family before she married/ })).click();
@@ -257,21 +257,21 @@ const check = (ok, what) => {
   await tap('Save');
   check(await see("Added Mini as Joy's wife."), "\"Added Mini as Joy's wife.\"");
   await openRelative('Joy', 'Son');
-  await fill('Name the family uses', 'Tony');
+  await fill('Name', 'Tony');
   await birthday('26', 'December', '1990');
   await tap('Save');
   await openRelative('Joy', 'Daughter');
-  await fill('Name the family uses', 'Tina');
+  await fill('Name', 'Tina');
   await birthday('9', 'March', '1993');
   await tap('Save');
   await openRelative('Joy', 'Father');
-  await fill('Name the family uses', 'Ouseph');
+  await fill('Name', 'Ouseph');
   await tapText("Don't know the birthday? Type a rough age.");
   await fill('Rough age in years', '88');
   await shot('s4-elder-rough-age');
   await tap('Save');
   await openRelative('Joy', 'Mother');
-  await fill('Name the family uses', 'Mariakutty');
+  await fill('Name', 'Mariakutty');
   await tapText("Don't know the birthday? Type a rough age.");
   await fill('Rough age in years', '84');
   await tap('In memory', 'radio');
@@ -314,7 +314,7 @@ const check = (ok, what) => {
   // ---- Duplicate ----
   console.log('Duplicate');
   await openRelative('Joy', 'Son');
-  await fill('Name the family uses', 'Tonny');
+  await fill('Name', 'Tonny');
   await page.keyboard.press('Tab');
   check(await see('Already in the tree?'), 'duplicate panel for one letter different (acceptance 10)');
   await shot('s4-duplicate');
@@ -375,7 +375,7 @@ const check = (ok, what) => {
   await tap('Back');
   await tapPerson('Kokkad family');
   await tap('Add someone to this family');
-  await fill('Name the family uses', 'Kunjamma');
+  await fill('Name', 'Kunjamma');
   await tap('Woman', 'radio');
   await tap('Save');
   check(await see('Not linked yet'), 'an unlinked person shows under "Not linked yet" (acceptance 7)');
@@ -494,7 +494,7 @@ const check = (ok, what) => {
   await page.goto(`${treeUrl}?textScale=1`);
   await tapPerson('Kokkad family');
   await tap('Add someone to this family');
-  await fill('Name the family uses', 'Rosamma');
+  await fill('Name', 'Rosamma');
   await tap('Woman', 'radio');
   await vis(page.getByRole('button', { name: /^Family they were born in/ })).click();
   await tap('Chempakamattom family');
@@ -518,14 +518,14 @@ const check = (ok, what) => {
   // A Kokkad daughter who married out: her son shows as a name in a Children row.
   await tapPerson('Tina');
   await openRelative('Tina', 'Husband');
-  await fill('Name the family uses', 'Saji');
+  await fill('Name', 'Saji');
   await vis(page.getByRole('button', { name: /^His family/ })).click();
   await tap('A new family');
   await fill('What is this family called?', 'Puthenpurakkal');
   await tap('Add family');
   await tap('Save');
   await openRelative('Tina', 'Son');
-  await fill('Name the family uses', 'Bibin');
+  await fill('Name', 'Bibin');
   await tap('Save');
   await tapPerson('Kokkad family');
   check(await see('Children:'), 'a Children row under Tina and Saji');
@@ -538,7 +538,7 @@ const check = (ok, what) => {
   // ---- Slots in place (RULES.md 5.6): a page with no relatives, and one with every group ----
   console.log('Slots in place');
   await tap('Add someone to this family');
-  await fill('Name the family uses', 'Kuttan');
+  await fill('Name', 'Kuttan');
   await tap('Man', 'radio');
   await tap('Save');
   check(await see('Added Kuttan.'), '"Added Kuttan."');
@@ -617,7 +617,7 @@ const check = (ok, what) => {
   console.log('Batch 1');
   /** Types a name; a name close to someone already here asks first (on leaving the field), and these are new people. */
   const nameNew = async (name) => {
-    await fill('Name the family uses', name);
+    await fill('Name', name);
     await page.keyboard.press('Tab'); // the panel opens when the name field is left
     const no = vis(page.getByRole('button', { name: `No, add a new ${name}`, exact: true }));
     if (await no.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {

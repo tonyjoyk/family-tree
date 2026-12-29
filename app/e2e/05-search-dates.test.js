@@ -136,10 +136,10 @@ test('RULES 5.8: nothing before typing; matches end with "Add a new person"; no 
   const box = await add.boundingBox();
   assert.ok(box.height >= 56 && box.width >= 330, `outlined, full width, 56 high: ${JSON.stringify(box)}`);
   await add.click();
-  await u.expectText('Name the family uses');
+  await u.expectText('Name');
   assert.match(page.url(), /\/add/);
-  assert.equal(await u.vis(page.getByLabel('Name the family uses', { exact: true })).inputValue(), 'zzz', 'the typed name is filled in');
-  assert.equal(await u.vis(page.getByLabel('Name the family uses', { exact: true })).getAttribute('autocapitalize'), 'words');
+  assert.equal(await u.vis(page.getByLabel('Name', { exact: true })).inputValue(), 'zzz', 'the typed name is filled in');
+  assert.equal(await u.vis(page.getByLabel('Name', { exact: true })).getAttribute('autocapitalize'), 'words');
   assert.equal(await u.vis(page.getByLabel('Full name (if you know it)', { exact: true })).getAttribute('autocapitalize'), 'words');
 }));
 

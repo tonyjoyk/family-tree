@@ -263,6 +263,11 @@ Don't: hide the age behind a link, or ask for Day, Month, Year with nothing else
 **8.8 Nothing typed is lost to a Back.** (QA, 28 Dec 2026: an elder pressed the Android Back mid-way through adding a relative.)
 With unsaved changes on the Add or Edit form (a date still in its sheet counts), or a name typed on the find screen, the top-bar Back, the phone's Back and the browser's Back all ask first with the same sheet: "Discard your changes to Joy?" ("Discard this new person?", "Discard the name you typed?"), "What you typed here hasn't been saved.", the black "Keep editing" first and the red "Discard" last (1.1, 2.4). Closing the tab asks through the browser. Nothing typed: Back leaves at once. The keyboard's own first Back (it closes the keyboard) is not caught.
 
+**8.9 One "Name" box, and the person says which name it is.** (Tony, 28 Dec 2026; `design/wireframes/names/`, the hybrid of A and C)
+Why: an elder starts with the pet name one day and the full name the next; "Name the family uses" made her type it twice or lose one.
+Do: the Add and Edit form opens with "Name", then "Which name is this?" (Called name / Full name, the same tiles as "Man or woman") right under it, then the other box, named for the other name: "Full name (if you know it)" or "Called name (if different)". The name in the first box is the main name on every page. The app guesses once, before the form is on screen, and only for a name carried from a search: one word is a called name, two or more words (initials count) a full name. The same name in both boxes shows "Same as above. Saved once." in grey and the second is saved empty. The person page names the other one under the heading ("Called name Molly", "Full name Mary Paul").
+Don't: change the tile while she types, or guess on the Edit form.
+
 ## 9. Process
 
 **9.1 Every new or changed screen is checked against this file before Tony sees it.**

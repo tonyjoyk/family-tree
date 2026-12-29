@@ -51,6 +51,8 @@ const PERSON_FIELDS: Record<string, FieldKind> = {
   joinedFamilyId: 'id|null',
   calledName: 'name|null',
   legalName: 'name|null',
+  /** The first name box holds the full name, so legalName holds the called name (RULES 8.9). */
+  mainIsFull: 'bool',
   gender: 'gender',
   birthDate: 'date',
   birthApprox: 'bool',

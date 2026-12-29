@@ -60,7 +60,7 @@ test("Tony's case: empty Kokkad, add Mini of Chempakamattom, she is someone's wi
   const tree = await kokkad(() => []);
   await page.goto(tree.url);
   await u.tap('Add the first person');
-  await u.fill('Name the family uses', 'Mini');
+  await u.fill('Name', 'Mini');
   await u.tap('Woman', 'radio');
   await chooseFamily('Family they were born in', 'Chempakamattom family');
   await u.expectText("After you save, we'll ask how Mini is part of the Kokkad family.");
@@ -85,7 +85,7 @@ test("Tony's case: empty Kokkad, add Mini of Chempakamattom, she is someone's wi
   await u.expectText('Add to the Kokkad family');
   assert.ok(await u.shown(page.getByRole('button', { name: 'His family: Kokkad family. Change' })), 'His family is preset to Kokkad');
   assert.equal(await u.status(), '', 'no status line on the husband form (RULES.md 6.4)');
-  await u.fill('Name the family uses', 'Joy');
+  await u.fill('Name', 'Joy');
   await u.tap('Save');
 
   await u.waitStatus(/Added Joy as Mini's husband\./);
@@ -109,7 +109,7 @@ test('"Not now" puts her under "Not linked yet"; her page has the grey panel; Li
   const tree = await kokkad(({ K }) => [{ id: 'ouseph', calledName: 'Ouseph', gender: 'm', familyId: K, birthDate: '1938' }]);
   await page.goto(tree.url);
   await u.tap('Add someone to this family');
-  await u.fill('Name the family uses', 'Rosa');
+  await u.fill('Name', 'Rosa');
   await u.tap('Woman', 'radio');
   await chooseFamily('Family they were born in', 'Chempakamattom family');
   await u.tap('Save');
@@ -183,7 +183,7 @@ test('S4c for a mother: pick her son; she shows one generation up as "Thomas\'s 
   // Ouseph's wife is set, so Thomas has a father and no mother.
   await page.goto(tree.url);
   await u.tap('Add someone to this family');
-  await u.fill('Name the family uses', 'Leela');
+  await u.fill('Name', 'Leela');
   await u.tap('Woman', 'radio');
   await chooseFamily('Family they were born in', 'Chempakamattom family');
   await u.tap('Save');
@@ -262,7 +262,7 @@ test('A real father or mother is never replaced: no daughter row with both; with
   await u.expectText("Lissy's mother");
   await u.expectText("Lissy's father is already in the tree, so you are adding her mother.");
   assert.equal(await page.getByRole('radio', { name: 'Man' }).count(), 0, 'no Man or Woman choice');
-  await u.fill('Name the family uses', 'Leela');
+  await u.fill('Name', 'Leela');
   await u.tap('Save');
   await u.waitStatus(/Added Leela as Lissy's mother\./);
   const snap = await h.getTree(tree.key, (s) => !!byName(s, 'Leela'));
@@ -276,7 +276,7 @@ test('The duplicate panel from a family page: "Yes, it\'s the same Mini" adds no
   const tree = await kokkad(({ che }) => [{ id: 'mini', calledName: 'Mini', gender: 'f', familyId: che }]);
   await page.goto(tree.url);
   await u.tap('Add the first person');
-  await u.fill('Name the family uses', 'Mini');
+  await u.fill('Name', 'Mini');
   await u.tap('Woman', 'radio');
   await u.tap('Save');
   await u.expectText('Already in the tree?');

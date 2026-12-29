@@ -23,6 +23,8 @@ export const ICON_PATHS = {
   "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"9.5\" r=\"1.8\"/><path d=\"m20.5 15.5-5-5-9.5 9\"/>",
   // Added by hand on 28 Dec 2026 (build-comps.js no longer writes this file): the form error's alert, a circle with "!".
   "alert": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v5.5M12 16.5v.01\"/>",
+  // Added by hand on 29 Dec 2026: "Same as above. Saved once." (names hybrid, RULES 8.9).
+  "info": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5.5M12 7.5v.01\"/>",
   "trash": "<path d=\"M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5\"/>",
 } as const;
 

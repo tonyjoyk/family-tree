@@ -28,7 +28,13 @@ export interface Person {
   joinedFamilyId?: Id | null;
   /** '' for a "Name not added" placeholder (null on the wire). */
   calledName: string;
+  /** The other name: the full name, or the called name when `mainIsFull` (RULES 8.9). */
   legalName?: string | null;
+  /**
+   * The name in the first box (`calledName`, shown everywhere) is the full name, so `legalName`
+   * holds the called name (names hybrid, 28 Dec 2026). Missing means false.
+   */
+  mainIsFull?: boolean | null;
   gender?: 'm' | 'f' | null;
   birthDate?: PartialDate | null;
   /** A rough age ("about 70") and the day it was typed ('YYYY-MM-DD'). Used when there is no birth year. */

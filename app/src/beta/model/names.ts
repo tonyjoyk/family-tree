@@ -105,3 +105,18 @@ export function withinOneLetter(a: string, b: string): boolean {
   }
   return edits + (a.length - i) + (b.length - j) <= 1;
 }
+
+/**
+ * Names, the hybrid (RULES 8.9; design/wireframes/names/README.md): the one guess, made only when
+ * the form opens with a name carried from a search. One word is a called name; two or more words
+ * are a full name, and initials count as words ("C T Mary", "C.T.Mary"). Never while she types.
+ */
+export function startsAsFull(carried: string | null | undefined): boolean {
+  return (carried ?? '').split(/[\s.]+/).filter(Boolean).length >= 2;
+}
+
+/** The same name typed in both boxes (case, spaces and dots aside): "Same as above. Saved once." */
+export function sameNameTwice(main: string | null | undefined, other: string | null | undefined): boolean {
+  const key = (s: string | null | undefined) => (s ?? '').toLowerCase().replace(/[\s.]+/g, '');
+  return !!key(other) && key(main) === key(other);
+}

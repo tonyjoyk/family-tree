@@ -60,9 +60,9 @@ test('Add the first person saves with only a called name and Man or Woman', T, h
   await u.tap('Add the first person');
   await u.expectText('Add to the Kokkad family');
   await u.tap('Save');
-  await u.expectText('Please enter the name the family uses.');
+  await u.expectText('Please enter a name.');
   await u.expectText('Please choose one.');
-  await u.fill('Name the family uses', 'Joy');
+  await u.fill('Name', 'Joy');
   await u.tap('Man', 'radio');
   await u.tap('Save');
   await u.expectText('Added Joy.');
@@ -91,7 +91,7 @@ test('Father: the sheet offers it, gender is implied, the family defaults to Joy
   await u.expectText("Joy's father");
   assert.equal(await page.getByRole('radio', { name: 'Man' }).filter({ visible: true }).count(), 0, 'Man or Woman is hidden');
   assert.ok(await u.shown(page.getByRole('button', { name: 'Family they were born in: Kokkad family. Change' })), 'family defaults to Kokkad');
-  await u.fill('Name the family uses', 'Ouseph');
+  await u.fill('Name', 'Ouseph');
   // Age or date of birth (age-dob option A): the age is typed straight into its box.
   await u.fill('Age in years', '88');
   await u.tap('Save');
@@ -108,7 +108,7 @@ test('Mother: in memory with an ormma day; family defaults to "Not sure yet"', T
   await openPerson('Joy');
   await u.openRelative('Joy', 'Mother');
   assert.ok(await u.shown(page.getByRole('button', { name: /^Her family before she married: Not sure yet( \(you can skip this\))?\. Change$/ })), 'mother family defaults to Not sure yet');
-  await u.fill('Name the family uses', 'Mariakutty');
+  await u.fill('Name', 'Mariakutty');
   await u.tap('In memory', 'radio');
   await u.birthday('2', 'March', '2015', 'Ormma day');
   await u.expectText('2 March 2015');
@@ -125,7 +125,7 @@ test('Mother: in memory with an ormma day; family defaults to "Not sure yet"', T
 test('Wife: from a family added in the form; "Wife · from the Chiramel family" on his page, Husband on hers', T, h.guard(() => page, 'wife', async () => {
   await openPerson('Joy');
   await u.openRelative('Joy', 'Wife');
-  await u.fill('Name the family uses', 'Mini');
+  await u.fill('Name', 'Mini');
   await u.birthday('5', 'January', '1967');
   await u.expectText('5 Jan 1967');
   await u.vis(page.getByRole('button', { name: /^Her family before she married/ })).click();
@@ -167,12 +167,12 @@ test('Son and daughter get Joy as father and his wife Mini as mother', T, h.guar
   await openPerson('Joy');
   await u.openRelative('Joy', 'Son');
   await u.expectText("Joy's son");
-  await u.fill('Name the family uses', 'Tony');
+  await u.fill('Name', 'Tony');
   await u.birthday('26', 'June', '1990');
   await u.tap('Save');
   await u.expectText("Added Tony as Joy's son.");
   await u.openRelative('Joy', 'Daughter');
-  await u.fill('Name the family uses', 'Tina');
+  await u.fill('Name', 'Tina');
   await u.birthday('9', 'March', '1993');
   await u.tap('Save');
   await u.expectText("Added Tina as Joy's daughter.");
@@ -237,7 +237,7 @@ test('Person page layout: Edit in the top bar, details above Parents, the add ro
 test('Brother gets the same parents and shows under Brothers and sisters on both pages', T, h.guard(() => page, 'brother', async () => {
   await openPerson('Joy');
   await u.openRelative('Joy', 'Brother');
-  await u.fill('Name the family uses', 'Baby');
+  await u.fill('Name', 'Baby');
   await u.birthday(null, null, '1970');
   await u.tap('Save');
   await u.expectText("Added Baby as Joy's brother.");
@@ -253,7 +253,7 @@ test('Brother gets the same parents and shows under Brothers and sisters on both
 test('Sister from a child: shares both parents', T, h.guard(() => page, 'sister', async () => {
   await openPerson('Tony');
   await u.openRelative('Tony', 'Sister');
-  await u.fill('Name the family uses', 'Anu');
+  await u.fill('Name', 'Anu');
   await u.tap('Save');
   await u.expectText("Added Anu as Tony's sister.");
   assert.equal(await sectionOf('Anu.'), 'Brothers and sisters');
@@ -269,13 +269,13 @@ test('Sister from a child: shares both parents', T, h.guard(() => page, 'sister'
 test('A brother for someone with no parents makes a "Name not added" father; his open place names him', T, h.guard(() => page, 'sibling-no-parents', async () => {
   await page.goto(familyUrl());
   await u.tap('Add someone to this family');
-  await u.fill('Name the family uses', 'Kunjamma');
+  await u.fill('Name', 'Kunjamma');
   await u.tap('Woman', 'radio');
   await u.tap('Save');
   await u.expectText('Added Kunjamma.');
   await u.tapPerson('Kunjamma');
   await u.openRelative('Kunjamma', 'Brother');
-  await u.fill('Name the family uses', 'Kuttan');
+  await u.fill('Name', 'Kuttan');
   await u.tap('Save');
   await u.expectText("Added Kuttan as Kunjamma's brother.");
   assert.equal(await sectionOf('Kuttan.'), 'Brothers and sisters');
@@ -289,7 +289,7 @@ test('A brother for someone with no parents makes a "Name not added" father; his
   await u.expectText("Kunjamma's father");
   // A "Name not added" parent is not someone to remove yet: the form has no Remove link.
   assert.equal(await page.getByRole('button', { name: /^Remove / }).filter({ visible: true }).count(), 0, 'no Remove on a "Name not added" parent');
-  await u.fill('Name the family uses', 'Varkey');
+  await u.fill('Name', 'Varkey');
   await u.tap('Save');
   await expectRow('Varkey. Father.');
   await u.expectNoText('Name not added');
@@ -306,7 +306,7 @@ test('Husband: a woman with no husband can get one', T, h.guard(() => page, 'hus
   assert.ok(!(await rowVisible("Add Kunjamma's wife", 300)), 'no Wife place for a woman');
   await u.tap("Add Kunjamma's husband");
   await u.throughFind();
-  await u.fill('Name the family uses', 'Thomas');
+  await u.fill('Name', 'Thomas');
   await u.tap('Save');
   await u.expectText("Added Thomas as Kunjamma's husband.");
   assert.equal(await sectionOf('Thomas.'), 'Husband');
@@ -324,7 +324,7 @@ test('A second husband: once she has one, "Add a relative" still offers Husband 
   await u.tap("Husband. Kunjamma's husband");
   await u.throughFind();
   await u.expectText("Kunjamma's husband");
-  await u.fill('Name the family uses', 'Mathew');
+  await u.fill('Name', 'Mathew');
   await u.tap('Save');
   await u.expectText("Added Mathew as Kunjamma's husband.");
   assert.equal(await sectionOf('Mathew.'), 'Husbands');
@@ -337,7 +337,7 @@ test('Edit changes every field in one form and says "Saved … details."', T, h.
   await openPerson('Tina');
   await u.tap("Edit Tina's details");
   await u.expectText("Edit Tina's details");
-  await u.fill('Name the family uses', 'Tinu');
+  await u.fill('Name', 'Tinu');
   await u.fill('Full name (if you know it)', 'Tina Joy Kokkad');
   await u.tap('Man', 'radio'); // a deliberate change of every field
   await u.tap('Woman', 'radio');
@@ -394,7 +394,7 @@ test('Remove someone with children: the dialog says what the children lose, Keep
 test('Remove someone with no relatives says "This removes … for everyone."', T, h.guard(() => page, 'remove-plain', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
   await u.tap('Add someone to this family');
-  await u.fill('Name the family uses', 'Solo');
+  await u.fill('Name', 'Solo');
   await u.tap('Man', 'radio');
   await u.tap('Save');
   await u.tapPerson('Solo');
@@ -406,7 +406,7 @@ test('Remove someone with no relatives says "This removes … for everyone."', T
 
 test('The form refuses a birthday in the future, a day not in the month, and a bad rough age', T, h.guard(() => page, 'form-validation', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/add?family=${tree.familyId}`);
-  await u.fill('Name the family uses', 'Future');
+  await u.fill('Name', 'Future');
   await u.tap('Man', 'radio');
   // The date is checked in its sheet, before Done (age-dob option A).
   await u.birthday('1', 'January', String(new Date().getFullYear() + 1), 'Date of birth', { done: false });

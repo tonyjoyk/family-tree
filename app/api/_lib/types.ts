@@ -14,6 +14,8 @@ export interface Person {
   joinedFamilyId?: Id | null;
   calledName: string | null;
   legalName?: string;
+  /** The first name box held the full name: legalName is the called name (RULES 8.9). Missing means false. */
+  mainIsFull?: boolean;
   gender?: 'm' | 'f' | null;
   birthDate?: string;
   birthApprox?: boolean;

@@ -32,7 +32,7 @@ after(async () => {
 test('A name one letter off, in another case, shows "Already in the tree?" on leaving the field', T, h.guard(() => page, 'dup-panel', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.openRelative('Joy', 'Son');
-  await u.fill('Name the family uses', 'apu');
+  await u.fill('Name', 'apu');
   await page.keyboard.press('Tab');
   await u.expectText('Already in the tree?');
   await u.expectText('We found Appu, Kokkad family.');
@@ -53,7 +53,7 @@ test('"Yes, it\'s the same Appu" links the existing person as Joy\'s son and add
 test('"No, add a new Tina" hides the panel and Save adds a second Tina', T, h.guard(() => page, 'dup-new', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.openRelative('Joy', 'Daughter');
-  await u.fill('Name the family uses', 'Tina');
+  await u.fill('Name', 'Tina');
   await page.keyboard.press('Tab');
   await u.expectText('Already in the tree?');
   await u.expectText('We found Tina.');
@@ -71,7 +71,7 @@ test('Save checks too: a near match blocks the save until answered; "Yes" with n
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
   await u.tap('Add someone to this family');
   await u.tap('Woman', 'radio');
-  await u.fill('Name the family uses', 'Minni');
+  await u.fill('Name', 'Minni');
   await u.tap('Save');
   await u.expectText('Already in the tree?');
   await u.expectNoText('Added Minni.');
@@ -85,7 +85,7 @@ test('A full name that matches shows the panel even when the called name differs
   await page.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}`);
   await u.tap('Add someone to this family');
   await u.tap('Man', 'radio');
-  await u.fill('Name the family uses', 'Jose');
+  await u.fill('Name', 'Jose');
   await u.fill('Full name (if you know it)', 'joseph mathew  kokkad');
   await u.tap('Save');
   await u.expectText('Already in the tree?');
@@ -116,7 +116,7 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   // Different real fathers: linked all the same (search-first plan, rule 12); Jojy keeps Ouseph and
   // gets Thomas's father Mathew as a second father beside him.
   await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=thomas&relation=brother`);
-  await u.fill('Name the family uses', 'Jojy');
+  await u.fill('Name', 'Jojy');
   await page.keyboard.press('Tab');
   await u.expectText('Already in the tree?');
   await u.tap("Yes, it's the same Jojy");
@@ -128,7 +128,7 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   assert.equal(snap.people.filter((p) => p.isPlaceholder).length, 0, 'no "Name not added" father was made');
   // No father yet: Babu shares Thomas's father, Mathew.
   await page.goto(`${h.BASE}/t/${tree.key}/add?anchor=thomas&relation=brother`);
-  await u.fill('Name the family uses', 'Babu');
+  await u.fill('Name', 'Babu');
   await page.keyboard.press('Tab');
   await u.tap("Yes, it's the same Babu");
   await u.expectText("Linked Babu as Thomas's brother.");
@@ -148,7 +148,7 @@ test('Brother or sister: "Yes, it\'s the same Jojy" never replaces a real father
   await u.tap('Add a relative of Kuttan');
   await u.tap("Brother. Kuttan's brother");
   await u.vis(page.getByRole('button', { name: /^Add a new person as / })).click();
-  await u.fill('Name the family uses', 'Tony');
+  await u.fill('Name', 'Tony');
   await page.keyboard.press('Tab');
   await u.tap("Yes, it's the same Tony");
   await u.expectText("Linked Tony as Kuttan's brother.");

@@ -49,6 +49,6 @@ test('Search: matches end with "Add a new person"; nobody: "Add Jojy as a new pe
   assert.ok((await add.boundingBox()).height >= 56);
   await u.shot('search-addnew-nobody');
   await add.click();
-  assert.equal(await u.vis(page.getByLabel('Name the family uses', { exact: true })).inputValue(), 'Jojy');
+  assert.equal(await u.vis(page.getByLabel('Name', { exact: true })).inputValue(), 'Jojy');
   assert.deepEqual(errors, []);
 }));

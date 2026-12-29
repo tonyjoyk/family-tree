@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { ageBirthFields, ageBirthStart, ageProblem, applyBirth, birthBoxText, birthEcho, birthSheetProblem, birthWords, shownAge, toInput, toParts, typeAge } from '@/beta/model/ageBirth';
 import { dateProblem, formatDateWords, formatPartial } from '@/beta/model/dates';
 import { findDuplicates, normalizeName } from '@/beta/model/duplicates';
+import { sameNameTwice, startsAsFull } from '@/beta/model/names';
 import {
   addFamilyEdit,
   addPersonEdits,
@@ -114,6 +115,17 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   /** S5: the birth family changed away from a family nothing else ties them to. */
   const [keepAsk, setKeepAsk] = useState<null | { edits: Edit[]; family: string; name: string; gender: 'm' | 'f' | null; newFamily: string | null; saved: string }>(null);
 
+  /** The family whose name is a word of a full name ("Mini Chempakamattom"), or null. */
+  const familyInName = (full: string): string | null => {
+    const words = full.toLowerCase().split(/\s+/).filter(Boolean);
+    return (
+      index.families.find((f) => {
+        const n = cleanFamilyName(f.name).toLowerCase();
+        return n.length > 1 && words.includes(n);
+      })?.id ?? null
+    );
+  };
+
   const initial = useMemo(() => {
     if (editing) {
       // Age or date of birth (RULES.md 8.7): each stored value in its own box, both when both are kept.
@@ -121,6 +133,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       return {
         calledName: editing.calledName,
         legalName: editing.legalName ?? '',
+        // Editing never guesses: the form shows what was saved (RULES 8.9).
+        mainIsFull: !!editing.mainIsFull,
         gender: (editing.gender ?? null) as 'm' | 'f' | null,
         birth: start.birth,
         age: start.age,
@@ -132,14 +146,21 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     // A son or daughter, or a brother or sister, takes the family a son or a brother would; a father
     // or mother waits for Man or Woman (a mother is usually from another family).
     const guess: Relation | undefined = relation ?? (generic === 'child' ? 'son' : generic === 'sibling' ? 'brother' : undefined);
-    const fam = familyParam && index.family(familyParam) ? familyParam : defaultFamilyFor(index, anchor, guess);
-    return { calledName: nameParam, legalName: '', gender: null, birth: emptyDate, age: '', inMemory: false, death: emptyDate, familyId: fam };
+    // Names hybrid (RULES 8.9): the one guess, before the form is on screen, from a name carried
+    // from a search. One word: Called name; two or more (initials count): Full name.
+    const full = startsAsFull(nameParam);
+    let fam = familyParam && index.family(familyParam) ? familyParam : defaultFamilyFor(index, anchor, guess);
+    // A carried full name that includes a family's name suggests that family, as typing it would.
+    if (full && !familyParam && (relation === 'wife' || relation === 'husband' || relation === 'mother')) fam = familyInName(nameParam) ?? fam;
+    return { calledName: nameParam, legalName: '', mainIsFull: full, gender: null, birth: emptyDate, age: '', inMemory: false, death: emptyDate, familyId: fam };
     // The form starts once; later changes to the tree do not reset it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [calledName, setCalledName] = useState(initial.calledName);
   const [legalName, setLegalName] = useState(initial.legalName);
+  /** "Which name is this?": the first box holds the full name. Typing never changes it (RULES 8.9). */
+  const [mainIsFull, setMainIsFull] = useState(initial.mainIsFull);
   const [gender, setGender] = useState<'m' | 'f' | null>(initial.gender);
   const [birth, setBirth] = useState<DateInput>(initial.birth);
   const [age, setAge] = useState(initial.age);
@@ -167,8 +188,8 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   /** The values in comparable form (dates as typed, so an unfinished date still counts as a change). */
   const snapshotOf = (v: typeof initial) =>
-    JSON.stringify([v.calledName.trim(), v.legalName.trim(), v.gender, v.birth, v.age, v.inMemory, v.inMemory ? v.death : null, v.familyId]);
-  const dirty = snapshotOf({ calledName, legalName, gender, birth, age, inMemory, death, familyId }) !== snapshotOf(initial);
+    JSON.stringify([v.calledName.trim(), v.legalName.trim(), v.mainIsFull, v.gender, v.birth, v.age, v.inMemory, v.inMemory ? v.death : null, v.familyId]);
+  const dirty = snapshotOf({ calledName, legalName, mainIsFull, gender, birth, age, inMemory, death, familyId }) !== snapshotOf(initial);
 
   // Leaving with unsaved changes asks first (QA walkthrough issue 3): the top-bar Back, the phone's back, a tab.
   // A date typed in the date sheet and not yet kept with Done counts too.
@@ -286,6 +307,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     return {
       calledName: v.calledName.trim(),
       legalName: v.legalName.trim() || null,
+      mainIsFull: v.mainIsFull,
       gender: impliedGender ?? v.gender,
       ...ageBirthFields(v.age, v.birth),
       inMemory: v.inMemory,
@@ -296,7 +318,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   const save = () => {
     const e: Record<string, string | null> = {};
-    if (!plainText(calledName).trim()) e.name = 'Please enter the name the family uses.';
+    if (!plainText(calledName).trim()) e.name = 'Please enter a name.';
     const g = impliedGender ?? gender;
     if (!g) e.gender = 'Please choose one.';
     else if (editing) {
@@ -315,6 +337,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     const fields: PersonFields = {
       calledName: plainText(calledName).trim(),
       legalName: plainText(legalName).trim() || null,
+      mainIsFull,
       gender: g,
       ...ageBirthFields(age, birth),
       inMemory,
@@ -562,14 +585,14 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   /** A full name that includes a family's name suggests that family ("Mini Chempakamattom"). */
   const suggestFamily = (full: string) => {
     if (familyTouched.current || mode !== 'add' || !marriedIn) return;
-    const words = full.toLowerCase().split(/\s+/).filter(Boolean);
-    const hit = families.find((f) => {
-      const n = cleanFamilyName(f.name).toLowerCase();
-      return n.length > 1 && words.includes(n);
-    });
-    if (hit && hit.id !== familyId) setFamilyId(hit.id);
+    const hit = familyInName(full);
+    if (hit && hit !== familyId) setFamilyId(hit);
   };
 
+  /** The second name box is named for the other name (RULES 8.9). */
+  const otherLabel = mainIsFull ? 'Called name (if different)' : 'Full name (if you know it)';
+  const g0 = impliedGender ?? gender;
+  const them = g0 === 'f' ? 'her' : g0 === 'm' ? 'him' : 'them';
   const pageFamilyName = pageFamily ? familyLabel(index.family(pageFamily)!.name) : '';
   const familyBlock = (
     <FieldBlock label={familyQuestion} hint={marriedIn ? 'Pick one, or add a new family. You can leave it for now.' : undefined}>
@@ -656,9 +679,11 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         </View>
       ) : null}
 
-      <FieldBlock label="Name the family uses" hint="The name everyone calls them, like Joy or Annu." error={errors.name}>
+      {/* Names hybrid (RULES 8.9; design/wireframes/names/README.md): one "Name" box, "Which name is this?"
+          right under it, then the other name. The tile never changes while she types. */}
+      <FieldBlock label="Name" error={errors.name}>
         <Input
-          label="Name the family uses"
+          label="Name"
           value={calledName}
           onChangeText={(raw) => {
             // A name copied from a page at large text carries invisible soft hyphens.
@@ -666,12 +691,51 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
             setCalledName(v);
             if (dups.length) setDups([]);
             if (errors.name && v.trim()) setErrors({ ...errors, name: null });
+            if (mainIsFull) suggestFamily(v);
           }}
           onBlur={checkDuplicates}
           autoCapitalize="words"
           invalid={!!errors.name}
           autoFocus={mode === 'add'}
         />
+      </FieldBlock>
+      <FieldBlock label="Which name is this?">
+        <ChoicePair
+          label="Which name is this?"
+          value={mainIsFull ? 'full' : 'called'}
+          onChange={(v) => {
+            const full = v === 'full';
+            setMainIsFull(full);
+            // The family guess reads whichever box now holds the full name.
+            suggestFamily(full ? calledName : legalName);
+          }}
+          options={[
+            { value: 'called', label: 'Called name' },
+            { value: 'full', label: 'Full name' },
+          ]}
+        />
+      </FieldBlock>
+      <FieldBlock label={otherLabel}>
+        <Input
+          label={otherLabel}
+          value={legalName}
+          onChangeText={(raw) => {
+            const v = plainText(raw);
+            setLegalName(v);
+            if (!mainIsFull) suggestFamily(v);
+          }}
+          autoCapitalize="words"
+          placeholder={mainIsFull ? `What the family calls ${them}` : 'Full name'}
+        />
+        {sameNameTwice(calledName, legalName) ? (
+          // Grey, no warning colour: Save still works and keeps the name once.
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 8 }}>
+            <Icon name="info" size={20} color={t.color.inkMuted} style={{ marginTop: 1 }} />
+            <Txt variant="meta" color={t.color.inkMuted} style={{ flex: 1 }}>
+              Same as above. Saved once.
+            </Txt>
+          </View>
+        ) : null}
       </FieldBlock>
 
       {dups.length ? (
@@ -726,21 +790,6 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
       )}
 
       {mode === 'add' ? familyBlock : null}
-
-      <FieldBlock label="Full name (if you know it)">
-        <Input
-          label="Full name (if you know it)"
-          value={legalName}
-          onChangeText={(raw) => {
-            const v = plainText(raw);
-            setLegalName(v);
-            suggestFamily(v);
-          }}
-          autoCapitalize="words"
-          placeholder="Full name"
-        />
-      </FieldBlock>
-
 
       {/* Age or date of birth, side by side (option A, design/wireframes/age-dob/; RULES.md 8.7). No hint under it (Tony, 28 Dec 2026). */}
       <AgeOrBirth

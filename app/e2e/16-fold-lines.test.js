@@ -151,7 +151,7 @@ test('A child added to a folded line opens it', T, h.guard(() => page, 'fold-new
   await page.goto(`${h.BASE}/t/${tree.key}/person/memachan`);
   await u.personPage('Memachan');
   await u.openRelative('Memachan', 'Daughter');
-  await u.fill('Name the family uses', 'Lissy');
+  await u.fill('Name', 'Lissy');
   await u.birthday('', '', '2005');
   await u.tap('Save');
   await u.expectText("Added Lissy as Memachan's daughter.");

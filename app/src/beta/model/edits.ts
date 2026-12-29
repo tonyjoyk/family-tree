@@ -1,5 +1,6 @@
 import { TreeIndex } from './graph';
 import { ageOn } from './dates';
+import { sameNameTwice } from './names';
 import { birthFamilyId, nameInLabel, otherFamilies, showsWithoutJoin } from './labels';
 import { newId, RELATION_GENDER, type Edit, type Family, type Id, type Person, type Relation, type Snapshot } from './types';
 import { applyEdits as serverApplyEdits, isPlaceholderPerson } from '../../../api/_lib/applyEdits';
@@ -70,6 +71,8 @@ export function applyEdits(s: Snapshot, edits: Edit[]): Snapshot {
 export interface PersonFields {
   calledName: string;
   legalName?: string | null;
+  /** The first box holds the full name (RULES 8.9). */
+  mainIsFull?: boolean;
   gender: 'm' | 'f' | null;
   birthDate?: string | null;
   /** A rough age, when there is no birth year. */
@@ -88,7 +91,9 @@ function formFields(fields: PersonFields): Partial<Person> {
   const rough = fields.ageRecorded != null && !/^\d{4}/.test(fields.birthDate ?? '');
   return {
     calledName: fields.calledName.trim(),
-    legalName: fields.legalName?.trim() || null,
+    // The same name typed twice is saved once (RULES 8.9).
+    legalName: (!sameNameTwice(fields.calledName, fields.legalName) && fields.legalName?.trim()) || null,
+    mainIsFull: fields.mainIsFull ? true : null,
     gender: fields.gender,
     birthDate: fields.birthDate || null,
     ageRecorded: rough ? fields.ageRecorded! : null,
@@ -819,7 +824,7 @@ export function genderChangeProblem(index: TreeIndex, p: Person, g: 'm' | 'f' | 
 /** The form fields that differ between two versions of a person (for the conflict message). */
 export function changedFieldNames(a: Person | undefined, b: Person | undefined): string[] {
   if (!a || !b) return [];
-  const keys: (keyof Person)[] = ['calledName', 'legalName', 'gender', 'birthDate', 'ageRecorded', 'inMemory', 'deathDate', 'familyId'];
+  const keys: (keyof Person)[] = ['calledName', 'legalName', 'mainIsFull', 'gender', 'birthDate', 'ageRecorded', 'inMemory', 'deathDate', 'familyId'];
   return keys.filter((k) => !same(a[k], b[k]));
 }
 

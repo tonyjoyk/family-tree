@@ -289,7 +289,7 @@ function ui(page) {
     /** On the find screen, "Add a new person" (the form opens); nothing to do when the form is already open. */
     async throughFind() {
       const add = vis(page.getByRole('button', { name: /^Add a new person as / }));
-      const form = vis(page.getByLabel('Name the family uses', { exact: true }));
+      const form = vis(page.getByLabel('Name', { exact: true }));
       await Promise.race([add.waitFor({ state: 'visible', timeout: T }), form.waitFor({ state: 'visible', timeout: T })]);
       if (await add.isVisible().catch(() => false)) {
         await add.click();

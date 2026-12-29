@@ -34,10 +34,15 @@ const NAME_TITLES = new Set(['fr', 'sr', 'dr', 'rev', 'mr', 'mrs', 'br', 'mar'])
  * is a word of the pet name or the whole pet name (case and accents ignored), when there is no full
  * name, or for "Name not added". Never shortened; Malayalam vowel signs stay.
  */
-export function realName(p: Pick<Person, 'calledName' | 'legalName' | 'isPlaceholder'>): string | null {
+export function realName(p: Pick<Person, 'calledName' | 'legalName' | 'isPlaceholder'> & { mainIsFull?: boolean | null }): string | null {
   const called = (p.calledName ?? '').trim();
   const legal = plainText(p.legalName ?? '').trim();
   if (p.isPlaceholder || !called || !legal) return null;
+  if (p.mainIsFull) {
+    // The full name is the main one (RULES 8.9): the called name leads, only when it differs.
+    const main = new Set([...called.split(/[\s.-]+/).map(nameKey), nameKey(called)]);
+    return main.has(nameKey(legal)) ? null : legal;
+  }
   const shouting = legal === legal.toUpperCase();
   const initials = (w: string) => /^(\p{L}\.?)+$/u.test(w) && nameKey(w).length === 1 || /^(\p{L}\.)+\p{L}?\.?$/u.test(w) || (!shouting && /^\p{Lu}{1,3}$/u.test(w));
   const word = legal
@@ -427,7 +432,8 @@ export interface PersonDetail {
 
 export function personDetails(p: Person, today: Date): PersonDetail[] {
   const out: PersonDetail[] = [];
-  if (p.legalName?.trim()) out.push({ key: 'full', icon: 'people', label: 'Full name', value: p.legalName.trim() });
+  // The other name (RULES 8.9): "Called name Molly" under a full-name heading, else "Full name …".
+  if (p.legalName?.trim()) out.push({ key: 'full', icon: 'people', label: p.mainIsFull ? 'Called name' : 'Full name', value: p.legalName.trim() });
   const birthday = parsePartial(p.birthDate);
   if (isRoughAge(p) && birthday.day != null && birthday.month != null) {
     // A rough age and a day and month, kept together (age-dob option A): "Birthday 14 August · about 70".
