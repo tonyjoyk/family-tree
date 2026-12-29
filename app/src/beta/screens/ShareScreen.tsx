@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { shareBody, shareCaution, spokenCode } from '@/beta/model/manyTrees';
-import { shareMessage, shareTitle } from '@/beta/model/share';
+import { shareMessage, shareTitle, shareWarning } from '@/beta/model/share';
 import { useVeedu } from '@/theme/veedu';
 
 import { familyHref, goBack, treeHref } from '../nav';
 import { Screen, TopBar } from '../ui/chrome';
-import { Button, Muted, SvgPicture, Txt } from '../ui/kit';
+import { Button, Muted, SaidAs, SvgPicture, Txt } from '../ui/kit';
 import { Sheet } from '../ui/overlay';
 import { ILLO_SUCCESS } from '../ui/svgs';
 import { TreeGate, useParam } from './common';
@@ -20,6 +20,11 @@ export function treeLink(key: string): string {
 
 const whatsAppUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 
+/**
+ * Copy the link. Without the clipboard API (an http address, an old in-app browser), copy from a
+ * hidden text box placed inside the open sheet, if there is one: a sheet keeps focus inside it, so a
+ * box outside would lose focus and copy nothing. True only when the link itself was selected and copied.
+ */
 async function copy(text: string): Promise<boolean> {
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -29,19 +34,26 @@ async function copy(text: string): Promise<boolean> {
   } catch {
     // fall through
   }
+  if (typeof document === 'undefined') return false;
+  const before = document.activeElement as HTMLElement | null;
+  const host = document.querySelector('[aria-modal="true"]') ?? document.body;
+  const el = document.createElement('textarea');
   try {
-    const el = document.createElement('textarea');
     el.value = text;
     el.setAttribute('readonly', '');
-    el.style.position = 'absolute';
-    el.style.left = '-9999px';
-    document.body.appendChild(el);
+    el.setAttribute('aria-hidden', 'true');
+    Object.assign(el.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', pointerEvents: 'none' });
+    host.appendChild(el);
+    el.focus();
     el.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(el);
-    return ok;
+    el.setSelectionRange(0, text.length);
+    const selected = document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === text.length;
+    return document.execCommand('copy') && selected;
   } catch {
     return false;
+  } finally {
+    el.remove();
+    before?.focus?.();
   }
 }
 
@@ -123,7 +135,7 @@ export function ShareScreen() {
             {code ? (
               // Plain numerals, not boxes (nothing to type here); screen readers hear one number at a time.
               // Centred like the rest of the screen; paddingLeft balances the letter spacing after the last number.
-              <View style={{ marginTop: 24, alignItems: 'center' }} accessible accessibilityLabel={`Family code: ${spokenCode(code)}`}>
+              <SaidAs said={`Family code: ${spokenCode(code)}`} style={{ marginTop: 24, alignItems: 'center' }}>
                 <Txt variant="label" style={{ textAlign: 'center' }}>
                   Family code
                 </Txt>
@@ -134,7 +146,7 @@ export function ShareScreen() {
                   style={{ marginTop: 4, paddingLeft: 8, textAlign: 'center', fontSize: Math.round(36 * t.textScale), lineHeight: Math.round(44 * t.textScale), letterSpacing: 8, fontVariant: ['tabular-nums'] }}>
                   {code}
                 </Txt>
-              </View>
+              </SaidAs>
             ) : null}
           </Screen>
         );
@@ -159,17 +171,19 @@ export function ShareSheet({ visible, onClose, treeKey, treeName, code }: { visi
   return (
     <Sheet visible={visible} title={shareTitle(treeName)} onClose={close}>
       {code ? (
-        // Heard one number at a time.
-        <View accessible accessibilityLabel={`Family code: ${spokenCode(code)}`} style={{ marginTop: 4 }}>
-          <Txt variant="body">
+        // Heard one number at a time; the code can be selected.
+        <SaidAs said={`Family code: ${spokenCode(code)}`} style={{ marginTop: 4 }}>
+          <Txt variant="body" selectable>
             {'Family code '}
             <Txt variant="body" weight="bold" style={{ fontVariant: ['tabular-nums'], letterSpacing: 1 }}>
               {code}
             </Txt>
           </Txt>
-        </View>
+        </SaidAs>
       ) : null}
-      <View style={{ gap: 8, marginTop: code ? 20 : 4 }}>
+      {/* What families are told about privacy today, kept (owner default). */}
+      <Muted style={{ marginTop: 4 }}>{shareWarning(code)}</Muted>
+      <View style={{ gap: 8, marginTop: 20 }}>
         <Button label="Send on WhatsApp" onPress={() => Linking.openURL(whatsAppUrl(shareMessage(treeName, link, code)))} />
         <Button
           kind="secondary"

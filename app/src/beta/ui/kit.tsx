@@ -56,6 +56,27 @@ export function stripSoftHyphensOnCopy(): () => void {
 const srOnly = { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', clipPath: 'inset(50%)', whiteSpace: 'nowrap', border: 0, userSelect: 'none' } as const;
 
 /**
+ * Shown as `children`, read as `said` (a family code heard one number at a time: "Family code: 4 8 2 1 3").
+ * Web: what is shown is aria-hidden and a visually hidden copy is read (react-native-web drops
+ * `accessible`, and a label on a plain div is not read); elsewhere `said` is the label.
+ */
+export function SaidAs({ said, children, style }: { said: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  if (Platform.OS !== 'web') {
+    return (
+      <View accessible accessibilityLabel={said} style={style}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <View style={style}>
+      <View aria-hidden>{children}</View>
+      {createElement('span', { style: srOnly }, said)}
+    </View>
+  );
+}
+
+/**
  * Text that may break between syllables at large text (useBreakable), for use inside a Txt.
  * Screen readers never meet the soft hyphens (U+00AD): on the web the hyphenated copy is
  * aria-hidden and a visually hidden plain copy is read; elsewhere the plain text is its label.

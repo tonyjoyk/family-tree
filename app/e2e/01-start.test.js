@@ -46,7 +46,8 @@ test('a new visitor on / starts a tree: name, then a family code, and reaches "Y
   assert.ok(key.length >= 22, `the link id has 22 or more characters (${key.length})`);
   await u.expectText('Anyone with the link, or the name and code, can change this tree.');
   await u.expectText('Send the link to your family. Or tell them to find Kokkad and type the code.');
-  assert.equal(await page.getByLabel('Family code: 4 8 2 9 1').count(), 1, 'the code is shown, read one number at a time');
+  // Screen readers get a hidden "Family code: 4 8 2 9 1"; the shown code is hidden from them.
+  assert.equal(await page.getByText('Family code: 4 8 2 9 1', { exact: true }).count(), 1, 'the code is read one number at a time');
   const linkBox = page.getByLabel(`The link: ${h.BASE}/t/${key}`);
   assert.equal(await linkBox.count(), 1, 'the link is shown in its box');
   await u.shot('01-s0c-ready');
@@ -79,9 +80,9 @@ test('Share on WhatsApp opens wa.me with the share message and the link', T, h.g
     text,
     [
       `This is our Kokkad family tree on Veedu. Open it and add the people you know: ${h.BASE}/t/${key}`,
-      `If the link doesn't open: go to ${new URL(h.BASE).host}, find Kokkad and type the code 48291.`,
+      `If the link doesn't open, go to ${new URL(h.BASE).host}, tap Join a family tree, find Kokkad and type the code 48291.`,
       'Please share it only with family.',
-    ].join('\n'),
+    ].join('\n\n'),
   );
   if (p2) await p2.close();
   if (!/\/share/.test(page.url())) await page.goBack();
@@ -107,7 +108,7 @@ test('S1 shows the title, Share, the beta banner, search, the family card with i
   // The Share sheet (sharing v3 story 1; suite 29 covers it in full).
   const sheet = page.getByRole('dialog', { name: 'Share the Kokkad tree' });
   await sheet.waitFor();
-  assert.equal(await sheet.getByLabel('Family code: 4 8 2 9 1').count(), 1);
+  assert.equal(await sheet.getByText('Family code: 4 8 2 9 1', { exact: true }).count(), 1);
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await u.expectText('Kokkad family tree');
 }));

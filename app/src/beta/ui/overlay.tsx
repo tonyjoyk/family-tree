@@ -72,7 +72,12 @@ export function Sheet({
               <Breakable>{title}</Breakable>
             </Txt>
             {noClose ? null : (
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, { width: t.size.target, height: t.size.target }]}>
+              // Level with the title's first line, so at large text Close stays in the top corner (story 1 UX audit 4).
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                onPress={onClose}
+                style={[styles.close, { width: t.size.target, height: t.size.target, marginTop: Math.max(0, 12 + t.font.scale.heading.lineHeight / 2 - t.size.target / 2) }]}>
                 <Icon name="close" />
               </Pressable>
             )}
@@ -176,7 +181,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { paddingTop: 8, maxHeight: '90%', width: '100%', maxWidth: MAX_WIDTH },
   grab: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 4 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 56 },
   close: { alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, paddingVertical: 10 },
 });

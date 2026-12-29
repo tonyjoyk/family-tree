@@ -78,8 +78,14 @@ test('Share opens the sheet: the title, the code, one black "Send on WhatsApp", 
   await shareBeside().click();
   await sheet().waitFor();
   await u.expectText('Share the Parambil tree');
-  assert.equal(await sheet().getByLabel('Family code: 4 8 2 1 3').count(), 1, 'the code, heard one number at a time');
+  // Screen readers get a hidden "Family code: 4 8 2 1 3"; the shown code is hidden from them, and can be selected.
+  assert.equal(await sheet().getByText('Family code: 4 8 2 1 3', { exact: true }).count(), 1, 'the code, heard one number at a time');
+  const shown = await sheet()
+    .getByText('48213', { exact: true })
+    .evaluate((e) => ({ hidden: !!e.closest('[aria-hidden="true"]'), select: getComputedStyle(e).userSelect }));
+  assert.deepEqual(shown, { hidden: true, select: 'text' }, JSON.stringify(shown));
   assert.match(await sheet().innerText(), /Family code 48213/);
+  await u.expectText('Anyone with the link or the code can see and change this tree.');
   const buttons = await sheet()
     .getByRole('button')
     .evaluateAll((els) => els.map((e) => ({ name: e.getAttribute('aria-label'), bg: getComputedStyle(e).backgroundColor })));
@@ -109,9 +115,9 @@ test('"Send on WhatsApp" opens wa.me with the three-line message, the site read 
     new URL(url).searchParams.get('text'),
     [
       `This is our Parambil family tree on Veedu. Open it and add the people you know: ${link}`,
-      `If the link doesn't open: go to ${new URL(h.BASE).host}, find Parambil and type the code ${CODE}.`,
+      `If the link doesn't open, go to ${new URL(h.BASE).host}, tap Join a family tree, find Parambil and type the code ${CODE}.`,
       'Please share it only with family.',
-    ].join('\n'),
+    ].join('\n\n'),
   );
   if (p2) await p2.close();
   await context.unroute(/https:\/\/(wa\.me|api\.whatsapp\.com)\//);
@@ -136,7 +142,7 @@ test('Another family\'s page (Gomez) shows Share too, and it shares the whole Pa
   await u.expectText('Jacob Gomez');
   await shareBeside().click();
   await sheet().waitFor();
-  assert.equal(await sheet().getByLabel('Family code: 4 8 2 1 3').count(), 1);
+  assert.equal(await sheet().getByText('Family code: 4 8 2 1 3', { exact: true }).count(), 1);
   await page.waitForTimeout(500);
   await u.shot('share-related-sheet');
   await sheet().getByRole('button', { name: 'Close', exact: true }).click();
@@ -148,7 +154,7 @@ test('Home\'s top-bar Share opens the same sheet, in place', T, h.guard(() => pa
   await u.expectText('Parambil family tree');
   await u.tap('Share');
   await sheet().waitFor();
-  assert.equal(await sheet().getByLabel('Family code: 4 8 2 1 3').count(), 1);
+  assert.equal(await sheet().getByText('Family code: 4 8 2 1 3', { exact: true }).count(), 1);
   assert.match(page.url(), new RegExp(`/t/${tree.key}(\\?|$)`), 'no new page');
   await page.waitForTimeout(500);
   await u.shot('share-home-sheet');
@@ -165,6 +171,37 @@ test('/t/<key>/share is still today\'s page; ?new=1 is still "Your family tree i
   assert.deepEqual(errors, []);
 }));
 
+test('With no clipboard API, the copy happens inside the sheet, and "Link copied" only when the link was copied', T, async () => {
+  const c = await h.phone(browser);
+  // An old in-app browser: no navigator.clipboard. Record what a copy really puts on the clipboard.
+  await c.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'clipboard', { get: () => undefined, configurable: true });
+    window.__copied = null;
+    document.addEventListener('copy', () => {
+      const a = document.activeElement;
+      window.__copied = a && 'value' in a ? a.value.slice(a.selectionStart, a.selectionEnd) : String(document.getSelection());
+      window.__inDialog = !!(a && a.closest('[aria-modal="true"]'));
+    });
+  });
+  const p = await c.newPage();
+  const errs = h.watch(p);
+  const pu = h.ui(p);
+  try {
+    await p.goto(`${h.BASE}/t/${tree.key}/family/${tree.familyId}?textScale=1`);
+    await p.getByRole('button', { name: 'Share the Parambil tree', exact: true }).filter({ visible: true }).click();
+    await pu.tap('Copy the link');
+    await pu.expectText('Link copied');
+    assert.equal(await p.evaluate(() => window.__copied), `${h.BASE}/t/${tree.key}`, 'the link itself was copied');
+    assert.equal(await p.evaluate(() => window.__inDialog), true, 'from inside the open sheet');
+    assert.equal(await p.getByRole('dialog').count(), 1, 'the sheet stays open');
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: h.shotPath('share-sheet-copied') });
+    assert.deepEqual(errs, []);
+  } finally {
+    await c.close();
+  }
+});
+
 test('A tree with no code: the sheet has no code line', T, h.guard(() => page, 'share-no-code', async () => {
   await page.goto(`${h.BASE}/t/${plain.key}/family/${plain.familyId}?textScale=1`);
   await u.expectText('Gomez family');
@@ -172,6 +209,7 @@ test('A tree with no code: the sheet has no code line', T, h.guard(() => page, '
   const s = page.getByRole('dialog', { name: 'Share the Gomez tree' });
   await s.waitFor();
   assert.doesNotMatch(await s.innerText(), /Family code/);
+  await u.expectText('Anyone with the link can see and change this tree.');
   await s.getByRole('button', { name: 'Close', exact: true }).click();
 }));
 
@@ -241,6 +279,13 @@ test('200% text: Share sits on its own line under the count; the name wraps, nev
     await btn.click();
     await p.getByRole('dialog').waitFor();
     await p.waitForTimeout(500);
+    // The title breaks between syllables on screen; its spoken name stays the plain words.
+    const title = p.getByRole('dialog').getByRole('heading', { name: 'Share the Parambil Puthenveettil Kizhakkethil tree', exact: true });
+    assert.equal(await title.count(), 1);
+    // Close sits level with the title's first line.
+    const tb = await title.boundingBox();
+    const cb = await p.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).boundingBox();
+    assert.ok(cb.y < tb.y + 90, `Close by the first line: ${JSON.stringify({ tb, cb })}`);
     assert.deepEqual(await h.sideways(p), []);
     await p.screenshot({ path: h.shotPath('share-sheet-200') });
     assert.deepEqual(errs, []);

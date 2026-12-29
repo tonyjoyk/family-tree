@@ -241,7 +241,7 @@ export function Title({
   children: ReactNode;
   sub?: ReactNode;
   overline?: string;
-  /** A quiet action beside the name ("Share" on the home family's page): level with its first line, the name wrapping beside it. */
+  /** A quiet action beside the name ("Share" on every family page): level with its first line, the name wrapping beside it. */
   aside?: ReactNode;
   /** At 150% text and up: the aside on its own line under `sub` (DESIGN.md "Share beside the family name"). */
   asideBelow?: boolean;

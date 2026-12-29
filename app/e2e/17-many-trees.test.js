@@ -64,7 +64,7 @@ test('phone A: Start shows two doors; the name, then a code; weak and short code
   await ua.tap('Start the tree');
   await ua.expectText('Your family tree is ready');
   key = a.url().match(/\/t\/([A-Za-z0-9_-]+)\/share/)[1];
-  assert.equal(await a.getByLabel('Family code: 4 8 2 9 1').count(), 1, 'the code, read one number at a time');
+  assert.equal(await a.getByText('Family code: 4 8 2 9 1', { exact: true }).count(), 1, 'the code, read one number at a time');
   await ua.expectText('Anyone with the link, or the name and code, can change this tree.');
   await ua.expectText(`Send the link to your family. Or tell them to find ${NAME} and type the code.`);
   await ua.shot('many-trees-05-ready');
