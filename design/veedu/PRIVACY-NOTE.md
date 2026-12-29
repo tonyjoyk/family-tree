@@ -7,9 +7,8 @@
 **Your family tree is for your family**
 
 - Anyone with the link or the family code can see and change your tree. Share it only with family.
-- We keep the names, dates and photos you add, and nothing else about you.
+- What you add is used only for your family tree. We never sell it or share it, and there are no ads.
 - The number of the person who started the tree is locked away and never shown.
-- No ads. We never sell or share your tree.
 - A copy is saved every day, so mistakes can be undone.
 - To remove someone, open them and tap Edit.
 
@@ -17,7 +16,8 @@
 
 ## Notes for the build (not shown)
 
-- About 60 words. At 375 px it fits one screen with the title, with no scrolling at normal text size. There is no "Accept" button: it's something to read, not to agree to.
+- No "securely" or "safe": the brand playbook says Veedu never implies protection it hasn't verified, and anyone with the link can see the tree.
+- About 55 words. At 375 px it fits one screen with the title, with no scrolling at normal text size. There is no "Accept" button: it's something to read, not to agree to.
 - No contact line for now (owner, 29 Dec 2026: no support email yet). Add one when a support email exists; never publish the owner's own email or number without their OK.
 - "Every day" and "can be undone" match the daily backup that is live (29 Dec 2026, kept 30 days). Change these lines if the backup changes.
 - Linked from the Start page ("How Veedu keeps your tree private"), a quiet line in the Share sheet ("Privacy"), and the beta notice ("Read more").
