@@ -77,12 +77,13 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
   const typedRef = useRef('');
   typedRef.current = plainText(q).trim();
   const [confirmLeave, setConfirmLeave] = useState<null | (() => void)>(null);
+  const navigation = useNavigation();
+  // Only while this screen is in front: the web keeps it mounted under a page opened from it (code review M2).
   useBackGuard(
-    () => !!typedRef.current,
+    () => navigation.isFocused() && !!typedRef.current,
     (leave) => setConfirmLeave(() => leave),
   );
   const kb = useKeyboardHeight();
-  const navigation = useNavigation();
   // Who can be linked, worked out once per person for this tree (code review M3: quick on big trees).
   const check = useMemo(() => (anchor && target ? linkChecker(state.view!, index, anchor, target) : null), [index, anchor?.id, target]); // eslint-disable-line react-hooks/exhaustive-deps
   // Suggestions are worked out once, when the screen opens: rows never jump while it is open.

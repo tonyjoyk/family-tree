@@ -92,3 +92,31 @@ test('The find screen with a typed name asks too', T, h.guard(() => page, 'back-
   await u.personPage('Paul Parambil');
   assert.deepEqual(errors, []);
 }));
+
+// Code review M2: the web keeps earlier screens mounted, so a guard must ask only while its screen is in front.
+test('A page opened from the find screen: Back there does not ask about the name typed underneath', T, h.guard(() => page, 'back-find-under', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/find?anchor=annie&relation=sibling`);
+  await u.fill("Annie's brother or sister. Type a name", 'Paul');
+  await u.tapPerson('Paul Parambil');
+  await u.tap("Open Paul Parambil's page");
+  await u.personPage('Paul Parambil');
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await sheet('Discard the name you typed?').count(), 0, 'no sheet on the page in front');
+  assert.match(page.url(), /\/find/, 'Back went back to the find screen');
+}));
+
+test('A page opened from a changed form: Back there does not ask; the form still guards its changes', T, h.guard(() => page, 'back-form-under', async () => {
+  await openEdit();
+  await u.fill('Full name (if you know it)', 'Annie Paul');
+  await u.tap('Annie is the same person as someone else in the tree. Choose who.');
+  await page.waitForURL(/relation=same/);
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await sheet('Discard your changes to Annie?').count(), 0, 'no sheet on the page in front');
+  await page.waitForURL(/\/edit\/annie/);
+  await page.goBack();
+  await sheet('Discard your changes to Annie?').waitFor();
+  await u.tap('Discard');
+  assert.deepEqual(errors, []);
+}));

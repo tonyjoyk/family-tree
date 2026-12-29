@@ -100,6 +100,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   const navigation = useNavigation() as unknown as {
     addListener: (event: 'beforeRemove', cb: (e: { preventDefault: () => void; data: { action: unknown } }) => void) => () => void;
     dispatch: (action: unknown) => void;
+    isFocused: () => boolean;
     getState?: () => ({ routes?: NavRoute[]; index?: number } & Record<string, unknown>) | undefined;
     reset: (state: Record<string, unknown> & { stale: false; index: number; routes: { name: string; params: Record<string, string> }[] }) => void;
   };
@@ -199,8 +200,9 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
     dirtyRef.current = unsaved;
   }, [unsaved]);
   // On the web the phone's Back and the browser's Back skip beforeRemove: they ask here (backGuard).
+  // Only while the form is in front: the web keeps it mounted under a page opened from it (code review M2).
   useBackGuard(
-    () => dirtyRef.current && !leaving.current,
+    () => navigation.isFocused() && dirtyRef.current && !leaving.current,
     (leave) =>
       setConfirmLeave(() => () => {
         leaving.current = true;

@@ -26,6 +26,8 @@ let appGoAt = 0;
 let swallow = false;
 let released = false;
 
+const activeGuard = (): Guard | undefined => [...guards].reverse().find((g) => g.active());
+
 function install() {
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.history) return;
   const go = window.history.go.bind(window.history);
@@ -47,8 +49,9 @@ function install() {
         released = false;
         return;
       }
-      const g = guards[guards.length - 1];
-      if (!g || Date.now() - appGoAt < 1000 || !g.active()) return;
+      // The newest guard that is active: a screen underneath another one is never active (code review M2).
+      const g = activeGuard();
+      if (!g || Date.now() - appGoAt < 1000) return;
       e.stopImmediatePropagation();
       swallow = true;
       window.history.forward();
@@ -60,8 +63,7 @@ function install() {
     true,
   );
   window.addEventListener('beforeunload', (e) => {
-    const g = guards[guards.length - 1];
-    if (!g || !g.active()) return;
+    if (!activeGuard()) return;
     e.preventDefault();
     e.returnValue = '';
   });
@@ -69,7 +71,10 @@ function install() {
 
 install();
 
-/** While `active()` is true, the phone's Back, the browser's Back and closing the tab ask with `ask(leave)`. */
+/**
+ * While `active()` is true, the phone's Back, the browser's Back and closing the tab ask with
+ * `ask(leave)`. `active()` must be false while the screen is not in front (`navigation.isFocused()`).
+ */
 export function useBackGuard(active: () => boolean, ask: (leave: () => void) => void) {
   const latest = useRef<Guard>({ active, ask });
   latest.current.active = active;
