@@ -1,0 +1,2 @@
+- (outcome) Sharing v3 beta round: one door (Find your family) for people with no link; copy set = the family page plus its Children rows; starter number encrypted outside the tree.
+- (dynamic by bmad-agent-ux-designer) Sally would not concede a country guess on the number field; Winston still wants a private bucket for numbers.
