@@ -148,3 +148,31 @@ test('"Choose another": the old photo goes at once and "Use this photo" waits fo
   await u.waitStatus(/^Saved Clara's photo\.$/, 30_000);
   assert.deepEqual(errors, []);
 }));
+
+test('With a photo: the 32 px badge overlaps it by about a quarter, white ring showing', T, h.guard(() => page, 'photo-badge-with-photo', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/person/clara?textScale=1`);
+  await u.personPage('Clara');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="heading-avatar"] img')].some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20_000 });
+  const av = await u.vis(page.getByTestId('heading-avatar')).boundingBox();
+  const dot = u.vis(page.getByTestId('avatar-camera-dot'));
+  const d = await dot.boundingBox();
+  assert.ok(Math.abs(d.width - 32) <= 1 && Math.abs(d.height - 32) <= 1, `32 px (${d.width})`);
+  const style = await dot.evaluate((el) => ({ ring: getComputedStyle(el).borderTopColor, w: getComputedStyle(el).borderTopWidth }));
+  assert.equal(style.ring, 'rgb(255, 255, 255)');
+  assert.equal(style.w, '2px');
+  // How much of the badge lies over the photo: sample the badge's circle.
+  const R = av.width / 2, r = d.width / 2;
+  const [ax, ay, bx, by] = [av.x + R, av.y + R, d.x + r, d.y + r];
+  let inside = 0, all = 0;
+  for (let x = -r; x <= r; x += 0.5) for (let y = -r; y <= r; y += 0.5) {
+    if (x * x + y * y > r * r) continue;
+    all++;
+    if ((bx + x - ax) ** 2 + (by + y - ay) ** 2 <= R * R) inside++;
+  }
+  const share = inside / all;
+  assert.ok(share > 0.15 && share < 0.35, `about a quarter of the badge over the photo (${Math.round(share * 100)}%)`);
+  assert.equal(await page.getByRole('button', { name: "Edit Clara's photo", exact: true }).count(), 1);
+  await page.waitForTimeout(300);
+  await u.shot('photo-badge-with-photo');
+  assert.deepEqual(errors, []);
+}));
