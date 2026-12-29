@@ -412,3 +412,13 @@ Logic only; nothing on screen changes.
 | 9 | With Share and Edit in the top bar on a tabbed page, where is Share on a family page without tabs? | **The same on every family page:** Share and Edit in the top bar, so Share does not move from page to page. This changes the live page (DESIGN.md "Share beside the family name"). If the owner would rather not touch it, only tabbed pages change |
 | 10 | (Closed, 29 Dec: there is no Edit row; Edit stays in the top bar) | |
 | 11 | Does the family page without tabs also lose `ELDEST FIRST` and move its count into a pill? | **It loses `ELDEST FIRST`; the count line stays** under the title, as there is no tab to carry it |
+
+## Owner's decisions, 29 Dec 2026 (v3, final before build)
+
+These answer questions 9 and 11 above.
+
+| # | Decision |
+|---|---|
+| 12 | Share and ✎ Edit sit together in the top bar on **every** family page, tabbed or not, so nothing moves between pages. This replaces story 1's "Share beside the family name" (live since 29 Dec) |
+| 13 | A family page without tabs shows its count as the same grey pill beside the family name in the title ("Parambil family 7"). "Eldest first" is dropped on every family page |
+| 14 | RULES 9.3 exceptions approved, for "Which one is you?" only: the pinned "Not here? Add your name" button, and the thin grey outline on the add-yourself buttons |
