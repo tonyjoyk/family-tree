@@ -163,7 +163,9 @@ type Built = ReturnType<typeof weekly>;
 export function buildStats(files: StatsFile[], today: string, weeks: number) {
   const out = weekly(files, today, weeks);
   const fix = fixList(out);
-  return { ...out, lead: lead(out, fix), fix: fix.slice(0, 3) };
+  /** The newest night the numbers were rolled up ("Last updated" on the page); null before the first. */
+  const updated = files.reduce<string | null>((a, f) => (typeof f?.day === 'string' && (!a || f.day > a) ? f.day : a), null);
+  return { ...out, updated, lead: lead(out, fix), fix: fix.slice(0, 3) };
 }
 const tw = (x: Metric) => x.thisWeek ?? 0;
 const lw = (x: Metric) => x.lastWeek ?? 0;
