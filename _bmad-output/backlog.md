@@ -27,7 +27,7 @@ When an item starts, move it to a plan file and mark it here with the date.
   - **Rules to reword:** RULES.md 5.5 and UX-COPY.md's fold rows.
   - **Design:** the private repo's `design-notes/family-page-fold-opinion.md` and `family-page-fold-recommended.png`.
 
-- [ ] **After beta: check the starter's number with an SMS OTP.** (Tony, 29 Dec 2026)
+- [ ] **After beta: check the starter's number with an SMS OTP.** (Tony, 29 Dec 2026) **Not planned for now (owner, 29 Dec 2026): stays in the backlog, not picked up for the beta; sign-in and phone-number login likewise.**
   - **In the beta,** starting a family tree asks for the starter's full name, their mobile number and the family code, with no OTP. The number is required but not checked, kept on the server outside the tree file and never shown.
   - **After beta,** "Send OTP" sends a one-time code by SMS (Twilio Verify; Tony chose SMS over WhatsApp because auto-fill works there). Then comes one screen: "Enter the OTP sent to +91…".
   - **OTP field:** one input (`type="text"`, `inputmode="numeric"`, `autocomplete="one-time-code"`; six separate boxes break auto-fill). iPhone offers the code from Messages; Android Chrome can fill it by itself (WebOTP). It moves on by itself at 6 digits. It has "Send OTP again (in 30 s)" and "Change number", and it is called "OTP", never "code", so it doesn't clash with the family code.
