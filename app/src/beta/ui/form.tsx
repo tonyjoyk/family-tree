@@ -6,7 +6,7 @@ import { MONTHS } from '@/beta/model/dates';
 import { codeDigits } from '@/beta/model/manyTrees';
 import { textStyle, useLargeText, useVeedu } from '@/theme/veedu';
 
-import { Button, Icon, Txt } from './kit';
+import { Button, Icon, Txt, useBreakable } from './kit';
 import { Sheet, SheetRow } from './overlay';
 
 /** Label, optional hint, then the control, then an error. */
@@ -150,6 +150,7 @@ export function ChoicePair<T extends string>({ options, value, onChange, label }
 /** A field that opens a sheet of choices (Month, Family). */
 export function SelectButton({ label, value, placeholder, onPress, compact }: { label: string; value: string | null; placeholder?: string; onPress: () => void; compact?: boolean }) {
   const t = useVeedu();
+  const breakable = useBreakable();
   return (
     <Pressable
       accessibilityRole="button"
@@ -160,10 +161,11 @@ export function SelectButton({ label, value, placeholder, onPress, compact }: { 
         // 12 above and below the text, as a Text field: the same height at every text size (UX audit F2).
         { minHeight: t.size.field, paddingVertical: 12, borderRadius: t.radius.field, borderWidth: t.border.control, borderColor: t.color.border, paddingHorizontal: compact ? 12 : 16, backgroundColor: t.color.bg },
       ]}>
-      <Txt variant="body" color={value ? t.color.ink : t.color.inkPlaceholder} style={{ flex: 1, fontSize: Math.round(18 * t.textScale), lineHeight: Math.round(24 * t.textScale) }} numberOfLines={2}>
-        {value ?? placeholder ?? ''}
+      {/* A long family name breaks between syllables at large text, so the chevron never runs off the side (8.3). */}
+      <Txt variant="body" color={value ? t.color.ink : t.color.inkPlaceholder} style={{ flex: 1, minWidth: 0, fontSize: Math.round(18 * t.textScale), lineHeight: Math.round(24 * t.textScale) }} numberOfLines={2}>
+        {breakable(value ?? placeholder ?? '')}
       </Txt>
-      <Icon name="down" size={Math.round(20 * t.textScale)} />
+      <Icon name="down" size={Math.min(32, Math.round(20 * t.textScale))} />
     </Pressable>
   );
 }
