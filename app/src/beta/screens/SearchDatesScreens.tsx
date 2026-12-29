@@ -106,7 +106,7 @@ function Search({ treeKey: key, state, index, status }: TreeCtx) {
       {/* The search found people: the list ends with the quiet add row (5.4, 5.8). */}
       {q.trim() && (results.length || near.length) ? (
         <View style={{ marginHorizontal: -t.space.gutter, marginTop: 8 }}>
-          <QuietAddRow label="Add a new person" onPress={() => router.push(addHref(key))} />
+          <QuietAddRow label="Add a new person" onPress={() => router.push(addHref(key, { name: q.trim() }))} />
         </View>
       ) : null}
       {!q.trim() ? <Muted style={{ marginTop: 16 }}>Type a name or a family name.</Muted> : null}

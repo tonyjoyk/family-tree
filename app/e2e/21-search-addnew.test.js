@@ -52,3 +52,12 @@ test('Search: matches end with "Add a new person"; nobody: "Add Jojy as a new pe
   assert.equal(await u.vis(page.getByLabel('Name', { exact: true })).inputValue(), 'Jojy');
   assert.deepEqual(errors, []);
 }));
+
+test('Search: "Add a new person" after matches carries the typed name too (code review L8)', T, h.guard(() => page, 'search-addnew-row', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/search?textScale=1`);
+  await u.fill('Search for a person', 'Anni');
+  await u.vis(page.getByRole('button', { name: /^Annie\./ })).waitFor();
+  await u.tap('Add a new person');
+  assert.equal(await u.vis(page.getByLabel('Name', { exact: true })).inputValue(), 'Anni');
+  assert.deepEqual(errors, []);
+}));
