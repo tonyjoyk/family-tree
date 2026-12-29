@@ -310,3 +310,256 @@ describe('supabase backup storage', () => {
     expect(ff.calls.map((c) => `${c.method} ${c.url}`)).toEqual(['POST https://ref.supabase.co/storage/v1/object/veedu-backups/2026-12-29/trees/k.json']);
   });
 });
+
+// ---------------------------------------------------------------- fix round (backup-code-review.md)
+
+describe('retention safety and failure status', () => {
+  const oldFolders = (backup: Map<string, string>, days: string[]) => {
+    for (const d of days) {
+      backup.set(`${d}/manifest.json`, '{"complete":true}');
+      backup.set(`${d}/trees/keyA.json`, 'x');
+    }
+  };
+
+  it('deletes nothing when today\'s run is incomplete', async () => {
+    const f = fakeStorage({ failRead: (p) => p.startsWith('trees/') });
+    seed(f.live);
+    oldFolders(f.backup, ['2026-10-01', '2026-10-02']);
+    const m = await runBackup(f.s, { now: NOW });
+    expect(m.complete).toBe(false);
+    expect(f.calls.deletes).toEqual([]);
+    expect(f.backup.has('2026-10-01/trees/keyA.json')).toBe(true);
+    expect(m.retention.deletedFolders).toBe(0);
+  });
+
+  it('deletes at most 5 old folders in one run', async () => {
+    const f = fakeStorage();
+    seed(f.live);
+    const old = ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08'];
+    oldFolders(f.backup, old);
+    const m = await runBackup(f.s, { now: NOW });
+    expect(m.retention.deletedFolders).toBe(5);
+    const left = old.filter((d) => f.backup.has(`${d}/manifest.json`));
+    expect(left).toEqual(['2026-10-06', '2026-10-07', '2026-10-08']);
+  });
+
+  it('never deletes today\'s folder, the newest complete one', async () => {
+    const f = fakeStorage();
+    seed(f.live);
+    oldFolders(f.backup, ['2026-10-01']);
+    await runBackup(f.s, { now: NOW });
+    expect(f.calls.deletes.some((p) => p.startsWith('2026-12-29/'))).toBe(false);
+    expect(f.backup.has('2026-12-29/manifest.json')).toBe(true);
+  });
+
+  it('answers 500 with the counts when the run is incomplete, so the cron log shows it', async () => {
+    const f = fakeStorage({ failRead: (p) => p.startsWith('trees/keyB/') });
+    seed(f.live);
+    const res = await backupRequest(get(`Bearer ${SECRET}`), ENV, () => f.s, { now: NOW });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ complete: false, trees: { failed: 1 } });
+  });
+
+  it('answers 500 when every tree failed', async () => {
+    const f = fakeStorage({ failRead: (p) => p.startsWith('trees/') });
+    seed(f.live);
+    const res = await backupRequest(get(`Bearer ${SECRET}`), ENV, () => f.s, { now: NOW });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ trees: { live: 3, inBackup: 0, copied: 0 } });
+  });
+
+  it('answers 200 for a second complete run that copies nothing new', async () => {
+    const f = fakeStorage();
+    seed(f.live);
+    await backupRequest(get(`Bearer ${SECRET}`), ENV, () => f.s, { now: NOW });
+    const res = await backupRequest(get(`Bearer ${SECRET}`), ENV, () => f.s, { now: NOW });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ complete: true, trees: { copied: 0, inBackup: 3 } });
+  });
+});
+
+describe('keeper resume', () => {
+  it('continues the keepers where the time limit stopped them', async () => {
+    const f = fakeStorage();
+    seed(f.live);
+    f.live.set('keepers/k3.json', '{"v":1,"data":"s3"}');
+    f.live.set('keepers/k4.json', '{"v":1,"data":"s4"}');
+    let t = 0;
+    // One clock read per item, 10 ms each: three trees and one keeper fit in 45 ms.
+    const m1 = await runBackup(f.s, { now: NOW, clock: () => (t += 10), budgetMs: 45 });
+    expect(m1).toMatchObject({ complete: false, trees: { inBackup: 3 }, keepers: { copied: 1 }, keeperNext: 1 });
+    expect(m1.nextIndex).toBeUndefined();
+    const order: string[] = [];
+    const s2: BackupStorage = { ...f.s, readLive: async (p) => (order.push(p), f.live.get(p) ?? null) };
+    const m2 = await runBackup(s2, { now: new Date('2026-12-30T21:30:00Z') });
+    expect(order.filter((p) => p.startsWith('keepers/'))).toEqual(['keepers/k2.json', 'keepers/k3.json', 'keepers/k4.json', 'keepers/k1.json']);
+    expect(m2).toMatchObject({ complete: true, keepers: { live: 4, inBackup: 4 } });
+    expect(m2.keeperNext).toBeUndefined();
+  });
+
+  it('a second run the same day copies the keepers that were left', async () => {
+    const f = fakeStorage();
+    seed(f.live);
+    f.live.set('keepers/k3.json', '{"v":1,"data":"s3"}');
+    let t = 0;
+    await runBackup(f.s, { now: NOW, clock: () => (t += 10), budgetMs: 45 });
+    const m2 = await runBackup(f.s, { now: NOW });
+    expect(m2).toMatchObject({ complete: true, keepers: { live: 3, inBackup: 3, copied: 2 } });
+  });
+});
+
+describe('bucket names', () => {
+  const run = async (env: Record<string, string | undefined>) => {
+    const f = fakeStorage();
+    seed(f.live);
+    const res = await backupRequest(get(`Bearer ${SECRET}`), { ...ENV, ...env }, () => f.s, { now: NOW });
+    return { status: res.status, touched: f.calls.bucketChecks > 0 };
+  };
+
+  it('refuses the live bucket written with spaces', async () => {
+    expect(await run({ BACKUP_BUCKET: ' veedu ' })).toEqual({ status: 500, touched: false });
+  });
+
+  it('refuses a name with capitals, or too short', async () => {
+    expect(await run({ BACKUP_BUCKET: 'Veedu' })).toEqual({ status: 500, touched: false });
+    expect(await run({ BACKUP_BUCKET: 'a' })).toEqual({ status: 500, touched: false });
+  });
+
+  it('an empty name falls back to veedu-backups', async () => {
+    let bucket = '';
+    const f = fakeStorage();
+    seed(f.live);
+    const res = await backupRequest(get(`Bearer ${SECRET}`), { ...ENV, BACKUP_BUCKET: '' }, (_c, b) => ((bucket = b), f.s), { now: NOW });
+    expect(res.status).toBe(200);
+    expect(bucket).toBe('veedu-backups');
+  });
+
+  it('refuses a backup bucket equal to a custom live bucket', async () => {
+    expect(await run({ SUPABASE_BUCKET: 'family-live', BACKUP_BUCKET: 'family-live' })).toEqual({ status: 500, touched: false });
+    expect(await run({ SUPABASE_BUCKET: 'veedu-backups' })).toEqual({ status: 500, touched: false });
+    expect((await run({ SUPABASE_BUCKET: 'family-live' })).status).toBe(200);
+  });
+});
+
+/**
+ * A recording fake of the Supabase Storage REST endpoints the backup uses, with list paging that
+ * honours limit and offset (and an optional lower server cap). No network.
+ */
+function fakeSupabaseServer(opts: { pageCap?: number } = {}) {
+  const objects = new Map<string, string>(); // `${bucket}/${path}`
+  const buckets = new Map<string, { public: boolean }>([['veedu', { public: true }]]);
+  const calls: { method: string; path: string; body?: string; signal: boolean }[] = [];
+  const BASE = 'https://ref.supabase.co/storage/v1';
+  const fn = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = String(input);
+    const method = (init.method ?? 'GET').toUpperCase();
+    const path = url.slice(BASE.length);
+    calls.push({ method, path, body: typeof init.body === 'string' ? init.body : undefined, signal: init.signal instanceof AbortSignal });
+    if (new Headers(init.headers).get('apikey') !== 'sb_secret_test') return new Response('{}', { status: 403 });
+    const notFound = () => new Response('{"statusCode":"404","error":"not_found"}', { status: 400 });
+    let m: RegExpMatchArray | null;
+    if ((m = path.match(/^\/bucket\/([^/]+)$/)) && method === 'GET') {
+      const b = buckets.get(m[1]);
+      return b ? new Response(JSON.stringify({ id: m[1], public: b.public }), { status: 200 }) : notFound();
+    }
+    if (path === '/bucket' && method === 'POST') {
+      const b = JSON.parse(String(init.body)) as { id: string; public: boolean };
+      if (buckets.has(b.id)) return new Response('{"statusCode":"409"}', { status: 400 });
+      buckets.set(b.id, { public: b.public });
+      return new Response('{}', { status: 200 });
+    }
+    if ((m = path.match(/^\/object\/list\/([^/]+)$/)) && method === 'POST') {
+      const q = JSON.parse(String(init.body)) as { prefix: string; limit: number; offset: number };
+      const pre = `${m[1]}/${q.prefix ? `${q.prefix}/` : ''}`;
+      const names = new Map<string, boolean>();
+      for (const k of objects.keys()) {
+        if (!k.startsWith(pre)) continue;
+        const rest = k.slice(pre.length);
+        const i = rest.indexOf('/');
+        names.set(i < 0 ? rest : rest.slice(0, i), i >= 0);
+      }
+      const all = [...names].sort(([a], [b]) => (a < b ? -1 : 1));
+      const size = Math.min(q.limit, opts.pageCap ?? Infinity);
+      const page = all.slice(q.offset, q.offset + size).map(([name, folder]) => ({ name, id: folder ? null : `id-${name}` }));
+      return new Response(JSON.stringify(page), { status: 200 });
+    }
+    if ((m = path.match(/^\/object\/authenticated\/([^/]+)\/(.+)$/)) && method === 'GET') {
+      const body = objects.get(`${m[1]}/${decodeURIComponent(m[2])}`);
+      return body === undefined ? notFound() : new Response(body, { status: 200 });
+    }
+    if ((m = path.match(/^\/object\/([^/]+)\/(.+)$/)) && method === 'POST') {
+      objects.set(`${m[1]}/${decodeURIComponent(m[2])}`, String(init.body));
+      return new Response('{}', { status: 200 });
+    }
+    if ((m = path.match(/^\/object\/([^/]+)$/)) && method === 'DELETE') {
+      for (const p of (JSON.parse(String(init.body)) as { prefixes: string[] }).prefixes) objects.delete(`${m[1]}/${p}`);
+      return new Response('[]', { status: 200 });
+    }
+    return new Response('unexpected', { status: 500 });
+  }) as typeof fetch;
+  return { fn, objects, buckets, calls };
+}
+
+describe('the real Supabase adapter end to end (recorded fetch)', () => {
+  const seedLive = (objects: Map<string, string>) => {
+    const tmp = new Map<string, string>();
+    seed(tmp);
+    for (const [k, v] of tmp) objects.set(`veedu/${k}`, v);
+  };
+
+  it('reads the live bucket only and writes and deletes only in veedu-backups', async () => {
+    const srv = fakeSupabaseServer();
+    seedLive(srv.objects);
+    srv.objects.set('veedu-backups/2026-10-01/manifest.json', '{}');
+    srv.objects.set('veedu-backups/2026-10-01/trees/keyA.json', 'old');
+    srv.objects.set('veedu-backups/2026-10-01/keepers/k1.json', 'old');
+    const liveBefore = [...srv.objects].filter(([k]) => k.startsWith('veedu/'));
+    const res = await backupRequest(get(`Bearer ${SECRET}`), ENV, (cfg, b) => supabaseBackupStorage({ ...cfg, fetch: srv.fn }, b), { now: NOW });
+    expect(res.status).toBe(200);
+    expect(srv.buckets.get('veedu-backups')).toEqual({ public: false });
+
+    for (const c of srv.calls) {
+      const touchesLive = /^\/(object(\/list|\/authenticated)?|bucket)\/veedu(\/|$)/.test(c.path);
+      if (touchesLive) expect((c.method === 'POST' && c.path === '/object/list/veedu') || (c.method === 'GET' && c.path.startsWith('/object/authenticated/veedu/'))).toBe(true);
+      if (c.method === 'DELETE' || (c.method === 'POST' && /^\/object\/(?!list\/)/.test(c.path))) expect(c.path).toMatch(/^\/object\/veedu-backups(\/|$)/);
+    }
+    expect([...srv.objects].filter(([k]) => k.startsWith('veedu/'))).toEqual(liveBefore);
+    expect(srv.objects.get('veedu-backups/2026-12-29/trees/keyB.json')).toBe(doc('keyB', 71, 1));
+    expect(srv.objects.has('veedu-backups/2026-12-29/keepers/k2.json')).toBe(true);
+    expect(srv.objects.has('veedu-backups/2026-12-29/manifest.json')).toBe(true);
+  });
+
+  it('deletes old folders with one call to the backup bucket\'s address', async () => {
+    const srv = fakeSupabaseServer();
+    seedLive(srv.objects);
+    srv.buckets.set('veedu-backups', { public: false });
+    srv.objects.set('veedu-backups/2026-10-01/manifest.json', '{}');
+    srv.objects.set('veedu-backups/2026-10-01/trees/keyA.json', 'old');
+    await runBackup(supabaseBackupStorage({ url: 'https://ref.supabase.co', key: 'sb_secret_test', bucket: 'veedu', fetch: srv.fn }, 'veedu-backups'), { now: NOW });
+    const deletes = srv.calls.filter((c) => c.method === 'DELETE');
+    expect(deletes.map((c) => c.path)).toEqual(['/object/veedu-backups']);
+    expect(JSON.parse(deletes[0].body!).prefixes.sort()).toEqual(['2026-10-01/manifest.json', '2026-10-01/trees/keyA.json']);
+    expect([...srv.objects.keys()].some((k) => k.startsWith('veedu-backups/2026-10-01/'))).toBe(false);
+  });
+
+  it('gives every Supabase call a time limit', async () => {
+    const srv = fakeSupabaseServer();
+    seedLive(srv.objects);
+    await runBackup(supabaseBackupStorage({ url: 'https://ref.supabase.co', key: 'sb_secret_test', bucket: 'veedu', fetch: srv.fn }, 'veedu-backups'), { now: NOW });
+    expect(srv.calls.length).toBeGreaterThan(10);
+    expect(srv.calls.filter((c) => !c.signal)).toEqual([]);
+  });
+
+  it('lists past 1000 items, and past a server that caps pages lower', async () => {
+    for (const pageCap of [undefined, 100]) {
+      const srv = fakeSupabaseServer({ pageCap });
+      for (let i = 0; i < 2345; i++) srv.objects.set(`veedu/keepers/k${String(i).padStart(4, '0')}.json`, '{}');
+      const s = supabaseBackupStorage({ url: 'https://ref.supabase.co', key: 'sb_secret_test', bucket: 'veedu', fetch: srv.fn }, 'veedu-backups');
+      const names = await s.listLive('keepers');
+      expect(names).toHaveLength(2345);
+      expect(new Set(names.map((n) => n.name)).size).toBe(2345);
+      const offsets = srv.calls.map((c) => JSON.parse(c.body!).offset as number);
+      expect(offsets[offsets.length - 1]).toBe(2345); // the last call is the empty page
+    }
+  });
+});

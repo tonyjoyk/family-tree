@@ -63,7 +63,9 @@ Family members are adding people to the owner's tree through the app. What is ad
 
 ## Daily backups and restoring a tree (29 Dec 2026)
 
-A Vercel cron (`app/vercel.json`, 21:30 UTC, about 03:00 in India) calls `GET /api/backup` with `Authorization: Bearer <CRON_SECRET>`. It copies the latest file of every tree and every keeper file (already sealed) into the **private** Supabase bucket `veedu-backups` (or `BACKUP_BUCKET`), under `YYYY-MM-DD/trees/<key>.json`, `YYYY-MM-DD/keepers/<name>.json` and `YYYY-MM-DD/manifest.json` (counts only). Photos are not copied. Folders older than 30 days are deleted. Code: `app/api/_lib/backup.ts`.
+A Vercel cron (`app/vercel.json`, 21:30 UTC, about 03:00 in India) calls `GET /api/backup` with `Authorization: Bearer <CRON_SECRET>`. It copies the latest file of every tree and every keeper file (already sealed) into the **private** Supabase bucket `veedu-backups` (or `BACKUP_BUCKET`), under `YYYY-MM-DD/trees/<key>.json`, `YYYY-MM-DD/keepers/<name>.json` and `YYYY-MM-DD/manifest.json` (counts only). Photos are not copied. Folders older than 30 days are deleted, but only after a complete run that day, so failing runs never remove the last good backups. A run that is incomplete answers 500, which shows as a failure in Vercel's cron log; check the day's `manifest.json` for the counts. Code: `app/api/_lib/backup.ts`.
+
+**Not backed up:** `find/` (search entries), `find-ids/`, `tree-marks/` (the tree count for MAX_TREES) and `guard/` (wrong-code counts). Restoring one tree, as below, is not affected: those files stay in the live bucket. If the whole live bucket were lost, restored trees would open by their link but could not be found by name until their search entry is made again, the tree count would start from zero, and wrong-code pauses would be reset.
 
 **Restoring one tree is by hand and needs Tony's OK first.** For the owner's tree, the hold above applies too: what is in the app wins, so restore it only if Tony lifts the hold for that restore.
 1. In Supabase Storage, open `veedu-backups/<date>/manifest.json` and check the run was `complete` (or that the tree's file is there).

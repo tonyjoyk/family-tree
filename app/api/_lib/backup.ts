@@ -16,9 +16,12 @@ import type { TreeDoc } from './types';
  *
  * Safety: the live side is read-only by construction (BackupStorage has no live write or delete).
  * Files already in today's folder are skipped, so a second run in a day copies only what is new and
- * is cheap. The run stops before `budgetMs`; an unfinished run records `nextIndex`, and the next
- * day starts there. A failing tree is counted and the run goes on. Folders older than 30 days are
- * deleted. Restore is by hand (WAYS-OF-WORKING.md, "Restoring a tree from a backup").
+ * is cheap. The run stops before `budgetMs`; an unfinished run records where it stopped
+ * (`nextIndex` for trees, `keeperNext` for keepers), and the next run starts there. A failing tree
+ * is counted and the run goes on. Every Supabase call has a 10 s time limit. Folders older than 30
+ * days are deleted, only after a complete run today (so failing runs never eat the last good
+ * backups). An incomplete run answers 500, so the Vercel cron log shows it. Restore is by hand
+ * (WAYS-OF-WORKING.md, "Daily backups and restoring a tree").
  */
 
 export interface Entry {
@@ -46,6 +49,8 @@ export const BACKUP = {
   keepDays: 30,
   /** Stop starting new work after this long (the function may run 60 s; vercel.json). */
   budgetMs: 40_000,
+  /** Time limit of each Supabase call, so one stalled request cannot outrun the function. */
+  callTimeoutMs: 10_000,
   /** Old folders deleted per run at most, so retention cannot eat the time budget. */
   maxFoldersDeletedPerRun: 5,
   maxErrorsRecorded: 20,
@@ -68,6 +73,8 @@ export interface Manifest {
   retention: { deletedFolders: number; deletedFiles: number; folders: number };
   /** Where an unfinished run stopped, in sorted tree order; the next day's run starts here. */
   nextIndex?: number;
+  /** Where an unfinished run stopped in the sorted keepers; the next run starts there. */
+  keeperNext?: number;
   errors: { step: string; message: string }[];
 }
 
@@ -107,12 +114,11 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
   const doneTrees = await filesIn(`${day}/trees`);
   const today = await readManifest(s, `${day}/manifest.json`);
 
-  // An unfinished run yesterday: start where it stopped, so the tail of the list is not always last.
-  let start = 0;
-  if (!today) {
-    const y = await readManifest(s, `${dayOf(new Date(o.now.getTime() - 86_400_000))}/manifest.json`);
-    if (y && !y.complete && typeof y.nextIndex === 'number' && y.nextIndex < keys.length) start = y.nextIndex;
-  } else if (!today.complete && typeof today.nextIndex === 'number' && today.nextIndex < keys.length) start = today.nextIndex;
+  // An unfinished run (today's, else yesterday's): start where it stopped, so the tail of a list
+  // is not always last.
+  const prev = today ?? (await readManifest(s, `${dayOf(new Date(o.now.getTime() - 86_400_000))}/manifest.json`));
+  const resumeAt = (v: unknown, n: number) => (prev && !prev.complete && typeof v === 'number' && Number.isInteger(v) && v > 0 && v < n ? v : 0);
+  const start = resumeAt(prev?.nextIndex, keys.length);
 
   const trees = { live: keys.length, inBackup: 0, copied: 0, failed: 0 };
   let bytes = 0;
@@ -152,16 +158,20 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
 
   const keepers = { live: 0, inBackup: 0, copied: 0, failed: 0 };
   let keepersListed = false;
+  let keeperNext: number | undefined;
   if (nextIndex === undefined) {
     try {
       const names = (await s.listLive('keepers')).filter((e) => !e.folder && e.name.endsWith('.json')).map((e) => e.name).sort();
       keepersListed = true;
       keepers.live = names.length;
       const done = await filesIn(`${day}/keepers`);
-      for (const name of names) {
+      const kStart = resumeAt(prev?.keeperNext, names.length);
+      for (let n = 0; n < names.length; n++) {
+        const i = (kStart + n) % names.length;
+        const name = names[i];
         if (done.has(name)) continue;
         if (late()) {
-          nextIndex = 0;
+          keeperNext = i;
           break;
         }
         try {
@@ -182,11 +192,16 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
     }
   }
 
+  const complete =
+    nextIndex === undefined && keeperNext === undefined && keepersListed && trees.inBackup === trees.live && keepers.inBackup === keepers.live;
+
   const retention = { deletedFolders: 0, deletedFiles: 0, folders: 0 };
-  if (!late()) {
+  // Only after a complete run today: today's folder is then the newest complete backup, and it is
+  // never deleted (only folders before today are). A failing run deletes nothing.
+  if (complete && !late()) {
     try {
       const days = (await s.listBackup('')).filter((e) => e.folder && DAY.test(e.name)).map((e) => e.name).sort();
-      const old = days.filter((d) => daysBetween(d, day) > BACKUP.keepDays);
+      const old = days.filter((d) => d < day && daysBetween(d, day) > BACKUP.keepDays);
       retention.folders = days.length;
       for (const d of old.slice(0, BACKUP.maxFoldersDeletedPerRun)) {
         if (late()) break;
@@ -201,7 +216,6 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
     }
   }
 
-  const complete = nextIndex === undefined && keepersListed && trees.inBackup === trees.live && keepers.inBackup === keepers.live;
   const manifest: Manifest = {
     v: 1,
     day,
@@ -215,6 +229,7 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
     photos,
     retention,
     ...(nextIndex !== undefined ? { nextIndex } : {}),
+    ...(keeperNext !== undefined ? { keeperNext } : {}),
     errors,
   };
   await s.writeBackup(`${day}/manifest.json`, JSON.stringify(manifest, null, 1));
@@ -282,7 +297,9 @@ export async function backupRequest(
   if (!cfg || !BUCKET_NAME.test(bucket) || bucket === cfg.bucket) return error(500, 'not-configured', 'Backup is not set up.');
   try {
     const manifest = await runBackup(storageFor(cfg, bucket), { ...opts, now: opts.now ?? new Date() });
-    return json(200, manifest, { 'Cache-Control': 'no-store' });
+    // An incomplete run (a failing tree or keeper, or out of time) answers 500 with the same counts,
+    // so the Vercel cron log shows it.
+    return json(manifest.complete ? 200 : 500, manifest, { 'Cache-Control': 'no-store' });
   } catch (e) {
     opts.log?.('backup failed', { err: clean(e) });
     return error(500, 'backup-failed', clean(e));
@@ -297,14 +314,17 @@ const missing = (status: number, text = '') => status === 404 || (status === 400
 /** BackupStorage on Supabase Storage (REST, the service key the store already uses). */
 export function supabaseBackupStorage(cfg: SupabaseConfig, backupBucket: string): BackupStorage {
   if (backupBucket === cfg.bucket) throw new Error('the backup bucket must not be the live bucket');
-  const f = cfg.fetch ?? fetch;
+  const fetchFn = cfg.fetch ?? fetch;
+  // Every call has a time limit: undici would otherwise wait minutes for a stalled answer.
+  const f = (url: string, init: RequestInit = {}) => fetchFn(url, { ...init, signal: AbortSignal.timeout(BACKUP.callTimeoutMs) });
   const base = `${cfg.url}/storage/v1`;
   const auth: Record<string, string> = cfg.key.startsWith('sb_') ? { apikey: cfg.key } : { authorization: `Bearer ${cfg.key}`, apikey: cfg.key };
   const jsonHeaders = { ...auth, 'content-type': 'application/json' };
 
   async function list(bucket: string, prefix: string): Promise<Entry[]> {
     const out: Entry[] = [];
-    for (let offset = 0; ; offset += 1000) {
+    // Stop only on an empty page: a server that caps pages below 1000 must not end the listing early.
+    for (let offset = 0; ; ) {
       const res = await f(`${base}/object/list/${bucket}`, {
         method: 'POST',
         headers: jsonHeaders,
@@ -312,8 +332,9 @@ export function supabaseBackupStorage(cfg: SupabaseConfig, backupBucket: string)
       });
       if (!res.ok) throw new Error(`list failed: ${res.status}`);
       const items = (await res.json()) as { name: string; id: string | null }[];
+      if (!items.length) return out;
       for (const it of items) out.push({ name: it.name, folder: !it.id });
-      if (items.length < 1000) return out;
+      offset += items.length;
     }
   }
 
