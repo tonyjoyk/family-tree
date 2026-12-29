@@ -72,7 +72,15 @@ async function sheetPicker(p, opener, row = 'Choose photo') {
   const sheet = p.getByRole('dialog', { name: /'s photo$/ }).filter({ has: p.getByRole('button', { name: /^Choose a photo of/ }) });
   await sheet.waitFor({ state: 'visible' });
   await p.waitForTimeout(300);
-  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), sheet.getByRole('button', { name: new RegExp(`^${row.split(' ')[0]} a photo of`) }).click()]);
+  const rowButton = sheet.getByRole('button', { name: new RegExp(`^${row.split(' ')[0]} a photo of`) });
+  let chooser;
+  if (row === 'Take photo') {
+    // The first two times on a phone a step comes before the camera (photo-badge "After the shutter").
+    const chosen = p.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null);
+    await rowButton.click();
+    chooser = await chosen;
+    if (!chooser) [chooser] = await Promise.all([p.waitForEvent('filechooser'), ux.tap('Open the camera')]);
+  } else [chooser] = await Promise.all([p.waitForEvent('filechooser'), rowButton.click()]);
   const capture = await p.evaluate(() => [...document.querySelectorAll('[data-testid="photo-input"]')].pop()?.getAttribute('capture') ?? null);
   return { chooser, capture };
 }
@@ -220,7 +228,7 @@ test('Edit photo, Choose photo: the new one shows and the old files are deleted'
   assert.equal((await untilGone(`${snap.photoBase}${firstPhoto.id}.t.webp`)).status, 404, 'the old list file is gone');
 }));
 
-test('The photo sheet: Take photo opens the camera, Choose photo the library; Delete photo is last and asks first', T, h.guard(() => page, 'photo-remove', async () => {
+test('The photo sheet: Choose photo opens the library, Take photo the camera; Delete photo is last and asks first', T, h.guard(() => page, 'photo-remove', async () => {
   await page.goto(`${h.BASE}/t/${tree.key}/person/joy`);
   await u.personPage('Joy');
   const current = joy(await h.getTree(tree.key)).photo;
@@ -228,7 +236,7 @@ test('The photo sheet: Take photo opens the camera, Choose photo the library; De
   const photoSheet = page.getByRole('dialog', { name: "Joy's photo" });
   await photoSheet.waitFor({ state: 'visible' });
   const order = await photoSheet.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim()).filter((l) => l && l !== 'Close'));
-  assert.deepEqual(order, ['Take a photo of Joy', 'Choose a photo of Joy', "Delete Joy's photo"], 'Take, Choose, then Delete last');
+  assert.deepEqual(order, ['Choose a photo of Joy', 'Take a photo of Joy', "Delete Joy's photo"], 'Choose, Take, then Delete last');
   assert.equal(await photoSheet.locator('[data-testid="avatar-photo"] img').count(), 1, 'the header shows the small photo');
   await page.waitForTimeout(600);
   await u.shot('13-photo-sheet');

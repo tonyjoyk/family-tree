@@ -291,6 +291,7 @@ Don't: add a field below the fold or behind the keyboard and leave it there.
 |---|---|---|---|
 | 28 Dec 2026 | Edit form, "Linked to" | 5.2 (no buttons on rows) | Each row has a quiet "Remove link" (48 target). These are form rows, not a list of people to open; the person page itself gets no new controls. Option A, Tony 28 Dec 2026 (`design/wireframes/remove-link/`). |
 | 28 Dec 2026 | Edit form, "Linked to" | 2.4 (removal is red) | "Remove link" is grey (`inkMuted`, 8.6:1), not red: four red links above "Remove Joy from the tree" would frighten, and it removes no one. It opens the safe-first sheet, whose last choice is red ("Remove as father"). Same sign-off. |
+| 28 Dec 2026 | Photo: "Before the camera" step and the cropper | 8.1 / DESIGN.md button height 56 | "Open the camera" and "Use this photo" are 64 high (and the cropper's outlined "Take again" / "Choose another" with them): a senior holds the phone at arm's length right after the shutter. Only these two screens. Tony 28 Dec 2026 (`design/wireframes/photo-badge/`, "After the shutter", option 3 with 1). |
 
 ## Open deviations (live app, not yet fixed)
 

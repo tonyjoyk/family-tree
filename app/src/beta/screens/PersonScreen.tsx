@@ -16,7 +16,7 @@ import { Screen, TabBar, TopBar, Trail, useDocumentTitle, useStickyName, type Tr
 import { Avatar, Breakable, Button, Detail, GroupHeader, Icon, PersonRow, Phrases, QuietAddRow, Tag, TextLink, Txt } from '../ui/kit';
 import { Confirm, Sheet, SheetRow } from '../ui/overlay';
 import type { PreparedPhoto } from '../photo/encode';
-import { canAddPhotos, PhotoCropModal, pickPhoto } from '../photo/PhotoFlow';
+import { CameraTip, cameraTipDue, canAddPhotos, noteCameraTip, PhotoCropModal, pickPhoto } from '../photo/PhotoFlow';
 import { PhotoViewer } from '../photo/PhotoViewer';
 import { BadLink, TreeGate, tintIndexOf, useParam, type TreeCtx } from './common';
 
@@ -65,6 +65,10 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const [howOpen, setHowOpen] = useState(false);
   /** The photo chosen and being cropped; the Remove photo confirmation. */
   const [cropFile, setCropFile] = useState<File | null>(null);
+  /** The cropper's photo came from the camera ("Take again") or the library ("Choose another"). */
+  const [cropCamera, setCropCamera] = useState(false);
+  /** "After the photo, tap ✓ to use it." before the camera opens. */
+  const [cameraTip, setCameraTip] = useState(false);
   const [removingPhoto, setRemovingPhoto] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
   const [viewing, setViewing] = useState(false);
@@ -211,12 +215,22 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
   const hasPhoto = !!p.photo;
   const placeholder = p.isPlaceholder || !p.calledName.trim();
   const photosOn = canAddPhotos && !!state.view?.photoBase && state.sync !== 'readonly' && !placeholder;
+  // The picker opens straight from the tap (browsers allow it only then); the cropper remembers the source for "Take again".
   const choosePhoto = async (camera = false) => {
     const file = await pickPhoto({ camera });
-    if (file) setCropFile(file);
+    if (file) {
+      setCropCamera(camera);
+      setCropFile(file);
+    }
   };
   const fromSheet = (camera: boolean) => {
     setPhotoSheet(false);
+    // Before the phone's camera, the first two times on this phone: where its ✓ is (photo-badge "After the shutter").
+    if (camera && cameraTipDue()) {
+      noteCameraTip();
+      setCameraTip(true);
+      return;
+    }
     choosePhoto(camera);
   };
   const usePhoto = (prepared: PreparedPhoto) => {
@@ -392,8 +406,9 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         title={`${cap(who)}'s photo`}
         onClose={() => setPhotoSheet(false)}
         lead={<Avatar name={name} size={48} gender={p.gender} placeholder={placeholder} photo={p.photo} />}>
-        <SheetRow title="Take photo" icon="camera" accessibilityLabel={`Take a photo of ${who}`} onPress={() => fromSheet(true)} />
+        {/* "Choose photo" first: most family photos are already on the phone, and the gallery has no shutter and no tick (photo-badge, option 3). */}
         <SheetRow title="Choose photo" icon="image" accessibilityLabel={`Choose a photo of ${who}`} onPress={() => fromSheet(false)} />
+        <SheetRow title="Take photo" icon="camera" accessibilityLabel={`Take a photo of ${who}`} onPress={() => fromSheet(true)} />
         {hasPhoto ? (
           <SheetRow
             title="Delete photo"
@@ -408,7 +423,23 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         ) : null}
       </Sheet>
       <PhotoViewer photo={p.photo} who={cap(who)} visible={viewing} onClose={closeViewer} />
-      <PhotoCropModal file={cropFile} title={`${cap(who)}'s photo`} who={who} onDone={usePhoto} onCancel={() => setCropFile(null)} />
+      <CameraTip
+        visible={cameraTip}
+        title={`${cap(who)}'s photo`}
+        onOpen={() => {
+          setCameraTip(false);
+          choosePhoto(true);
+        }}
+        onCancel={() => setCameraTip(false)}
+      />
+      <PhotoCropModal
+        file={cropFile}
+        title={`${cap(who)}'s photo`}
+        who={who}
+        onDone={usePhoto}
+        onCancel={() => setCropFile(null)}
+        again={{ label: cropCamera ? 'Take again' : 'Choose another', icon: cropCamera ? 'camera' : 'image', onPress: () => choosePhoto(cropCamera) }}
+      />
       <Confirm
         visible={removingPhoto}
         title={`Delete ${who}'s photo?`}
@@ -471,17 +502,20 @@ const HeadingAvatar = forwardRef<unknown, { onPress?: () => void; label?: string
 });
 
 /**
- * The camera badge on the heading avatar (Tony 28 Dec 2026): the page's one photo control, "Add a
- * photo of Joy" or "Edit Joy's photo", opening the photo sheet. Drawn as a 28 px white circle with a
- * 1 px hairline ring at the avatar's lower right; its own 48 px target, centred on the drawing, so it
- * never fights the tap that enlarges the photo. Placed in the heading row after the text, so screen
- * readers hear the name first.
+ * The camera badge on the heading avatar (F1 at 32 px, Tony 28 Dec 2026; design/wireframes/photo-badge/):
+ * the page's one photo control, "Add a photo of Joy" or "Edit Joy's photo", opening the photo sheet.
+ * A 32 px deep-teal circle with a 2 px white ring and a 20 px white camera, its centre on the 72 avatar's
+ * lower-right diagonal 6 px outside the edge, so it covers little of a photo. Its own 48 px target,
+ * centred on the drawing, never fights the tap that enlarges the photo. Placed in the heading row after
+ * the text, so screen readers hear the name first.
  */
+const BADGE_TEAL = '#005F59';
+const BADGE_TEAL_PRESSED = '#00433F';
 function CameraBadge({ label, onPress }: { label: string; onPress: () => void }) {
-  const t = useVeedu();
-  const size = t.size.target;
-  // The drawn badge sits 4 past the 72 avatar's edge: its centre is 62 in from the avatar's top left.
-  const at = 62 - size / 2;
+  const size = 48;
+  // Centre: the avatar's centre (36, 36) plus (36 + 6) along the 45° diagonal.
+  const centre = 36 + 42 * Math.SQRT1_2;
+  const at = centre - size / 2;
   return (
     <Pressable
       accessibilityRole="button"
@@ -492,8 +526,9 @@ function CameraBadge({ label, onPress }: { label: string; onPress: () => void })
       {({ pressed }) => (
         <View
           pointerEvents="none"
-          style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: pressed ? t.color.surfacePressed : t.color.bg, borderWidth: 1, borderColor: t.color.hairline, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="camera" size={20} color={t.color.ink} />
+          testID="avatar-camera-dot"
+          style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: pressed ? BADGE_TEAL_PRESSED : BADGE_TEAL, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="camera" size={20} strokeWidth={2} color="#FFFFFF" />
         </View>
       )}
     </Pressable>

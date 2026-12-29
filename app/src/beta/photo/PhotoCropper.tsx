@@ -2,10 +2,11 @@ import { createElement, useEffect, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { useVeedu } from '@/theme/veedu';
+import { useLargeText, useVeedu } from '@/theme/veedu';
 
 import { Button, Icon, Txt, webOnly } from '../ui/kit';
 import { loadEncoder, openImage, preparePhoto, type PreparedPhoto } from './encode';
+import type { CropAgain } from './PhotoFlow';
 
 /** Zoom steps of the minus and plus buttons; the slider goes from 1 to 4. */
 const ZOOM_MIN = 1;
@@ -33,7 +34,8 @@ const isHeic = (file: Blob) => /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(
  * minus and plus buttons) to zoom, then "Use this photo". Loaded only when someone picks a photo
  * (with react-easy-crop, pica and the encoder), so lists never pay for it. Web only for now.
  */
-export default function PhotoCropper({ file, who, onDone, onCancel }: { file: Blob; who: string; onDone: (p: PreparedPhoto) => void; onCancel: () => void }) {
+export default function PhotoCropper({ file, who, onDone, onCancel, again }: { file: Blob; who: string; onDone: (p: PreparedPhoto) => void; onCancel: () => void; again?: CropAgain }) {
+  const large = useLargeText();
   const t = useVeedu();
   const [src, setSrc] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -103,7 +105,8 @@ export default function PhotoCropper({ file, who, onDone, onCancel }: { file: Bl
       <View
         style={[
           { width: '100%', maxWidth: 400, aspectRatio: 1, alignSelf: 'center', marginTop: 16, backgroundColor: t.color.surface, borderRadius: t.radius.card, overflow: 'hidden' },
-          webOnly({ width: 'min(100%, 400px, 50vh)' }) as object,
+          // At 150% and over the crop area shrinks so the buttons stay in reach (photo-badge cam3-crop-200).
+          webOnly({ width: large ? 'min(100%, 240px, 32vh)' : 'min(100%, 400px, 50vh)' }) as object,
         ]}
         testID="photo-crop-area">
         {src ? (
@@ -152,7 +155,9 @@ export default function PhotoCropper({ file, who, onDone, onCancel }: { file: Bl
         </View>
       </View>
       <View style={{ gap: 8, marginTop: 24 }}>
-        <Button label={busy ? 'Preparing the photo…' : 'Use this photo'} disabled={!src || !area || busy} onPress={use} />
+        {/* 64 high here (RULES Exceptions): she holds the phone at arm's length right after the shutter. */}
+        <Button label={busy ? 'Preparing the photo…' : 'Use this photo'} icon={busy ? undefined : 'check'} disabled={!src || !area || busy} onPress={use} style={{ minHeight: 64 }} />
+        {again ? <Button label={again.label} icon={again.icon} kind="secondary" disabled={busy} onPress={again.onPress} style={{ minHeight: 64 }} /> : null}
         <Button label="Cancel" kind="text" onPress={onCancel} />
       </View>
     </View>
