@@ -1,3 +1,4 @@
+import { track } from '@/beta/metrics';
 import { applyEdits } from '@/beta/model/edits';
 import { cap, familyLabel, nameInLabel } from '@/beta/model/labels';
 import type { Edit, Id, Person, Snapshot } from '@/beta/model/types';
@@ -541,7 +542,9 @@ export class RemoteTreeStore {
       const note = res.rejected.length ? rejectedMessage(edits, res.rejected, before, res.snapshot) : null;
       const flash = note ? { flash: { text: note, at: this.opts.now(), kind: 'warn' as const } } : {};
       // Which saves had an edit refused: a refused link loses its Undo line (minor 7).
-      for (const id of refusedBatches(batches, res.rejected)) this.refused.add(id);
+      const refusedNow = new Set(refusedBatches(batches, res.rejected));
+      for (const id of refusedNow) this.refused.add(id);
+      countSaves(batches, refusedNow);
       const undoGone = this.state.undo?.batch && this.refused.has(this.state.undo.batch) ? { undo: null } : {};
       if ('undo' in undoGone) this.undoRun = null;
       this.recompute({ sync: 'idle', lastSavedAt: note ? this.state.lastSavedAt : this.opts.now(), online: true, ...overwritten, ...flash, ...undoGone });
@@ -553,6 +556,7 @@ export class RemoteTreeStore {
     } catch (e) {
       const api = e instanceof ApiError ? e : null;
       if (api && api.status === 423) {
+        if (this.state.sync !== 'readonly') track('save_failed');
         this.recompute({ sync: 'readonly' });
       } else if (api && isBadEdit(api) && batches.length > 1) {
         // One of several saves was refused: send them one at a time to find it, keeping the rest.
@@ -567,6 +571,7 @@ export class RemoteTreeStore {
           this.done.add(id);
           this.refused.add(id);
         }
+        countSaves(batches, sent);
         this.pending = this.pending.filter((b) => !sent.has(b.id));
         this.isolate = false;
         this.persist();
@@ -583,6 +588,8 @@ export class RemoteTreeStore {
         // keep every save and try again later, waiting longer each time.
         const online = browserOnline();
         this.failures++;
+        // Still failing after 5 tries while online: counted once for the run of failures (it keeps trying).
+        if (online && this.failures === 5) track('save_failed');
         this.recompute({ sync: online ? 'failed' : 'offline', online });
         this.scheduleFlush(Math.min(this.opts.retryMs * 2 ** Math.min(this.failures - 1, 5), MAX_RETRY_MS));
       }
@@ -681,6 +688,7 @@ export class RemoteTreeStore {
     this.photoInflight = true;
     this.photoSending = job;
     const drop = (patch: Partial<TreeState>) => {
+      track('save_failed');
       if (this.jobs.get(job.person)?.id === job.id) this.jobs.delete(job.person);
       if (this.localPhotos.get(job.person)?.id === job.id) this.forgetLocal(job.person);
       this.opts.photoJobs?.remove(this.key, job.person, job.id).catch(() => undefined);
@@ -894,6 +902,19 @@ export function rejectedMessage(edits: Edit[], rejected: { index: number; reason
 
 function browserOnline(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+/**
+ * Usage counts for saves the server answered (success-metrics.md, flows 8 and 13): a new person saved
+ * or refused; any refused save. Only names of events, never what was saved.
+ */
+function countSaves(batches: PendingBatch[], refused: Set<string>) {
+  for (const b of batches) {
+    if (refused.has(b.id)) {
+      track('save_failed');
+      if (b.kind === 'newPerson') track('add_failed');
+    } else if (b.kind === 'newPerson') track('add_saved');
+  }
 }
 
 /** The kinds of change in a request, for the server's counts; null when none are marked. */

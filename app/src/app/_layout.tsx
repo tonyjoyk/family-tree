@@ -10,6 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { phoneActive } from '@/beta/metrics';
 import { AppErrorBoundary } from '@/beta/screens/common';
 import { stripSoftHyphensOnCopy } from '@/beta/ui/kit';
 import { initialTextScale, makeTheme, saveTextScale, TextScaleProvider, VeeduThemeProvider } from '@/theme/veedu';
@@ -44,6 +45,11 @@ export default function RootLayout() {
   useEffect(() => {
     const id = setTimeout(() => setWaited(true), 2500);
     return () => clearTimeout(id);
+  }, []);
+  // Usage count: Veedu opened on this phone, said at most once a week (success-metrics.md section 4).
+  // The owner's numbers page is not use of Veedu.
+  useEffect(() => {
+    if (!(Platform.OS === 'web' && typeof location !== 'undefined' && location.pathname.startsWith('/admin'))) phoneActive();
   }, []);
   // Copying a name shown at large text leaves out its soft hyphens.
   useEffect(() => stripSoftHyphensOnCopy(), []);

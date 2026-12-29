@@ -9,6 +9,9 @@ import type { MyTree } from '@/remote/myTrees';
 import { api, getStore, myTrees, noteTree, rememberedTree, rememberTree } from '@/remote/useTree';
 import { useVeedu } from '@/theme/veedu';
 
+import { ApiError } from '@/remote/api';
+
+import { track } from '../metrics';
 import { goBack, shareHref, treeHref } from '../nav';
 import { openTreeEntry } from '../ui/entry';
 import { Screen, Title, TopBar } from '../ui/chrome';
@@ -53,9 +56,24 @@ export function StartScreen() {
   }, [isNew, from]);
 
   if (!checked || !trees) return <View style={{ flex: 1 }} />;
-  if (step === 'name') return <NameFamily name={name} setName={setName} onBack={() => setStep('start')} onDone={() => setStep('code')} />;
+  // Usage counts (success-metrics.md, flow 9): Start tapped, the code step reached, and the end.
+  if (step === 'name')
+    return (
+      <NameFamily
+        name={name}
+        setName={setName}
+        onBack={() => setStep('start')}
+        onDone={() => {
+          track('start_code_step');
+          setStep('code');
+        }}
+      />
+    );
   if (step === 'code') return <ChooseCode name={cleanFamilyName(name)} onBack={() => setStep('name')} />;
-  return <Welcome trees={trees} onBack={from ? () => goBack(treeHref(from)) : undefined} onStart={() => setStep('name')} />;
+  return <Welcome trees={trees} onBack={from ? () => goBack(treeHref(from)) : undefined} onStart={() => {
+        track('start_open');
+        setStep('name');
+      }} />;
 }
 
 function Welcome({ trees, onStart, onBack }: { trees: MyTree[]; onStart: () => void; onBack?: () => void }) {
@@ -143,6 +161,8 @@ function NameFamily({ name, setName, onBack, onDone }: { name: string; setName: 
       setBusy(false);
       onDone();
     } catch (e) {
+      // The server said no (not a lost connection).
+      if (e instanceof ApiError) track('start_refused');
       setBusy(false);
       setError(createErrorText(e));
     }
@@ -189,11 +209,13 @@ function ChooseCode({ name, onBack }: { name: string; onBack: () => void }) {
     setBusy(true);
     try {
       const { key, snapshot } = await api.createTree(name, code);
+      track('start_done');
       getStore(key, snapshot);
       await rememberTree(key);
       await noteTree(key, snapshot.tree.name);
       router.replace(shareHref(key, true));
     } catch (e) {
+      if (e instanceof ApiError) track('start_refused');
       setBusy(false);
       setError(createErrorText(e));
     }

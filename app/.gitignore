@@ -44,6 +44,7 @@ example
 
 # local tree data from scripts/dev-server.js
 .data/
+.data-private/
 
 # e2e: the tree ledger holds admin tokens for throwaway test trees
 e2e/artifacts/tree-ledger.jsonl

@@ -8,7 +8,8 @@
  *   node scripts/dev-server.js --port 8787 [--data .data] [--dist dist]
  *
  * Needs Node 22.18+ (TypeScript type stripping). Env: TREE_KEY_SECRET (a dev default is used
- * when unset), ALLOW_TREE_CREATE (default 1).
+ * when unset), ALLOW_TREE_CREATE (default 1), METRICS_DIR (usage counts; default <data>-private),
+ * STATS_SECRET (for GET /api/stats; unset means 401).
  */
 const http = require('node:http');
 const fs = require('node:fs');
@@ -28,6 +29,8 @@ const dataDir = path.resolve(appRoot, arg('data', '.data'));
 
 process.env.TREE_STORE = 'files';
 process.env.TREE_STORE_DIR = dataDir;
+// Usage counts (POST /api/m, GET /api/stats): a private folder beside the tree data, never served.
+process.env.METRICS_DIR ||= `${dataDir}-private`;
 process.env.TREE_KEY_SECRET ||= 'local-dev-secret-not-for-production';
 process.env.ALLOW_TREE_CREATE ??= '1';
 
@@ -111,7 +114,7 @@ function route(pathname) {
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/starter\/?$/))) return { file: 'tree', key: m[1], op: 'starter' };
   if ((m = pathname.match(/^\/api\/trees\/([^/]+)\/?$/))) return { file: 'tree', key: m[1] };
   if (/^\/api\/trees\/?$/.test(pathname)) return { file: 'create' };
-  if ((m = pathname.match(/^\/api\/(create|tree|edits|photos|find|join)\/?$/))) return { file: m[1] };
+  if ((m = pathname.match(/^\/api\/(create|tree|edits|photos|find|join|m|stats)\/?$/))) return { file: m[1] };
   return null;
 }
 

@@ -35,6 +35,8 @@ function launch() {
 /** A phone-size context (375 x 812 unless told otherwise). */
 async function phone(browser, opts = {}) {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, ...opts });
+  // Live runs are never counted as use (success-metrics.md): the phone's counting is switched off.
+  if (LIVE) await context.addInitScript(() => localStorage.setItem('veedu/track', 'off'));
   // E2E_TEXT_SCALE=2: every page at that text size, unless a test's own `?textScale=` says otherwise.
   if (process.env.E2E_TEXT_SCALE) {
     await context.addInitScript((scale) => {

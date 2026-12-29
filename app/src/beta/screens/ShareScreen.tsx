@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { shareBody, shareCaution, spokenCode } from '@/beta/model/manyTrees';
 import { shareMessage, shareTitle, shareWarning } from '@/beta/model/share';
 import { useVeedu } from '@/theme/veedu';
 
+import { track } from '../metrics';
 import { familyHref, goBack, treeHref } from '../nav';
 import { Screen, TopBar } from '../ui/chrome';
 import { Button, Muted, SaidAs, SvgPicture, TextLink, Txt } from '../ui/kit';
@@ -65,6 +66,10 @@ export function ShareScreen() {
   const isNew = useParam('new') === '1';
   const t = useVeedu();
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  // Usage count (success-metrics.md, flow 12): the share page opened (also after starting a tree).
+  useEffect(() => {
+    track('share_open');
+  }, []);
   return (
     <TreeGate>
       {({ treeKey: key, state }) => {
@@ -85,12 +90,18 @@ export function ShareScreen() {
                 <Button
                   icon={copied === 'yes' ? 'check' : 'copy'}
                   label={copied === 'yes' ? 'Link copied' : 'Copy link'}
-                  onPress={async () => setCopied((await copy(link)) ? 'yes' : 'no')}
+                  onPress={async () => {
+                    track('share_copy');
+                    setCopied((await copy(link)) ? 'yes' : 'no');
+                  }}
                 />
                 <Button
                   kind="secondary"
                   label="Share on WhatsApp"
-                  onPress={() => Linking.openURL(whatsAppUrl(shareMessage(treeName, link, code)))}
+                  onPress={() => {
+                    track('share_whatsapp');
+                    Linking.openURL(whatsAppUrl(shareMessage(treeName, link, code)));
+                  }}
                 />
                 <Button
                   kind="text"
@@ -164,6 +175,10 @@ export function ShareSheet({ visible, onClose, treeKey, treeName, code }: { visi
   const t = useVeedu();
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   const link = treeLink(treeKey);
+  // Usage count (success-metrics.md, flow 12): the sheet opened.
+  useEffect(() => {
+    if (visible) track('share_open');
+  }, [visible]);
   const close = () => {
     setCopied(null);
     onClose();
@@ -184,12 +199,21 @@ export function ShareSheet({ visible, onClose, treeKey, treeName, code }: { visi
       {/* What families are told about privacy today, kept (owner default). */}
       <Muted style={{ marginTop: 4 }}>{shareWarning(code)}</Muted>
       <View style={{ gap: 8, marginTop: 20 }}>
-        <Button label="Send on WhatsApp" onPress={() => Linking.openURL(whatsAppUrl(shareMessage(treeName, link, code)))} />
+        <Button
+          label="Send on WhatsApp"
+          onPress={() => {
+            track('share_whatsapp');
+            Linking.openURL(whatsAppUrl(shareMessage(treeName, link, code)));
+          }}
+        />
         <Button
           kind="secondary"
           icon={copied === 'yes' ? 'check' : undefined}
           label={copied === 'yes' ? 'Link copied' : 'Copy the link'}
-          onPress={async () => setCopied((await copy(link)) ? 'yes' : 'no')}
+          onPress={async () => {
+            track('share_copy');
+            setCopied((await copy(link)) ? 'yes' : 'no');
+          }}
         />
       </View>
       {copied === 'no' ? (

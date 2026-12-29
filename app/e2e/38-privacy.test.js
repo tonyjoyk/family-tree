@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Suite 38: the privacy note at /privacy (design/veedu/PRIVACY-NOTE.md). Exactly its title and five
- * lines, nothing more and no "Accept"; it fits one screen at 375 px and normal text; at 200% it
+ * Suite 38: the privacy note at /privacy (design/veedu/PRIVACY-NOTE.md). Exactly its title and six
+ * lines (the third, on usage counts, went live with the counting), nothing more and no "Accept"; it fits one screen at 375 px and normal text; at 200% it
  * scrolls with nothing cut or sideways; the support address is selectable text and a mailto link.
  * One tap from Start ("Who can see your family tree"), the Share sheet ("Privacy") and the beta
  * notice ("Read more"), each a 48 px target. Sample names only (Parambil). Screenshots:
@@ -18,6 +18,7 @@ const EMAIL = 'veedusupport@gmail.com';
 const LINES = [
   'Anyone with the link or the family code can see and change your tree. Share it only with family.',
   'What you add is used only for your family tree. We never sell it or share it, and there are no ads.',
+  'We count how Veedu is used, to make it better. The counts never include names or anything you type.',
   'The number of the person who started the tree is locked away and never shown.',
   'A copy is saved every day, so mistakes can be undone.',
   `To remove someone, open them and tap Edit. To remove a whole tree, write to ${EMAIL}.`,
@@ -59,20 +60,20 @@ after(async () => {
   await h.cleanupTrees();
 });
 
-test('the note: its title and five lines word for word, no Accept, one screen at 375 px and normal text', T, async () => {
+test('the note: its title and six lines word for word, no Accept, one screen at 375 px and normal text', T, async () => {
   const { context, page, u, errors } = await newPhone();
   await h.guard(() => page, 'privacy', async () => {
     await page.goto(`${h.BASE}/privacy?textScale=1`);
     await title(page).waitFor();
     assert.equal(await page.title(), TITLE);
-    assert.deepEqual(await shownLines(page), LINES, 'the five lines of PRIVACY-NOTE.md, nothing more');
+    assert.deepEqual(await shownLines(page), LINES, 'the six lines of PRIVACY-NOTE.md, nothing more');
     const buttons = await page.getByRole('button').filter({ visible: true }).allTextContents();
     assert.deepEqual(buttons.map((b) => b.trim()).filter(Boolean), [], `no button with words, no Accept: ${JSON.stringify(buttons)}`);
     assert.equal(await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).count(), 1, 'Back in the top bar');
     assert.equal(await overflow(page), 0, 'fits one screen with no scrolling');
     // The last line is above the fold.
     const last = await page.getByRole('listitem').filter({ visible: true }).last().boundingBox();
-    assert.ok(last.y + last.height <= 812, `the fifth line ends at ${last.y + last.height}`);
+    assert.ok(last.y + last.height <= 812, `the last line ends at ${last.y + last.height}`);
     // Taken before the selection check below, so the picture shows what she sees (UX audit 5b).
     await u.shot('privacy');
     // The address: a mailto link whose words can be selected and copied.

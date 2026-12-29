@@ -8,6 +8,7 @@ import type { FoundTree } from '@/remote/api';
 import { api, getStore, noteTree, rememberTree } from '@/remote/useTree';
 import { useVeedu } from '@/theme/veedu';
 
+import { track } from '../metrics';
 import { goBack, treeHref } from '../nav';
 import { Screen, Title, TopBar } from '../ui/chrome';
 import { openTreeEntry } from '../ui/entry';
@@ -27,8 +28,30 @@ export function JoinTreeScreen() {
   const [typed, setTyped] = useState('');
   const [last, setLast] = useState<LastSearch | null>(null);
   const [chosen, setChosen] = useState<{ tree: FoundTree; among: number } | null>(null);
+  // Usage counts (success-metrics.md, flow 10): the page opened, and "no result" at most once a visit.
+  const noResult = useRef(false);
+  useEffect(() => {
+    track('join_open');
+  }, []);
+  const sawNothing = () => {
+    if (noResult.current) return;
+    noResult.current = true;
+    track('join_noresult');
+  };
   if (chosen) return <JoinCode tree={chosen.tree} among={chosen.among} onBack={() => setChosen(null)} />;
-  return <FindFamily typed={typed} setTyped={setTyped} last={last} setLast={setLast} onChoose={(tree, among) => setChosen({ tree, among })} />;
+  return (
+    <FindFamily
+      typed={typed}
+      setTyped={setTyped}
+      last={last}
+      setLast={setLast}
+      onNothing={sawNothing}
+      onChoose={(tree, among) => {
+        track('join_pick');
+        setChosen({ tree, among });
+      }}
+    />
+  );
 }
 
 function FindFamily({
@@ -36,12 +59,14 @@ function FindFamily({
   setTyped,
   last,
   setLast,
+  onNothing,
   onChoose,
 }: {
   typed: string;
   setTyped: (v: string) => void;
   last: LastSearch | null;
   setLast: (v: LastSearch) => void;
+  onNothing: () => void;
   onChoose: (tree: FoundTree, among: number) => void;
 }) {
   const t = useVeedu();
@@ -75,6 +100,10 @@ function FindFamily({
   }, [step.kind === 'fetch' ? step.q : null, submitted]);
 
   const results = step.kind === 'local' ? step.results : null;
+  const nothing = !!results && !results.length;
+  useEffect(() => {
+    if (nothing) onNothing();
+  }, [nothing]); // eslint-disable-line react-hooks/exhaustive-deps
   const more = step.kind === 'local' && !!last && last.more && results === last.results;
 
   return (
@@ -173,6 +202,7 @@ function JoinCode({ tree, among, onBack }: { tree: FoundTree; among: number; onB
     setBusy(true);
     try {
       const { key } = await api.joinTree(tree.id, code);
+      track('join_done');
       await rememberTree(key);
       await noteTree(key, tree.name);
       getStore(key).showFlash(joinedText(tree.name));
@@ -183,6 +213,7 @@ function JoinCode({ tree, among, onBack }: { tree: FoundTree; among: number; onB
       setBusy(false);
       setError(joinErrorText(e));
       setWrong(isWrongCode(e));
+      if (isWrongCode(e)) track('join_wrongcode');
     }
   };
 

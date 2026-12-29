@@ -1,6 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { photoIds } from './applyEdits';
 import { error, json } from './http';
+import { treeNumber } from './metrics';
+import { addDays, rollUp, type RollupResult, type TreeRow, treeRow } from './rollup';
 import { type SupabaseConfig, supabaseConfigFromEnv } from './supabaseStore';
 import type { TreeDoc } from './types';
 
@@ -22,6 +24,11 @@ import type { TreeDoc } from './types';
  * days are deleted, only after a complete run today (so failing runs never eat the last good
  * backups). An incomplete run answers 500, so the Vercel cron log shows it. Restore is by hand
  * (WAYS-OF-WORKING.md, "Daily backups and restoring a tree").
+ *
+ * Usage counts (success-metrics.md section 7): with `metricsSecret`, each tree copied also gives a
+ * row of counts (`rollup.ts`), kept by tree number in `<day>/tree-stats.json`; after a complete run
+ * the roll-up writes `stats/<day>.json` from the rows and the phone's event files, and deletes raw
+ * events after 14 days. All of it stays in the backup bucket.
  */
 
 export interface Entry {
@@ -76,6 +83,8 @@ export interface Manifest {
   /** Where an unfinished run stopped in the sorted keepers; the next run starts there. */
   keeperNext?: number;
   errors: { step: string; message: string }[];
+  /** The usage roll-up; missing when counting is not set up. */
+  metrics?: RollupResult;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -93,6 +102,8 @@ export interface RunOptions {
   /** Milliseconds; defaults to Date.now. Tests move it to exercise the time budget. */
   clock?: () => number;
   budgetMs?: number;
+  /** TREE_KEY_SECRET: turns on the usage roll-up (tree numbers are made with it). */
+  metricsSecret?: string;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
 }
 
@@ -119,6 +130,22 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
   const prev = today ?? (await readManifest(s, `${dayOf(new Date(o.now.getTime() - 86_400_000))}/manifest.json`));
   const resumeAt = (v: unknown, n: number) => (prev && !prev.complete && typeof v === 'number' && Number.isInteger(v) && v > 0 && v < n ? v : 0);
   const start = resumeAt(prev?.nextIndex, keys.length);
+
+  const secret = o.metricsSecret && o.metricsSecret.length >= 16 ? o.metricsSecret : null;
+  const rowDay = addDays(day, -1);
+  const month = day.slice(0, 7);
+  const rows = new Map<string, TreeRow>();
+  /** Trees whose file could not be read as a tree: left out of the counts, not a reason to stop them. */
+  const noRow = new Set<string>();
+  const addRow = (key: string, body: string) => {
+    if (!secret) return;
+    try {
+      rows.set(key, treeRow(body, key, secret, rowDay, month));
+    } catch {
+      noRow.add(key);
+      fail('tree-row', 'tree file is not valid JSON');
+    }
+  };
 
   const trees = { live: keys.length, inBackup: 0, copied: 0, failed: 0 };
   let bytes = 0;
@@ -147,6 +174,7 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
       }
       await s.writeBackup(`${day}/trees/${key}.json`, body);
       doneTrees.add(`${key}.json`);
+      addRow(key, body);
       trees.copied++;
       bytes += Buffer.byteLength(body, 'utf8');
     } catch (e) {
@@ -195,6 +223,39 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
   const complete =
     nextIndex === undefined && keeperNext === undefined && keepersListed && trees.inBackup === trees.live && keepers.inBackup === keepers.live;
 
+  // Tree rows: this run's, the earlier runs' today (by tree number), and any still missing from today's copies.
+  let rowsComplete = false;
+  if (secret) {
+    try {
+      const saved = new Map<string, TreeRow>();
+      try {
+        const body = await s.readBackup(`${day}/tree-stats.json`);
+        for (const r of body ? ((JSON.parse(body) as { rows?: TreeRow[] }).rows ?? []) : []) if (r && typeof r.tree === 'string') saved.set(r.tree, r);
+      } catch {
+        // Unreadable: worked out again below.
+      }
+      rowsComplete = true;
+      for (const key of keys) {
+        if (rows.has(key) || noRow.has(key) || !doneTrees.has(`${key}.json`)) continue;
+        const kept = saved.get(treeNumber(secret, key));
+        if (kept) {
+          rows.set(key, kept);
+          continue;
+        }
+        if (late()) {
+          rowsComplete = false;
+          break;
+        }
+        const body = await s.readBackup(`${day}/trees/${key}.json`);
+        if (body) addRow(key, body);
+      }
+      await s.writeBackup(`${day}/tree-stats.json`, JSON.stringify({ v: 1, day, rows: keys.flatMap((k) => (rows.has(k) ? [rows.get(k)!] : [])) }));
+    } catch (e) {
+      rowsComplete = false;
+      fail('tree-stats', e);
+    }
+  }
+
   const retention = { deletedFolders: 0, deletedFiles: 0, folders: 0 };
   // Only after a complete run today: today's folder is then the newest complete backup, and it is
   // never deleted (only folders before today are). A failing run deletes nothing.
@@ -216,6 +277,28 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
     }
   }
 
+  let metrics: RollupResult | undefined;
+  if (secret) {
+    const blank: RollupResult = { ok: false, rows: rows.size, eventFiles: 0, statsWritten: [], deletedEventDays: 0, deletedStats: 0 };
+    if (!complete) metrics = { ...blank, error: 'backup incomplete' };
+    else if (!rowsComplete || rows.size + noRow.size !== keys.length) metrics = { ...blank, error: 'tree rows incomplete' };
+    else if (late()) metrics = { ...blank, error: 'out of time' };
+    else {
+      try {
+        metrics = await rollUp({
+          storage: s,
+          day,
+          rows: [...rows.values()],
+          backupComplete: complete,
+          late,
+          completeOn: async (d) => (await readManifest(s, `${d}/manifest.json`))?.complete === true,
+        });
+      } catch (e) {
+        metrics = { ...blank, error: clean(e) };
+      }
+    }
+  }
+
   const manifest: Manifest = {
     v: 1,
     day,
@@ -231,6 +314,7 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
     ...(nextIndex !== undefined ? { nextIndex } : {}),
     ...(keeperNext !== undefined ? { keeperNext } : {}),
     errors,
+    ...(metrics ? { metrics } : {}),
   };
   await s.writeBackup(`${day}/manifest.json`, JSON.stringify(manifest, null, 1));
   o.log?.('backup', {
@@ -245,6 +329,7 @@ export async function runBackup(s: BackupStorage, o: RunOptions): Promise<Manife
     bytes,
     deletedFolders: retention.deletedFolders,
     errors: errors.length,
+    metrics: metrics ? (metrics.ok ? 'ok' : metrics.error) : 'off',
     ms: manifest.durationMs,
   });
   return manifest;
@@ -296,10 +381,11 @@ export async function backupRequest(
   const bucket = env.BACKUP_BUCKET?.trim() || BACKUP.bucket;
   if (!cfg || !BUCKET_NAME.test(bucket) || bucket === cfg.bucket) return error(500, 'not-configured', 'Backup is not set up.');
   try {
-    const manifest = await runBackup(storageFor(cfg, bucket), { ...opts, now: opts.now ?? new Date() });
-    // An incomplete run (a failing tree or keeper, or out of time) answers 500 with the same counts,
-    // so the Vercel cron log shows it.
-    return json(manifest.complete ? 200 : 500, manifest, { 'Cache-Control': 'no-store' });
+    const manifest = await runBackup(storageFor(cfg, bucket), { metricsSecret: env.TREE_KEY_SECRET, ...opts, now: opts.now ?? new Date() });
+    // An incomplete run (a failing tree or keeper, or out of time), or a roll-up that did not finish,
+    // answers 500 with the same counts, so the Vercel cron log shows it.
+    const ok = manifest.complete && (!manifest.metrics || manifest.metrics.ok);
+    return json(ok ? 200 : 500, manifest, { 'Cache-Control': 'no-store' });
   } catch (e) {
     opts.log?.('backup failed', { err: clean(e) });
     return error(500, 'backup-failed', clean(e));

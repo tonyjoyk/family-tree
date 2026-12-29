@@ -8,6 +8,7 @@ import { RELATIONS, type Person, type Relation } from '@/beta/model/types';
 import { useLargeText, useVeedu } from '@/theme/veedu';
 
 import { linkWithUndo } from '../linking';
+import { track } from '../metrics';
 import { addHref, goBack, personHref } from '../nav';
 import { getToday } from '../today';
 import { findRowLabel } from '../ui/avatar';
@@ -84,6 +85,10 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
     (leave) => setConfirmLeave(() => leave),
   );
   const kb = useKeyboardHeight();
+  // Usage count: the add flow's Find screen opened from an add row (success-metrics.md, flow 8).
+  useEffect(() => {
+    track('add_find_open');
+  }, []);
   // Who can be linked, worked out once per person for this tree (code review M3: quick on big trees).
   const check = useMemo(() => (anchor && target ? linkChecker(state.view!, index, anchor, target) : null), [index, anchor?.id, target]); // eslint-disable-line react-hooks/exhaustive-deps
   // Suggestions are worked out once, when the screen opens: rows never jump while it is open.
@@ -116,6 +121,7 @@ function Find({ treeKey: key, store, state, index }: TreeCtx) {
     // Asked at the tap: while the screen first renders, the router may not know it was pushed yet.
     const page = origin && navigation.canGoBack() ? origin : null;
     const out = linkWithUndo({ store, view: state.view!, anchor, target: p, relation: rel, word: relationWord(target, rel === 'father' || rel === 'mother' ? (rel === 'father' ? 'm' : 'f') : p.gender), page });
+    if (out === 'linked') track('add_linked');
     if (out === 'refused') {
       const cant = cantLink(state.view!, index, anchor, p, target);
       if (cant) {

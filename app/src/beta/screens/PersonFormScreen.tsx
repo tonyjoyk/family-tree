@@ -36,6 +36,7 @@ import { useVeedu } from '@/theme/veedu';
 import { linkWithUndo, undoLink } from '../linking';
 import { mergeWithUndo } from '../merging';
 import { familyHref, goBack, howHref, personHref, sameHref, treeHref, useReturnTo, type JoinFrom } from '../nav';
+import { track } from '../metrics';
 import { chooseMe } from '../ui/me';
 import { choosable } from '@/beta/model/me';
 import { getToday } from '../today';
@@ -235,6 +236,10 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
   // A date typed in the date sheet and not yet kept with Done counts too.
   const unsaved = dirty || (!!dateDraft && JSON.stringify(dateDraft) !== JSON.stringify(birth)) || (!!deathDraft && JSON.stringify(deathDraft) !== JSON.stringify(death));
   const dirtyRef = useRef(unsaved);
+  // Usage count: the add form opened (success-metrics.md, flow 8). Editing someone is not counted.
+  useEffect(() => {
+    if (mode === 'add') track('add_form_open');
+  }, [mode]);
   useEffect(() => {
     dirtyRef.current = unsaved;
   }, [unsaved]);
@@ -479,6 +484,7 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
 
   /** After "Add yourself": who she is is set, and her page replaces the form and "Which one is you?" under it. */
   const landOnSelf = (id: string) => {
+    track('who_answered');
     chooseMe(key, id);
     const nav = navigation.getState?.();
     const routes = nav?.routes ?? [];

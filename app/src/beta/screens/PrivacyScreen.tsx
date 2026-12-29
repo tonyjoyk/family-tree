@@ -17,6 +17,8 @@ export const SUPPORT_EMAIL = 'veedusupport@gmail.com';
 const LINES = [
   'Anyone with the link or the family code can see and change your tree. Share it only with family.',
   'What you add is used only for your family tree. We never sell it or share it, and there are no ads.',
+  // Added with the usage counting, in the same release (PRIVACY-NOTE.md, notes for the build).
+  'We count how Veedu is used, to make it better. The counts never include names or anything you type.',
   'The number of the person who started the tree is locked away and never shown.',
   'A copy is saved every day, so mistakes can be undone.',
 ];

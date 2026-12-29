@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
+import { treeOpened } from '@/beta/metrics';
 import { TreeIndex } from '@/beta/model/graph';
 import type { Snapshot } from '@/beta/model/types';
 
@@ -29,6 +30,8 @@ export function useTree(key: string): { store: RemoteTreeStore; state: TreeState
   const index = useMemo(() => (state.view ? new TreeIndex(state.view) : null), [state.view]);
   useEffect(() => {
     if (state.phase === 'ready') {
+      // Usage count: this tree opened on this phone, said at most once a week (success-metrics.md section 4).
+      treeOpened(key);
       AsyncStorage.setItem(LAST_TREE_KEY, key).catch(() => undefined);
       noteMyTree(AsyncStorage, { key, name: store.getState().view?.tree.name ?? '' }).catch(() => undefined);
     }

@@ -11,6 +11,7 @@ import { addHref, goBack, landOnFamily, treeHref, whoHref } from '../nav';
 import { getToday } from '../today';
 import { Screen, TopBar, useDocumentTitle } from '../ui/chrome';
 import { Input } from '../ui/form';
+import { track } from '../metrics';
 import { chooseMe, passMe, readMe } from '../ui/me';
 import { Button, GroupHeader, Icon, PersonRow, Txt } from '../ui/kit';
 import { TreeGate, useParam, type TreeCtx } from './common';
@@ -55,6 +56,10 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
     el?.setAttribute('tabindex', '-1');
     el?.focus({ preventScroll: true });
   }, []);
+  // Usage count (success-metrics.md, flow 11): shown; answered and "Not now" below; closed is the rest.
+  useEffect(() => {
+    track('who_shown');
+  }, []);
   // Asked on opening the tree and left by the phone's Back: the same as "Not now" (section 4).
   useEffect(
     () => () => {
@@ -65,6 +70,7 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
 
   const pick = (row: WhoRow) => {
     done.current = true;
+    track('who_answered');
     const name = row.person.calledName;
     const me = chooseMe(key, row.person.id);
     const claim = `claim-${Date.now()}`;
@@ -74,6 +80,7 @@ function Who({ treeKey: key, store, state, index, status }: TreeCtx) {
   };
   const notNow = () => {
     done.current = true;
+    track('who_notnow');
     passMe(key);
     store.clearUndo();
     landOnFamily(navigation, key, homeFamily(index, treeName)?.id ?? null);
