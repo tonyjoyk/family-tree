@@ -1,3 +1,4 @@
+import { familyCards, type FamilyCardData } from './familyPage';
 import type { TreeIndex } from './graph';
 import { birthFamilyId, cleanFamilyName, otherFamilies } from './labels';
 import type { Family, Id, Person } from './types';
@@ -95,6 +96,29 @@ export function myFamilies(index: TreeIndex, p: Person, treeName: string): Famil
   const home = homeFamily(index, treeName);
   if (home && ids.includes(home.id)) ids.sort((a, b) => Number(b === home.id) - Number(a === home.id));
   return ids.map((id) => index.family(id)!).filter(Boolean);
+}
+
+/**
+ * Home, "Your families" first (owner, 29 Dec 2026): when the phone knows who she is, her own families
+ * (born into and married into, as `myFamilies`) are the big cards, and every other family, "No family
+ * yet" too, is "related", in Home's order (the largest first). Null when nobody is chosen or she has
+ * no family of her own: Home lists every family, as before.
+ */
+export function homeSections(index: TreeIndex, treeName: string, meId: Id | null | undefined): { yours: FamilyCardData[]; related: FamilyCardData[] } | null {
+  const p = choosable(index, meId);
+  const mine = p ? myFamilies(index, p, treeName) : [];
+  if (!mine.length) return null;
+  const all = familyCards(index);
+  const yours = mine.map((f) => all.find((c) => c.family?.id === f.id) ?? { family: f, count: 0 });
+  return { yours, related: all.filter((c) => !mine.some((f) => f.id === c.family?.id)) };
+}
+
+/** The related row's second part: "Gomez and Thomas", "Gomez, Thomas and 3 more" (names without "family"). */
+export function relatedNames(cards: { family: Family | null }[]): string {
+  const names = cards.map((c) => (c.family ? cleanFamilyName(c.family.name) : 'No family yet'));
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 }
 
 /**

@@ -51,6 +51,9 @@ export function familyHref(key: string, id: Id | null, trail: Crumb[] = [], clai
  * "Which one is you?" (your-families step 1, 5.2). `entry`: asked on opening the tree, with no page
  * of hers before it, so Back is the same as "Not now".
  */
+/** "Related families": the families that are not one of hers (Home, "Your families" first). */
+export const relatedHref = (key: string): Href => ({ pathname: '/t/[key]/related', params: { key } });
+
 export const whoHref = (key: string, entry = false): Href => ({ pathname: '/t/[key]/who', params: entry ? { key, entry: '1' } : { key } });
 
 /**

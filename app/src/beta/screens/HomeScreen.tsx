@@ -1,20 +1,21 @@
 import { router, useFocusEffect, useRoute, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { addFamilyEdit } from '@/beta/model/edits';
 import { countText, familyCards } from '@/beta/model/familyPage';
 import { cleanFamilyName, familyLabel } from '@/beta/model/labels';
 import { SHOW_TEXT_SIZE, TEXT_SIZES, useTextScale, useVeedu } from '@/theme/veedu';
 
-import { afterWelcome, entryStep, landingFamily, type EntryStep, type Me } from '@/beta/model/me';
+import { afterWelcome, entryStep, homeSections, landingFamily, relatedNames, type EntryStep, type Me } from '@/beta/model/me';
+import type { FamilyCardData } from '@/beta/model/familyPage';
 
-import { familyHref, searchHref, whoHref } from '../nav';
+import { familyHref, goBack, relatedHref, searchHref, treeHref, whoHref } from '../nav';
 import { takeEntry, treeShown } from '../ui/entry';
 import { chooseMe, readMe, useMe, writeMe } from '../ui/me';
-import { Screen, TabBar, Title, TopBar } from '../ui/chrome';
+import { Screen, TabBar, Title, TopBar, useDocumentTitle } from '../ui/chrome';
 import { FieldBlock, Input } from '../ui/form';
-import { Banner, Button, FamilyCard, GroupHeader, SearchButton, TextLink, useYou } from '../ui/kit';
+import { Banner, Button, FamilyCard, GroupHeader, Icon, Muted, SearchButton, TextLink, Txt, useYou } from '../ui/kit';
 import { Sheet, SheetRow } from '../ui/overlay';
 import { TreeGate, type TreeCtx } from './common';
 import { ShareSheet } from './ShareScreen';
@@ -128,10 +129,12 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
   const [sharing, setSharing] = useState(false);
   const cards = familyCards(index);
   const real = cards.filter((c) => c.family);
+  // "Your families" first when the phone knows who she is (owner, 29 Dec 2026); else every family, as before.
   // Asked, and nobody chosen ("Not now", Back, or "Not now" after "I'm not Rosa"): the way to answer after all (5.10).
   const me = useMe(key);
   const you = useYou();
   const askAgain = !!me?.asked && !you;
+  const split = homeSections(index, state.view!.tree.name, you);
   const [bannerOpen, setBannerOpen] = useState(!bannerClosed);
   const closeBanner = () => {
     bannerClosed = true;
@@ -152,18 +155,18 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
       <View style={{ marginTop: 16 }}>
         <SearchButton onPress={() => router.push(searchHref(key))} />
       </View>
-      <GroupHeader title="Families" sub={String(real.length)} />
-      <View style={{ gap: 8, marginTop: 8 }}>
-        {cards.map((c) => (
-          <FamilyCard
-            key={c.family?.id ?? 'none'}
-            name={c.family ? familyLabel(c.family.name) : 'No family yet'}
-            count={countText(c.count)}
-            tintIndex={c.family ? index.families.indexOf(c.family) : -1}
-            onPress={() => router.push(familyHref(key, c.family?.id ?? null))}
-          />
-        ))}
-      </View>
+      {split ? (
+        <>
+          <GroupHeader title="Your families" />
+          <FamilyCards treeKey={key} index={index} cards={split.yours} />
+          {split.related.length ? <RelatedRow names={relatedNames(split.related)} onPress={() => router.push(relatedHref(key))} /> : null}
+        </>
+      ) : (
+        <>
+          <GroupHeader title="Families" sub={String(real.length)} />
+          <FamilyCards treeKey={key} index={index} cards={cards} />
+        </>
+      )}
       <View style={{ marginTop: 16 }}>
         <Button kind="secondary" icon="plus" label="Add a family" onPress={() => setAdding(true)} />
       </View>
@@ -191,6 +194,81 @@ function Home({ treeKey: key, store, state, index, status }: TreeCtx) {
         <TextLink label="Other family trees" onPress={() => router.push({ pathname: '/', params: { from: key } })} />
       </View>
       <View style={{ height: t.space[4] }} />
+    </Screen>
+  );
+}
+
+/** The big family cards (S1), 8 apart. */
+function FamilyCards({ treeKey: key, index, cards }: { treeKey: string; index: TreeCtx['index']; cards: FamilyCardData[] }) {
+  return (
+    <View style={{ gap: 8, marginTop: 8 }}>
+      {cards.map((c) => (
+        <FamilyCard
+          key={c.family?.id ?? 'none'}
+          name={c.family ? familyLabel(c.family.name) : 'No family yet'}
+          count={countText(c.count)}
+          tintIndex={c.family ? index.families.indexOf(c.family) : -1}
+          onPress={() => router.push(familyHref(key, c.family?.id ?? null))}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * "Related families" (owner, 29 Dec 2026; frame `j2-home`): one quiet row under her own families,
+ * between hairlines: the words in `bodyStrong` ink, the first two names and "and N more" in `meta`
+ * `inkMuted` under them, the row chevron. The whole row is one 64-high target.
+ */
+function RelatedRow({ names, onPress }: { names: string; onPress: () => void }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Related families: ${names}`}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        marginTop: 24,
+        minHeight: 64,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 10,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
+        borderColor: t.color.hairline,
+        backgroundColor: pressed ? t.color.surface : 'transparent',
+      })}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="bodyStrong">Related families</Txt>
+        <Txt variant="meta" color={t.color.inkMuted} style={{ overflowWrap: 'anywhere' } as object}>
+          {names}
+        </Txt>
+      </View>
+      <Icon name="chev" color={t.color.border} size={20} />
+    </Pressable>
+  );
+}
+
+/** "Related families" (frame `j2-related`): every family that is not one of hers, as Home's cards. Back is Home. */
+export function RelatedScreen() {
+  return <TreeGate>{(ctx) => <Related {...ctx} />}</TreeGate>;
+}
+
+function Related({ treeKey: key, index, state, status }: TreeCtx) {
+  const you = useYou();
+  useDocumentTitle('Related families');
+  const split = homeSections(index, state.view!.tree.name, you);
+  // Nobody chosen (a link opened straight here): every family.
+  const cards = split ? split.related : familyCards(index);
+  return (
+    <Screen top={<TopBar left="back" onLeft={() => goBack(treeHref(key))} />} status={status} tabs={<TabBar treeKey={key} active="families" />}>
+      <Title>Related families</Title>
+      <Muted style={{ marginTop: 4 }}>Families added to this tree by your relatives.</Muted>
+      <View style={{ marginTop: 8 }}>
+        <FamilyCards treeKey={key} index={index} cards={cards} />
+      </View>
+      <View style={{ height: 24 }} />
     </Screen>
   );
 }
