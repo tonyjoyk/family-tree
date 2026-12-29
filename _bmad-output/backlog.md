@@ -12,6 +12,15 @@ When an item starts, move it to a plan file and mark it here with the date.
 
 ## Product and design
 
+- [ ] **After beta: check the starter's number with an SMS OTP.** (Tony, 29 Dec 2026)
+  - **In the beta,** starting a family tree asks for the starter's full name, their mobile number and the family code, with no OTP. The number is required but not checked, kept on the server outside the tree file and never shown.
+  - **After beta,** "Send OTP" sends a one-time code by SMS (Twilio Verify; Tony chose SMS over WhatsApp because auto-fill works there). Then comes one screen: "Enter the OTP sent to +91…".
+  - **OTP field:** one input (`type="text"`, `inputmode="numeric"`, `autocomplete="one-time-code"`; six separate boxes break auto-fill). iPhone offers the code from Messages; Android Chrome can fill it by itself (WebOTP). It moves on by itself at 6 digits. It has "Send OTP again (in 30 s)" and "Change number", and it is called "OTP", never "code", so it doesn't clash with the family code.
+  - **SMS text:** to bind the code to the app's domain, the last line is `@<domain> #123456`. Twilio Verify does this only with a custom template requested from Twilio Support, so settle the custom domain first.
+  - **To find out first:** whether Verify sends to Indian numbers by the international route; the domestic route needs DLT registration.
+  - **Beta starters:** people who started trees in the beta confirm their number once, the next time they open their tree.
+  - **Design:** the private repo's `design-notes/privacy/round3/` (`ux-audit.md` "After beta" and the wireflow).
+
 - [ ] **Total number of people on the family page.** (Tony, 29 Dec 2026) The page that lists everyone in one family shows how many people it holds, e.g. "37 people" under the family name, as the family card on Home already does. Decide in wireframes: whether it counts people who married in, and where it sits so the sticky family name stays calm.
 
 - [ ] **A more visible Share.** (Tony, 29 Dec 2026) Share is easy to miss today: a small "Share" at the top right of Home only. Make it easy to find, including on the family page itself, with "Send a link" and "Share on WhatsApp", the message carrying the family code. Draw it together with privacy round 3 (step S1, "Share from the family home page", in the private repo `design-notes/privacy/round3/`), so the share options match whatever is decided about who joins which tree.
