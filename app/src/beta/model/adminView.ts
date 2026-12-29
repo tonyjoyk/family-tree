@@ -372,11 +372,14 @@ export function dashboard(d: Stats): Dashboard {
   };
   const checks: CheckView[] = [
     { ok: failed === 0, text: failed === 0 ? 'Every save worked.' : `${s(failed, 'save', 'saves')} failed.`, small: `The week before: ${failedBefore ? `${failedBefore} failed` : 'none failed'}.` },
-    {
-      ok: h.backups.failed.length === 0,
-      text: h.backups.failed.length === 0 ? 'The backup ran all 7 days.' : `The backup failed on ${days(h.backups.failed)}.`,
-      small: h.backups.failed.length ? 'Check the backup today.' : '',
-    },
+    // Days before the first backup were "not running yet", not failed.
+    h.backups.failed.length
+      ? { ok: false, text: `The backup failed on ${days(h.backups.failed)}.`, small: 'Check the backup today.' }
+      : !h.backups.startedOn
+        ? { ok: true, text: 'Backups have not run yet.', small: '' }
+        : tw(h.backups.days) < 7
+          ? { ok: true, text: `Backups started on ${weekLabel(h.backups.startedOn)}.`, small: '' }
+          : { ok: true, text: 'The backup ran all 7 days.', small: '' },
     {
       ok: h.nearLimit === 0,
       text: h.nearLimit === 0 ? 'No tree is close to the monthly limit.' : `${s(h.nearLimit, 'tree is', 'trees are')} close to the monthly limit.`,

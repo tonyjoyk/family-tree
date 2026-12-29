@@ -192,6 +192,16 @@ describe('what the fix round added', () => {
     expect(dashboard(buildStats(days(20), today, 12)).checks).toHaveLength(3);
   });
 
+  it('before the first backup: "Backups started on 29 Dec.", not a failure', () => {
+    const v = dashboard(buildStats([file('2026-12-29', { people: 11, trees: 2 })], '2026-12-29', 12, { '2026-12-29': true }));
+    expect(v.checks[1]).toEqual({ ok: true, text: 'Backups started on 29 Dec.', small: '' });
+    expect(v.fix.map((x) => x.t).join(' ')).not.toMatch(/backup/i);
+    // A stats file also shows the backup ran: no manifest needed.
+    expect(dashboard(buildStats([file('2026-12-29')], '2026-12-29', 12)).checks[1]).toMatchObject({ ok: true, text: 'Backups started on 29 Dec.' });
+    const none = dashboard({ ...buildStats([file('2026-12-23')], '2026-12-29', 12), health: { ...buildStats([], '2026-12-29', 12).health } });
+    expect(none.checks[1]).toEqual({ ok: true, text: 'Backups have not run yet.', small: '' });
+  });
+
   it('a flow whose counts don\u2019t add up says so', () => {
     const files = [file('2027-01-02'), file('2027-01-03', { events: { start_open: 1, start_code_step: 3 } })];
     const v = dashboard(buildStats(files, '2027-01-05', 12));

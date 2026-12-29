@@ -561,8 +561,25 @@ describe('stats for the page', () => {
     expect(d.fix[0]).toMatchObject({ broken: true, t: 'The backup failed on 31 Dec.' });
     expect(d.health.backups.complete).toMatchObject({ thisWeek: 6, lastWeek: 7 });
     expect(d.health.backups.days.thisWeek).toBe(7);
-    // A day with neither a manifest nor a stats file is a failed backup.
-    expect(buildStats(daily('2027-01-04', 3), '2027-01-04', 12).health.backups.failed).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
+    // After the first backup, a day with neither a manifest nor a stats file is a failed backup.
+    expect(buildStats(daily('2027-01-04', 3), '2027-01-04', 12, { '2026-12-28': true }).health.backups.failed).toEqual(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
+  });
+
+  it('days before the first backup are "not running yet", never failed', () => {
+    // Live, 29 Dec 2026: the backup's first run was 29 Dec; the judged week is 21 to 27 Dec.
+    const d = buildStats([file('2026-12-29', { growth: g(2, 3, 11) })], '2026-12-29', 12, { '2026-12-29': true });
+    expect(d.health.backups.startedOn).toBe('2026-12-29');
+    expect(d.health.backups.failed).toEqual([]);
+    expect(d.health.backups.days.thisWeek).toBe(0);
+    expect(d.fix.filter((x) => /backup/i.test(x.t))).toEqual([]);
+    // Started mid-week (Thursday 31 Dec): only the days from then are judged; a failed Saturday is named.
+    const e = buildStats(daily('2027-01-04', 5), '2027-01-04', 12, { '2026-12-31': true, '2027-01-01': true, '2027-01-02': false, '2027-01-03': true });
+    expect(e.health.backups.startedOn).toBe('2026-12-31');
+    expect(e.health.backups.failed).toEqual(['2027-01-02']);
+    expect(e.health.backups.days.thisWeek).toBe(4);
+    expect(e.health.backups.complete.thisWeek).toBe(3);
+    // Never ran at all: nothing is failed.
+    expect(buildStats([], '2027-01-04', 12).health.backups).toMatchObject({ startedOn: null, failed: [] });
   });
 
   it('a capped day: the lead and "Fix this" say so, and no flow rule fires from that week', () => {

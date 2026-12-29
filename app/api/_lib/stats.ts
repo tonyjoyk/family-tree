@@ -167,7 +167,9 @@ export function weekly(files: StatsFile[], today: string, weeks: number, manifes
   const flows = sums.map((x) => flowsOf(x.events));
   const ev = (name: string) => sums.map((x) => x.events[name] ?? 0);
   // Backups: the 7 run days of each week, all over by now.
-  const runDays = mondays.map((d) => Array.from({ length: 7 }, (_, i) => addDays(d, i)));
+  // Days before the first backup ever (its first manifest or stats file) were "not running yet": never judged.
+  const startedOn = [...Object.keys(manifests), ...sorted.map((f) => f.day)].sort()[0] ?? null;
+  const runDays = mondays.map((d) => Array.from({ length: 7 }, (_, i) => addDays(d, i)).filter((x) => startedOn !== null && x >= startedOn));
   const failedDays = runDays.map((ds) => ds.filter((d) => !backupOk(d, manifests, byDay)));
   const trees = total('trees');
 
@@ -223,8 +225,11 @@ export function weekly(files: StatsFile[], today: string, weeks: number, manifes
     },
     health: {
       savesFailed: m(ev('save_failed')),
-      /** Run days of each week whose backup was complete, of 7; and the days of the judged week that failed. */
-      backups: { complete: m(runDays.map((ds, w) => ds.length - failedDays[w].length)), days: m(runDays.map((ds) => ds.length)), failed: failedDays[weeks - 1] },
+      /**
+       * Run days of each week (from the first backup on) whose backup was complete, of those days; the
+       * days of the judged week that failed; and the first backup's day (null: it has not run yet).
+       */
+      backups: { complete: m(runDays.map((ds, w) => ds.length - failedDays[w].length)), days: m(runDays.map((ds) => ds.length)), failed: failedDays[weeks - 1], startedOn },
       nearLimit: snap[weeks - 1]?.nearLimit ?? 0,
       /** Days of the judged week whose counts stopped at a cap: some numbers may be wrong. */
       capped: sums[weeks - 1].capped,
