@@ -43,6 +43,18 @@ export type CropAgain = { label: string; icon: 'camera' | 'image'; onPress: () =
 type CropperProps = { file: Blob; who: string; onDone: (p: PreparedPhoto) => void; onCancel: () => void; again?: CropAgain };
 
 /**
+ * One key per picked file, so "Take again" or "Choose another" starts a fresh cropper: the old
+ * picture, crop and zoom go at once and "Use this photo" waits for the new one (code review S1).
+ */
+const fileKeys = new WeakMap<Blob, number>();
+let nextFileKey = 0;
+const fileKey = (file: Blob) => {
+  let k = fileKeys.get(file);
+  if (k === undefined) fileKeys.set(file, (k = ++nextFileKey));
+  return k;
+};
+
+/**
  * The step before the phone's camera (photo-badge "After the shutter", option 1): shown the first two
  * times "Take photo" is used on this phone, then remembered (Tony, 28 Dec 2026).
  */
@@ -149,7 +161,7 @@ export function PhotoCropModal({ file, title, who, onDone, onCancel, again }: { 
               <Button label="Close" kind="secondary" onPress={onCancel} />
             </View>
           ) : Cropper && file ? (
-            <Cropper file={file} who={who} onDone={onDone} onCancel={onCancel} again={again} />
+            <Cropper key={fileKey(file)} file={file} who={who} onDone={onDone} onCancel={onCancel} again={again} />
           ) : (
             <View style={{ alignItems: 'center', paddingVertical: 48, gap: 16 }} aria-live="polite">
               <ActivityIndicator color={t.color.ink} />

@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const h = require('./helpers');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'synthetic-portrait.jpg');
+const FIXTURE_2 = path.join(__dirname, 'fixtures', 'synthetic-portrait-2.jpg');
 let browser, context, page, u, errors, tree;
 const T = { timeout: 180_000 };
 const sheet = () => page.getByRole('dialog', { name: "Clara's photo" }).filter({ visible: true });
@@ -111,5 +112,39 @@ test('Choose photo: the cropper offers "Choose another"; at 200% the buttons sta
   await page.waitForTimeout(500);
   await u.shot('photo-crop-200');
   await u.tap('Cancel');
+  assert.deepEqual(errors, []);
+}));
+
+test('"Choose another": the old photo goes at once and "Use this photo" waits for the new one (code review S1)', T, h.guard(() => page, 'photo-choose-another', async () => {
+  await page.goto(`${h.BASE}/t/${tree.key}/person/clara?textScale=1`);
+  await u.personPage('Clara');
+  await u.tap('Add a photo of Clara');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), sheet().getByRole('button', { name: 'Choose a photo of Clara' }).click()]);
+  await chooser.setFiles(FIXTURE);
+  const use = u.vis(page.getByRole('button', { name: 'Use this photo', exact: true }));
+  await use.waitFor({ state: 'visible', timeout: 20_000 });
+  const cropImg = () => page.getByTestId('photo-crop-area').locator('img');
+  await cropImg().waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Use this photo"]')?.getAttribute('aria-disabled') !== 'true');
+  const first = await cropImg().getAttribute('src');
+  // Hold the next picture's decoding, so the moment before it is ready can be seen.
+  await page.evaluate(() => {
+    const real = window.createImageBitmap.bind(window);
+    window.__release = null;
+    const gate = new Promise((r) => (window.__release = r));
+    window.createImageBitmap = async (...a) => (await gate, real(...a));
+  });
+  const [again] = await Promise.all([page.waitForEvent('filechooser'), u.tap('Choose another')]);
+  await again.setFiles(FIXTURE_2);
+  await page.waitForTimeout(300);
+  assert.equal(await use.getAttribute('aria-disabled'), 'true', '"Use this photo" waits for the new photo');
+  assert.equal(await cropImg().count(), 0, 'the old photo is not shown');
+  await page.evaluate(() => window.__release());
+  await cropImg().waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Use this photo"]')?.getAttribute('aria-disabled') !== 'true');
+  assert.notEqual(await cropImg().getAttribute('src'), first, 'the new photo is shown');
+  await page.waitForTimeout(500);
+  await u.tap('Use this photo');
+  await u.waitStatus(/^Saved Clara's photo\.$/, 30_000);
   assert.deepEqual(errors, []);
 }));
