@@ -8,7 +8,7 @@ import { unnamedPartners } from '@/beta/model/merge';
 import type { Person, Relation } from '@/beta/model/types';
 import { useVeedu } from '@/theme/veedu';
 
-import { addRelativeHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
+import { addRelativeHref, editFieldHref, editHref, familyHref, goBack, goFamilies, howHref, parseTrail, treeHref, useTrail, type Crumb } from '../nav';
 import { getToday } from '../today';
 import { noteOpened } from '../ui/fold';
 import { nameWithGender } from '../ui/avatar';
@@ -259,7 +259,8 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         <TopBar
           left="back"
           onLeft={() => goBack(trail.length ? familyHref(key, famId) : treeHref(key))}
-          right="edit"
+          // Edit v2 (RULES.md 8.12): Edit is after the name; in the bar only beside the sticky name.
+          right={sticky.shown ? 'edit' : undefined}
           rightText="Edit"
           rightLabel={`Edit ${who}'s details`}
           onRight={() => router.push(editHref(key, p.id))}
@@ -290,9 +291,21 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
         </HeadingAvatar>
         <View onLayout={sticky.part('column')} style={large ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
           {/* "Joy, man" once, on the name (DESIGN.md "Avatar"), and "in memory": the chip below is hidden from screen readers. */}
-          <Txt variant="display" onLayout={sticky.part('name', true)} accessibilityRole="header" aria-level={1} aria-label={headingLabel} style={{ overflowWrap: 'anywhere' } as object}>
-            <Breakable>{name}</Breakable>
-          </Txt>
+          {/* The name, then "✎ Edit" on its line when it fits, under a long name otherwise (Edit v2, RULES.md 8.12). */}
+          <View onLayout={sticky.part('nameRow')} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+            <Txt
+              variant="display"
+              onLayout={sticky.part('name', true)}
+              // Tapping the name opens the form at Name: a shortcut, so it stays a heading (8.4: the Edit beside it does the same).
+              onPress={() => router.push(editFieldHref(key, p.id, 'name'))}
+              accessibilityRole="header"
+              aria-level={1}
+              aria-label={headingLabel}
+              style={[{ maxWidth: '100%' }, { overflowWrap: 'anywhere', cursor: 'pointer' } as object]}>
+              <Breakable>{name}</Breakable>
+            </Txt>
+            <InlineEdit label={`Edit ${who}'s details`} hidden={sticky.shown} onPress={() => router.push(editHref(key, p.id))} />
+          </View>
           {/* One line through the phrase rule: it breaks after the dot, never inside "Kokkad family" (audit F5). */}
           <Txt variant="meta" color={t.color.inkMuted} style={{ marginTop: 4, overflowWrap: 'anywhere' } as object}>
             {relationLine ? <Phrases lead={relationLine} line={familyText} /> : <Phrases line={familyText} />}
@@ -306,26 +319,31 @@ function PersonPage({ treeKey: key, store, state, index, status }: TreeCtx) {
 
       {/* Their own details, 16 below, one line each, 4 apart: Full name, Birthday or Age, then "In memory · Ormma 1 October 2001" (audit F5). Not added yet: left out. */}
       {details.length || p.inMemory || !fam ? (
-        <View style={{ marginTop: 16, gap: 4 }}>
+        <View style={{ marginTop: 8 }}>
           {details
             .filter((d) => d.key !== 'ormma')
             .map((d) => (
-              <Detail key={d.key} icon={d.icon} label={d.label} value={d.value} />
+              // A fact row opens the form at its field (Edit v2, RULES.md 8.12): no pencil, the whole row one target.
+              <FactRow key={d.key} label={`${d.label}, ${d.value}. Change`} onPress={() => router.push(editFieldHref(key, p.id, d.key === 'full' ? 'other' : 'birth'))}>
+                <Detail icon={d.icon} label={d.label} value={d.value} />
+              </FactRow>
             ))}
           {p.inMemory ? (
-            <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 4 : 12 }}>
-              <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Tag kind="memory" />
-              </View>
-              {ormma ? (
-                <Txt variant="body" style={[{ flexShrink: 1, minWidth: 0 }, { overflowWrap: 'anywhere' } as object]}>
-                  <Txt variant="body" color={t.color.inkMuted}>{`${ormma.label} `}</Txt>
-                  <Txt variant="body" weight="medium">
-                    <Breakable>{ormma.value}</Breakable>
+            <FactRow label={ormma ? `In memory. ${ormma.label}, ${ormma.value}. Change` : 'In memory. Change'} onPress={() => router.push(editFieldHref(key, p.id, 'ormma'))}>
+              <View style={{ flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', gap: large ? 4 : 12 }}>
+                <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Tag kind="memory" />
+                </View>
+                {ormma ? (
+                  <Txt variant="body" style={[{ flexShrink: 1, minWidth: 0 }, { overflowWrap: 'anywhere' } as object]}>
+                    <Txt variant="body" color={t.color.inkMuted}>{`${ormma.label} `}</Txt>
+                    <Txt variant="body" weight="medium">
+                      <Breakable>{ormma.value}</Breakable>
+                    </Txt>
                   </Txt>
-                </Txt>
-              ) : null}
-            </View>
+                ) : null}
+              </View>
+            </FactRow>
           ) : null}
           {!fam ? (
             <Detail icon="home">
@@ -531,6 +549,39 @@ function CameraBadge({ label, onPress }: { label: string; onPress: () => void })
           <Icon name="camera" size={20} strokeWidth={2} color="#FFFFFF" />
         </View>
       )}
+    </Pressable>
+  );
+}
+
+/** "✎ Edit" after the name (Edit v2, RULES.md 8.12): pencil and word, no border, a 48 target. Hidden while the bar shows its own. */
+function InlineEdit({ label, hidden, onPress }: { label: string; hidden: boolean; onPress: () => void }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      aria-hidden={hidden || undefined}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      tabIndex={hidden ? -1 : undefined}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: t.size.target, minWidth: 72, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surface : 'transparent' })}>
+      <Icon name="edit" size={20} />
+      <Txt variant="button">Edit</Txt>
+    </Pressable>
+  );
+}
+
+/** A fact under the heading that opens the form at its field: 48 high, the whole row one target, pressed `surface`. */
+function FactRow({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  const t = useVeedu();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: t.size.target, justifyContent: 'center', paddingVertical: 4, marginHorizontal: -t.space.gutter, paddingHorizontal: t.space.gutter, backgroundColor: pressed ? t.color.surface : 'transparent' })}>
+      {children}
     </Pressable>
   );
 }

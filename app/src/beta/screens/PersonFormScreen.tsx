@@ -57,6 +57,27 @@ export function EditPersonScreen() {
 
 type NavRoute = { name?: string; params?: Record<string, unknown> };
 
+/**
+ * Focus the first visible field whose screen-reader name matches (a leading "^" matches the start),
+ * and bring it into view (RULES.md 8.12). Earlier screens stay mounted but hidden, so only a visible
+ * one counts.
+ */
+function focusField(labels: string[]) {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const all = [...document.querySelectorAll<HTMLElement>('[aria-label]')].filter((el) => el.offsetParent !== null);
+  for (const l of labels) {
+    const el = all.find((e) => {
+      const a = e.getAttribute('aria-label') ?? '';
+      return l.startsWith('^') ? a.startsWith(l.slice(1)) : a === l;
+    });
+    if (el) {
+      el.focus();
+      el.scrollIntoView({ block: 'center' });
+      return;
+    }
+  }
+}
+
 /** Glide a revealed field into view (a jump with Reduce Motion), without moving focus (RULES 8.11). */
 function revealInView(node: unknown) {
   const el = node as { scrollIntoView?: (o: ScrollIntoViewOptions) => void } | null;
@@ -224,6 +245,23 @@ function PersonForm({ treeKey: key, store, state, index, mode }: TreeCtx & { mod
         leave();
       }),
   );
+  // Opened from a fact or the name on the person page (Edit v2, RULES.md 8.12): focus that field.
+  const fieldRaw = useParam('field');
+  const fieldParam = mode === 'edit' ? fieldRaw : undefined;
+  useEffect(() => {
+    if (!fieldParam) return;
+    const locked = ageBoxLocked(initial.birth, initial.inMemory);
+    const labels: Record<string, string[]> = {
+      name: ['Name'],
+      other: [initial.mainIsFull ? 'Called name (if different)' : 'Full name (if you know it)'],
+      birth: locked ? ['^Date of birth: '] : ['Age in years', '^Date of birth: '],
+      ormma: ['^Ormma day: '],
+    };
+    const id = setTimeout(() => focusField(labels[fieldParam] ?? []), 250);
+    return () => clearTimeout(id);
+    // Once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     return navigation.addListener('beforeRemove', (e) => {
       if (leaving.current || !dirtyRef.current) return;

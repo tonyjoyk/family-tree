@@ -275,6 +275,10 @@ On the person page and the family page, once the big name scrolls under the top 
 Tapping "In memory" reveals one box, "Ormma day (the day they passed)", 16 under the tiles inside the same field, and the page glides it into view (a jump with Reduce Motion). It opens the same sheet as Date of birth ("Annie's Ormma day": Day, Month, "Year (if known)", Done). Focus stays on the tile.
 Don't: add a field below the fold or behind the keyboard and leave it there.
 
+**8.12 One Edit, where she looks, and her natural tap works.** (Tony, 28 Dec 2026; `design/wireframes/edit-and-sticky/`, round 2, version 2)
+On the person page one "✎ Edit" (pencil and word) follows the name; there is no Edit at the top right. Tapping the name or a fact row opens the Edit form focused on that field (Birthday opens it at Age or Date of birth). Once scrolled, Edit sits in the top bar beside the name. Screen readers hear one "Edit Clara's details".
+Don't: a pencil on every row, or a second Edit button.
+
 ## 9. Process
 
 **9.1 Every new or changed screen is checked against this file before Tony sees it.**

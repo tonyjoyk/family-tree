@@ -194,14 +194,14 @@ test('Son and daughter get Joy as father and his wife Mini as mother', T, h.guar
   }
 }));
 
-test('Person page layout: Edit in the top bar, details above Parents, the add row closes the relatives, families last, no black button', T, h.guard(() => page, 'person-layout', async () => {
+test('Person page layout: Edit right after the name (Edit v2), details above Parents, the add row closes the relatives, families last, no black button', T, h.guard(() => page, 'person-layout', async () => {
   await openPerson('Tony');
   const box = (loc) => u.vis(loc).boundingBox();
   const edit = await box(page.getByRole('button', { name: "Edit Tony's details", exact: true }));
   const heading = await box(page.getByRole('heading', { name: 'Tony, man', exact: true }));
   assert.ok(edit.height >= 47.5 && edit.width >= 72, `Edit is a 48px target, 72 wide: ${JSON.stringify(edit)}`);
-  assert.ok(edit.y + edit.height <= heading.y, 'Edit sits in the top bar, above the name');
-  assert.ok(await u.shown(page.getByRole('button', { name: "Edit Tony's details", exact: true }).filter({ hasText: /^Edit$/ })), 'the top-bar button shows the one word "Edit"');
+  assert.ok(edit.x >= heading.x + heading.width && edit.y < heading.y + heading.height, 'Edit follows the name, on its line (RULES.md 8.12)');
+  assert.ok(await u.shown(page.getByRole('button', { name: "Edit Tony's details", exact: true }).filter({ hasText: /^Edit$/ })), 'the button shows the one word "Edit"');
   const birthday = await box(page.getByText('26 June 1990 · age 36', { exact: true }));
   const parents = await box(page.getByRole('heading', { name: 'Parents', exact: true }));
   assert.ok(birthday.y < parents.y, 'the birthday is above PARENTS, with the heading');

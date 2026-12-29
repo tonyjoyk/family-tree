@@ -114,6 +114,9 @@ export const chooseHref = (key: string, id: Id, family: Id, role: JoinRole, from
 
 /** The Edit form (or "Add the name"); `origin`: the page it was opened from, where a link made in it shows its Undo line. */
 export const editHref = (key: string, id: Id, origin?: string): Href => ({ pathname: '/t/[key]/edit/[id]', params: origin ? { key, id, origin } : { key, id } });
+/** The Edit form opened at one field from the person page (RULES.md 8.12): the name, the other name, the age, the Ormma day. */
+export type EditField = 'name' | 'other' | 'birth' | 'ormma';
+export const editFieldHref = (key: string, id: Id, field: EditField): Href => ({ pathname: '/t/[key]/edit/[id]', params: { key, id, field } });
 
 /**
  * The pick screen of "Same person as…" (merge-person frame 3): the find screen, for `id`'s other copy.

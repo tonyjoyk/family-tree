@@ -112,7 +112,7 @@ test('200% text: a long family name in the person header wraps instead of being 
   }
 });
 
-test('200% text on the person page: Edit stays one line in the top bar, the avatar sits above the name, long family names break between syllables', T, async () => {
+test('200% text on the person page: Edit stays one line after the name (Edit v2), the avatar sits above the name, long family names break between syllables', T, async () => {
   const context = await h.phone(browser, { viewport: { width: 360, height: 780 } });
   const page = await context.newPage();
   const u = h.ui(page);
@@ -122,7 +122,7 @@ test('200% text on the person page: Edit stays one line in the top bar, the avat
     const edit = await u.vis(page.getByRole('button', { name: "Edit Joy's details", exact: true })).boundingBox();
     assert.ok(edit.height >= 47.5 && edit.height <= 60, `Edit is one line, 48 high: ${JSON.stringify(edit)}`);
     const name = await u.vis(page.getByRole('heading', { name: 'Joy, man', exact: true })).boundingBox();
-    assert.ok(edit.y + edit.height <= name.y, 'Edit is in the top bar');
+    assert.ok(edit.y >= name.y - 4, 'Edit follows the name, never above it (RULES.md 8.12)');
     // The heading is one column: the name starts at the gutter, under the 72px avatar.
     assert.ok(name.x < 30, `the name has the full width at 200% (x=${name.x})`);
     // "Chempakamattom" (family and full name) only breaks at a space or a soft hyphen, never at a random letter.
